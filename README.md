@@ -20,13 +20,15 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `c1b641b`, WWCP_POI.TS `6fef070`, Hermod `a58a53af`,
-Styx `a6b9f9fb`):
+Both harnesses run every vector against the pinned submodules (WWCP_POI `039303b`, WWCP_POI.TS `6fef070`, Hermod
+`c46c8045`, Styx `ff807a46`); two vectors hold WWCP_POI.TS to its deviation
+[D19](docs/implementation-deviations.md#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused), and six
+copy tests of the C# harness are red until WWCP_POI.TS `6fef070` vendors the run `csharp-039303b` and its vectors:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 992 | 1019 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 992 | 992 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1027 | 1055 tests (6 copy tests red) | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1027 | 1027 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -85,7 +87,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | Directory | Content |
 |---|---|
 | [`test-vectors/`](test-vectors/README.md) | **The golden vectors**, generated: canonical JSON and CBOR, encodings, the examples of SPECIFICATION.md section 6 and its content with custom data, signed trust scenarios, the documents of the frozen run with what to calculate of them, refusals, histories the generator signs, replayed step by step, the QI-Digital documents of example A14, checked as it checks them, and the verifier extensions of WWCP_POI.TS 0.2.0 (experimental). Their format is in the [README](test-vectors/README.md) there. |
-| `test-vectors/runs/csharp-c1b641b/` | **The frozen run**: what the C# examples A1 to A16 of WWCP_POI `c1b641b` published and MakeProofs made of the same history, public data only (WWCP_POI.TS keeps a vendored copy, next to its copy of the golden vectors). |
+| `test-vectors/runs/csharp-039303b/` | **The frozen run**: what the C# examples A1 to A16 of WWCP_POI `039303b` published and MakeProofs made of the same history, public data only (WWCP_POI.TS keeps a vendored copy, next to its copy of the golden vectors). |
 | `test-vectors/runs/chargy-fc513cd/` | **The fixtures of ChargyWebApp** `fc513cd` of the verifier extensions - meter keys, historical meter evidence, session prices, receipts of witnesses, trust transitions -, frozen; the generator checks every signature, root and digest of them first (WWCP_POI.TS keeps a vendored copy). |
 | `test-vectors/chargy/` | **The documents the generator makes** of the verifier extensions, generated, not frozen: `POIPrices`, the price evidence of sessions as ChargyWebApp made it, every signature deterministic, each case anchored on its fixture, and the two counterexamples as their README means them. Apps vendor them (WWCP_POI.TS does), instead of freezing what each makes. |
 | [`tools/generate-test-vectors.mjs`](tools/generate-test-vectors.mjs) | The generator: Node, no dependencies. Takes every value verbatim from its source, re-derives the anchors with `node:crypto` alone (identifications, ETags of canonical JSON and deterministic CBOR, tree digests, thumbprints, signatures, the digests chaining price statements), signs the trust scenarios and the histories deterministically (Ed25519, Ed448, ES256 after RFC 6979), and refuses to write on any mismatch. |
@@ -104,9 +106,8 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`libs/Hermod`](https://github.com/Vanaheimr/Hermod) | Below WWCP_POI3 |
 | [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON, deterministic CBOR, COSE - and its README, a source of vectors |
 
-Hermod and Styx are pinned at their masters of 2026-11-12, Hermod `c5ff091b`, Styx `a6b9f9fb`: at or after the
-commits the RoamingHubCLI pins together with WWCP_POI (`b9e20a0`, with WWCP_POI `0474733`: Hermod `b8d24be3`, Styx
-`5f09dd47`). WWCP_POI since
+Hermod and Styx are pinned at the commits the RoamingHubCLI pins together with WWCP_POI (`233c482`, with WWCP_POI
+`039303b`: Hermod `c46c8045`, Styx `ff807a46`), which the frozen run was made with. WWCP_POI since
 `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`). Styx keeps custom data as
 given since `06b592d3` (findings 20 and 21 of the review WWCP_POI.TS made of the C# implementation), which the vectors
 `spec-2-custom-data-*` cover.

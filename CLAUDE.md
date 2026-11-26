@@ -11,9 +11,11 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   rerun it, never the JSON. It takes every value verbatim from its source (drift guard), re-derives the anchors with
   `node:crypto` and refuses to write on a mismatch; `--check` is the CI guard. The format is in
   `test-vectors/README.md`.
-- **The frozen run** `test-vectors/runs/csharp-c1b641b/` is what the C# examples A1 to A16 and MakeProofs of WWCP_POI
-  `c1b641b` published. Every run of the examples makes new keys: it is frozen, not regenerated - replaced only when the
-  specification or the examples change what a run publishes (`c1b641b`: example A1 begins with AlphaOrg alone, BetaOrg
+- **The frozen run** `test-vectors/runs/csharp-039303b/` is what the C# examples A1 to A16 and MakeProofs of WWCP_POI
+  `039303b` published. Every run of the examples makes new keys: it is frozen, not regenerated - replaced only when the
+  specification or the examples change what a run publishes (`039303b`: the same documents as before, of the WWCP_POI
+  whose key statements pass over a signature by a key they do not name, `5219653`, and whose example A1 tries what it
+  took if GammaOrg left again, QA staying as it was; `csharp-c1b641b` before, example A1 begins with AlphaOrg alone, BetaOrg
   and GammaOrg join in revisions 1 and 2, so that every revision of epoch 1 is two later, QA names the `urls` of its
   copies, and `published/QA-keyStatements.json` gives its key statements one after the other; `csharp-76d3653` before,
   a pool naming the payment option `EVTaler`
@@ -25,13 +27,16 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   versions, certificates for station and meter models with their components, `csharp-80e4ccc` before with new values
   given as the content holds them, `csharp-bc3b1bd` before with change sets identified by their content,
   `csharp-dbf39b0` before with the digests of price statements, `csharp-801bbce` before that).
-- **WWCP_POI.TS vendors everything** in `tests/vectors` (the runs as `csharp-c1b641b` and `chargy-fc513cd`, the
+- **WWCP_POI.TS vendors everything** in `tests/vectors` (the runs as `csharp-039303b` and `chargy-fc513cd`, the
   documents the generator makes as `chargy`, next to the `poi-*.json`) and runs
   the golden vectors in its own suite, `tests/conformance.test.ts` with its loader `tests/conformance.ts`.
   `VendoredCopiesTests` fails on drift; `--mirror libs/WWCP_POI.TS/tests/vectors` refreshes the copy. A change of the
   vector FORMAT therefore touches three harnesses: the C# one and the TS one here, and `tests/conformance.ts` there.
 - **The trust vectors** (`poi-trust.json`) are signed by the generator with the Ed25519 seeds of SPECIFICATION.md
-  section 6 (and two of its own) - deterministic, so regenerating changes no byte unless the generator changes.
+  section 6 (and some of its own) - deterministic, so regenerating changes no byte unless the generator changes. Its
+  `keyStatementChains` are the key statements of an operator one after the other (8.6, Succession), against the
+  identity keys trusted per holder; `chainControlOf` of the generator calculates each first, as `TryVerifyChain` of
+  WWCP_POI3 does and in its words, also the chains of the frozen run against its trust anchors (`poi-history.json`).
 - **The histories the generator signs** (`poi-histories.json`, its section 7) are where a vector needs a history signed
   anew, which the private keys of the frozen run do not allow: small histories of `rn1`, keys of the seeds of section 6
   and of its own (Ed25519, Ed448, ES256 after RFC 6979), its own small applier for the after ETags, and replays
@@ -95,9 +100,9 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1019 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
-WWCP_POI.TS: a copy missing or drifted is red), TS 992 passed /
-7 skipped (7 signing: WWCP_POI.TS verifies only).
+Expected: C# 1055 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+WWCP_POI.TS: a copy missing or drifted is red; six are, until WWCP_POI.TS vendors the run `csharp-039303b` and its
+vectors), TS 1027 passed / 7 skipped (7 signing: WWCP_POI.TS verifies only; 2 vectors hold it to its deviation D19).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.
 

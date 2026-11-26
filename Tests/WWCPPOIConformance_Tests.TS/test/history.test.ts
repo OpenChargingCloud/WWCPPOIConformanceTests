@@ -18,7 +18,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    canonicalJSON, ChargingStationProof, Checkpoint, CheckpointProof, Commit, etagToText, PriceStatement, RoamingNetwork,
+    canonicalJSON, ChargingStationProof, Checkpoint, CheckpointProof, Commit, etagToText, KeyStatement, PriceStatement, RoamingNetwork,
     TrustAnchor, verifyChargingStation,
 } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
@@ -117,6 +117,28 @@ describe(`poi-history.json: what the C# examples published (${history.run})`, ()
                         if (station.chargingStationId !== null)
                             expect(verified.chargingStation['@id']).toBe(station.chargingStationId);
                     }
+
+            });
+    });
+
+    describe('the key statements of the operator one after the other, against a trust anchor of the run', () => {
+        for (const vector of history.keyStatementChains)
+            it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
+
+                const anchor      = TrustAnchor.parse(runText(vector.trustAnchor));
+                const statements  = KeyStatement.parseChain(runDocument(vector));
+                const verify      = (): { verified: KeyStatement, holderOf: Map<string, string> } =>
+                                        KeyStatement.verifyChain(statements, anchor.holders, { minConsensus: anchor.minConsensus, at: Date.parse(vector.at) });
+
+                if (vector.expected === 'refused') {
+                    expect(verify).toThrow(vector.reason ?? '');
+                    return;
+                }
+
+                const { verified, holderOf } = verify();
+
+                expect(verified).toBe(statements.at(-1));
+                expect(Object.fromEntries([ ...holderOf ].sort(([ left ], [ right ]) => left < right ? -1 : 1))).toEqual(vector.holderOf);
 
             });
     });

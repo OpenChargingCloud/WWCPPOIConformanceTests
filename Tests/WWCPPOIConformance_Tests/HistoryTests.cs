@@ -47,6 +47,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public static IEnumerable<TestCaseData> PriceStatements()   => Of("priceStatements");
         public static IEnumerable<TestCaseData> TrustAnchors()      => Of("trustAnchors");
         public static IEnumerable<TestCaseData> StationProofs()     => Of("stationProofs");
+        public static IEnumerable<TestCaseData> KeyStatementChains()  => Of("keyStatementChains");
         public static IEnumerable<TestCaseData> Replays()           => Of("replays");
 
 
@@ -217,6 +218,47 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.That(proof.Revision,                 Is.EqualTo(Number(Vector, "revision")));
                 Assert.That(proof.Verify(TrustAnchor(Text(Vector, "trustAnchor")), out _, out error, Time(Text(Vector, "at"))), Is.True, error);
             }
+
+        }
+
+        /// <summary>
+        /// The key statements of the operator of the run one after the other, as a server gives them, against a trust
+        /// anchor of the run (8.6, Succession): a trust anchor from before the holders changed leads to the keys of today.
+        /// </summary>
+        [TestCaseSource(nameof(KeyStatementChains))]
+        public void The_key_statements_lead_from_a_trust_anchor_to_the_keys_of_today(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var anchor      = TrustAnchor(Text(Vector, "trustAnchor"));
+            var statements  = new List<RoamingNetworkKeyStatement>();
+
+            foreach (var json in (JArray) ((JObject) VectorFiles.RunDocument(Vector))["keyStatements"]!)
+            {
+                Assert.That(RoamingNetworkKeyStatement.TryParse((JObject) json, out var statement, out var parseError), Is.True, parseError);
+                statements.Add(statement!);
+            }
+
+            var taken       = RoamingNetworkKeyStatement.TryVerifyChain(statements,
+                                                                        anchor.Holders,
+                                                                        out var verified,
+                                                                        out var holderOf,
+                                                                        out var error,
+                                                                        anchor.MinConsensus,
+                                                                        Time(Text(Vector, "at")));
+
+            Assert.That(taken, Is.EqualTo(Text(Vector, "expected") == "accepted"), () => $"{Text(Vector, "description")}: {(taken ? "taken" : error)}");
+
+            if (taken)
+            {
+                Assert.That(ReferenceEquals(verified, statements[^1]), Is.True, "The key statement verified is the last one");
+                Assert.That(holderOf!.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}: {pair.Value}"),
+                            Is.EqualTo(((JObject) Vector["holderOf"]!).Properties().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => $"{property.Name}: {property.Value.Value<String>()}")));
+            }
+
+            else if (Vector["reason"]?.Value<String>() is String reason)
+                Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
 
         }
 

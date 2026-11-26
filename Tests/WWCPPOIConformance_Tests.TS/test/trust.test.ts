@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { ChargingStationProof, etagToText, parseJSON, parseJSONObject, TrustAnchor, verifyChargingStation } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { ChargingStationProof, etagToText, KeyStatement, parseJSON, parseJSONObject, POIPublicKey, TrustAnchor, verifyChargingStation } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { deviates, skipReason, trust } from './vectors.ts';
 
@@ -40,6 +40,46 @@ describe('poi-trust.json: station proofs of the example network, against a trust
                 verify();
             else
                 expect(verify).toThrow();
+
+        });
+    }
+
+});
+
+
+describe('poi-trust.json: the key statements of an operator one after the other, against the identity keys trusted', () => {
+
+    for (const vector of trust.keyStatementChains) {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
+
+            const verify = (): { verified: KeyStatement, holderOf: Map<string, string>, last: KeyStatement | undefined } => {
+                const statements = KeyStatement.parseChain(parseJSON(vector.keyStatements));
+                return { ...KeyStatement.verifyChain(statements,
+                                                     vector.trustedHolders,
+                                                     { at: Date.parse(vector.at),
+                                                       ...(vector.minConsensus      === undefined ? {} : { minConsensus:      vector.minConsensus }),
+                                                       ...(vector.otherIdentityKeys === undefined ? {} : { otherIdentityKeys: vector.otherIdentityKeys.map(key => POIPublicKey.parse(parseJSON(key))) }) }),
+                         last: statements.at(-1) };
+            };
+
+            // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.
+            if (deviates(vector)) {
+                if (vector.expected === 'accepted')
+                    expect(verify).toThrow();
+                else
+                    verify();
+                return;
+            }
+
+            if (vector.expected === 'refused') {
+                expect(verify).toThrow(vector.reason ?? '');
+                return;
+            }
+
+            const { verified, holderOf, last } = verify();
+
+            expect(verified).toBe(last);
+            expect(Object.fromEntries([ ...holderOf ].sort(([ left ], [ right ]) => left < right ? -1 : 1))).toEqual(vector.holderOf);
 
         });
     }

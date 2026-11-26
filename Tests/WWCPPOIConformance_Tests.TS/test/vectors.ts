@@ -140,7 +140,26 @@ export interface TrustVector extends Applicability {
     readonly root:         string;
 }
 
-export const trust = load<{ stationProofs: TrustVector[] }>('poi-trust.json');
+/** Key statements of an operator one after the other, against the identity keys trusted per holder (8.6, Succession). */
+export interface KeyStatementChainVector extends Applicability {
+    readonly id:                  string;
+    readonly description:         string;
+    readonly basis:               string;
+    readonly expected:            'accepted' | 'refused';
+    /** What both implementations say of a chain refused. */
+    readonly reason?:             string;
+    /** JSON text of `{ "keyStatements": [ ... ] }`, the oldest first, read as POI reads JSON. */
+    readonly keyStatements:       string;
+    readonly trustedHolders:      string[][];
+    readonly minConsensus?:       number;
+    readonly at:                  string;
+    /** JSON texts of other identity keys the verifier was given. */
+    readonly otherIdentityKeys?:  string[];
+    /** The holder of every identity key of the last statement, by its `@id`. */
+    readonly holderOf?:           Record<string, string>;
+}
+
+export const trust = load<{ stationProofs: TrustVector[], keyStatementChains: KeyStatementChainVector[] }>('poi-trust.json');
 
 
 // ---- poi-history.json -------------------------------------------------------------------------------------------
@@ -158,6 +177,7 @@ export interface HistoryVectors {
     readonly priceStatements:   ReadonlyArray<Applicability & DocumentRef & { id: string, roamingNetworkId: string, entityType: string, entityId: string, sequence: number, algorithm: string, keyId: string, digest: string, previous?: string }>;
     readonly trustAnchors:      ReadonlyArray<Applicability & { id: string, file: string, roamingNetworkId: string, urls: string[], keys: string[], minConsensus: number, json: string }>;
     readonly stationProofs:     ReadonlyArray<Applicability & DocumentRef & { id: string, trustAnchor: string, at: string, commitId: string, revision: number, hashAlgorithm: string, root: string, chargingStations: Array<{ chargingStationId: string | null, evseIds: string[] }>, expected: 'accepted' }>;
+    readonly keyStatementChains: ReadonlyArray<Applicability & DocumentRef & { id: string, description: string, basis: string, expected: 'accepted' | 'refused', reason?: string, trustAnchor: string, at: string, holderOf?: Record<string, string> }>;
     readonly replays:           ReadonlyArray<Applicability & { id: string, description: string, commitAndCheckpointSignatures: 'unchecked', steps: ReplayStep[] }>;
 }
 

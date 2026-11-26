@@ -51,11 +51,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT         = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT          = join(ROOT, 'test-vectors');
-const RUN          = 'csharp-c1b641b';
+const RUN          = 'csharp-039303b';
 const RUN_DIR      = join(OUT, 'runs', RUN);
 
 /** A point in time while the key statements, the keys and the attestations of the frozen run are valid. */
-const AT           = '2026-11-16T20:31:00.000Z';
+const AT           = '2026-11-26T22:03:00.000Z';
 
 const STYX_README  = 'libs/Styx/Styx/Illias/JSON/README.md';
 const STYX_TESTS   = 'libs/Styx/StyxTests/Illias/JSON/CanonicalEncodingVectorsTests.cs';
@@ -71,6 +71,7 @@ const TYPESCRIPT   = 'wwcp-poi.ts';
  * marker is removed here.
  */
 const DEVIATIONS = {
+    unnamedSigner: { implementations: [ TYPESCRIPT ], anchor: 'd19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused' },
 };
 
 const deviation = (name) => {
@@ -852,6 +853,129 @@ function specificationVectors() {
 }
 
 /** The JSON form of a trust anchor of its QR code: `WWCP/TA-2:` and the Base45 of its CBOR, the key @ids as 32 bytes each. */
+/** What a signature that does not verify is refused with here: each implementation words that its own way. */
+const INVALID_SIGNATURE = 'a signature is invalid';
+
+/**
+ * The key statements of an operator one after the other against the identity keys trusted per holder (8.6,
+ * Succession), as TryVerifyChain of WWCP_POI3 does it and in its words: the holder of every identity key of the last
+ * one, or an Error. `verifies(identityKey, signature, input)` verifies a signature over its input.
+ */
+function chainControlOf(verifies) {
+
+    const holdersOf = (statement) => {
+        const holders = new Map();
+        for (const identityKey of statement.identityKeys)
+            holders.set(identityKey.holder, [ ...(holders.get(identityKey.holder) ?? []), identityKey['@id'] ]);
+        return [ ...holders.values() ];
+    };
+
+    const requiring = (statement, trustedHolders, otherKeys, required, at) => {
+
+        const trusted = new Map();
+
+        trustedHolders.forEach((keys, holder) => {
+            for (const id of keys) {
+                if (trusted.has(id))
+                    throw new Error(`The identity key '${id}' is trusted as one of two holders!`);
+                trusted.set(id, holder);
+            }
+        });
+
+        const nameOf   = new Map();
+        const holderOf = new Map();
+
+        for (const identityKey of statement.identityKeys) {
+            if (!trusted.has(identityKey['@id']))
+                continue;
+            const holder = trusted.get(identityKey['@id']);
+            const name   = identityKey.holder;
+            if ((nameOf.has(holder) && nameOf.get(holder) !== name) || (holderOf.has(name) && holderOf.get(name) !== holder))
+                throw new Error(`The key statement names the holder of the trusted identity key '${identityKey['@id']}' otherwise than it is trusted!`);
+            nameOf.set(holder, name);
+            holderOf.set(name, holder);
+        }
+
+        const keys    = [ ...statement.identityKeys, ...otherKeys ];
+        const signed  = new Set();
+        const { signatures, ...fields } = statement;
+
+        if (signatures.length === 1 && required === 1 && !trusted.has(signatures[0].keyId))
+            throw new Error(`The key statement is signed by the key '${signatures[0].keyId}', which is not trusted!`);
+
+        for (const signature of signatures) {
+
+            // By a key neither the statement names nor the verifier was given: passed over, it counts for nothing.
+            if (!keys.some(identityKey => identityKey['@id'] === signature.keyId))
+                continue;
+
+            if (!verifies(keys.find(identityKey => identityKey['@id'] === signature.keyId), signature, canonical({ '@context': CONTEXT + 'keyStatement/v3', algorithm: signature.algorithm, keyId: signature.keyId, ...fields })))
+                throw new Error(INVALID_SIGNATURE);
+
+            if (trusted.has(signature.keyId))
+                signed.add(trusted.get(signature.keyId));
+
+        }
+
+        if (signed.size < required)
+            throw new Error(`The key statement is signed by trusted identity keys of ${signed.size} holder${signed.size === 1 ? '' : 's'}, not of ${required}!`);
+
+        if (at !== undefined && !(Date.parse(statement.signedAt) <= Date.parse(at) && Date.parse(at) <= Date.parse(statement.validUntil)))
+            throw new Error(`The key statement is not valid at ${at}: it was signed at ${statement.signedAt} and is valid until ${statement.validUntil}!`);
+
+    };
+
+    return (statements, trustedHolders, { minConsensus = 1, at, otherIdentityKeys = [] }) => {
+
+        const others = otherIdentityKeys;
+        let before, firstError;
+
+        statements.forEach((statement, index) => {
+
+            const of     = `The key statement ${index + 1} of ${statements.length}`;
+            const valid  = statements[index + 1]?.signedAt ?? at;
+
+            if (before === undefined) {
+                try {
+                    requiring(statement, trustedHolders, others, Math.max(minConsensus, statement.minConsensus), valid);
+                    before = statement;
+                }
+                catch (error) {
+                    firstError ??= error.message;
+                }
+                return;
+            }
+
+            if (statement.roamingNetworkId !== before.roamingNetworkId || statement.roamingNetworkOperatorId !== before.roamingNetworkOperatorId)
+                throw new Error(`${of} is one of the roaming network operator '${statement.roamingNetworkOperatorId}' of '${statement.roamingNetworkId}', not of '${before.roamingNetworkOperatorId}' of '${before.roamingNetworkId}'!`);
+
+            if (Date.parse(statement.signedAt) < Date.parse(before.signedAt))
+                throw new Error(`${of} was signed before the one it follows!`);
+
+            const keys = [ ...before.identityKeys, ...others ];
+
+            try { requiring(statement, holdersOf(before), keys, before.minConsensus, valid); }
+            catch (error) { throw new Error(`${of} does not follow the one before: ${error.message}`); }
+
+            try { requiring(statement, holdersOf(statement), keys, statement.minConsensus, valid); }
+            catch (error) { throw new Error(`${of} is not signed by its own quorum: ${error.message}`); }
+
+            before = statement;
+
+        });
+
+        if (before === undefined)
+            throw new Error(statements.length === 0
+                                ? 'No key statement is given!'
+                                : `None of the ${statements.length} key statements is signed by the trusted identity keys: ${firstError}`);
+
+        return Object.fromEntries(before.identityKeys.map(identityKey => [ identityKey['@id'], identityKey.holder ]));
+
+    };
+
+}
+
+
 function trustAnchorOfQRCode(text) {
     if (!text.startsWith('WWCP/TA-2:'))
         fail(`no trust anchor: ${text.slice(0, 20)}`);
@@ -891,6 +1015,7 @@ function trustVectors() {
         outsider:       'a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf',
         alphaIdentity2: 'd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeef',
         forgedBeta:     'b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecf',
+        gammaIdentity:  'e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff',
     };
 
     const key = (seed, more = {}) => {
@@ -1089,10 +1214,140 @@ function trustVectors() {
                                                           identityKeys:  [ namedAs(alphaIdentity, 'Beta'), alphaIdentity2, betaIdentity ] })),
                                attest:  (root) => [ attestation(alphaSigning, root), attestation(forgedBeta, root) ] }) });
 
+
+    // ---- The key statements of an operator one after the other (8.6, Succession) ---------------------------------------
+    //
+    // What a server gives as the key statements of DE*RNO, the oldest first, checked against identity keys a verifier
+    // trusts per holder: Alpha alone, Beta joining, Gamma joining, Gamma leaving again. Each case is calculated here
+    // first, as TryVerifyChain of WWCP_POI3 does it and in its words (`chainControl`): a case that does not hold as it
+    // claims stops the generator.
+
+    const gammaIdentity = key(seeds.gammaIdentity, { holder: 'Gamma' });
+    const identities    = [ alphaIdentity, betaIdentity, gammaIdentity, alphaIdentity2, outsider ];
+    const publicKeyOf   = (id) => identities.find(identity => identity.id === id)?.publicKey ?? fail(`no identity key ${id}`);
+
+    const UNTIL = '2027-10-17T00:00:00.000Z';
+
+    const statementOf = ({ keys, minConsensus, signedAt, signers, validUntil = UNTIL, networkId = 'rn1', operatorId = 'DE*RNO' }) => {
+        const fields = { roamingNetworkId: networkId, roamingNetworkOperatorId: operatorId, identityKeys: inOrder(keys), minConsensus, signedAt, validUntil };
+        return { ...fields, signatures: signers.map(signer => signedBy(signer, CONTEXT + 'keyStatement/v3', fields)) };
+    };
+
+    const chainControl = chainControlOf((identityKey, signature, input) => ed25519Verify(publicKeyOf(identityKey['@id']), input, signature.value));
+
+    const chains = [];
+
+    /** A chain of key statements against the identity keys trusted per holder: taken with the holders of the last one, or refused for the reason the control gives. */
+    const chain = (id, expected, description, basis, statements, trusted, { at = '2026-10-21T00:00:00.000Z', minConsensus, otherIdentityKeys, ...more } = {}) => {
+
+        let holderOf, error;
+
+        try { holderOf = chainControl(statements, trusted.map(holder => holder.map(identity => identity.id)), { minConsensus, at, otherIdentityKeys: otherIdentityKeys?.map(identity => identity.json) }); }
+        catch (thrown) { error = thrown.message; }
+
+        if ((error === undefined) !== (expected === 'accepted'))
+            fail(`trust chain-${id}: expected ${expected}, the control ${error === undefined ? 'takes it' : `refuses it: ${error}`}`);
+
+        chains.push({ id: `chain-${id}`, description, basis, expected,
+                      // What both implementations say; a signature that does not verify each words its own way.
+                      ...(error === undefined ? {} : { reason: error.replace(INVALID_SIGNATURE, '').trimEnd() }),
+                      keyStatements:  canonical({ keyStatements: statements }),
+                      trustedHolders: trusted.map(holder => holder.map(identity => identity.id)),
+                      ...(minConsensus      === undefined ? {} : { minConsensus }),
+                      at,
+                      ...(otherIdentityKeys === undefined ? {} : { otherIdentityKeys: otherIdentityKeys.map(identity => canonical(identity.json)) }),
+                      ...(holderOf          === undefined ? {} : { holderOf }),
+                      ...more });
+
+    };
+
+    const A = alphaIdentity, Be = betaIdentity, G = gammaIdentity, A2 = alphaIdentity2;
+
+    const s1  = statementOf({ keys: [ A ],        minConsensus: 1, signedAt: '2026-10-17T00:00:00.000Z', signers: [ A ] });
+    const s2  = statementOf({ keys: [ A, Be ],    minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, Be ] });
+    const s3  = statementOf({ keys: [ A, Be, G ], minConsensus: 2, signedAt: '2026-10-19T00:00:00.000Z', signers: [ A, Be ] });
+    const s4  = statementOf({ keys: [ A, Be ],    minConsensus: 2, signedAt: '2026-10-20T00:00:00.000Z', signers: [ A, Be ] });
+    // Gamma leaves: Alpha and Gamma decide it, the quorum before, and Alpha and Beta sign as the quorum after.
+    const s4g = statementOf({ keys: [ A, Be ],    minConsensus: 2, signedAt: '2026-10-20T00:00:00.000Z', signers: [ A, G, Be ] });
+
+    const C  = `${B('8.6, Succession')}; WWCP_POI3 RoamingNetworkKeyStatement.TryVerifyChain`;
+    const CV = `${B('8.6, Verification and Succession')}; WWCP_POI3 RoamingNetworkKeyStatement.TryVerifyChain, WWCP_POI 5219653`;
+
+    chain('anchor-of-the-first',        'accepted', 'Alpha alone, Beta joining, Gamma joining, against Alpha trusted alone, as a trust anchor of the first statement names it: each statement signed by the quorum before and by its own.', C,
+          [ s1, s2, s3 ], [ [ A ] ]);
+    chain('anchor-of-the-second',       'accepted', 'The same statements against Alpha and Beta trusted, two of two: the first statement, signed by one holder, is passed over, the second is the trusted ground, the third follows it.', C,
+          [ s1, s2, s3 ], [ [ A ], [ Be ] ], { minConsensus: 2 });
+    chain('anchor-of-the-last',         'accepted', 'The same statements against the three holders of today, two of three.', C,
+          [ s1, s2, s3 ], [ [ A ], [ Be ], [ G ] ], { minConsensus: 2 });
+    chain('one-statement',              'accepted', 'The last statement alone against the three holders of today: a chain of one is a single statement.', C,
+          [ s3 ], [ [ A ], [ Be ], [ G ] ], { minConsensus: 2 });
+    chain('one-statement-older-anchor', 'refused',  'The last statement alone against Alpha trusted alone, whom the statement names with a quorum of two: its own minConsensus is the larger, and nothing leads from the one holder trusted to it.', C,
+          [ s3 ], [ [ A ] ]);
+    chain('a-statement-left-out',       'accepted', 'The first and the third statement, without the second: Alpha alone, the quorum of the first, signed the third, as its own quorum of Alpha and Beta did. A server may leave statements out, never add keys the quorum before did not sign.', C,
+          [ s1, s3 ], [ [ A ] ]);
+    chain('a-holder-leaves',            'accepted', 'Gamma leaves: a fourth statement names Alpha and Beta again, signed by both, two of the three holders before and its own quorum.', C,
+          [ s1, s2, s3, s4 ], [ [ A ] ]);
+    chain('signed-by-the-one-leaving',  'accepted', 'Gamma leaves, and the statement without it carries its signature, next to those of Alpha and Beta: a signature of an identity key of the statement before that it names no longer, found among the keys of the one before.', CV,
+          [ s1, s2, s3, s4g ], [ [ A ] ]);
+    chain('decided-by-the-one-leaving', 'accepted', 'Gamma leaves by the decision of Alpha and Gamma, two of the three holders before, where Beta signs as the second holder of the statement after: signed by Alpha, Gamma and Beta, it follows the one before by Alpha and Gamma as by Alpha and Beta.', CV,
+          [ s3, s4g ], [ [ A ], [ Be ], [ G ] ], { minConsensus: 2 });
+    chain('signer-not-named-alone',     'accepted', 'The statement without Gamma that Gamma signed too, alone, against Alpha and Beta trusted: the signature by a key neither the statement names nor the verifier was given is passed over and counts for nothing, those of Alpha and Beta make the quorum.', CV,
+          [ s4g ], [ [ A ], [ Be ] ], { minConsensus: 2, ...deviation('unnamedSigner') });
+    chain('signer-not-named-given',     'accepted', 'The same statement alone, the verifier given the identity key of Gamma among other identity keys: its signature is verified, and counts for nothing, Gamma not being trusted.', CV,
+          [ s4g ], [ [ A ], [ Be ] ], { minConsensus: 2, otherIdentityKeys: [ G ] });
+
+    chain('no-statement',               'refused',  'No key statement at all.', C,
+          [], [ [ A ] ]);
+    chain('none-trusted',               'refused',  'Against an identity key none of the statements names: the first reason is the one of the first statement.', C,
+          [ s1, s2, s3 ], [ [ outsider ] ]);
+    chain('anchor-quorum-2',            'refused',  'Against Alpha trusted alone, the verifier requiring two holders: no statement is signed by two holders it trusts.', C,
+          [ s1, s2, s3 ], [ [ A ] ], { minConsensus: 2 });
+    chain('trusted-as-two-holders',     'refused',  'The identity key of Alpha trusted as one of two holders: a key has one holder.', C,
+          [ s1, s2, s3 ], [ [ A ], [ A ] ]);
+    chain('out-of-order',               'refused',  'The third statement before the second: the third, in its place, was not yet signed when the one after it was, so it was not valid then.', C,
+          [ s1, s3, s2 ], [ [ A ] ]);
+    chain('not-by-the-quorum-before',   'refused',  'Gamma joins by a statement Alpha and Gamma signed, not Beta: one of the two holders before is no quorum of two.', C,
+          [ s1, s2, statementOf({ keys: [ A, Be, G ], minConsensus: 2, signedAt: '2026-10-19T00:00:00.000Z', signers: [ A, G ] }) ], [ [ A ] ]);
+    chain('not-by-its-own-quorum',      'refused',  'Beta joins by a statement Alpha signed alone: the quorum before, but not its own of two.', C,
+          [ s1, statementOf({ keys: [ A, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A ] }) ], [ [ A ] ]);
+    chain('another-operator',           'refused',  'The second statement is one of another roaming network operator.', C,
+          [ s1, statementOf({ keys: [ A, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, Be ], operatorId: 'DE*XYZ' }) ], [ [ A ] ]);
+    chain('another-network',            'refused',  'The second statement is one of another roaming network.', C,
+          [ s1, statementOf({ keys: [ A, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, Be ], networkId: 'rn2' }) ], [ [ A ] ]);
+    chain('last-expired',               'refused',  'A second after the last statement ended (validUntil).', C,
+          [ s1, s2, s3 ], [ [ A ] ], { at: '2027-10-17T00:00:01.000Z' });
+    chain('last-of-the-future',         'refused',  'A second before the last statement was signed.', C,
+          [ s1, s2, s3 ], [ [ A ] ], { at: '2026-10-18T23:59:59.000Z' });
+    chain('before-ended-in-between',    'accepted', 'The first statement ended long before the time checked, after the second replaced it: a statement but the last is valid when the one after it was signed, whatever became of it since.', C,
+          [ statementOf({ keys: [ A ], minConsensus: 1, signedAt: '2026-10-17T00:00:00.000Z', validUntil: '2026-10-18T12:00:00.000Z', signers: [ A ] }), s2, s3 ], [ [ A ] ]);
+    chain('signed-after-the-first-ended', 'refused', 'The first statement had ended when the second was signed: it is no trusted ground then, and the second is none for Alpha trusted alone.', C,
+          [ statementOf({ keys: [ A ], minConsensus: 1, signedAt: '2026-10-17T00:00:00.000Z', validUntil: '2026-10-17T12:00:00.000Z', signers: [ A ] }), s2, s3 ], [ [ A ] ]);
+    chain('signed-after-the-one-before-ended', 'refused', 'The second statement had ended when the third was signed: the third does not follow it while it was valid.', C,
+          [ s1, statementOf({ keys: [ A, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', validUntil: '2026-10-18T12:00:00.000Z', signers: [ A, Be ] }), s3 ], [ [ A ] ]);
+    chain('signature',                  'refused',  'The signature of Beta on the second statement replaced by the one of Alpha.', C,
+          [ s1, { ...s2, signatures: [ s2.signatures[0], { ...s2.signatures[1], value: s2.signatures[0].value } ] }, s3 ], [ [ A ] ]);
+    chain('content-changed',            'refused',  'The third statement names a quorum of 1, as none of its signers signed it.', C,
+          [ s1, s2, { ...s3, minConsensus: 1 } ], [ [ A ] ]);
+
+    // A holder of two identity keys is one holder: it can not name one of them as another holder to make a quorum.
+    {
+        const first  = statementOf({ keys: [ A, A2 ], minConsensus: 1, signedAt: '2026-10-17T00:00:00.000Z', signers: [ A ] });
+        const split  = statementOf({ keys: [ A, namedAs(A2, 'Beta') ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, A2 ] });
+        const joined = statementOf({ keys: [ A, A2, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A2, Be ] });
+        chain('two-keys-of-one-holder',  'accepted', 'Alpha holds two identity keys, Beta joins by a statement the second key of Alpha and Beta signed: either key of the one holder before decides, and two holders are the quorum after.', `${C}; csharp-review 1`,
+              [ first, joined ], [ [ A, A2 ] ]);
+        chain('holder-split-in-two',     'refused',  'Alpha holds two identity keys and names the second as one of Beta in a statement of a quorum of two, signed with both: the statement before names both as keys of one holder, the statement names their holders otherwise.', `${C}; csharp-review 1`,
+              [ first, split ], [ [ A, A2 ] ]);
+    }
+
+    // A single statement in a proof: the same rule, 8.6, Verification.
+    vector('statement-signer-not-named', 'accepted', 'The key statement carries, next to the signatures of Alpha and Beta, one of an identity key neither it nor the operator names: passed over, it counts for nothing.', `${B('8.6, Embedding and Verification')}; WWCP_POI 5219653`,
+           { proof: proofOf({ network: networkOf(rnoOf({ statement: keyStatement({ signers: [ alphaIdentity, betaIdentity, gammaIdentity ] }), certificates })) }), ...deviation('unnamedSigner') });
+
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 8.4 to 8.6 (libs/WWCP_POI/SPECIFICATION.md)',
         'Station proofs of the example network of section 6, its operator holding the quorum of section 6, signed with the Ed25519 keys of section 6 and two seeds of their own: what a verifier must take and refuse, checked against a trust anchor at a point in time. Trust anchors and proofs are JSON text, to be read as POI reads JSON.',
-        { stationProofs: ids(vectors, 'trust') });
+        { stationProofs: ids(vectors, 'trust'), keyStatementChains: ids(chains, 'trust (keyStatementChains)') });
 
 }
 
@@ -1292,13 +1547,42 @@ function historyVectors() {
         ],
     } ];
 
-    for (const [ name, list ] of Object.entries({ versions, commits, checkpoints, checkpointProofs, priceStatements, trustAnchors, stationProofs }))
+    // The key statements of OCC one after the other (8.6, Succession), against each trust anchor of the run: a trust
+    // anchor from before the holders changed leads to the keys of today. Each is calculated here first.
+    const keyStatementChains = [];
+    {
+        const file        = 'published/QA-keyStatements.json';
+        const statements  = jsonRun(file).keyStatements;
+        const control     = chainControlOf((identityKey, signature, input) => verifiesWith(signature.algorithm, identityKey.key, input, signature.value) === true);
+        const holders     = (anchorFile) => { const map = decodeCbor(fromBase45(readRun(anchorFile).trim().slice('WWCP/TA-2:'.length)));
+                                              return { trustedHolders: map.keys.map(key => Array.isArray(key) ? key.map(id => Buffer.from(id).toString('hex')) : [ Buffer.from(key).toString('hex') ]), minConsensus: map.minConsensus ?? 1 }; };
+        const chainOf     = (id, description, anchorFile, expected) => {
+            const { trustedHolders, minConsensus } = holders(anchorFile);
+            let holderOf, error;
+            try { holderOf = control(statements, trustedHolders, { minConsensus, at: AT }); }
+            catch (thrown) { error = thrown.message; }
+            if ((error === undefined) !== (expected === 'accepted'))
+                fail(`history keyStatementChain ${id}: expected ${expected}, the control ${error === undefined ? 'takes it' : `refuses it: ${error}`}`);
+            keyStatementChains.push({ id: `keyStatementChain:${id}`, description, basis: `${SPEC}, 8.6, Succession; WWCP_POI3 RoamingNetworkKeyStatement.TryVerifyChain`, expected,
+                                      ...(error === undefined ? {} : { reason: error }), file, pointer: '', trustAnchor: anchorFile, at: AT,
+                                      ...(holderOf === undefined ? {} : { holderOf }) });
+        };
+        if (statements.length !== 3)
+            fail(`${file}: ${statements.length} key statements, not the three of AlphaOrg alone, BetaOrg joining and GammaOrg joining`);
+        chainOf('revision0', 'The key statements of OCC, three, against the trust anchor of revision 0, AlphaOrg alone: it leads to the keys of the three holders of today.', 'published/QA-trustAnchor-revision0.txt', 'accepted');
+        chainOf('revision1', 'Against the trust anchor of revision 1, AlphaOrg and BetaOrg, two of two: the first statement is passed over.',                                 'published/QA-trustAnchor-revision1.txt', 'accepted');
+        chainOf('revision2', 'Against the trust anchor of revision 2, the three holders, two of three.',                                                                  'published/QA-trustAnchor-revision2.txt', 'accepted');
+        chainOf('today',     'Against the trust anchor of the end of epoch 1, the three holders, two of three.',                                                          'published/QA-trustAnchor.txt',           'accepted');
+        chainOf('epoch2',    'Against the trust anchor of epoch 2, which names the ML-DSA identity keys of the three holders: none of the statements of epoch 1 names one of them.', 'published/QA-trustAnchor-mldsa.txt', 'refused');
+    }
+
+    for (const [ name, list ] of Object.entries({ versions, commits, checkpoints, checkpointProofs, priceStatements, trustAnchors, stationProofs, keyStatementChains }))
         ids(list, `history (${name})`);
 
     return vectorFile(
         `WWCP POI 3 (libs/WWCP_POI), as its C# examples A1 to A16 published it in one run: test-vectors/runs/${RUN}`,
         'What a roaming network, its servers, its witnesses and a driver\'s app published, public data only, frozen as the reference implementation wrote it. Each entry names a document of the run (file and JSON pointer) and what an implementation must calculate of it, or that it must accept it.',
-        { run: `runs/${RUN}`, at: AT, versions, commits, checkpoints, checkpointProofs, priceStatements, trustAnchors, stationProofs, replays });
+        { run: `runs/${RUN}`, at: AT, versions, commits, checkpoints, checkpointProofs, priceStatements, trustAnchors, stationProofs, keyStatementChains, replays });
 
 }
 
@@ -1335,7 +1619,7 @@ function at(document, pointer) {
 function readAsWWCP_POI3({ qa, named, patched, refuse, notHeld, gefAt, pool1, pool2, tariffAt, templateAt, bsi, DOCS, HELD, ORDER }) {
 
     const doc        = (name) => `${DOCS}/${name}.md`;
-    const RICH_AT    = '2026-11-16T20:30:20.398Z';
+    const RICH_AT    = '2026-11-26T22:02:26.833Z';
     const meta       = { created: RICH_AT, lastChange: RICH_AT };
     if (!(Date.parse(qa.created) <= Date.parse(RICH_AT) && Date.parse(RICH_AT) <= Date.parse(qa.lastChange)))
         fail(`QA.json: ${RICH_AT}, when the richer QA adds its entities, is not within the life of the roaming network`);
@@ -4936,13 +5220,13 @@ function qiDigitalVectors() {
     refuse('qid-calibration-meter-updated',      'verify', DCC,  'QA with the meter of DE*GEF*E2*1 on the firmware 1.0.8 since, a version of the SM-3 as well: a meter changed since is no longer the one calibrated.', "runs the firmware version '1.0.8', not '1.0.7'!", { network: [ { op: 'replace', path: `${sm3}/firmwareVersions`, value: [ '1.0.7', '1.0.8' ] }, { op: 'replace', path: `${acMeter}/firmwareVersion`, value: '1.0.8' } ] });
     refuse('qid-calibration-without-laboratory', 'verify', DCC,  'QA without EM-LAB: the laboratory of a calibration certificate is a conformity assessment body of the roaming network.', "The calibration laboratory 'EM-LAB' of the digital calibration certificate 'DCC-2026-0815' is no conformity assessment body of the roaming network 'QA'!", { network: [ { op: 'remove', path: emLab } ] });
     refuse('qid-calibration-key-for-party',      'verify', DCC,  'QA with the key EM-LAB signed with for its own properties only: a calibration certificate is signed by a key that may sign certificates.', "may not sign 'certificates', only 'party'", { network: [ { op: 'replace', path: `${labKey}/usages`, value: [ 'party' ] } ] });
-    refuse('qid-calibration-key-ended-before',   'verify', DCC,  'QA with the key EM-LAB signed with ended before it signed.', ", when the digital calibration certificate 'DCC-2026-0815' was signed!", { network: [ { op: 'replace', path: `${labKey}/notAfter`, value: '2026-11-16T20:30:20.900Z' } ] });
+    refuse('qid-calibration-key-ended-before',   'verify', DCC,  'QA with the key EM-LAB signed with ended before it signed.', ", when the digital calibration certificate 'DCC-2026-0815' was signed!", { network: [ { op: 'replace', path: `${labKey}/notAfter`, value: '2026-11-26T22:02:27.700Z' } ] });
     refuse('qid-declaration-key-of-no-manufacturer', 'verify', DDOC, 'QA without the key SAALE signed with for its models: a declaration is signed by a key of the manufacturer of its model.', "is no signing key of the energy meter manufacturer 'SAALE'", { network: [ { op: 'remove', path: ddocKey } ] });
 
     // ---- Refused: at another time.
 
-    refuse('qid-quality-system-expired',         'verify', D,    'After the approval of the quality system ended (validUntil, three years).', "'DE-26-QS-PTB-0042' is not valid at 2029-11-17T00:00:00.000Z!", { at: '2029-11-17T00:00:00.000Z' });
-    refuse('qid-calibration-key-ended',          'verify', DCC,  'After the key EM-LAB signed with ended (notAfter, a year): the key is valid when it signed and when the certificate is checked.', "of the calibration laboratory 'EM-LAB' is not valid at 2027-11-17T00:00:00.000Z!", { at: '2027-11-17T00:00:00.000Z' });
+    refuse('qid-quality-system-expired',         'verify', D,    'After the approval of the quality system ended (validUntil, three years).', "'DE-26-QS-PTB-0042' is not valid at 2029-11-27T00:00:00.000Z!", { at: '2029-11-27T00:00:00.000Z' });
+    refuse('qid-calibration-key-ended',          'verify', DCC,  'After the key EM-LAB signed with ended (notAfter, a year): the key is valid when it signed and when the certificate is checked.', "of the calibration laboratory 'EM-LAB' is not valid at 2027-11-27T00:00:00.000Z!", { at: '2027-11-27T00:00:00.000Z' });
 
     // ---- Refused: the declaration against a certificate it does not name as it is. No signature is looked at here, the
     //      certificate's own check tells whether it is valid.
@@ -4996,7 +5280,7 @@ function qiDigitalVectors() {
     const item      = { type: 'ChargingStation', id: station['@id'], manufacturerId: template.manufacturerId, modelId: template.modelId, serialNumber: SERIAL,
                         hardwareRevision: template.hardwareRevision, firmwareVersion: template.firmwareVersion };
     const raw       = parseRaw(readRun(DCC));
-    const unsigned  = { signedAt: '2026-11-16T20:30:31.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
+    const unsigned  = { signedAt: '2026-11-26T22:02:38.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
     const signature = { ...unsigned, value: labCerts.sign(canonical({ ...raw, '@id': 'DCC-2026-0816', item, signature: unsigned })) };
 
     if (verifiesWith(signature.algorithm, labCerts.json.key, canonical({ ...raw, '@id': 'DCC-2026-0816', item, signature: unsigned }), signature.value) !== true)

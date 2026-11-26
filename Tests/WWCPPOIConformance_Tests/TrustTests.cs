@@ -28,7 +28,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
     /// <summary>
     /// poi-trust.json: station proofs of the example network of SPECIFICATION.md section 6, signed with its keys, checked
-    /// against a trust anchor at a point in time: what a verifier must take and refuse (8.4 to 8.6).
+    /// against a trust anchor at a point in time: what a verifier must take and refuse (8.4 to 8.6); and the key
+    /// statements of its operator one after the other, against the identity keys a verifier trusts (8.6, Succession).
     /// </summary>
     [TestFixture]
     public class TrustTests
@@ -73,6 +74,79 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.That(taken, Is.EqualTo(!accepted), () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
             else
                 Assert.That(taken, Is.EqualTo(accepted),  () => $"{text("description")} ({text("basis")}): {(taken ? "taken" : error)}");
+
+            TestContext.Out.WriteLine(taken ? "Taken." : $"Refused: {error}");
+
+        }
+
+
+        public static IEnumerable<TestCaseData> KeyStatementChains()  => VectorFiles.Cases(VectorFiles.Trust, "keyStatementChains");
+
+
+        [Test]
+        public void ChainsAreLoaded()
+
+            => Assert.That(KeyStatementChains().Count(), Is.GreaterThanOrEqualTo(25));
+
+
+        /// <summary>
+        /// The key statements of an operator one after the other, the oldest first, against the identity keys a verifier
+        /// trusts per holder (8.6, Succession): taken with the holders of the keys of the last one, or refused, where
+        /// the vector names a reason, for that.
+        /// </summary>
+        [TestCaseSource(nameof(KeyStatementChains))]
+        public void Key_statements_one_after_the_other(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var text        = (String Name) => Vector[Name]!.Value<String>()!;
+            var statements  = new List<RoamingNetworkKeyStatement>();
+
+            foreach (var json in (JArray) ((JObject) POIJSON.Read(text("keyStatements")))["keyStatements"]!)
+            {
+                Assert.That(RoamingNetworkKeyStatement.TryParse((JObject) json, out var statement, out var parseError), Is.True, parseError);
+                statements.Add(statement!);
+            }
+
+            var others      = new List<POIPublicKey>();
+
+            foreach (var keyText in VectorFiles.Strings(Vector, "otherIdentityKeys"))
+            {
+                Assert.That(POIPublicKey.TryParse((JObject) POIJSON.Read(keyText), out var key, out var keyError), Is.True, keyError);
+                others.Add(key!);
+            }
+
+            var trusted     = ((JArray) Vector["trustedHolders"]!).Select(holder => (IEnumerable<String>) [ .. holder.Select(id => id.Value<String>()!) ]).ToArray();
+
+            var taken       = RoamingNetworkKeyStatement.TryVerifyChain(statements,
+                                                                        trusted,
+                                                                        out var verified,
+                                                                        out var holderOf,
+                                                                        out var error,
+                                                                        Vector["minConsensus"]?.Value<Byte>() ?? 1,
+                                                                        HistoryTests.Time(text("at")),
+                                                                        others);
+            var accepted    = text("expected") == "accepted";
+
+            // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.
+            if (VectorFiles.Deviates(Vector))
+            {
+                Assert.That(taken, Is.EqualTo(!accepted), () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                return;
+            }
+
+            Assert.That(taken, Is.EqualTo(accepted), () => $"{text("description")} ({text("basis")}): {(taken ? "taken" : error)}");
+
+            if (taken)
+            {
+                Assert.That(ReferenceEquals(verified, statements[^1]), Is.True, "The key statement verified is the last one");
+                Assert.That(holderOf!.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}: {pair.Value}"),
+                            Is.EqualTo(((JObject) Vector["holderOf"]!).Properties().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => $"{property.Name}: {property.Value.Value<String>()}")));
+            }
+
+            else if (Vector["reason"]?.Value<String>() is String reason)
+                Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
 
             TestContext.Out.WriteLine(taken ? "Taken." : $"Refused: {error}");
 
