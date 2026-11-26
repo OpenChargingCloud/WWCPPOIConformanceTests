@@ -20,16 +20,14 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `039303b`, WWCP_POI.TS `6fef070`, Hermod
-`c46c8045`, Styx `ff807a46`); WWCP_POI.TS `6fef070` fails the two vectors of
-[D19](docs/implementation-deviations.md#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused), which
-it fixed in its working tree above `8f09dc7`, not committed yet (with it, all 1027 pass), and six copy tests of the C#
-harness are red until WWCP_POI.TS vendors the run `csharp-039303b` and its vectors:
+Both harnesses run every vector against the pinned submodules (WWCP_POI `039303b`, WWCP_POI.TS `a48513a`, Hermod
+`c46c8045`, Styx `ff807a46`); six copy tests of the C# harness are red until WWCP_POI.TS vendors the run
+`csharp-039303b` and its vectors:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
 | C# harness (NUnit), WWCP_POI3 | 1027 | 1055 tests (6 copy tests red) | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1027 | 1025 tests (the 2 of D19 red until its fix is pinned) | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| TypeScript harness (vitest), WWCP_POI.TS | 1027 | 1027 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
