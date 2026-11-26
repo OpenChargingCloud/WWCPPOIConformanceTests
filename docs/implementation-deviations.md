@@ -41,7 +41,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D16](#d16-tariff-id) | ✅ A price statement naming a charging tariff not as `{operatorId}*T{suffix}` is taken, which WWCP_POI3 refuses as it reads it: its signature counts as valid, the price only does not apply: **fixed** in WWCP_POI.TS `80afec7` | WWCP_POI.TS | `sessionPrice-foreign-tariff` | low | new |
 | [D17](#d17-time-zones) | ✅ A charging pool or charging pool template naming a time zone that is none of a region of the IANA time zone database as it writes it, or one the platform does not know, is taken: in the time zone `Intl` or its table of Windows names finds, else in UTC: **fixed** in WWCP_POI.TS `9cc620a` | WWCP_POI.TS | the 10 `version-time-zone-*` | medium (interop) | new |
 | [D18](#d18-restrictions) | ✅ A version whose restrictions of a tariff element name a property their type does not define (`maxStateOfCharge`) is taken: WWCP_POI.TS compared the properties of an element and of its price components with those it writes, not of its restrictions: **fixed** in WWCP_POI.TS `ce88620` | WWCP_POI.TS | `version-held-restriction-unknown` | medium (interop) | new |
-| [D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused) | A key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names is refused, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`: **open** | WWCP_POI.TS | `chain-signer-not-named-alone`, `trust-statement-signer-not-named` | medium (interop) | new |
+| [D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused) | ✅ A key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names is refused, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`: **fixed** in WWCP_POI.TS, its working tree above `8f09dc7`, not committed yet | WWCP_POI.TS | `chain-signer-not-named-alone`, `trust-statement-signer-not-named` | medium (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -61,11 +61,12 @@ elements of a price status, was WWCP_POI.TS's: restrictions of a tariff element 
 define, which SPECIFICATION.md 2 refuses; it is fixed in WWCP_POI.TS `ce88620`, with the elements of a price status
 written as a charging tariff holds them, which SPECIFICATION.md 12.1 says since WWCP_POI `5a72313`
 ([D16](#d16-tariff-id), "Since WWCP_POI `5a72313`"). D19, found by the vectors of the key statements of an operator one
-after the other (`keyStatementChains` of `poi-trust.json`), is WWCP_POI.TS's and open: a key statement signed also by a
-key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`. Both implementations run every
+after the other (`keyStatementChains` of `poi-trust.json`), was WWCP_POI.TS's: a key statement signed also by a
+key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`; it is fixed in WWCP_POI.TS,
+its working tree above `8f09dc7`, not committed yet. Both implementations run every
 one of the 1027 vectors - WWCP_POI3
 alone signs the 7 signatures of section 6 again from their private seeds, which WWCP_POI.TS verifies only - and agree on
-every one of them but the two of D19 (see [What both do alike](#what-both-do-alike)). Among them are the 13 replays of `poi-histories.json`
+every one of them (see [What both do alike](#what-both-do-alike)); WWCP_POI.TS `6fef070`, pinned, still fails the two of D19. Among them are the 13 replays of `poi-histories.json`
 WWCP_POI.TS left to WWCP_POI before: the references a version holds, which it checks since `813e1d7`, and the changes of
 a group of an e-mobility provider and of a grid connection point, which it applies since `1946013`.
 
@@ -761,13 +762,13 @@ element, `startTime` to `reservation`, as `ChargingTariffRestrictions` writes th
 
 
 <a id="d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused"></a>
-## D19. A key statement signed also by a key it does not name is refused
+## D19. ✅ A key statement signed also by a key it does not name is refused
 
 **Vectors:** `chain-signer-not-named-alone` and `trust-statement-signer-not-named` of `poi-trust.json`. The first is
 the key statement of DE*RNO after Gamma left, naming Alpha and Beta, a quorum of two, and signed by Alpha, Gamma and
 Beta, checked alone against Alpha and Beta trusted; the second a station proof whose key statement carries, next to the
 signatures of Alpha and Beta, one of an identity key neither it nor the operator names. WWCP_POI3 takes both, the
-signature passed over; WWCP_POI.TS `6fef070` refuses both, "The identity key '...' that signed the key statement is not
+signature passed over; WWCP_POI.TS `6fef070` refused both, "The identity key '...' that signed the key statement is not
 given!".
 
 **Where:** SPECIFICATION.md 8.6 since WWCP_POI `5219653`: "A statement MAY so carry signatures of identity keys of the
@@ -786,7 +787,12 @@ followed one after the other, both take it: the key is found among those of the 
 
 **Fix:** in `verifyRequiring` and where a proof checks the key statement of its operator, pass over a signature whose
 key is found neither among the identity keys of the statement nor among the other identity keys given, instead of
-throwing; it counts for no holder. Then remove `unnamedSigner` from `DEVIATIONS` of the generator and regenerate.
+throwing; it counts for no holder.
+
+**Fixed** in WWCP_POI.TS, its working tree above `8f09dc7`, not committed yet: `verifyRequiring` of `src/proofs/keyStatement.ts` and
+`evaluate` of `src/proofs/trustContext.ts` pass the signature over, and count verified signatures only. Both take the
+two vectors, which carry no marker any more; WWCP_POI.TS reports the same verdicts, words and holders as WWCP_POI3 for
+14 key statements of holders joining, leaving and replaced, signed also by the one leaving and by a stranger.
 
 
 ## What both do alike
@@ -824,7 +830,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   as one of two holders, statements out of order, one not signed by the quorum before or by its own, of another
   operator or roaming network, the last one ended or of the future, one signed after the one before ended, a holder
   naming its second key as one of another holder; a signature exchanged and a content changed both refuse, each in
-  its own words. WWCP_POI.TS refuses the one of [D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused);
+  its own words; one signed also by a key it does not name both take ([D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused));
 - the refusal of 343 changed documents: commits, checkpoints, versions, commit proofs, station proofs, price statements
   and trust anchors, all but six in the words of the `reason` both name - `commit-etag-uppercase`,
   `commit-etag-algorithm`, `checkpoint-epoch`, `priceStatement-sequence`, `trustAnchor-prefix` and

@@ -71,7 +71,6 @@ const TYPESCRIPT   = 'wwcp-poi.ts';
  * marker is removed here.
  */
 const DEVIATIONS = {
-    unnamedSigner: { implementations: [ TYPESCRIPT ], anchor: 'd19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused' },
 };
 
 const deviation = (name) => {
@@ -1292,7 +1291,7 @@ function trustVectors() {
     chain('decided-by-the-one-leaving', 'accepted', 'Gamma leaves by the decision of Alpha and Gamma, two of the three holders before, where Beta signs as the second holder of the statement after: signed by Alpha, Gamma and Beta, it follows the one before by Alpha and Gamma as by Alpha and Beta.', CV,
           [ s3, s4g ], [ [ A ], [ Be ], [ G ] ], { minConsensus: 2 });
     chain('signer-not-named-alone',     'accepted', 'The statement without Gamma that Gamma signed too, alone, against Alpha and Beta trusted: the signature by a key neither the statement names nor the verifier was given is passed over and counts for nothing, those of Alpha and Beta make the quorum.', CV,
-          [ s4g ], [ [ A ], [ Be ] ], { minConsensus: 2, ...deviation('unnamedSigner') });
+          [ s4g ], [ [ A ], [ Be ] ], { minConsensus: 2 });
     chain('signer-not-named-given',     'accepted', 'The same statement alone, the verifier given the identity key of Gamma among other identity keys: its signature is verified, and counts for nothing, Gamma not being trusted.', CV,
           [ s4g ], [ [ A ], [ Be ] ], { minConsensus: 2, otherIdentityKeys: [ G ] });
 
@@ -1342,7 +1341,7 @@ function trustVectors() {
 
     // A single statement in a proof: the same rule, 8.6, Verification.
     vector('statement-signer-not-named', 'accepted', 'The key statement carries, next to the signatures of Alpha and Beta, one of an identity key neither it nor the operator names: passed over, it counts for nothing.', `${B('8.6, Embedding and Verification')}; WWCP_POI 5219653`,
-           { proof: proofOf({ network: networkOf(rnoOf({ statement: keyStatement({ signers: [ alphaIdentity, betaIdentity, gammaIdentity ] }), certificates })) }), ...deviation('unnamedSigner') });
+           { proof: proofOf({ network: networkOf(rnoOf({ statement: keyStatement({ signers: [ alphaIdentity, betaIdentity, gammaIdentity ] }), certificates })) }) });
 
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 8.4 to 8.6 (libs/WWCP_POI/SPECIFICATION.md)',

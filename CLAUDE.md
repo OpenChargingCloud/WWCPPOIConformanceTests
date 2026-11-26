@@ -102,7 +102,8 @@ The TS harness imports WWCP_POI.TS from source, so the implementation's own depe
 
 Expected: C# 1055 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; six are, until WWCP_POI.TS vendors the run `csharp-039303b` and its
-vectors), TS 1027 passed / 7 skipped (7 signing: WWCP_POI.TS verifies only; 2 vectors hold it to its deviation D19).
+vectors), TS 1027 passed / 7 skipped (7 signing: WWCP_POI.TS verifies only; against `6fef070` 2 vectors fail, D19,
+which WWCP_POI.TS fixed in its working tree above `8f09dc7`, not committed yet).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.
 
