@@ -21,7 +21,7 @@ written down and pinned.
 ## Status
 
 Both harnesses are green against the pinned submodules (WWCP_POI `c94c762`, WWCP_POI.TS `17adbb2`, Hermod
-`c46c8045`, Styx `ff807a46`):
+`b0386737`, Styx `6dc4bb30`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
@@ -104,9 +104,10 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`libs/Hermod`](https://github.com/Vanaheimr/Hermod) | Below WWCP_POI3 |
 | [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON, deterministic CBOR, COSE - and its README, a source of vectors |
 
-Hermod and Styx are pinned at the commits the RoamingHubCLI pins together with WWCP_POI (`233c482`, with WWCP_POI
-`039303b`: Hermod `c46c8045`, Styx `ff807a46`), which the frozen run was made with, of WWCP_POI `c94c762`, whose
-WWCP_POI3 is the one of `039303b`. WWCP_POI since
+Hermod and Styx are pinned at `b0386737` and `6dc4bb30`, their heads when they were raised last. The frozen run, of
+WWCP_POI `c94c762`, whose WWCP_POI3 is the one of `039303b`, was made with those the RoamingHubCLI pins together with
+WWCP_POI (`233c482`, with WWCP_POI `039303b`: Hermod `c46c8045`, Styx `ff807a46`); WWCP_POI3 with the later ones takes
+and refuses every vector as before. WWCP_POI since
 `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`). Styx keeps custom data as
 given since `06b592d3` (findings 20 and 21 of the review WWCP_POI.TS made of the C# implementation), which the vectors
 `spec-2-custom-data-*` cover.
