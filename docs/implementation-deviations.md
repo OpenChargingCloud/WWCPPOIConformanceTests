@@ -1,8 +1,8 @@
 # Where WWCP_POI3 and WWCP_POI.TS differ
 
 What running both implementations against the golden vectors of this repository found: where the C# implementation
-(WWCP_POI3, `libs/WWCP_POI` at `039303b`, Hermod `c46c8045`, Styx `ff807a46`) and the TypeScript port (WWCP_POI.TS,
-`libs/WWCP_POI.TS` at `4732f0a`) take or calculate different things.
+(WWCP_POI3, `libs/WWCP_POI` at `c94c762`, Hermod `c46c8045`, Styx `ff807a46`) and the TypeScript port (WWCP_POI.TS,
+`libs/WWCP_POI.TS` at `2baa94b`) take or calculate different things.
 
 Each deviation is
 
@@ -42,6 +42,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D17](#d17-time-zones) | ✅ A charging pool or charging pool template naming a time zone that is none of a region of the IANA time zone database as it writes it, or one the platform does not know, is taken: in the time zone `Intl` or its table of Windows names finds, else in UTC: **fixed** in WWCP_POI.TS `9cc620a` | WWCP_POI.TS | the 10 `version-time-zone-*` | medium (interop) | new |
 | [D18](#d18-restrictions) | ✅ A version whose restrictions of a tariff element name a property their type does not define (`maxStateOfCharge`) is taken: WWCP_POI.TS compared the properties of an element and of its price components with those it writes, not of its restrictions: **fixed** in WWCP_POI.TS `ce88620` | WWCP_POI.TS | `version-held-restriction-unknown` | medium (interop) | new |
 | [D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused) | ✅ A key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names is refused, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`: **fixed** in WWCP_POI.TS `a48513a` | WWCP_POI.TS | `chain-signer-not-named-alone`, `trust-statement-signer-not-named` | medium (interop) | new |
+| [D20](#d20-stated-by) | ✅ A certificate naming anybody in its `statedBy` is taken - another body, the roaming network operator in another case, a number -, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone: **fixed** in WWCP_POI.TS `2baa94b` | WWCP_POI.TS | `version-certificate-stated-by-another`, `-in-another-case`, `-no-text`, `rno-states-certificate-stated-by-the-body` | medium (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -63,8 +64,9 @@ written as a charging tariff holds them, which SPECIFICATION.md 12.1 says since 
 ([D16](#d16-tariff-id), "Since WWCP_POI `5a72313`"). D19, found by the vectors of the key statements of an operator one
 after the other (`keyStatementChains` of `poi-trust.json`), was WWCP_POI.TS's: a key statement signed also by a
 key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`; it is fixed in WWCP_POI.TS
-`a48513a`. Both implementations run every
-one of the 1027 vectors - WWCP_POI3
+`a48513a`. D20, found by WWCP_POI.TS probing who states a certificate against WWCP_POI3, was WWCP_POI.TS's too, and is
+fixed in `2baa94b`, its vectors made after it. Both implementations run every
+one of the 1031 vectors - WWCP_POI3
 alone signs the 7 signatures of section 6 again from their private seeds, which WWCP_POI.TS verifies only - and agree on
 every one of them (see [What both do alike](#what-both-do-alike)). Among them are the 13 replays of `poi-histories.json`
 WWCP_POI.TS left to WWCP_POI before: the references a version holds, which it checks since `813e1d7`, and the changes of
@@ -795,6 +797,30 @@ two vectors, which carry no marker any more; WWCP_POI.TS reports the same verdic
 14 key statements of holders joining, leaving and replaced, signed also by the one leaving and by a stranger.
 
 
+<a id="d20-stated-by"></a>
+## D20. ✅ A certificate naming anybody in its `statedBy` is taken
+
+**Vectors:** `version-certificate-stated-by-another`, `-in-another-case` and `-no-text` of `poi-refusals.json`: QA with
+the certificate PTB:2026-0042 naming the BSI in its `statedBy`, `RoamingNetworkOperator`, or a number; and the replay
+`rno-states-certificate-stated-by-the-body` of `poi-histories.json`, a change set of the roaming network operator
+adding two certificates of the BSI in its place, the second naming the BSI. WWCP_POI3 refuses each, "The certificate
+'...' is stated by its conformity assessment body, or by the roaming network operator in its place,
+'roamingNetworkOperator', not by '...'!", "statedBy: expected a string.", and the change set with "Change 1: " before
+it; WWCP_POI.TS took the versions before `2baa94b`, and refused such a change set without naming the change.
+
+**Where:** SPECIFICATION.md 4.1, Who states a certificate: a certificate the roaming network operator states in place
+of a body without signing keys says so, `"statedBy": "roamingNetworkOperator"`; one the body signs itself names no
+`statedBy`. `ConformityCertificate.TryParse` of WWCP_POI3 reads nothing else; WWCP_POI.TS read any text, also with
+whitespace around it or empty, and a number.
+
+**Why it matters:** medium (interop). A version WWCP_POI3 refuses was valid to WWCP_POI.TS. No vector held it: found by
+WWCP_POI.TS probing 11 versions and 17 change sets against WWCP_POI3, of which 25 differed. It was not pinned in
+`DEVIATIONS` of the generator: its vectors came with its fix.
+
+**Fixed** in WWCP_POI.TS `2baa94b`: `statedBy` is read as `ConformityCertificate.TryParse` reads it, and a change set
+names the change after which a certificate names another. Both refuse the four vectors in the same words.
+
+
 ## What both do alike
 
 Both implementations calculate, byte for byte, and take or refuse alike:
@@ -831,7 +857,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   operator or roaming network, the last one ended or of the future, one signed after the one before ended, a holder
   naming its second key as one of another holder; a signature exchanged and a content changed both refuse, each in
   its own words; one signed also by a key it does not name both take ([D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused));
-- the refusal of 343 changed documents: commits, checkpoints, versions, commit proofs, station proofs, price statements
+- the refusal of 346 changed documents: commits, checkpoints, versions, commit proofs, station proofs, price statements
   and trust anchors, all but six in the words of the `reason` both name - `commit-etag-uppercase`,
   `commit-etag-algorithm`, `checkpoint-epoch`, `priceStatement-sequence`, `trustAnchor-prefix` and
   `trustAnchor-truncated` each implementation words its own way; among them the URLs of QA written as no version
@@ -909,7 +935,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   ([O4](#o4-no-valid-until)), valid for a day, and valid longer; and the holders of a quorum as the trust anchor names
   them (csharp-review 1), two identity keys of Alpha one holder, a key statement naming one of them as Beta's, and a key
   the statement does not name counted for the holder the trust anchor names;
-- all 154 replays of `poi-histories.json`: histories the generator made and signed
+- all 155 replays of `poi-histories.json`: histories the generator made and signed
   with keys whose seeds it gives (the Ed25519 keys of section 6, and Ed25519, Ed448 and ES256 keys of its own), every
   refusal with its control, the document refused but for what it is about, taken in its place: who signs in place of a
   party without keys and with which usages (csharp-review 13), who states a certificate (15), releases and certificates

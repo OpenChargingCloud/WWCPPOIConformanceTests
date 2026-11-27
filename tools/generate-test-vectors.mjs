@@ -51,11 +51,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT         = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT          = join(ROOT, 'test-vectors');
-const RUN          = 'csharp-039303b';
+const RUN          = 'csharp-c94c762';
 const RUN_DIR      = join(OUT, 'runs', RUN);
 
 /** A point in time while the key statements, the keys and the attestations of the frozen run are valid. */
-const AT           = '2026-11-26T22:03:00.000Z';
+const AT           = '2026-11-27T01:29:00.000Z';
 
 const STYX_README  = 'libs/Styx/Styx/Illias/JSON/README.md';
 const STYX_TESTS   = 'libs/Styx/StyxTests/Illias/JSON/CanonicalEncodingVectorsTests.cs';
@@ -1618,7 +1618,7 @@ function at(document, pointer) {
 function readAsWWCP_POI3({ qa, named, patched, refuse, notHeld, gefAt, pool1, pool2, tariffAt, templateAt, bsi, DOCS, HELD, ORDER }) {
 
     const doc        = (name) => `${DOCS}/${name}.md`;
-    const RICH_AT    = '2026-11-26T22:02:26.833Z';
+    const RICH_AT    = '2026-11-27T01:28:10.011Z';
     const meta       = { created: RICH_AT, lastChange: RICH_AT };
     if (!(Date.parse(qa.created) <= Date.parse(RICH_AT) && Date.parse(RICH_AT) <= Date.parse(qa.lastChange)))
         fail(`QA.json: ${RICH_AT}, when the richer QA adds its entities, is not within the life of the roaming network`);
@@ -2433,6 +2433,21 @@ function refusalVectors() {
     const ptb0017   = named('/conformityAssessmentBodies/2/certificates/0',                  'PTB:2026-0017');
     const ptb0042   = named('/conformityAssessmentBodies/2/certificates/1',                  'PTB:2026-0042');
     const withText  = twice;
+
+    // ---- Versions: who states a certificate (4.1) - its body, naming no statedBy, or the roaming network operator in
+    //      its place, which says so; nobody else, and nothing but that text (WWCP_POI.TS 2baa94b reads it so, too).
+    twice('version-certificate-stated-by-another', `${SPEC}, 4.1, Who states a certificate`,
+          'The certificate PTB:2026-0042 of the PTB names the BSI in its statedBy: a certificate is stated by its body, which names no statedBy, or by the roaming network operator in its place.',
+          "The certificate 'PTB:2026-0042' is stated by its conformity assessment body, or by the roaming network operator in its place, 'roamingNetworkOperator', not by 'BSI'!",
+          [ { op: 'add', path: `${CAB_PTB}/certificates/1/statedBy`, value: 'BSI' } ]);
+    twice('version-certificate-stated-by-in-another-case', `${SPEC}, 4.1, Who states a certificate`,
+          'The certificate PTB:2026-0042 names the roaming network operator in its statedBy as RoamingNetworkOperator: the text is compared as it is written.',
+          "The certificate 'PTB:2026-0042' is stated by its conformity assessment body, or by the roaming network operator in its place, 'roamingNetworkOperator', not by 'RoamingNetworkOperator'!",
+          [ { op: 'add', path: `${CAB_PTB}/certificates/1/statedBy`, value: 'RoamingNetworkOperator' } ]);
+    twice('version-certificate-stated-by-no-text', `${SPEC}, 4.1, Who states a certificate`,
+          'The certificate PTB:2026-0042 names a number in its statedBy.',
+          'statedBy: expected a string.',
+          [ { op: 'add', path: `${CAB_PTB}/certificates/1/statedBy`, value: 5 } ]);
 
     quoted(`${DOCS}/ChargingStation.md`,             'taken as given, not trimmed and compared ordinally, case included; not empty and neither beginning nor ending with whitespace.', 'that a serial number is taken as given');
     quoted(`${DOCS}/EnergyMeter.md`,                 'taken as given, not trimmed and compared ordinally, case included; not empty and neither beginning nor ending with whitespace.', 'that a serial number is taken as given');
@@ -4042,6 +4057,16 @@ function signedHistories() {
               'commit-5-unsaid', certificateBy([ alphaParty, betaParty ], { statedBy: undefined }), 'commit-5',
               { reason: "The certificate 'BSI:2026-0001' of the conformity assessment body 'BSI' without signing keys is stated by the roaming network operator in its place: its statedBy is 'roamingNetworkOperator'!" });
 
+    P.refused('rno-states-certificate-stated-by-the-body', 'The roaming network operator adds two certificates of a body without signing keys in its place, the second one naming the body in its statedBy: refused at that change, the second.', `${B('4.1, Who states a certificate')}; WWCP_POI.TS 2baa94b`,
+              'commit-5-stated-by-the-body', parties.prepare({
+                  createdAt:    minute(5),
+                  description:  'BSI:2026-0001, stated by the roaming network operator, and BSI:2026-0002, naming the BSI in its statedBy',
+                  changes:      [ add('ConformityCertificate', certificateOfBSI(),                                         [ 'ConformityAssessmentBody', 'BSI' ]),
+                                  add('ConformityCertificate', certificateOfBSI({ '@id': 'BSI:2026-0002', statedBy: 'BSI' }), [ 'ConformityAssessmentBody', 'BSI' ]) ],
+                  signers:      [ alphaParty, betaParty ],
+              }), 'commit-5',
+              { reason: "Change 1: The certificate 'BSI:2026-0002' is stated by its conformity assessment body, or by the roaming network operator in its place, 'roamingNetworkOperator', not by 'BSI'!" });
+
     parties.take('commit-5', commit5);
     P.accepted('rno-states-certificate', 'The roaming network operator adds a certificate of a body without signing keys in its place, signed by two holders with signing keys for the party, and says so in its statedBy.', `${B('4.1')}; csharp-review 13, 15`);
 
@@ -5219,13 +5244,13 @@ function qiDigitalVectors() {
     refuse('qid-calibration-meter-updated',      'verify', DCC,  'QA with the meter of DE*GEF*E2*1 on the firmware 1.0.8 since, a version of the SM-3 as well: a meter changed since is no longer the one calibrated.', "runs the firmware version '1.0.8', not '1.0.7'!", { network: [ { op: 'replace', path: `${sm3}/firmwareVersions`, value: [ '1.0.7', '1.0.8' ] }, { op: 'replace', path: `${acMeter}/firmwareVersion`, value: '1.0.8' } ] });
     refuse('qid-calibration-without-laboratory', 'verify', DCC,  'QA without EM-LAB: the laboratory of a calibration certificate is a conformity assessment body of the roaming network.', "The calibration laboratory 'EM-LAB' of the digital calibration certificate 'DCC-2026-0815' is no conformity assessment body of the roaming network 'QA'!", { network: [ { op: 'remove', path: emLab } ] });
     refuse('qid-calibration-key-for-party',      'verify', DCC,  'QA with the key EM-LAB signed with for its own properties only: a calibration certificate is signed by a key that may sign certificates.', "may not sign 'certificates', only 'party'", { network: [ { op: 'replace', path: `${labKey}/usages`, value: [ 'party' ] } ] });
-    refuse('qid-calibration-key-ended-before',   'verify', DCC,  'QA with the key EM-LAB signed with ended before it signed.', ", when the digital calibration certificate 'DCC-2026-0815' was signed!", { network: [ { op: 'replace', path: `${labKey}/notAfter`, value: '2026-11-26T22:02:27.700Z' } ] });
+    refuse('qid-calibration-key-ended-before',   'verify', DCC,  'QA with the key EM-LAB signed with ended before it signed.', ", when the digital calibration certificate 'DCC-2026-0815' was signed!", { network: [ { op: 'replace', path: `${labKey}/notAfter`, value: '2026-11-27T01:28:10.470Z' } ] });
     refuse('qid-declaration-key-of-no-manufacturer', 'verify', DDOC, 'QA without the key SAALE signed with for its models: a declaration is signed by a key of the manufacturer of its model.', "is no signing key of the energy meter manufacturer 'SAALE'", { network: [ { op: 'remove', path: ddocKey } ] });
 
     // ---- Refused: at another time.
 
-    refuse('qid-quality-system-expired',         'verify', D,    'After the approval of the quality system ended (validUntil, three years).', "'DE-26-QS-PTB-0042' is not valid at 2029-11-27T00:00:00.000Z!", { at: '2029-11-27T00:00:00.000Z' });
-    refuse('qid-calibration-key-ended',          'verify', DCC,  'After the key EM-LAB signed with ended (notAfter, a year): the key is valid when it signed and when the certificate is checked.', "of the calibration laboratory 'EM-LAB' is not valid at 2027-11-27T00:00:00.000Z!", { at: '2027-11-27T00:00:00.000Z' });
+    refuse('qid-quality-system-expired',         'verify', D,    'After the approval of the quality system ended (validUntil, three years).', "'DE-26-QS-PTB-0042' is not valid at 2029-11-28T00:00:00.000Z!", { at: '2029-11-28T00:00:00.000Z' });
+    refuse('qid-calibration-key-ended',          'verify', DCC,  'After the key EM-LAB signed with ended (notAfter, a year): the key is valid when it signed and when the certificate is checked.', "of the calibration laboratory 'EM-LAB' is not valid at 2027-11-28T00:00:00.000Z!", { at: '2027-11-28T00:00:00.000Z' });
 
     // ---- Refused: the declaration against a certificate it does not name as it is. No signature is looked at here, the
     //      certificate's own check tells whether it is valid.
@@ -5279,7 +5304,7 @@ function qiDigitalVectors() {
     const item      = { type: 'ChargingStation', id: station['@id'], manufacturerId: template.manufacturerId, modelId: template.modelId, serialNumber: SERIAL,
                         hardwareRevision: template.hardwareRevision, firmwareVersion: template.firmwareVersion };
     const raw       = parseRaw(readRun(DCC));
-    const unsigned  = { signedAt: '2026-11-26T22:02:38.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
+    const unsigned  = { signedAt: '2026-11-27T01:28:20.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
     const signature = { ...unsigned, value: labCerts.sign(canonical({ ...raw, '@id': 'DCC-2026-0816', item, signature: unsigned })) };
 
     if (verifiesWith(signature.algorithm, labCerts.json.key, canonical({ ...raw, '@id': 'DCC-2026-0816', item, signature: unsigned }), signature.value) !== true)
