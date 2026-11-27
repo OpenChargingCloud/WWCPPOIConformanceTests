@@ -948,8 +948,8 @@ function chainControlOf(verifies) {
             if (statement.roamingNetworkId !== before.roamingNetworkId || statement.roamingNetworkOperatorId !== before.roamingNetworkOperatorId)
                 throw new Error(`${of} is one of the roaming network operator '${statement.roamingNetworkOperatorId}' of '${statement.roamingNetworkId}', not of '${before.roamingNetworkOperatorId}' of '${before.roamingNetworkId}'!`);
 
-            if (Date.parse(statement.signedAt) < Date.parse(before.signedAt))
-                throw new Error(`${of} was signed before the one it follows!`);
+            // Not signed before the one it follows: that one was verified at the signedAt of this one, which covers the
+            // order (WWCP_POI b1d4113 took the check that could not fail out of TryVerifyChain).
 
             const keys = [ ...before.identityKeys, ...others ];
 
