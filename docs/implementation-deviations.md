@@ -2,7 +2,7 @@
 
 What running both implementations against the golden vectors of this repository found: where the C# implementation
 (WWCP_POI3, `libs/WWCP_POI` at `c94c762`, Hermod `c46c8045`, Styx `ff807a46`) and the TypeScript port (WWCP_POI.TS,
-`libs/WWCP_POI.TS` at `2baa94b`) take or calculate different things.
+`libs/WWCP_POI.TS` at `d7196e7`) take or calculate different things.
 
 Each deviation is
 
