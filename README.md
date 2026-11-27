@@ -20,13 +20,12 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `039303b`, WWCP_POI.TS `a48513a`, Hermod
-`c46c8045`, Styx `ff807a46`); six copy tests of the C# harness are red until WWCP_POI.TS vendors the run
-`csharp-039303b` and its vectors:
+Both harnesses are green against the pinned submodules (WWCP_POI `039303b`, WWCP_POI.TS `4732f0a`, Hermod
+`c46c8045`, Styx `ff807a46`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1027 | 1055 tests (6 copy tests red) | none |
+| C# harness (NUnit), WWCP_POI3 | 1027 | 1055 tests | none |
 | TypeScript harness (vitest), WWCP_POI.TS | 1027 | 1027 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
