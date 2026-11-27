@@ -20,7 +20,7 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `c94c762`, WWCP_POI.TS `d7196e7`, Hermod
+Both harnesses are green against the pinned submodules (WWCP_POI `c94c762`, WWCP_POI.TS `17adbb2`, Hermod
 `c46c8045`, Styx `ff807a46`):
 
 | | Vectors | Passed | Skipped |
