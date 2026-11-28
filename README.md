@@ -20,8 +20,8 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `b1d4113`, WWCP_POI.TS `acfac3f`, Hermod
-`7ade4cd9`, Styx `6dc4bb30`):
+Both harnesses are green against the pinned submodules (WWCP_POI `b1d4113`, WWCP_POI.TS `85febe5`, Hermod
+`d56deb5f`, Styx `6dc4bb30`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
@@ -104,7 +104,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`libs/Hermod`](https://github.com/Vanaheimr/Hermod) | Below WWCP_POI3 |
 | [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON, deterministic CBOR, COSE - and its README, a source of vectors |
 
-Hermod and Styx are pinned at `7ade4cd9` and `6dc4bb30`, their heads when they were raised last. The frozen run, of
+Hermod and Styx are pinned at `d56deb5f` and `6dc4bb30`, their heads when they were raised last. The frozen run, of
 WWCP_POI `c94c762`, whose WWCP_POI3 is the one of `039303b` (the pinned `b1d4113` only takes two checks that could not
 fail out of `TryVerifyChain`), was made with those the RoamingHubCLI pins together with
 WWCP_POI (`233c482`, with WWCP_POI `039303b`: Hermod `c46c8045`, Styx `ff807a46`); WWCP_POI3 with the later ones takes
