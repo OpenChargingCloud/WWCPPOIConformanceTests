@@ -17,11 +17,16 @@
 
 #region Usings
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 using Newtonsoft.Json.Linq;
 
 using NUnit.Framework;
+
+using org.GraphDefined.Vanaheimr.Illias;
 
 #endregion
 
@@ -29,21 +34,34 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 {
 
     /// <summary>
-    /// poi-evtaler.json: the amounts of EV Taler (concepts/EVTaler.md of WWCP_POI, open point 3) - the gross rates of the
-    /// simple profile of a charging tariff, what a step costs, rounded up to the minor unit of its currency, and the price
-    /// of a session, rounded to the nearest minor unit, half away from zero.
+    /// poi-evtaler.json: EV Taler (concepts/EVTaler.md of WWCP_POI, sections 5 to 9 and open point 3) - amounts (rates,
+    /// step, session), taler://pay URIs, steps (extra.wwcp), OCMF signed meter values, contract terms (step 1 and chained
+    /// step 2), and ML-DSA-65 signed settlement statements.
     /// </summary>
     [TestFixture]
     public class EVTalerTests
     {
 
-        public static IEnumerable<TestCaseData> Vectors()  => VectorFiles.Cases(VectorFiles.EVTaler, "vectors");
+        public static IEnumerable<TestCaseData> Vectors()            => VectorFiles.Cases(VectorFiles.EVTaler, "vectors");
+        public static IEnumerable<TestCaseData> PayURIs()            => VectorFiles.Cases(VectorFiles.EVTaler, "payURIs");
+        public static IEnumerable<TestCaseData> Steps()              => VectorFiles.Cases(VectorFiles.EVTaler, "steps");
+        public static IEnumerable<TestCaseData> SignedMeterValues()  => VectorFiles.Cases(VectorFiles.EVTaler, "signedMeterValues");
+        public static IEnumerable<TestCaseData> ContractTerms()      => VectorFiles.Cases(VectorFiles.EVTaler, "contractTerms");
+        public static IEnumerable<TestCaseData> Settlements()        => VectorFiles.Cases(VectorFiles.EVTaler, "settlements");
 
 
         [Test]
         public void VectorsAreLoaded()
         {
-            Assert.That(Vectors().Count(), Is.GreaterThanOrEqualTo(1));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Vectors().Count(),            Is.GreaterThanOrEqualTo(50));
+                Assert.That(PayURIs().Count(),            Is.GreaterThanOrEqualTo(10));
+                Assert.That(Steps().Count(),              Is.GreaterThanOrEqualTo(10));
+                Assert.That(SignedMeterValues().Count(),  Is.GreaterThanOrEqualTo(6));
+                Assert.That(ContractTerms().Count(),      Is.GreaterThanOrEqualTo(10));
+                Assert.That(Settlements().Count(),        Is.GreaterThanOrEqualTo(8));
+            }
         }
 
 
@@ -172,6 +190,393 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                     Assert.Fail($"A check '{Vector["check"]}' is not known to this harness: the vector files are newer than the harness!");
                     return;
 
+            }
+
+        }
+
+
+        #region Helpers for EV Taler documents (payURIs, steps, signedMeterValues, contractTerms, settlements)
+
+        private static void AssertRefusalReason(String? Actual, String Expected)
+        {
+            if (Expected.EndsWith(':'))
+                Assert.That(Actual, Does.StartWith(Expected));
+            else
+                Assert.That(Actual, Is.EqualTo(Expected));
+        }
+
+        private static EVTalerMerchant MerchantOf(String BaseURL)
+        {
+
+            var json = new JObject {
+                ["@context"]          = "https://open.charging.cloud/contexts/wwcp/roamingNetwork/evTalerMerchant/v1",
+                ["merchantBaseURL"]   = BaseURL,
+                ["merchantPublicKey"] = "ESMBKNR5CMZPAYH9AD0QNKCPYSJSE0EN5MH4FMPKN683R63HMD3G",
+                ["exchanges"]         = new JArray {
+                    new JObject {
+                        ["@context"]        = "https://open.charging.cloud/contexts/wwcp/roamingNetwork/evTalerExchange/v1",
+                        ["masterPublicKey"] = "F80MFRG8HVH6R9CQ47KRFQSJP3T6DBJ4K1D9B703RJY3Z39TBMJ0",
+                        ["baseURL"]         = "https://exchange.demo.taler.net/",
+                        ["currency"]        = "EUR",
+                        ["name"]            = new JObject { ["en"] = "Demo" }
+                    }
+                }
+            };
+
+            return EVTalerMerchant.TryParse(json, out var merchant, out var error)
+                       ? merchant
+                       : throw new InvalidOperationException($"Cannot build EV Taler merchant '{BaseURL}': {error}");
+
+        }
+
+        private static (VerifiedChargingStation Station, RoamingNetworkPriceStatement[] PriceStatements, JObject Evidence) EvidenceOf(JObject Vector)
+        {
+
+            var evidence     = (JObject) VectorFiles.RunDocument(Vector["evidenceFile"]!.Value<String>()!);
+            var trustAnchor  = HistoryTests.TrustAnchor(Vector["trustAnchor"]!.Value<String>()!);
+            var evseId       = Vector["evseId"]!.Value<String>()!;
+            var at           = HistoryTests.Time(Vector["at"]!.Value<String>()!);
+
+            if (!RoamingNetworkProof.TryParse((JObject) evidence["stationProof"]!, out var proof, out var proofError))
+                throw new InvalidOperationException($"The station proof of the evidence does not read: {proofError}");
+
+            if (!VerifiedChargingStation.TryVerify(trustAnchor, proof, out var station, out var stationError, EVSEId: evseId, At: at))
+                throw new InvalidOperationException($"The station proof of the evidence does not verify: {stationError}");
+
+            var priceStatements = ((JArray) evidence["priceStatements"]!)
+                                      .Cast<JObject>()
+                                      .Select(json => RoamingNetworkPriceStatement.TryParse(json, out var ps, out var psError)
+                                                          ? ps
+                                                          : throw new InvalidOperationException($"A price statement of the evidence does not read: {psError}"))
+                                      .ToArray();
+
+            return (station, priceStatements, evidence);
+
+        }
+
+        private static List<EVTalerVerifiedStep> VerifyFixtureSteps(VerifiedChargingStation         Station,
+                                                                    RoamingNetworkPriceStatement[]  PriceStatements,
+                                                                    JObject                         Evidence,
+                                                                    Int32                           Count)
+        {
+
+            var result = new List<EVTalerVerifiedStep>(Count);
+            var list   = (JArray) Evidence["contractTerms"]!;
+
+            for (var i = 0; i < Count; i++)
+            {
+                if (!EVTalerContractTerms.TryParse(list[i], out var terms, out var parseError))
+                    throw new InvalidOperationException($"Fixture step {i + 1} does not read: {parseError}");
+
+                var previous = i == 0 ? null : result[i - 1];
+
+                if (!terms.TryVerify(Station, PriceStatements, previous, VerifyOCMF, out var verified, out var verifyError))
+                    throw new InvalidOperationException($"Fixture step {i + 1} does not verify: {verifyError}");
+
+                result.Add(verified);
+            }
+
+            return result;
+
+        }
+
+        private static Boolean VerifyOCMF(EVTalerSignedMeterValue                        Value,
+                                          MeasurementPublicKey                           Key,
+                                          [NotNullWhen(true)]  out EVTalerMeterReading?  Reading,
+                                          [NotNullWhen(false)] out String?               ErrorResponse)
+        {
+
+            Reading = null;
+
+            if (Value.EncodingMethod != "OCMF")
+            {
+                ErrorResponse = $"Unsupported encoding method '{Value.EncodingMethod}'!";
+                return false;
+            }
+
+            try
+            {
+
+                var text   = Encoding.UTF8.GetString(Convert.FromBase64String(Value.SignedMeterData));
+                var parts  = text.Split('|');
+
+                if (parts.Length != 3 || parts[0] != "OCMF")
+                {
+                    ErrorResponse = "Malformed OCMF frame!";
+                    return false;
+                }
+
+                var sig  = (JObject) POIJSON.Read(parts[2]);
+                var sd   = sig["SD"]?.Value<String>();
+
+                if (String.IsNullOrEmpty(sd))
+                {
+                    ErrorResponse = "Missing OCMF signature!";
+                    return false;
+                }
+
+                using var ecdsa = ECDsa.Create();
+                ecdsa.ImportSubjectPublicKeyInfo(Key.Key.AsSpan(), out _);
+
+                if (!ecdsa.VerifyData(Encoding.UTF8.GetBytes(parts[1]),
+                                      Convert.FromHexString(sd),
+                                      HashAlgorithmName.SHA256,
+                                      DSASignatureFormat.Rfc3279DerSequence))
+                {
+                    ErrorResponse = "Invalid OCMF signature!";
+                    return false;
+                }
+
+                var payload  = (JObject) POIJSON.Read(parts[1]);
+                var serial   = payload["MS"]!.Value<String>()!;
+                var rd       = (JObject) ((JArray) payload["RD"]!)[0];
+                var tmRaw    = rd["TM"]!.Value<String>()!;
+                var tmIso    = tmRaw.Split(' ')[0].Replace(',', '.').Replace("+0000", "Z");
+                var energy   = rd["RV"]!.Value<Decimal>();
+
+                Reading        = new EVTalerMeterReading(serial,
+                                                         DateTimeOffset.Parse(tmIso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                                                         energy);
+                ErrorResponse  = null;
+                return true;
+
+            }
+            catch (Exception e)
+            {
+                ErrorResponse = e.Message;
+                return false;
+            }
+
+        }
+
+        #endregion
+
+
+        [Test, TestCaseSource(nameof(PayURIs))]
+        public void PayURI(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var uri       = Vector["uri"]!.Value<String>()!;
+            var expected  = Vector["expected"]!.Value<String>()!;
+            var deviates  = VectorFiles.Deviates(Vector);
+
+            if (expected is not "accepted" and not "refused")
+                Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
+
+            var ok = EVTalerPayURI.TryParse(uri, out var payURI, out var error);
+
+            if (ok && Vector["merchantBaseURL"]?.Value<String>() is String merchantBaseURL)
+                ok = payURI!.TryVerify(MerchantOf(merchantBaseURL), out error);
+
+            if (expected == "refused")
+            {
+                if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+                Assert.That(ok, Is.False, $"The taler://pay URI '{uri}' was accepted");
+                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                return;
+            }
+
+            if (deviates) { Assert.That(ok, Is.False, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+
+            Assert.That(ok, Is.True, error);
+
+            var parsed = (JObject) Vector["parsed"]!;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(payURI!.MerchantBaseURL, Is.EqualTo(parsed["merchantBaseURL"]!.Value<String>()));
+                Assert.That(payURI.OrderId,          Is.EqualTo(parsed["orderId"]!.Value<String>()));
+                Assert.That(payURI.SessionId,        Is.EqualTo(parsed["sessionId"]?.Value<String>()));
+                Assert.That(payURI.ClaimToken,       Is.EqualTo(parsed["claimToken"]?.Value<String>()));
+            }
+
+        }
+
+
+        [Test, TestCaseSource(nameof(Steps))]
+        public void StepDocument(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var expected  = Vector["expected"]!.Value<String>()!;
+            var deviates  = VectorFiles.Deviates(Vector);
+
+            if (expected is not "accepted" and not "refused")
+                Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
+
+            var doc = VectorFiles.Patched((JObject) Vector["document"]!);
+            var ok  = EVTalerStep.TryParse(doc, out var step, out var error);
+
+            if (expected == "refused")
+            {
+                if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+                Assert.That(ok, Is.False, "The step document was accepted");
+                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                return;
+            }
+
+            if (deviates) { Assert.That(ok, Is.False, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+
+            Assert.That(ok, Is.True, error);
+            Assert.That(CanonicalJSON.Serialize(step!.ToJSON()), Is.EqualTo(Vector["canonical"]!.Value<String>()));
+
+        }
+
+
+        [Test, TestCaseSource(nameof(SignedMeterValues))]
+        public void SignedMeterValue(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var expected  = Vector["expected"]!.Value<String>()!;
+            var deviates  = VectorFiles.Deviates(Vector);
+
+            if (expected is not "accepted" and not "refused")
+                Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
+
+            var (station, _, _) = EvidenceOf(Vector);
+            var doc             = VectorFiles.Patched((JObject) Vector["document"]!);
+            EVTalerVerifiedMeterValue? verified = null;
+
+            var ok = EVTalerSignedMeterValue.TryParse(doc, out var mv, out var error) &&
+                     EVTalerSignedMeterValue.TryVerify(station, Vector["evseId"]!.Value<String>()!, mv, VerifyOCMF, out verified, out error);
+
+            if (expected == "refused")
+            {
+                if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+                Assert.That(ok, Is.False, "The signed meter value was accepted");
+                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                return;
+            }
+
+            if (deviates) { Assert.That(ok, Is.False, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+
+            Assert.That(ok, Is.True, error);
+
+            var expectedVerified = (JObject) Vector["verified"]!;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(verified!.KeyId,                                                                              Is.EqualTo(expectedVerified["keyId"]!.Value<String>()));
+                Assert.That(verified.SignedBy,                                                                            Is.EqualTo(expectedVerified["signedBy"]!.Value<String>()));
+                Assert.That(verified.Reading.MeterSerialNumber,                                                           Is.EqualTo(expectedVerified["meterSerialNumber"]!.Value<String>()));
+                Assert.That(verified.Reading.Timestamp.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
+                                                                                                                          Is.EqualTo(expectedVerified["timestamp"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.WriteDecimal(verified.Reading.Energy),                                         Is.EqualTo(expectedVerified["energy"]!.Value<String>()));
+            }
+
+        }
+
+
+        [Test, TestCaseSource(nameof(ContractTerms))]
+        public void ContractTerm(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var expected  = Vector["expected"]!.Value<String>()!;
+            var deviates  = VectorFiles.Deviates(Vector);
+
+            if (expected is not "accepted" and not "refused")
+                Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
+
+            var (station, priceStatements, evidence) = EvidenceOf(Vector);
+            var stepIndex  = Vector["stepIndex"]!.Value<Int32>();
+            var previous   = stepIndex > 0 ? VerifyFixtureSteps(station, priceStatements, evidence, stepIndex)[^1] : null;
+
+            EVTalerPayURI? payURI = null;
+            if (Vector["payURI"]?.Value<String>() is String payURIText &&
+                !EVTalerPayURI.TryParse(payURIText, out payURI, out var payURIError))
+            {
+                throw new InvalidOperationException($"Fixture payURI '{payURIText}' does not read: {payURIError}");
+            }
+
+            var doc = VectorFiles.Patched((JObject) Vector["document"]!);
+            EVTalerVerifiedStep? verified = null;
+
+            var ok = EVTalerContractTerms.TryParse(doc, out var terms, out var error) &&
+                     terms.TryVerify(station, priceStatements, previous, VerifyOCMF, out verified, out error, payURI);
+
+            if (expected == "refused")
+            {
+                if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+                Assert.That(ok, Is.False, "The contract terms were accepted");
+                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                return;
+            }
+
+            if (deviates) { Assert.That(ok, Is.False, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+
+            Assert.That(ok, Is.True, error);
+
+            var expectedVerified = (JObject) Vector["verified"]!;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(verified!.Terms.OrderId,                                                      Is.EqualTo(expectedVerified["orderId"]!.Value<String>()));
+                Assert.That(verified.Currency,                                                            Is.EqualTo(expectedVerified["currency"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.Write(verified.Terms.Amount, verified.Currency),               Is.EqualTo(expectedVerified["amount"]!.Value<String>()));
+                Assert.That(verified.AmountCheck,                                                         Is.EqualTo(expectedVerified["amountCheck"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.Write(verified.StepPrice!.Value, verified.Currency),           Is.EqualTo(expectedVerified["stepPrice"]!.Value<String>()));
+
+                if (expectedVerified["flatFee"] is JToken flatFee)
+                    Assert.That(EVTalerAmounts.Write(verified.FlatFee!.Value, verified.Currency),         Is.EqualTo(flatFee.Value<String>()));
+
+                if (expectedVerified["reserve"] is JToken reserve)
+                    Assert.That(EVTalerAmounts.Write(verified.Reserve!.Value, verified.Currency),         Is.EqualTo(reserve.Value<String>()));
+
+                if (expectedVerified["startEnergy"] is JToken startEnergy)
+                    Assert.That(EVTalerAmounts.WriteDecimal(verified.Start!.Reading.Energy),              Is.EqualTo(startEnergy.Value<String>()));
+            }
+
+        }
+
+
+        [Test, TestCaseSource(nameof(Settlements))]
+        public void Settlement(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var expected  = Vector["expected"]!.Value<String>()!;
+            var deviates  = VectorFiles.Deviates(Vector);
+
+            if (expected is not "accepted" and not "refused")
+                Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
+
+            var (station, priceStatements, evidence) = EvidenceOf(Vector);
+            var stepCount  = Vector["stepCount"]!.Value<Int32>();
+            var steps      = VerifyFixtureSteps(station, priceStatements, evidence, stepCount);
+            var doc        = VectorFiles.Patched((JObject) Vector["document"]!);
+            EVTalerSettlementVerification? verification = null;
+
+            var ok = EVTalerSettlement.TryParse(doc, out var settlement, out var error) &&
+                     settlement.TryVerify(station, steps, VerifyOCMF, out verification, out error);
+
+            if (expected == "refused")
+            {
+                if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+                Assert.That(ok, Is.False, "The settlement statement was accepted");
+                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                return;
+            }
+
+            if (deviates) { Assert.That(ok, Is.False, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+
+            Assert.That(ok, Is.True, error);
+
+            var expectedVerified = (JObject) Vector["verified"]!;
+            var currency         = verification!.Settlement.Currency;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(EVTalerAmounts.WriteDecimal(verification.Energy),                             Is.EqualTo(expectedVerified["energy"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.Write(verification.ComputedPrice!.Value, currency),            Is.EqualTo(expectedVerified["computedPrice"]!.Value<String>()));
+                Assert.That(verification.PriceCheck,                                                      Is.EqualTo(expectedVerified["priceCheck"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.Write(verification.Settlement.Paid, currency),                 Is.EqualTo(expectedVerified["paid"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.Write(verification.Settlement.Refunded, currency),             Is.EqualTo(expectedVerified["refunded"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.WriteDecimal(verification.Start.Reading.Energy),               Is.EqualTo(expectedVerified["startEnergy"]!.Value<String>()));
+                Assert.That(EVTalerAmounts.WriteDecimal(verification.End.Reading.Energy),                 Is.EqualTo(expectedVerified["endEnergy"]!.Value<String>()));
             }
 
         }

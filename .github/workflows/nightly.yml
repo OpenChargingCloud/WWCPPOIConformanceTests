@@ -194,12 +194,12 @@ jobs:
           repository: OpenChargingCloud/RoamingHubCLI
           path: RoamingHubCLI
 
-      # Only the libraries the examples build with, side by side as their project files expect them; WWCP_POI then
-      # advanced to its master.
+      # Only the libraries the examples build with, side by side as their project files expect them (WWCP_Node builds on
+      # WWCP_CoreData of WWCP_Core since WWCP_Node aa9745d); WWCP_POI then advanced to its master.
       - name: Check out WWCP_POI master and the libraries it builds with
         working-directory: RoamingHubCLI
         run: |
-          git submodule update --init --depth 1 libs/WWCP_POI libs/Hermod libs/Styx libs/WWCP_Node libs/Norn libs/Urdr
+          git submodule update --init --depth 1 libs/WWCP_POI libs/Hermod libs/Styx libs/WWCP_Node libs/WWCP_Core libs/Norn libs/Urdr
           git submodule update --remote libs/WWCP_POI
 
       - uses: actions/setup-dotnet@v6

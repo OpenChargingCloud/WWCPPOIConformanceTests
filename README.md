@@ -20,13 +20,13 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `b1d4113`, WWCP_POI.TS `85febe5`, Hermod
+Both harnesses are green against the pinned submodules (WWCP_POI `b1d4113`, WWCP_POI.TS `8f0e532`, Hermod
 `d56deb5f`, Styx `6dc4bb30`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1031 | 1059 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1031 | 1031 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1088 | 1116 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1088 | 1088 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -48,6 +48,9 @@ WWCP_POI.TS `80afec7`. D17, a charging pool naming a time zone that is none of a
 which SPECIFICATION.md names since WWCP_POI `d1c41ca`, WWCP_POI.TS's, in WWCP_POI.TS `9cc620a`. D18, restrictions of a
 tariff element naming a property their type does not define, WWCP_POI.TS's, in WWCP_POI.TS `ce88620`, with the
 elements of a price status written as a charging tariff holds them (SPECIFICATION.md 12.1 since WWCP_POI `5a72313`).
+D19, a key statement signed also by an identity key it does not name, which SPECIFICATION.md 8.6 passes over since
+WWCP_POI `5219653`, WWCP_POI.TS's, in WWCP_POI.TS `a48513a`. D20, a certificate naming anybody in its `statedBy`
+where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone, WWCP_POI.TS's, in WWCP_POI.TS `2baa94b`.
 Their vectors hold both implementations to it - see
 **[docs/implementation-deviations.md](docs/implementation-deviations.md)**:
 
@@ -71,10 +74,12 @@ Their vectors hold both implementations to it - see
 | D16 | ✅ WWCP_POI.TS takes a price statement naming a charging tariff not as `{operatorId}*T{suffix}` (`DE*POI*FOREIGN` of `foreign-tariff.chargy`), which WWCP_POI3 refuses as it reads it; in a version both refuse it since WWCP_POI.TS `813e1d7`: fixed in WWCP_POI.TS `80afec7` |
 | D17 | ✅ WWCP_POI.TS takes a charging pool or template naming a time zone that is none of a region of the IANA time zone database as it writes it (`CET`, `UTC`, `W. Europe Standard Time`, `europe/berlin` …), or one the platform does not know, which WWCP_POI3 refuses as SPECIFICATION.md 9.4 says since WWCP_POI `d1c41ca` (10 vectors `version-time-zone-*`): fixed in WWCP_POI.TS `9cc620a` |
 | D18 | ✅ WWCP_POI.TS takes a version whose restrictions of a tariff element name a property their type does not define (`maxStateOfCharge`), which WWCP_POI3 refuses as SPECIFICATION.md 2 says (`version-held-restriction-unknown`): fixed in WWCP_POI.TS `ce88620` |
+| D19 | ✅ WWCP_POI.TS refuses a key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653` (`chain-signer-not-named-alone`, `trust-statement-signer-not-named`): fixed in WWCP_POI.TS `a48513a` |
+| D20 | ✅ WWCP_POI.TS takes a certificate naming anybody in its `statedBy`, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone (`version-certificate-stated-by-*`, `rno-states-certificate-stated-by-the-body`): fixed in WWCP_POI.TS `2baa94b` |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
-D8, D9, D10, D12, D13, D14, D15, D16, D17 and D18 are new. Which of its 23 findings the vectors
+D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19 and D20 are new. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other
