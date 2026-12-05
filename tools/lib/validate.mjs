@@ -129,6 +129,14 @@ const FILE_SCHEMAS = {
             reviews:            { min: 10, expected: [ 'accepted', 'refused' ] },
         },
     },
+    'poi-lifecycle.json': {
+        lists: {
+            absenceProofs:      { min: 10, expected: [ 'accepted', 'refused' ] },
+            archiveSegments:    { min: 8,  expected: [ 'accepted', 'refused' ] },
+            evidenceRecords:    { min: 8,  expected: [ 'accepted', 'refused' ] },
+            epochRecoveries:    { min: 8,  expected: [ 'accepted', 'refused' ] },
+        },
+    },
 };
 
 function checkStringArray(value, allowed, where, field) {

@@ -1,0 +1,1528 @@
+/*
+ * Copyright (c) 2014-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * This file is part of WWCPPOIConformanceTests <https://github.com/OpenChargingCloud/WWCPPOIConformanceTests>
+ *
+ * Licensed under the Affero GPL license, Version 3.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.gnu.org/licenses/agpl.html
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { createHash } from 'node:crypto';
+
+import { SPEC, without } from '../lib/config.mjs';
+import { sha256, sha512, utf8 } from '../lib/crypto.mjs';
+import {
+    CHILD_PARENTS,
+    canonical,
+    childArrays,
+    copyOf,
+    eTagsOf,
+    effectiveTreeOf,
+    hashOf,
+    mth,
+    parseRaw,
+    skeletonOf,
+} from '../lib/encoding.mjs';
+import { ids, quoted, vectorFile } from '../lib/io.mjs';
+import { changeSetIdOf, commitIdOf, keyOf, seedOf } from '../lib/poi.mjs';
+
+
+// =====================================================================================================================
+//  14. Lifecycle retention: absence proofs, GDPR archive redaction, PQ evidence records & epoch recovery (WP 4.2)
+// =====================================================================================================================
+//
+// Every effectiveTree digest, RFC 9162 audit path, commit/checkpoint identification, archived statement Merkle root,
+// sha384/sha512 checkpoint evidence record digest, renewal chain link, and witness-anchored epoch recovery signature
+// below is derived from first principles with node:crypto + tools/lib/encoding.mjs alone.
+
+const ROAMING_NETWORK_CONTEXT           = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/v1';
+const TRUST_ANCHOR_CONTEXT              = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2';
+const KEY_STATEMENT_CONTEXT             = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/keyStatement/v3';
+const SIGNING_KEY_CERTIFICATE_CONTEXT   = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/signingKeyCertificate/v2';
+const PROOF_CONTEXT                     = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/proof/v1';
+const ATTESTATION_CONTEXT               = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/attestation/v1';
+const COMMIT_CONTEXT                    = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/commit/v3';
+const CHANGE_SET_CONTEXT                = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/changeSet/v3';
+const CHECKPOINT_CONTEXT                = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/checkpoint/v1';
+const CHECKPOINT_SIGNATURE_CONTEXT      = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/checkpointSignature/v1';
+const ARCHIVE_SEGMENT_CONTEXT           = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/archiveSegment/v1';
+const ARCHIVE_SEGMENT_INFO_CONTEXT      = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/archiveSegmentInfo/v1';
+const PRICE_STATEMENT_CONTEXT           = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/priceStatement/v1';
+const STATUS_STATEMENT_CONTEXT          = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1';
+const EVIDENCE_RECORD_CONTEXT           = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/checkpointEvidenceRecord/v1';
+const EVIDENCE_SIGNATURE_CONTEXT        = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/checkpointEvidenceRecordSignature/v1';
+const EPOCH_RECOVERY_CONTEXT            = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/epochRecovery/v1';
+
+const ordinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const sha384  = (bytes) => createHash('sha384').update(bytes).digest('hex');
+
+function normalizeUrl(u) {
+    return new URL(u).href.replace(/\/+$/u, '');
+}
+
+function policyIdOf(anchor) {
+    const holders = anchor.keys.map(h => typeof h === 'string' ? [ h ] : [ ...h ]);
+    const urls    = (anchor.urls ?? []).map(normalizeUrl).sort(ordinal);
+    return sha256(utf8(canonical({
+        holders,
+        minConsensus: anchor.minConsensus ?? 1,
+        network:      anchor['@id'],
+        urls,
+    })));
+}
+
+function auditPathOf(hashFn, leafBytes, index) {
+    if (leafBytes.length === 1)
+        return [];
+    let k = 1;
+    while (k * 2 < leafBytes.length)
+        k *= 2;
+    return index < k
+        ? [ ...auditPathOf(hashFn, leafBytes.slice(0, k), index),     mth(hashFn, leafBytes.slice(k)).toString('hex') ]
+        : [ ...auditPathOf(hashFn, leafBytes.slice(k),    index - k), mth(hashFn, leafBytes.slice(0, k)).toString('hex') ];
+}
+
+function partialArrayOf(hashFn, fullChildren, arrayName, leafEntries) {
+    const childParent = CHILD_PARENTS[arrayName];
+    const leafBytes   = fullChildren.map(child => utf8(canonical(skeletonOf(child, childParent, hashFn))));
+    const sorted      = [ ...leafEntries ].sort((a, b) => a.index - b.index);
+    return {
+        '@size':   leafBytes.length,
+        '@leaves': sorted.map(l => ({
+            '@index':     l.index,
+            '@auditPath': auditPathOf(hashFn, leafBytes, l.index),
+            '@entity':    l.entity,
+        })),
+    };
+}
+
+function embeddedKey(k) {
+    return without(k.json, '@context');
+}
+
+function signKeyStatement(rnId, rnoId, identityKeys, minConsensus, signedAt, validUntil, signerKeys) {
+    const orderedKeys = [ ...identityKeys ].sort((a, b) => ordinal(a.id, b.id));
+    const content = {
+        '@context':               KEY_STATEMENT_CONTEXT,
+        roamingNetworkId:         rnId,
+        roamingNetworkOperatorId: rnoId,
+        identityKeys:             orderedKeys.map(embeddedKey),
+        minConsensus,
+        signedAt,
+        validUntil,
+    };
+    const signatures = signerKeys.map(s => ({
+        algorithm: s.algorithm,
+        keyId:     s.id,
+        value:     s.sign(canonical({ ...content, algorithm: s.algorithm, keyId: s.id })),
+    }));
+    return { ...without(content, '@context'), signatures };
+}
+
+function signSigningKeyCert(rnoId, signingKey, signedAt, identitySigner) {
+    const content = {
+        '@context':               SIGNING_KEY_CERTIFICATE_CONTEXT,
+        roamingNetworkOperatorId: rnoId,
+        signingKey:               embeddedKey(signingKey),
+        signedAt,
+        algorithm:                identitySigner.algorithm,
+        keyId:                    identitySigner.id,
+    };
+    return {
+        ...without(content, '@context'),
+        value: identitySigner.sign(canonical(content)),
+    };
+}
+
+
+export function lifecycleVectors() {
+
+    quoted(SPEC, '### 14.12 General proofs of absence', 'section 14.12 of SPECIFICATION.md');
+    quoted(SPEC, '### 14.13 Post-quantum checkpoint evidence records', 'section 14.13 of SPECIFICATION.md');
+    quoted(SPEC, '### 14.14 Emergency epoch recovery', 'section 14.14 of SPECIFICATION.md');
+    quoted(SPEC, EVIDENCE_RECORD_CONTEXT, 'checkpointEvidenceRecord/v1 context in SPECIFICATION.md');
+    quoted(SPEC, EPOCH_RECOVERY_CONTEXT, 'epochRecovery/v1 context in SPECIFICATION.md');
+    quoted('libs/WWCP_POI/WWCP_POI3/Verifier/VerifiedAbsenceProof.cs', 'public sealed record VerifiedAbsenceProof', 'VerifiedAbsenceProof in WWCP_POI3');
+    quoted('libs/WWCP_POI/WWCP_POI3/Verifier/ArchiveRedaction.cs', 'public static class ArchiveSegmentRedactor', 'ArchiveSegmentRedactor in WWCP_POI3');
+    quoted('libs/WWCP_POI/WWCP_POI3/Verifier/CheckpointEvidenceRecord.cs', 'public sealed class CheckpointEvidenceRecord', 'CheckpointEvidenceRecord in WWCP_POI3');
+    quoted('libs/WWCP_POI/WWCP_POI3/Verifier/EpochRecovery.cs', 'public sealed class EpochRecovery', 'EpochRecovery in WWCP_POI3');
+    quoted('libs/WWCP_POI.TS/src/verifier/absenceProof.ts', 'export function verifyAbsenceProof(', 'verifyAbsenceProof in WWCP_POI.TS');
+    quoted('libs/WWCP_POI.TS/src/verifier/archiveRedaction.ts', 'export function verifyArchiveSegment(', 'verifyArchiveSegment in WWCP_POI.TS');
+    quoted('libs/WWCP_POI.TS/src/verifier/checkpointEvidenceRecord.ts', 'export function verifyCheckpointEvidenceRecord(', 'verifyCheckpointEvidenceRecord in WWCP_POI.TS');
+    quoted('libs/WWCP_POI.TS/src/verifier/epochRecovery.ts', 'export function verifyEpochRecovery(', 'verifyEpochRecovery in WWCP_POI.TS');
+
+    const BASIS_ABSENCE  = `${SPEC}, 8.4, 8.8 p. 5 & 14.12; WWCP_POI3 VerifiedAbsenceProof; WWCP_POI.TS verifyAbsenceProof`;
+    const BASIS_ARCHIVE  = `${SPEC}, 10.6, 10.7 p. 1 & 12.7 p. 1; WWCP_POI3 ArchiveSegmentRedactor; WWCP_POI.TS redactArchiveSegment & verifyArchiveSegment`;
+    const BASIS_EVIDENCE = `${SPEC}, 11.6 p. 1 & 14.13; WWCP_POI3 CheckpointEvidenceRecord; WWCP_POI.TS verifyCheckpointEvidenceRecord`;
+    const BASIS_RECOVERY = `${SPEC}, 11.6 p. 2 & 14.14; WWCP_POI3 EpochRecovery; WWCP_POI.TS verifyEpochRecovery`;
+
+    const T_CREATED = '2026-01-01T00:00:00.000Z';
+    const T0        = '2026-10-20T12:00:00.000Z';
+    const T0_EVAL   = '2026-10-20T12:05:00.000Z';
+    const T0_EXP    = '2026-11-20T12:00:00.000Z';
+    const KEY_END   = '2027-10-20T12:00:00.000Z';
+
+    // Deterministic keys
+    const alphaId = keyOf('Ed25519', seedOf('lifecycle-alpha-id'),  { holder: 'Alpha', notAfter: KEY_END });
+    const betaId  = keyOf('Ed25519', seedOf('lifecycle-beta-id'),   { holder: 'Beta',  notAfter: KEY_END });
+    const gammaId = keyOf('Ed25519', seedOf('lifecycle-gamma-id'),  { holder: 'Gamma', notAfter: KEY_END });
+
+    const alphaSig = keyOf('Ed25519', seedOf('lifecycle-alpha-sig'), { holder: 'Alpha', usages: [ 'party' ], notAfter: KEY_END });
+    const betaSig  = keyOf('ES256',   seedOf('lifecycle-beta-sig'),  { holder: 'Beta',  usages: [ 'party' ], notAfter: KEY_END });
+    const gammaSig = keyOf('Ed25519', seedOf('lifecycle-gamma-sig'), { holder: 'Gamma', usages: [ 'party' ], notAfter: KEY_END });
+
+    const gefSig = keyOf('Ed25519', seedOf('lifecycle-gef-sig'), { usages: [ 'party', 'priceStatements', 'statusStatements' ], notAfter: KEY_END });
+    const wit1   = keyOf('Ed25519', seedOf('lifecycle-wit-1'),   { notAfter: KEY_END });
+    const wit2   = keyOf('Ed25519', seedOf('lifecycle-wit-2'),   { notAfter: KEY_END });
+    const wit3   = keyOf('ES256',   seedOf('lifecycle-wit-3'),   { notAfter: KEY_END });
+
+    const orderedRnoIds   = [ alphaId, betaId ].sort((a, b) => ordinal(a.id, b.id));
+    const rnoKs           = signKeyStatement('rn-life', 'DE*RNO', orderedRnoIds, 2, T0, T0_EXP, [ alphaId, betaId ]);
+    const rnoCertA        = signSigningKeyCert('DE*RNO', alphaSig, T0, alphaId);
+    const rnoCertB        = signSigningKeyCert('DE*RNO', betaSig,  T0, betaId);
+    const orderedRnoCerts = [ rnoCertA, rnoCertB ].sort((a, b) => ordinal(a.signingKey['@id'], b.signingKey['@id']));
+
+    const operatorJson = {
+        '@id':                  'DE*RNO',
+        name:                   { en: 'Lifecycle Operator' },
+        created:                T_CREATED,
+        lastChange:             T0,
+        minConsensus:           2,
+        identityKeys:           orderedRnoIds.map(embeddedKey),
+        keyStatement:           rnoKs,
+        signingKeyCertificates: orderedRnoCerts,
+    };
+
+    const trustAnchorJson = {
+        '@context':   TRUST_ANCHOR_CONTEXT,
+        '@id':        'rn-life',
+        urls:         [ 'https://poi.example.org/RNs/rn-life' ],
+        keys:         orderedRnoIds.map(k => k.id),
+        minConsensus: 2,
+    };
+    const trustAnchorText = canonical(trustAnchorJson);
+
+    // Sample network v0: CSO DE*GEF -> Pool DE*GEF*P1 -> Stations DE*GEF*S1 (EVSEs E1*1, E1*3, E1*5) and DE*GEF*S2 (EVSE E2*1)
+    const tariffT1 = parseRaw('{"@id":"DE*GEF*T1","created":"2026-01-01T00:00:00.000Z","lastChange":"2026-10-20T12:00:00.000Z","currency":"EUR","elements":[{"priceComponents":[{"type":"ENERGY","price":0.40,"stepSize":1}]}]}');
+    const makeEvse = (evseId) => ({
+        '@id':              evseId,
+        created:            T_CREATED,
+        lastChange:         T0,
+        chargingTariffIds:  [ 'DE*GEF*T1' ],
+        chargingConnectors: [ { '@id': '1', type: 'IEC_62196_T2_COMBO', format: 'CABLE' } ],
+    });
+
+    const stationS1 = {
+        '@id':      'DE*GEF*S1',
+        created:    T_CREATED,
+        lastChange: T0,
+        EVSEs:      [ makeEvse('DE*GEF*E1*1'), makeEvse('DE*GEF*E1*3'), makeEvse('DE*GEF*E1*5') ],
+    };
+    const stationS2 = {
+        '@id':      'DE*GEF*S2',
+        created:    T_CREATED,
+        lastChange: T0,
+        EVSEs:      [ makeEvse('DE*GEF*E2*1') ],
+    };
+    const poolP1 = {
+        '@id':             'DE*GEF*P1',
+        name:              { en: 'Lifecycle Pool 1' },
+        created:           T_CREATED,
+        lastChange:        T0,
+        chargingStations:  [ stationS1, stationS2 ],
+    };
+    const csoGef = {
+        '@id':            'DE*GEF',
+        name:             { en: 'GEF Charging' },
+        created:          T_CREATED,
+        lastChange:       T0,
+        signingKeys:      [ embeddedKey(gefSig) ],
+        chargingTariffs:  [ tariffT1 ],
+        chargingPools:    [ poolP1 ],
+    };
+
+    const net0 = {
+        '@context':               ROAMING_NETWORK_CONTEXT,
+        '@id':                    'rn-life',
+        name:                     { en: 'Lifecycle Conformance Network' },
+        created:                  T_CREATED,
+        lastChange:               T0,
+        treeHashAlgorithms:       [ 'sha256' ],
+        operator:                 operatorJson,
+        chargingStationOperators: [ csoGef ],
+    };
+
+    const sha256Fn    = hashOf('sha256');
+    const net0ETags   = eTagsOf(net0);
+    const net0EffHex  = effectiveTreeOf(net0, 'sha256');
+    const net0EffETag = [ 'effectiveTree', 'sha256', 'hex', net0EffHex ];
+    const net0EffText = `effectiveTree:sha256:hex:${net0EffHex}`;
+
+    // Genesis commit (revision 0)
+    const genUnsigned = {
+        '@context':       COMMIT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        revision:         0,
+        eTags:            net0ETags,
+    };
+    const genId   = sha256(utf8(canonical(genUnsigned)));
+    const genJson = { '@id': genId, ...genUnsigned };
+
+    // Attestations of net0 at T0 (valid until T0 + 1h) by both RNO holders (Alpha + Beta)
+    const signAttestation = (signerKey, signedAt, validUntil) => {
+        const content = {
+            '@context':       ATTESTATION_CONTEXT,
+            algorithm:        signerKey.algorithm,
+            keyId:            signerKey.id,
+            role:             'roamingNetworkOperator',
+            signer:           'DE*RNO',
+            signedAt,
+            validUntil,
+            roamingNetworkId: 'rn-life',
+            commitId:         genId,
+            revision:         0,
+            eTag:             net0EffETag,
+        };
+        return { ...content, value: signerKey.sign(canonical(content)) };
+    };
+    const net0Attestations = [
+        signAttestation(alphaSig, T0, '2026-10-20T13:00:00.000Z'),
+        signAttestation(betaSig,  T0, '2026-10-20T13:00:00.000Z'),
+    ];
+
+    // Helper to wrap pruned roamingNetwork in proof/v1
+    const makeProof = (prunedNetwork, includeAttestations = true) => ({
+        '@context':     PROOF_CONTEXT,
+        hashAlgorithm:  'sha256',
+        commitId:       genId,
+        revision:       0,
+        roamingNetwork: prunedNetwork,
+        ...(includeAttestations ? { attestations: net0Attestations } : {}),
+    });
+
+    // Build reusable skeletons for net0 -> DE*GEF -> DE*GEF*P1 -> DE*GEF*S1
+    const rootSkel = skeletonOf(net0,      'roaming network',           sha256Fn);
+    const csoSkel  = skeletonOf(csoGef,    'charging station operator', sha256Fn);
+    const poolSkel = skeletonOf(poolP1,    'charging pool',             sha256Fn);
+    const s1Skel   = skeletonOf(stationS1, 'charging station',          sha256Fn);
+    const s2Skel   = skeletonOf(stationS2, 'charging station',          sha256Fn);
+
+    const wrapStationS1WithEvsesForm = (evsesForm) => {
+        const s1Node   = { ...s1Skel, EVSEs: evsesForm };
+        const poolNode = { ...poolSkel, chargingStations: partialArrayOf(sha256Fn, poolP1.chargingStations, 'chargingStations', [ { index: 0, entity: s1Node } ]) };
+        const csoNode  = { ...csoSkel,  chargingPools:    partialArrayOf(sha256Fn, csoGef.chargingPools,    'chargingPools',    [ { index: 0, entity: poolNode } ]) };
+        return { ...rootSkel, chargingStationOperators: partialArrayOf(sha256Fn, net0.chargingStationOperators, 'chargingStationOperators', [ { index: 0, entity: csoNode } ]) };
+    };
+
+    const pathToS1 = [
+        { childArray: 'chargingStationOperators', id: 'DE*GEF' },
+        { childArray: 'chargingPools',            id: 'DE*GEF*P1' },
+        { childArray: 'chargingStations',         id: 'DE*GEF*S1' },
+    ];
+
+    // ---- 1. absenceProofs (12 vectors) ------------------------------------------------------------------------------
+
+    const proofEmptyGrid = makeProof(rootSkel, true);
+    const proofCompleteEvses = makeProof(wrapStationS1WithEvsesForm(stationS1.EVSEs), true);
+    const proofBeforeFirst = makeProof(wrapStationS1WithEvsesForm(
+        partialArrayOf(sha256Fn, stationS1.EVSEs, 'EVSEs', [ { index: 0, entity: stationS1.EVSEs[0] } ])
+    ), true);
+    const proofAfterLast = makeProof(wrapStationS1WithEvsesForm(
+        partialArrayOf(sha256Fn, stationS1.EVSEs, 'EVSEs', [ { index: 2, entity: stationS1.EVSEs[2] } ])
+    ), true);
+    const proofBetweenAdjacent = makeProof(wrapStationS1WithEvsesForm(
+        partialArrayOf(sha256Fn, stationS1.EVSEs, 'EVSEs', [
+            { index: 0, entity: stationS1.EVSEs[0] },
+            { index: 1, entity: stationS1.EVSEs[1] },
+        ])
+    ), true);
+    const proofGapNonAdjacent = makeProof(wrapStationS1WithEvsesForm(
+        partialArrayOf(sha256Fn, stationS1.EVSEs, 'EVSEs', [
+            { index: 0, entity: stationS1.EVSEs[0] },
+            { index: 2, entity: stationS1.EVSEs[2] },
+        ])
+    ), true);
+    const proofPrunedEvses = makeProof(wrapStationS1WithEvsesForm(s1Skel.EVSEs), true);
+
+    // Absent ancestor station DE*GEF*S15 between S1 (index 0) and S2 (index 1)
+    const poolBoundingStations = {
+        ...poolSkel,
+        chargingStations: partialArrayOf(sha256Fn, poolP1.chargingStations, 'chargingStations', [
+            { index: 0, entity: s1Skel },
+            { index: 1, entity: s2Skel },
+        ]),
+    };
+    const csoForAbsentStation = {
+        ...csoSkel,
+        chargingPools: partialArrayOf(sha256Fn, csoGef.chargingPools, 'chargingPools', [ { index: 0, entity: poolBoundingStations } ]),
+    };
+    const proofAbsentAncestor = makeProof({
+        ...rootSkel,
+        chargingStationOperators: partialArrayOf(sha256Fn, net0.chargingStationOperators, 'chargingStationOperators', [ { index: 0, entity: csoForAbsentStation } ]),
+    }, false);
+
+    const baseBetweenCase = {
+        roamingNetworkId: 'rn-life',
+        trustAnchor:      trustAnchorText,
+        proof:            canonical(proofBetweenAdjacent),
+        path:             pathToS1,
+        childArray:       'EVSEs',
+        targetIds:        [ 'DE*GEF*E1*2' ],
+        at:               T0_EVAL,
+    };
+
+    const absenceProofs = [
+        {
+            id:               'lifecycle-absence-empty-array',
+            description:      'Proves absence of DE*GRID in omitted empty gridOperators child array on the roamingNetwork root.',
+            basis:            BASIS_ABSENCE,
+            expected:         'accepted',
+            roamingNetworkId: 'rn-life',
+            trustAnchor:      trustAnchorText,
+            proof:            canonical(proofEmptyGrid),
+            childArray:       'gridOperators',
+            targetIds:        [ 'DE*GRID' ],
+            at:               T0_EVAL,
+            result: {
+                trustSource: 'attestation',
+                resolutions: [ { targetId: 'DE*GRID', proofForm: 'empty-array', arraySize: 0 } ],
+            },
+        },
+        {
+            id:               'lifecycle-absence-complete-array',
+            description:      'Proves absence of DE*GEF*E1*2 via a complete ordinal-sorted EVSEs child array.',
+            basis:            BASIS_ABSENCE,
+            expected:         'accepted',
+            roamingNetworkId: 'rn-life',
+            trustAnchor:      trustAnchorText,
+            proof:            canonical(proofCompleteEvses),
+            path:             pathToS1,
+            childArray:       'EVSEs',
+            targetIds:        [ 'DE*GEF*E1*2' ],
+            at:               T0_EVAL,
+            result: {
+                trustSource: 'attestation',
+                resolutions: [ { targetId: 'DE*GEF*E1*2', proofForm: 'complete-array', arraySize: 3 } ],
+            },
+        },
+        {
+            id:               'lifecycle-absence-before-first',
+            description:      'Proves absence of DE*GEF*E1*0 strictly preceding leaf @index 0 (DE*GEF*E1*1).',
+            basis:            BASIS_ABSENCE,
+            expected:         'accepted',
+            roamingNetworkId: 'rn-life',
+            trustAnchor:      trustAnchorText,
+            proof:            canonical(proofBeforeFirst),
+            path:             pathToS1,
+            childArray:       'EVSEs',
+            targetIds:        [ 'DE*GEF*E1*0' ],
+            at:               T0_EVAL,
+            result: {
+                trustSource: 'attestation',
+                resolutions: [ { targetId: 'DE*GEF*E1*0', proofForm: 'before-first', arraySize: 3, upperBoundId: 'DE*GEF*E1*1' } ],
+            },
+        },
+        {
+            id:               'lifecycle-absence-after-last',
+            description:      'Proves absence of DE*GEF*E1*9 strictly following final leaf @index @size - 1 (DE*GEF*E1*5).',
+            basis:            BASIS_ABSENCE,
+            expected:         'accepted',
+            roamingNetworkId: 'rn-life',
+            trustAnchor:      trustAnchorText,
+            proof:            canonical(proofAfterLast),
+            path:             pathToS1,
+            childArray:       'EVSEs',
+            targetIds:        [ 'DE*GEF*E1*9' ],
+            at:               T0_EVAL,
+            result: {
+                trustSource: 'attestation',
+                resolutions: [ { targetId: 'DE*GEF*E1*9', proofForm: 'after-last', arraySize: 3, lowerBoundId: 'DE*GEF*E1*5' } ],
+            },
+        },
+        {
+            id:          'lifecycle-absence-between-adjacent',
+            description: 'Proves absence of DE*GEF*E1*2 between adjacent leaves @index 0 (DE*GEF*E1*1) and @index 1 (DE*GEF*E1*3).',
+            basis:       BASIS_ABSENCE,
+            expected:    'accepted',
+            ...baseBetweenCase,
+            result: {
+                trustSource: 'attestation',
+                resolutions: [ {
+                    targetId:     'DE*GEF*E1*2',
+                    proofForm:    'between-adjacent',
+                    arraySize:    3,
+                    lowerBoundId: 'DE*GEF*E1*1',
+                    upperBoundId: 'DE*GEF*E1*3',
+                } ],
+            },
+        },
+        {
+            id:               'lifecycle-absence-absent-ancestor-etag',
+            description:      'Proves absence of EVSEs below absent station DE*GEF*S15 against a checkpoint effectiveTree ETag.',
+            basis:            BASIS_ABSENCE,
+            expected:         'accepted',
+            roamingNetworkId: 'rn-life',
+            expectedETag:     net0EffText,
+            proof:            canonical(proofAbsentAncestor),
+            path: [
+                { childArray: 'chargingStationOperators', id: 'DE*GEF' },
+                { childArray: 'chargingPools',            id: 'DE*GEF*P1' },
+                { childArray: 'chargingStations',         id: 'DE*GEF*S15' },
+            ],
+            childArray: 'EVSEs',
+            targetIds:  [ 'DE*GEF*E15*1' ],
+            result: {
+                trustSource:    'checkpoint-etag',
+                absentAncestor: { stepIndex: 2, childArray: 'chargingStations', absentId: 'DE*GEF*S15', proofForm: 'between-adjacent' },
+                resolutions:    [],
+            },
+        },
+        {
+            id:          'lifecycle-absence-refused-pruned-array',
+            description: 'Refuses absence proof when target child array is pruned (@merkleRoot only).',
+            basis:       BASIS_ABSENCE,
+            expected:    'refused',
+            reason:      'pruned',
+            ...baseBetweenCase,
+            proof:       canonical(proofPrunedEvses),
+            control:     baseBetweenCase,
+        },
+        {
+            id:          'lifecycle-absence-refused-non-adjacent-gap',
+            description: 'Refuses partial child array leaving an unrevealed index gap (@index 0 and @index 2) around target.',
+            basis:       BASIS_ABSENCE,
+            expected:    'refused',
+            reason:      'does not bound target',
+            ...baseBetweenCase,
+            proof:       canonical(proofGapNonAdjacent),
+            targetIds:   [ 'DE*GEF*E1*4' ],
+            control:     baseBetweenCase,
+        },
+        {
+            id:          'lifecycle-absence-refused-target-present',
+            description: 'Refuses absence proof when the queried target @id is actually present in the revealed leaves.',
+            basis:       BASIS_ABSENCE,
+            expected:    'refused',
+            reason:      'is present',
+            ...baseBetweenCase,
+            targetIds:   [ 'DE*GEF*E1*1' ],
+            control:     baseBetweenCase,
+        },
+        {
+            id:          'lifecycle-absence-refused-unknown-child-array',
+            description: 'Refuses absence query naming an unknown childArray on the target entity kind.',
+            basis:       BASIS_ABSENCE,
+            expected:    'refused',
+            reason:      'Unknown target child array',
+            ...baseBetweenCase,
+            childArray:  'nonExistentChildren',
+            control:     baseBetweenCase,
+        },
+        {
+            id:          'lifecycle-absence-refused-expired-attestation',
+            description: 'Refuses attestation-anchored absence proof evaluated after attestation validUntil.',
+            basis:       BASIS_ABSENCE,
+            expected:    'refused',
+            reason:      'attest',
+            ...baseBetweenCase,
+            at:          '2026-10-20T15:00:00.000Z',
+            control:     baseBetweenCase,
+        },
+        {
+            id:               'lifecycle-absence-refused-wrong-etag',
+            description:      'Refuses ETag-anchored absence proof whose calculated root differs from expectedETag.',
+            basis:            BASIS_ABSENCE,
+            expected:         'refused',
+            reason:           'Absence proof leads to',
+            roamingNetworkId: 'rn-life',
+            expectedETag:     `effectiveTree:sha256:hex:${'0'.repeat(64)}`,
+            proof:            canonical(proofAbsentAncestor),
+            path: [
+                { childArray: 'chargingStationOperators', id: 'DE*GEF' },
+                { childArray: 'chargingPools',            id: 'DE*GEF*P1' },
+                { childArray: 'chargingStations',         id: 'DE*GEF*S15' },
+            ],
+            childArray: 'EVSEs',
+            targetIds:  [ 'DE*GEF*E15*1' ],
+            control: {
+                roamingNetworkId: 'rn-life',
+                expectedETag:     net0EffText,
+                proof:            canonical(proofAbsentAncestor),
+                path: [
+                    { childArray: 'chargingStationOperators', id: 'DE*GEF' },
+                    { childArray: 'chargingPools',            id: 'DE*GEF*P1' },
+                    { childArray: 'chargingStations',         id: 'DE*GEF*S15' },
+                ],
+                childArray: 'EVSEs',
+                targetIds:  [ 'DE*GEF*E15*1' ],
+            },
+        },
+    ];
+
+
+    // ---- 2. archiveSegments (10 vectors) ----------------------------------------------------------------------------
+    // Build commit 1 (removes DE*GEF*S2) and commit 2 (updates description) + checkpoints cp0 (rev 1) and cp1 (rev 2)
+
+    const net1 = copyOf(net0);
+    net1.chargingStationOperators[0].chargingPools[0].chargingStations = [ copyOf(stationS1) ];
+    const net1ETags = eTagsOf(net1);
+
+    const cs1Body = {
+        roamingNetworkId: 'rn-life',
+        createdAt:        '2026-10-20T12:02:00.000Z',
+        beforeETags:      net0ETags.slice(0, 2),
+        afterETags:       net1ETags.slice(0, 2),
+        changes: [
+            {
+                kind:             'Remove',
+                entityType:       'ChargingStation',
+                entityId:         'DE*GEF*S2',
+                parentEntityType: 'ChargingPool',
+                parentEntityId:   'DE*GEF*P1',
+                oldValue:         stationS2,
+            },
+        ],
+    };
+    const cs1 = { '@id': changeSetIdOf(cs1Body), ...cs1Body };
+    const c1Body = {
+        '@context':       COMMIT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        revision:         1,
+        eTags:            net1ETags,
+        parentIds:        [ genId ],
+        changeSet:        cs1,
+    };
+    const c1Id   = commitIdOf(c1Body, 'sha256');
+    const c1Json = { '@id': c1Id, ...c1Body };
+
+    const net2 = { ...copyOf(net1), dataSource: 'step-2' };
+    const net2ETags = eTagsOf(net2);
+    const cs2Body = {
+        roamingNetworkId: 'rn-life',
+        createdAt:        '2026-10-20T12:03:00.000Z',
+        beforeETags:      net1ETags.slice(0, 2),
+        afterETags:       net2ETags.slice(0, 2),
+        changes: [
+            {
+                kind:         'UpdateProperty',
+                entityType:   'RoamingNetwork',
+                entityId:     'rn-life',
+                propertyName: 'dataSource',
+                newValue:     'step-2',
+            },
+        ],
+    };
+    const cs2 = { '@id': changeSetIdOf(cs2Body), ...cs2Body };
+    const c2Body = {
+        '@context':       COMMIT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        revision:         2,
+        eTags:            net2ETags,
+        parentIds:        [ c1Id ],
+        changeSet:        cs2,
+    };
+    const c2Id   = commitIdOf(c2Body, 'sha256');
+    const c2Json = { '@id': c2Id, ...c2Body };
+
+    // PriceStatement + StatusStatement for Checkpoint 0
+    const psUnsigned = parseRaw('{"@context":"https://open.charging.cloud/contexts/wwcp/roamingNetwork/priceStatement/v1","roamingNetworkId":"rn-life","entityType":"EVSE","entityId":"DE*GEF*E1*1","priceStatus":{"prices":[{"chargingTariffId":"DE*GEF*T1","elements":[{"priceComponents":[{"type":"ENERGY","price":0.42,"stepSize":1}]}]}]},"validFrom":"2026-10-20T12:01:00.000Z","sequence":0,"role":"chargingStationOperator","signer":"DE*GEF","signedAt":"2026-10-20T12:01:00.000Z","algorithm":"Ed25519","keyId":"' + gefSig.id + '"}');
+    const psJson     = { ...psUnsigned, value: gefSig.sign(canonical(psUnsigned)) };
+    const psDigest   = createHash('sha256').update(utf8(canonical(psUnsigned))).digest();
+
+    const ssUnsigned = {
+        '@context':       STATUS_STATEMENT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        entityType:       'EVSE',
+        entityId:         'DE*GEF*E1*1',
+        status:           'charging',
+        validFrom:        '2026-10-20T12:01:00.000Z',
+        sequence:         0,
+        role:             'chargingStationOperator',
+        signer:           'DE*GEF',
+        signedAt:         '2026-10-20T12:01:00.000Z',
+        algorithm:        'Ed25519',
+        keyId:            gefSig.id,
+    };
+    const ssJson   = { ...ssUnsigned, value: gefSig.sign(canonical(ssUnsigned)) };
+    const ssDigest = createHash('sha256').update(utf8(canonical(ssUnsigned))).digest();
+
+    const commitLeafBytes = (id, eTags, revision) => utf8(canonical({ commitId: id, eTags, revision }));
+
+    const signCheckpoint = (cpUnsigned, signedAt) => {
+        const cpId = sha256(utf8(canonical(cpUnsigned)));
+        const cpWithId = { '@id': cpId, ...cpUnsigned };
+        const mkSig = (role, signer, key) => {
+            const sigInput = {
+                '@context': CHECKPOINT_SIGNATURE_CONTEXT,
+                algorithm:  key.algorithm,
+                keyId:      key.id,
+                role,
+                signedAt,
+                signer,
+                checkpoint: cpWithId,
+            };
+            return {
+                role,
+                signer,
+                signedAt,
+                algorithm: key.algorithm,
+                keyId:     key.id,
+                value:     key.sign(canonical(sigInput)),
+            };
+        };
+        return {
+            ...cpWithId,
+            signatures: [
+                mkSig('roamingNetworkOperator', 'DE*RNO',    alphaSig),
+                mkSig('roamingNetworkOperator', 'DE*RNO',    betaSig),
+                mkSig('witness',                'WITNESS-1', wit1),
+                mkSig('witness',                'WITNESS-2', wit2),
+            ],
+        };
+    };
+
+    const cp0Json = signCheckpoint({
+        '@context':       CHECKPOINT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        epoch:            1,
+        sequence:         0,
+        commitId:         c1Id,
+        revision:         1,
+        eTags:            net1ETags,
+        commits: {
+            '@merkleRoot': mth(sha256Fn, [ commitLeafBytes(genId, net0ETags, 0), commitLeafBytes(c1Id, net1ETags, 1) ]).toString('hex'),
+            '@size':       2,
+        },
+        priceStatements: {
+            '@merkleRoot': mth(sha256Fn, [ psDigest ]).toString('hex'),
+            '@size':       1,
+        },
+        statusStatements: {
+            '@merkleRoot': mth(sha256Fn, [ ssDigest ]).toString('hex'),
+            '@size':       1,
+        },
+        createdAt: '2026-10-20T12:04:00.000Z',
+    }, '2026-10-20T12:04:00.000Z');
+
+    const cp1Json = signCheckpoint({
+        '@context':       CHECKPOINT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        epoch:            1,
+        sequence:         1,
+        previousId:       cp0Json['@id'],
+        commitId:         c2Id,
+        revision:         2,
+        eTags:            net2ETags,
+        commits: {
+            '@merkleRoot': mth(sha256Fn, [ commitLeafBytes(c2Id, net2ETags, 2) ]).toString('hex'),
+            '@size':       1,
+        },
+        createdAt: '2026-10-20T12:05:00.000Z',
+    }, '2026-10-20T12:05:00.000Z');
+
+    // Unredacted segment 1 (gen -> c1 -> c2) with archived cp0 statements
+    const unredactedSegment = {
+        '@context': ARCHIVE_SEGMENT_CONTEXT,
+        info: {
+            '@context':   ARCHIVE_SEGMENT_INFO_CONTEXT,
+            number:       1,
+            rootId:       genId,
+            endId:        c2Id,
+            fromRevision: 0,
+            toRevision:   2,
+            size:         2,
+            archivedAt:   '2026-10-20T12:06:00.000Z',
+            commitIds:    [ c1Id, c2Id ],
+        },
+        base: {
+            commit:         genJson,
+            roamingNetwork: net0,
+        },
+        commits: [ c1Json, c2Json ],
+        checkpointPriceStatements:  [ { checkpointId: cp0Json['@id'], priceStatements:  [ psJson ] } ],
+        checkpointStatusStatements: [ { checkpointId: cp0Json['@id'], statusStatements: [ ssJson ] } ],
+    };
+
+    // Pre-computed GDPR-redacted segment (erasing DE*GEF*S2 from base and c1)
+    const prunedBaseForS2 = (() => {
+        const poolPruned = {
+            ...poolSkel,
+            chargingStations: partialArrayOf(sha256Fn, poolP1.chargingStations, 'chargingStations', [ { index: 0, entity: stationS1 } ]),
+            name: poolP1.name,
+        };
+        const csoPruned = {
+            ...csoSkel,
+            chargingTariffs: csoGef.chargingTariffs,
+            chargingPools:   partialArrayOf(sha256Fn, csoGef.chargingPools, 'chargingPools', [ { index: 0, entity: poolPruned } ]),
+        };
+        return {
+            ...rootSkel,
+            chargingStationOperators: partialArrayOf(sha256Fn, net0.chargingStationOperators, 'chargingStationOperators', [ { index: 0, entity: csoPruned } ]),
+        };
+    })();
+
+    const c1RedactedStub = {
+        '@id':              c1Id,
+        '@context':         COMMIT_CONTEXT,
+        roamingNetworkId:   'rn-life',
+        revision:           1,
+        eTags:              net1ETags,
+        parentIds:          [ genId ],
+        redacted: {
+            erasedAt: '2026-10-20T12:10:00.000Z',
+            entities: [ { entityType: 'ChargingStation', entityId: 'DE*GEF*S2' } ],
+            reason:   'GDPR Art. 17 erasure',
+        },
+    };
+
+    const preRedactedSegment = {
+        ...unredactedSegment,
+        base: {
+            commit:               genJson,
+            hashAlgorithm:        'sha256',
+            prunedRoamingNetwork: prunedBaseForS2,
+        },
+        commits: [ c1RedactedStub, c2Json ],
+    };
+
+    const baseArchiveCase = {
+        segment:     canonical(preRedactedSegment),
+        checkpoints: [ canonical(cp0Json), canonical(cp1Json) ],
+    };
+
+    const archiveSegments = [
+        {
+            id:          'lifecycle-archive-unredacted-with-statements',
+            description: 'Verifies an unredacted archiveSegment/v1 carrying checkpointPriceStatements and checkpointStatusStatements.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'accepted',
+            segment:     canonical(unredactedSegment),
+            checkpoints: [ canonical(cp0Json), canonical(cp1Json) ],
+            result: {
+                segmentNumber:                 1,
+                baseRedacted:                  false,
+                redactedCommitIds:             [],
+                verifiedCheckpointIds:         [ cp0Json['@id'], cp1Json['@id'] ],
+                archivedPriceCheckpointCount:  1,
+                archivedStatusCheckpointCount: 1,
+            },
+        },
+        {
+            id:            'lifecycle-archive-redacted-base-and-commit',
+            description:   'Redacts ChargingStation DE*GEF*S2 across base and commit 1, then verifies ETag and checkpoint Merkle coverage.',
+            basis:         BASIS_ARCHIVE,
+            expected:      'accepted',
+            segment:       canonical(unredactedSegment),
+            redactTargets: [ { entityType: 'ChargingStation', entityId: 'DE*GEF*S2' } ],
+            erasedAt:      '2026-10-20T12:10:00.000Z',
+            reasonText:    'GDPR Art. 17 erasure',
+            checkpoints:   [ canonical(cp0Json), canonical(cp1Json) ],
+            result: {
+                segmentNumber:                 1,
+                baseRedacted:                  true,
+                redactedCommitIds:             [ c1Id ],
+                verifiedCheckpointIds:         [ cp0Json['@id'], cp1Json['@id'] ],
+                archivedPriceCheckpointCount:  1,
+                archivedStatusCheckpointCount: 1,
+            },
+        },
+        {
+            id:          'lifecycle-archive-pre-redacted-verified',
+            description: 'Verifies a pre-redacted archiveSegment/v1 directly against signed checkpoints.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'accepted',
+            ...baseArchiveCase,
+            result: {
+                segmentNumber:                 1,
+                baseRedacted:                  true,
+                redactedCommitIds:             [ c1Id ],
+                verifiedCheckpointIds:         [ cp0Json['@id'], cp1Json['@id'] ],
+                archivedPriceCheckpointCount:  1,
+                archivedStatusCheckpointCount: 1,
+            },
+        },
+        {
+            id:            'lifecycle-archive-redacted-base-only',
+            description:   'Redacts EVSE DE*GEF*E1*5 present in base without touching commits that did not modify it.',
+            basis:         BASIS_ARCHIVE,
+            expected:      'accepted',
+            segment:       canonical(unredactedSegment),
+            redactTargets: [ { entityType: 'EVSE', entityId: 'DE*GEF*E1*5' } ],
+            erasedAt:      '2026-10-20T12:10:00.000Z',
+            checkpoints:   [ canonical(cp0Json), canonical(cp1Json) ],
+            result: {
+                segmentNumber:                 1,
+                baseRedacted:                  true,
+                redactedCommitIds:             [],
+                verifiedCheckpointIds:         [ cp0Json['@id'], cp1Json['@id'] ],
+                archivedPriceCheckpointCount:  1,
+                archivedStatusCheckpointCount: 1,
+            },
+        },
+        {
+            id:          'lifecycle-archive-refused-unproven-redacted-commit',
+            description: 'Refuses redacted archive segment when redacted commit is not covered by any supplied checkpoint.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'refused',
+            reason:      'checkpoint commits Merkle tree',
+            segment:     canonical(preRedactedSegment),
+            checkpoints: [],
+            control:     baseArchiveCase,
+        },
+        {
+            id:          'lifecycle-archive-refused-tampered-pruned-base',
+            description: 'Refuses redacted base prunedRoamingNetwork whose tampered entity fails to reconstruct base commit effectiveTree ETag.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'refused',
+            reason:      'Redacted base prunedRoamingNetwork does not reconstruct base commit effectiveTree ETag',
+            segment:     canonical({
+                ...preRedactedSegment,
+                base: {
+                    ...preRedactedSegment.base,
+                    prunedRoamingNetwork: {
+                        ...prunedBaseForS2,
+                        name: { en: 'Tampered Base Name' },
+                    },
+                },
+            }),
+            checkpoints: baseArchiveCase.checkpoints,
+            control:     baseArchiveCase,
+        },
+        {
+            id:          'lifecycle-archive-refused-tampered-redacted-etags',
+            description: 'Refuses redacted commit stub with tampered eTags failing checkpoint commits Merkle root verification.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'refused',
+            reason:      'commits Merkle root does not match archive segment commits',
+            segment:     canonical({
+                ...preRedactedSegment,
+                commits: [
+                    {
+                        ...c1RedactedStub,
+                        eTags: [
+                            [ 'json', 'sha256', 'hex', 'f'.repeat(64) ],
+                            ...net1ETags.slice(1),
+                        ],
+                    },
+                    c2Json,
+                ],
+            }),
+            checkpoints: baseArchiveCase.checkpoints,
+            control:     baseArchiveCase,
+        },
+        {
+            id:          'lifecycle-archive-refused-redacted-with-changeset',
+            description: 'Refuses archived commit carrying both redacted metadata and an unredacted changeSet.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'refused',
+            reason:      'changeSet',
+            segment:     canonical({
+                ...preRedactedSegment,
+                commits: [
+                    { ...c1RedactedStub, changeSet: cs1 },
+                    c2Json,
+                ],
+            }),
+            checkpoints: baseArchiveCase.checkpoints,
+            control:     baseArchiveCase,
+        },
+        {
+            id:          'lifecycle-archive-refused-tampered-price-statements',
+            description: 'Refuses archiveSegment/v1 when archived checkpointPriceStatements do not match checkpoint priceStatements root.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'refused',
+            reason:      'Archived priceStatements root mismatch',
+            segment:     canonical({
+                ...preRedactedSegment,
+                checkpointPriceStatements: [ {
+                    checkpointId:    cp0Json['@id'],
+                    priceStatements: [ (() => {
+                        const bad = parseRaw('{"@context":"https://open.charging.cloud/contexts/wwcp/roamingNetwork/priceStatement/v1","roamingNetworkId":"rn-life","entityType":"EVSE","entityId":"DE*GEF*E1*1","priceStatus":{"prices":[{"chargingTariffId":"DE*GEF*T1","elements":[{"priceComponents":[{"type":"ENERGY","price":0.99,"stepSize":1}]}]}]},"validFrom":"2026-10-20T12:01:00.000Z","sequence":0,"role":"chargingStationOperator","signer":"DE*GEF","signedAt":"2026-10-20T12:01:00.000Z","algorithm":"Ed25519","keyId":"' + gefSig.id + '"}');
+                        return { ...bad, value: gefSig.sign(canonical(bad)) };
+                    })() ],
+                } ],
+            }),
+            checkpoints: baseArchiveCase.checkpoints,
+            control:     baseArchiveCase,
+        },
+        {
+            id:          'lifecycle-archive-refused-both-full-and-pruned-base',
+            description: 'Refuses archiveSegment/v1 base carrying both roamingNetwork and prunedRoamingNetwork simultaneously.',
+            basis:       BASIS_ARCHIVE,
+            expected:    'refused',
+            reason:      'prunedRoamingNetwork',
+            segment:     canonical({
+                ...preRedactedSegment,
+                base: {
+                    ...preRedactedSegment.base,
+                    roamingNetwork: net0,
+                },
+            }),
+            checkpoints: baseArchiveCase.checkpoints,
+            control:     baseArchiveCase,
+        },
+    ];
+
+
+    // ---- 3. evidenceRecords (10 vectors) ----------------------------------------------------------------------------
+
+    const buildEvidenceRecord = ({
+        sourceEpoch  = 1,
+        targetEpoch  = 2,
+        sequence     = 0,
+        previousRecordDigest,
+        hashAlgorithm = 'sha512',
+        signatureAlgorithms = [ 'ES256', 'Ed25519' ],
+        checkpoints = [ cp0Json, cp1Json ],
+        createdAt = '2026-10-20T12:12:00.000Z',
+        signers = [
+            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: alphaSig },
+            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: betaSig },
+            { role: 'witness',                signer: 'WITNESS-1', key: wit1 },
+        ],
+    }) => {
+        const digestHexFn = hashAlgorithm === 'sha384' ? sha384 : sha512;
+        const treeFn      = hashOf(hashAlgorithm);
+        const orderedCps  = [ ...checkpoints ].sort((a, b) => a.sequence - b.sequence);
+        const entries     = orderedCps.map(cp => ({
+            checkpointId:         cp['@id'],
+            sequence:             cp.sequence,
+            commitId:             cp.commitId,
+            eTags:                cp.eTags,
+            fullCheckpointDigest: digestHexFn(utf8(canonical(cp))),
+        }));
+        const archiveRoot = mth(treeFn, entries.map(e => utf8(canonical(e)))).toString('hex');
+        const unsigned = {
+            '@context':          EVIDENCE_RECORD_CONTEXT,
+            roamingNetworkId:    'rn-life',
+            sourceEpoch,
+            targetEpoch,
+            sequence,
+            ...(previousRecordDigest !== undefined ? { previousRecordDigest } : {}),
+            hashAlgorithm,
+            signatureAlgorithms: [ ...signatureAlgorithms ].sort(ordinal),
+            checkpoints:         entries,
+            archiveTree: {
+                '@merkleRoot': archiveRoot,
+                '@size':       entries.length,
+            },
+            createdAt,
+        };
+        const signatures = signers.map(s => {
+            const sigPayload = {
+                '@context':     EVIDENCE_SIGNATURE_CONTEXT,
+                role:           s.role,
+                ...(s.signer !== undefined ? { signer: s.signer } : {}),
+                signedAt:       createdAt,
+                algorithm:      s.key.algorithm,
+                keyId:          s.key.id,
+                evidenceRecord: unsigned,
+            };
+            return {
+                role:      s.role,
+                ...(s.signer !== undefined ? { signer: s.signer } : {}),
+                signedAt:  createdAt,
+                algorithm: s.key.algorithm,
+                keyId:     s.key.id,
+                value:     s.key.sign(canonical(sigPayload)),
+            };
+        });
+        return {
+            unsigned,
+            full:   { ...unsigned, signatures },
+            digest: digestHexFn(utf8(canonical(unsigned))),
+        };
+    };
+
+    const er0 = buildEvidenceRecord({});
+    const erSha384 = buildEvidenceRecord({
+        hashAlgorithm: 'sha384',
+    });
+    const er1Renewal = buildEvidenceRecord({
+        targetEpoch:          3,
+        sequence:             1,
+        previousRecordDigest: er0.digest,
+        createdAt:            '2026-10-20T12:14:00.000Z',
+    });
+    const erWitnessOnly = buildEvidenceRecord({
+        signatureAlgorithms: [ 'Ed25519' ],
+        signers: [
+            { role: 'witness', signer: 'WITNESS-1', key: wit1 },
+            { role: 'witness', signer: 'WITNESS-2', key: wit2 },
+        ],
+    });
+    const erBadPrev = buildEvidenceRecord({
+        targetEpoch:          3,
+        sequence:             1,
+        previousRecordDigest: 'a'.repeat(128),
+        createdAt:            '2026-10-20T12:14:00.000Z',
+    });
+    const erOneHolderOnly = buildEvidenceRecord({
+        signatureAlgorithms: [ 'Ed25519' ],
+        signers: [
+            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: alphaSig },
+            { role: 'witness',                signer: 'WITNESS-1', key: wit1 },
+        ],
+    });
+
+    const baseEvidenceCase = {
+        trustAnchor:           trustAnchorText,
+        operator:              canonical(operatorJson),
+        record:                canonical(er0.full),
+        checkpoints:           [ canonical(cp0Json), canonical(cp1Json) ],
+        witnesses:             [ { witness: 'WITNESS-1', key: canonical(wit1.json) } ],
+        requiredWitnesses:     1,
+        requireOperatorQuorum: true,
+        at:                    '2026-10-20T12:20:00.000Z',
+    };
+
+    const evidenceRecords = [
+        {
+            id:          'lifecycle-evidence-sha512-quorum-witnessed',
+            description: 'Verifies a sha512 checkpointEvidenceRecord/v1 signed by 2-of-2 RNO holders (Ed25519 + ES256) and WITNESS-1.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'accepted',
+            ...baseEvidenceCase,
+            result: {
+                recordDigest:          er0.digest,
+                sequence:              0,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:          'lifecycle-evidence-sha384-es256',
+            description: 'Verifies a sha384 checkpointEvidenceRecord/v1 covering two sequential epoch-1 checkpoints.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'accepted',
+            ...baseEvidenceCase,
+            record:      canonical(erSha384.full),
+            result: {
+                recordDigest:          erSha384.digest,
+                sequence:              0,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:             'lifecycle-evidence-renewal-chain-seq1',
+            description:    'Verifies an RFC 4998-style sequence 1 renewal evidence record chaining previousRecordDigest from sequence 0.',
+            basis:          BASIS_EVIDENCE,
+            expected:       'accepted',
+            ...baseEvidenceCase,
+            record:         canonical(er1Renewal.full),
+            previousRecord: canonical(er0.full),
+            result: {
+                recordDigest:          er1Renewal.digest,
+                sequence:              1,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:                    'lifecycle-evidence-witness-only-quorum',
+            description:           'Verifies independent witness archival re-timestamping (2 witnesses, requireOperatorQuorum: false).',
+            basis:                 BASIS_EVIDENCE,
+            expected:              'accepted',
+            ...baseEvidenceCase,
+            record:                canonical(erWitnessOnly.full),
+            requireOperatorQuorum: false,
+            witnesses: [
+                { witness: 'WITNESS-1', key: canonical(wit1.json) },
+                { witness: 'WITNESS-2', key: canonical(wit2.json) },
+            ],
+            requiredWitnesses: 2,
+            result: {
+                recordDigest:          erWitnessOnly.digest,
+                sequence:              0,
+                signedByHoldersCount:  0,
+                witnessedBy:           [ 'WITNESS-1', 'WITNESS-2' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:          'lifecycle-evidence-refused-weak-sha256',
+            description: 'Refuses checkpointEvidenceRecord/v1 using sha256 instead of stronger sha384 or sha512.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'sha384 or sha512',
+            ...baseEvidenceCase,
+            record:      canonical({ ...er0.full, hashAlgorithm: 'sha256' }),
+            control:     baseEvidenceCase,
+        },
+        {
+            id:          'lifecycle-evidence-refused-tampered-checkpoint-signature',
+            description: 'Refuses checkpoint whose signatures array differs from the fullCheckpointDigest committed in the evidence record.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'fullCheckpointDigest mismatch',
+            ...baseEvidenceCase,
+            checkpoints: [
+                canonical({ ...cp0Json, signatures: cp0Json.signatures.slice(0, 2) }),
+                canonical(cp1Json),
+            ],
+            control:     baseEvidenceCase,
+        },
+        {
+            id:          'lifecycle-evidence-refused-tampered-archive-tree',
+            description: 'Refuses checkpointEvidenceRecord/v1 whose archiveTree @merkleRoot does not match its checkpoints list.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'archiveTree @merkleRoot does not match',
+            ...baseEvidenceCase,
+            record:      canonical({
+                ...er0.full,
+                archiveTree: { '@merkleRoot': 'b'.repeat(128), '@size': 2 },
+            }),
+            control:     baseEvidenceCase,
+        },
+        {
+            id:             'lifecycle-evidence-refused-broken-renewal-digest',
+            description:    'Refuses sequence 1 renewal evidence record whose previousRecordDigest does not match previousRecord.',
+            basis:          BASIS_EVIDENCE,
+            expected:       'refused',
+            reason:         'previous evidence record',
+            ...baseEvidenceCase,
+            record:         canonical(erBadPrev.full),
+            previousRecord: canonical(er0.full),
+            control: {
+                ...baseEvidenceCase,
+                record:         canonical(er1Renewal.full),
+                previousRecord: canonical(er0.full),
+            },
+        },
+        {
+            id:          'lifecycle-evidence-refused-insufficient-rno-quorum',
+            description: 'Refuses checkpointEvidenceRecord/v1 signed by only 1 of 2 required RNO holders.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'RNO holder signature',
+            ...baseEvidenceCase,
+            record:      canonical(erOneHolderOnly.full),
+            control:     baseEvidenceCase,
+        },
+        {
+            id:                'lifecycle-evidence-refused-insufficient-witnesses',
+            description:       'Refuses checkpointEvidenceRecord/v1 carrying fewer trusted witness signatures than requiredWitnesses.',
+            basis:             BASIS_EVIDENCE,
+            expected:          'refused',
+            reason:            'trusted witness',
+            ...baseEvidenceCase,
+            requiredWitnesses: 2,
+            control:           baseEvidenceCase,
+        },
+    ];
+
+
+    // ---- 4. epochRecoveries (10 vectors) ----------------------------------------------------------------------------
+    // Scenario: Beta loses its HSM identity key; surviving holder Alpha + new holder Gamma + 2 independent witnesses
+    // (PTB Metrology & ADAC Consumer) recover from witnessed checkpoint cp0 (at net1) into epoch 2 (sha512).
+
+    const newOrderedIds = [ alphaId, gammaId ].sort((a, b) => ordinal(a.id, b.id));
+    const recSignedAt   = '2026-10-20T12:15:00.000Z';
+    const recValidUntil = '2026-10-27T12:15:00.000Z';
+
+    const newRnoKs    = signKeyStatement('rn-life', 'DE*RNO', newOrderedIds, 2, recSignedAt, T0_EXP, [ alphaId, gammaId ]);
+    const newRnoCertA = signSigningKeyCert('DE*RNO', alphaSig, recSignedAt, alphaId);
+    const newRnoCertG = signSigningKeyCert('DE*RNO', gammaSig, recSignedAt, gammaId);
+    const newRnoCerts = [ newRnoCertA, newRnoCertG ].sort((a, b) => ordinal(a.signingKey['@id'], b.signingKey['@id']));
+
+    const newOperatorJson = {
+        '@id':                  'DE*RNO',
+        name:                   { en: 'Lifecycle Operator' },
+        created:                T_CREATED,
+        lastChange:             recSignedAt,
+        minConsensus:           2,
+        identityKeys:           newOrderedIds.map(embeddedKey),
+        keyStatement:           newRnoKs,
+        signingKeyCertificates: newRnoCerts,
+    };
+
+    const newAnchorEmbedded = {
+        '@id':        'rn-life',
+        urls:         [ 'https://poi.example.org/RNs/rn-life' ],
+        keys:         newOrderedIds.map(k => k.id),
+        minConsensus: 2,
+    };
+
+    const ep2Profiles = {
+        canonicalization:    'styx-canonical-json-v1',
+        identificationHash:  'sha512',
+        commit:              COMMIT_CONTEXT,
+        checkpoint:          CHECKPOINT_CONTEXT,
+        priceStatement:      PRICE_STATEMENT_CONTEXT,
+        signatureAlgorithms: [ 'ES256', 'Ed25519' ],
+    };
+    const newEpochJson = { epoch: 2, profiles: ep2Profiles };
+
+    const recNetPreserved = {
+        ...copyOf(net1),
+        operator: newOperatorJson,
+    };
+    const recPreservedETags = eTagsOf(recNetPreserved);
+
+    const makeEpoch2Genesis = (eTags, epochNum = 2) => {
+        const unsigned = {
+            '@context':       COMMIT_CONTEXT,
+            roamingNetworkId: 'rn-life',
+            epoch:            epochNum,
+            profiles:         ep2Profiles,
+            revision:         0,
+            eTags,
+        };
+        return { '@id': sha512(utf8(canonical(unsigned))), ...unsigned };
+    };
+
+    const buildRecoveryDoc = ({
+        newEpoch = newEpochJson,
+        recoveryGenesis = makeEpoch2Genesis(recPreservedETags),
+        survivingSigners = [ alphaId ],
+        witnessSigners   = [
+            { witness: 'WITNESS-1', key: wit1 },
+            { witness: 'WITNESS-2', key: wit2 },
+        ],
+    }) => {
+        const unsigned = {
+            '@context':       EPOCH_RECOVERY_CONTEXT,
+            roamingNetworkId: 'rn-life',
+            abandonedEpoch:   1,
+            newEpoch,
+            anchorCheckpoint: {
+                checkpointId: cp0Json['@id'],
+                sequence:     cp0Json.sequence,
+                commitId:     cp0Json.commitId,
+                revision:     cp0Json.revision,
+                eTags:        cp0Json.eTags,
+            },
+            newAnchor:       newAnchorEmbedded,
+            recoveryGenesis,
+            newOperator:     newOperatorJson,
+            reason:          'Emergency recovery after catastrophic loss of Beta HSM identity key',
+            signedAt:        recSignedAt,
+            validUntil:      recValidUntil,
+        };
+        const survivingHolderSignatures = survivingSigners.map(sk => ({
+            algorithm: sk.algorithm,
+            keyId:     sk.id,
+            value:     sk.sign(canonical({ ...unsigned, role: 'survivingHolder', algorithm: sk.algorithm, keyId: sk.id })),
+        }));
+        const witnessSignatures = witnessSigners.map(ws => ({
+            witness:   ws.witness,
+            algorithm: ws.key.algorithm,
+            keyId:     ws.key.id,
+            signedAt:  recSignedAt,
+            value:     ws.key.sign(canonical({
+                ...unsigned,
+                role:      'witness',
+                witness:   ws.witness,
+                signedAt:  recSignedAt,
+                algorithm: ws.key.algorithm,
+                keyId:     ws.key.id,
+            })),
+        }));
+        const full = {
+            ...unsigned,
+            ...(survivingHolderSignatures.length > 0 ? { survivingHolderSignatures } : {}),
+            witnessSignatures,
+        };
+        return {
+            unsigned,
+            full,
+            digest: sha256(utf8(canonical(unsigned))),
+        };
+    };
+
+    const recValid       = buildRecoveryDoc({});
+    const recZeroHolders = buildRecoveryDoc({ survivingSigners: [] });
+
+    // Tampered recovery version altering EVSE infrastructure
+    const recNetTampered = copyOf(recNetPreserved);
+    recNetTampered.chargingStationOperators[0].chargingPools[0].chargingStations[0].EVSEs = [ makeEvse('DE*GEF*E1*1') ];
+    const recTamperedGenesis = makeEpoch2Genesis(eTagsOf(recNetTampered));
+    const recTamperedInfra   = buildRecoveryDoc({ recoveryGenesis: recTamperedGenesis });
+
+    const oldHolder0Index = trustAnchorJson.keys.findIndex(k => (Array.isArray(k) ? k.includes(alphaId.id) : k === alphaId.id));
+
+    const baseRecoveryCase = {
+        oldAnchor:        trustAnchorText,
+        recovery:         canonical(recValid.full),
+        anchorCheckpoint: canonical(cp0Json),
+        witnesses: [
+            { witness: 'WITNESS-1', key: canonical(wit1.json), organization: 'PTB Metrology' },
+            { witness: 'WITNESS-2', key: canonical(wit2.json), organization: 'ADAC Consumer' },
+            { witness: 'WITNESS-3', key: canonical(wit3.json), organization: 'TUV Safety' },
+        ],
+        oldIdentityKeys:           orderedRnoIds.map(k => canonical(k.json)),
+        requiredAnchorWitnesses:   2,
+        requiredRecoveryWitnesses: 2,
+        requiredSurvivingHolders:  1,
+        at:                        '2026-10-20T12:20:00.000Z',
+        anchorVersion:             canonical(net1),
+        recoveryVersion:           canonical(recNetPreserved),
+    };
+
+    const epochRecoveries = [
+        {
+            id:          'lifecycle-recovery-1of2-surviving-2witnesses-preserved',
+            description: 'Verifies emergency epochRecovery/v1 with 1 surviving holder, 2 independent witness organizations, and byte-for-byte preserved infrastructure.',
+            basis:       BASIS_RECOVERY,
+            expected:    'accepted',
+            ...baseRecoveryCase,
+            result: {
+                recoveryDigest:             recValid.digest,
+                oldPolicyId:                policyIdOf(trustAnchorJson),
+                newPolicyId:                policyIdOf(newAnchorEmbedded),
+                newEpoch:                   2,
+                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+                signedBySurvivingHolderIds: [ oldHolder0Index ],
+                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
+                contentPreserved:           true,
+            },
+        },
+        {
+            id:                        'lifecycle-recovery-zero-surviving-explicit-override',
+            description:               'Verifies 0-surviving-holder recovery when local policy explicitly sets allowZeroSurvivingHolders: true.',
+            basis:                     BASIS_RECOVERY,
+            expected:                  'accepted',
+            ...baseRecoveryCase,
+            recovery:                  canonical(recZeroHolders.full),
+            requiredSurvivingHolders:  0,
+            allowZeroSurvivingHolders: true,
+            result: {
+                recoveryDigest:             recZeroHolders.digest,
+                oldPolicyId:                policyIdOf(trustAnchorJson),
+                newPolicyId:                policyIdOf(newAnchorEmbedded),
+                newEpoch:                   2,
+                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+                signedBySurvivingHolderIds: [],
+                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
+                contentPreserved:           true,
+            },
+        },
+        {
+            id:              'lifecycle-recovery-lightweight-without-versions',
+            description:     'Verifies epochRecovery/v1 header, witness quorums and surviving holder signature without full network versions (contentPreserved: false).',
+            basis:           BASIS_RECOVERY,
+            expected:        'accepted',
+            ...without(without(baseRecoveryCase, 'anchorVersion'), 'recoveryVersion'),
+            result: {
+                recoveryDigest:             recValid.digest,
+                oldPolicyId:                policyIdOf(trustAnchorJson),
+                newPolicyId:                policyIdOf(newAnchorEmbedded),
+                newEpoch:                   2,
+                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+                signedBySurvivingHolderIds: [ oldHolder0Index ],
+                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
+                contentPreserved:           false,
+            },
+        },
+        {
+            id:                       'lifecycle-recovery-refused-zero-surviving-without-override',
+            description:              'Refuses requiredSurvivingHolders: 0 when allowZeroSurvivingHolders is not explicitly enabled.',
+            basis:                    BASIS_RECOVERY,
+            expected:                 'refused',
+            reason:                   'Zero surviving holders require explicit',
+            ...baseRecoveryCase,
+            recovery:                 canonical(recZeroHolders.full),
+            requiredSurvivingHolders: 0,
+            control: {
+                ...baseRecoveryCase,
+                recovery:                  canonical(recZeroHolders.full),
+                requiredSurvivingHolders:  0,
+                allowZeroSurvivingHolders: true,
+            },
+        },
+        {
+            id:          'lifecycle-recovery-refused-missing-surviving-holder',
+            description: 'Refuses epochRecovery/v1 lacking surviving holder signatures when requiredSurvivingHolders is 1.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      'surviving holder signature',
+            ...baseRecoveryCase,
+            recovery:    canonical(recZeroHolders.full),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:                      'lifecycle-recovery-refused-anchor-insufficient-witnesses',
+            description:             'Refuses epochRecovery/v1 when anchorCheckpoint carries fewer witness organizations than requiredAnchorWitnesses.',
+            basis:                   BASIS_RECOVERY,
+            expected:                'refused',
+            reason:                  'Anchor checkpoint carries',
+            ...baseRecoveryCase,
+            requiredAnchorWitnesses: 3,
+            control:                 baseRecoveryCase,
+        },
+        {
+            id:       'lifecycle-recovery-refused-sybil-same-witness-org',
+            description: 'Refuses Sybil witness collusion where two witness signatures belong to the same organization.',
+            basis:    BASIS_RECOVERY,
+            expected: 'refused',
+            reason:   'trusted witness organization',
+            ...baseRecoveryCase,
+            witnesses: [
+                { witness: 'WITNESS-1', key: canonical(wit1.json), organization: 'SameOrg' },
+                { witness: 'WITNESS-2', key: canonical(wit2.json), organization: 'SameOrg' },
+            ],
+            control:  baseRecoveryCase,
+        },
+        {
+            id:              'lifecycle-recovery-refused-modified-infrastructure',
+            description:     'Refuses epochRecovery/v1 whose recoveryVersion alters non-operator network infrastructure relative to anchorVersion.',
+            basis:           BASIS_RECOVERY,
+            expected:        'refused',
+            reason:          'RecoveryVersion alters non-operator network infrastructure',
+            ...baseRecoveryCase,
+            recovery:        canonical(recTamperedInfra.full),
+            recoveryVersion: canonical(recNetTampered),
+            control:         baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-wrong-new-epoch-number',
+            description: 'Refuses epochRecovery/v1 skipping from abandonedEpoch 1 to newEpoch 3.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      'Epoch recovery newEpoch must equal abandonedEpoch + 1',
+            ...baseRecoveryCase,
+            recovery:    canonical({
+                ...recValid.full,
+                newEpoch: { epoch: 3, profiles: ep2Profiles },
+            }),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-expired-window',
+            description: 'Refuses epochRecovery/v1 evaluated after its validUntil timestamp.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      'Epoch recovery ceremony is not valid at the evaluation timestamp',
+            ...baseRecoveryCase,
+            at:          '2026-11-01T00:00:00.000Z',
+            control:     baseRecoveryCase,
+        },
+    ];
+
+    void childArrays;
+
+    return vectorFile(
+        `${SPEC}, sections 8.4, 8.6, 10.6, 11.6, 12.7 and 14.12-14.14`,
+        'General proofs of absence over ordinal-sorted effectiveTree child arrays, GDPR Art. 17 archive redaction and archived checkpoint statements, post-quantum checkpointEvidenceRecord/v1 renewal chains, and witness-anchored emergency epochRecovery/v1 ceremonies.',
+        {
+            absenceProofs:   ids(absenceProofs,   'poi-lifecycle.json/absenceProofs'),
+            archiveSegments: ids(archiveSegments, 'poi-lifecycle.json/archiveSegments'),
+            evidenceRecords: ids(evidenceRecords, 'poi-lifecycle.json/evidenceRecords'),
+            epochRecoveries: ids(epochRecoveries, 'poi-lifecycle.json/epochRecoveries'),
+        }
+    );
+
+}

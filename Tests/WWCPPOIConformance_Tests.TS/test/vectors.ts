@@ -849,3 +849,99 @@ export const discovery = load<{
     trustLists:  DiscoveryTrustListVector[];
     reviews:     DiscoveryReviewVector[];
 }>('poi-discovery.json');
+
+
+// ---- poi-lifecycle.json -----------------------------------------------------------------------------------------
+
+export interface LifecycleAbsenceCase {
+    readonly roamingNetworkId: string;
+    readonly trustAnchor?:     string;
+    readonly expectedETag?:    string;
+    readonly proof:            string;
+    readonly path?:            readonly { readonly childArray: string; readonly id: string }[];
+    readonly childArray:       string;
+    readonly targetIds:        readonly string[];
+    readonly at?:              string;
+}
+
+export interface LifecycleAbsenceVector extends Applicability, LifecycleAbsenceCase {
+    readonly id:          string;
+    readonly description: string;
+    readonly basis:       string;
+    readonly expected:    'accepted' | 'refused';
+    readonly reason?:     string;
+    readonly control?:    LifecycleAbsenceCase;
+    readonly result?:     JSONObject;
+}
+
+export interface LifecycleArchiveCase {
+    readonly segment:        string;
+    readonly checkpoints?:   readonly string[];
+    readonly redactTargets?: readonly { readonly entityType: string; readonly entityId: string }[];
+    readonly erasedAt?:      string;
+    readonly reasonText?:    string;
+}
+
+export interface LifecycleArchiveVector extends Applicability, LifecycleArchiveCase {
+    readonly id:          string;
+    readonly description: string;
+    readonly basis:       string;
+    readonly expected:    'accepted' | 'refused';
+    readonly reason?:     string;
+    readonly control?:    LifecycleArchiveCase;
+    readonly result?:     JSONObject;
+}
+
+export interface LifecycleEvidenceCase {
+    readonly trustAnchor:            string;
+    readonly operator:               string;
+    readonly record:                 string;
+    readonly checkpoints:            readonly string[];
+    readonly previousRecord?:        string;
+    readonly witnesses?:             readonly { readonly witness: string; readonly key: string }[];
+    readonly requiredWitnesses?:     number;
+    readonly requireOperatorQuorum?: boolean;
+    readonly at?:                    string;
+}
+
+export interface LifecycleEvidenceVector extends Applicability, LifecycleEvidenceCase {
+    readonly id:          string;
+    readonly description: string;
+    readonly basis:       string;
+    readonly expected:    'accepted' | 'refused';
+    readonly reason?:     string;
+    readonly control?:    LifecycleEvidenceCase;
+    readonly result?:     JSONObject;
+}
+
+export interface LifecycleRecoveryCase {
+    readonly oldAnchor:                  string;
+    readonly recovery:                   string;
+    readonly anchorCheckpoint:           string;
+    readonly witnesses:                  readonly { readonly witness: string; readonly key: string; readonly organization?: string }[];
+    readonly oldIdentityKeys:            readonly string[];
+    readonly requiredAnchorWitnesses:    number;
+    readonly requiredRecoveryWitnesses:  number;
+    readonly requiredSurvivingHolders:   number;
+    readonly allowZeroSurvivingHolders?: boolean;
+    readonly at?:                        string;
+    readonly anchorVersion?:             string;
+    readonly recoveryVersion?:           string;
+}
+
+export interface LifecycleRecoveryVector extends Applicability, LifecycleRecoveryCase {
+    readonly id:          string;
+    readonly description: string;
+    readonly basis:       string;
+    readonly expected:    'accepted' | 'refused';
+    readonly reason?:     string;
+    readonly control?:    LifecycleRecoveryCase;
+    readonly result?:     JSONObject;
+}
+
+export const lifecycle = load<{
+    absenceProofs:   LifecycleAbsenceVector[];
+    archiveSegments: LifecycleArchiveVector[];
+    evidenceRecords: LifecycleEvidenceVector[];
+    epochRecoveries: LifecycleRecoveryVector[];
+}>('poi-lifecycle.json');

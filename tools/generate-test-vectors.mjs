@@ -43,6 +43,7 @@ import { encodingVectors }      from './vectors/encodings.mjs';
 import { evTalerVectors }       from './vectors/evtaler.mjs';
 import { signedHistories }      from './vectors/histories.mjs';
 import { historyVectors }       from './vectors/history.mjs';
+import { lifecycleVectors }     from './vectors/lifecycle.mjs';
 import { qiDigitalVectors }     from './vectors/qidigital.mjs';
 import { refusalVectors }       from './vectors/refusals.mjs';
 import { specificationVectors } from './vectors/specification.mjs';
@@ -157,6 +158,7 @@ const outputs = {
     'poi-tariffs.json':         tariffVectors(),
     'poi-status.json':          statusVectors(),
     'poi-discovery.json':       discoveryVectors(),
+    'poi-lifecycle.json':       lifecycleVectors(),
 };
 
 validateOutputs(outputs);

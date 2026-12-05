@@ -112,6 +112,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public static JObject Tariffs        { get; } = Load("poi-tariffs.json");
         public static JObject Status         { get; } = Load("poi-status.json");
         public static JObject Discovery      { get; } = Load("poi-discovery.json");
+        public static JObject Lifecycle      { get; } = Load("poi-lifecycle.json");
 
 
         private static JObject Load(String FileName)
