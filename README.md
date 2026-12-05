@@ -22,12 +22,13 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `e8bf3c2`, WWCP_POI.TS `8eb3170`, Hermod
 `6d6bf74b`, Styx `bcd4a589`); no known deviation is open, and every refusal is refused for the reason it names, as
-each implementation words it:
+each implementation words it. One copy test of the C# harness is red until WWCP_POI.TS vendors `poi-histories.json`
+with its three head selections of a forged signature:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1323 | 1363 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1323 | 1324 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1326 | 1365 of 1366 tests (1 copy test red) | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1326 | 1327 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.

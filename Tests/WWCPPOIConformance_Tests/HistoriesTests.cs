@@ -298,6 +298,10 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             Assert.That(RoamingNetworkHistory.TryFromSnapshot(rootDoc, out var history, out var error), Is.True, error);
             Assert.That(history, Is.Not.Null);
 
+            // Commit, checkpoint and attestation signatures are taken unchecked, as selectCanonicalHead of WWCP_POI.TS takes
+            // them: what counts for the quorum is checked by the head selection itself, against the keys of the roaming
+            // network operator of the version (IsCommitOperatorQuorumBacked). So a signature that does not verify reaches it,
+            // and the forged vectors hold it to leaving such one out; a verifier refusing it here would hide that.
             foreach (var commitDocName in ((JArray) Vector["commits"]!).Select(t => t.Value<String>()!))
             {
                 var commitObj = (JObject) HistoryDocument(historyId, commitDocName);
@@ -321,7 +325,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 foreach (var attToken in attestArray.Cast<JObject>())
                 {
                     Assert.That(RoamingNetworkAttestation.TryParse(attToken, out var attestation, out error), Is.True, error);
-                    history!.TryAddAttestation(attestation!, _ => true, out _, At: attestation!.SignedAt);
+                    Assert.That(history!.TryAddAttestation(attestation!, _ => true, out error, At: attestation!.SignedAt), Is.True, error);
                 }
             }
 

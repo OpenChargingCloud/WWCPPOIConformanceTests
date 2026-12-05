@@ -1784,6 +1784,15 @@ function signedHistories() {
     qhHistory.keep('branch-b-3',          qhBranchB3);
     qhHistory.keep('branch-b-4',          qhBranchB4);
 
+    // A signature that does not verify, well formed: the value Beta's key gave another input (signed a minute later),
+    // in place of its own. Taken unchecked, as every signature of these vectors, it must not count for the quorum.
+    const forgedSecond = (signatures, other) => signatures.map((signature, index) => index === 1 ? { ...signature, value: other[1].value } : signature);
+    qhHistory.keepDocument('branch-a-2-rno-forged', {
+        ...qhBranchA2RnoSigned.commit,
+        signatures: forgedSecond(qhBranchA2RnoSigned.commit.signatures,
+                                 signRoleOnCommit(qhBranchA2.commit, [ { key: alphaParty }, { key: betaParty } ], minute(3)).signatures),
+    });
+
     // Checkpoint on branch-a-2 signed by Alpha and Beta in role roamingNetworkOperator.
     const qhCheckpointCommits = [ qhGenesis.commit, qhCommit1.commit, qhBranchA2.commit ]
         .sort((l, r) => l.revision - r.revision || (l['@id'] < r['@id'] ? -1 : 1));
@@ -1798,14 +1807,13 @@ function signedHistories() {
         createdAt:         minute(5),
     };
     const qhCheckpointIdentified = { '@id': checkpointIdOf(qhCheckpointContent, 'sha256'), ...qhCheckpointContent };
-    const qhCheckpointBranchA2 = {
-        ...qhCheckpointIdentified,
-        signatures: [ alphaParty, betaParty ].map(key => {
-            const sig = { role: 'roamingNetworkOperator', signer: 'DE*RNO', signedAt: minute(5), algorithm: key.algorithm, keyId: key.id };
-            return { ...sig, value: key.sign(roleSignatureInput(CONTEXTS.checkpointSignature, sig, 'checkpoint', checkpointAsSigned(qhCheckpointIdentified))) };
-        }),
-    };
+    const qhCheckpointSignatures = (signedAt) => [ alphaParty, betaParty ].map(key => {
+        const sig = { role: 'roamingNetworkOperator', signer: 'DE*RNO', signedAt, algorithm: key.algorithm, keyId: key.id };
+        return { ...sig, value: key.sign(roleSignatureInput(CONTEXTS.checkpointSignature, sig, 'checkpoint', checkpointAsSigned(qhCheckpointIdentified))) };
+    });
+    const qhCheckpointBranchA2 = { ...qhCheckpointIdentified, signatures: qhCheckpointSignatures(minute(5)) };
     qhHistory.keep('checkpoint-branch-a-2', qhCheckpointBranchA2);
+    qhHistory.keepDocument('checkpoint-branch-a-2-forged', { ...qhCheckpointIdentified, signatures: forgedSecond(qhCheckpointSignatures(minute(5)), qhCheckpointSignatures(minute(6))) });
 
     const qhAttest = (key, prepared, { signedAt = minute(10), validUntil = minute(25), role = 'roamingNetworkOperator' } = {}) => {
         const fields = {
@@ -1830,6 +1838,8 @@ function signedHistories() {
     qhAttestDoc('attest-a2-wrong-usage',   [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaTariffsKey, qhBranchA2) ]);
     qhAttestDoc('attest-a2-witness-role',  [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaParty,      qhBranchA2, { role: 'witness' }) ]);
     qhAttestDoc('attest-a2-key-ending',    [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaEnding,     qhBranchA2) ]);
+    qhAttestDoc('attest-a2-forged',        forgedSecond([ qhAttest(alphaParty, qhBranchA2), qhAttest(betaParty, qhBranchA2) ],
+                                                        [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaParty, qhBranchA2, { signedAt: minute(11) }) ]));
 
     const idA2 = qhBranchA2.commit['@id'];
     const idA3 = qhBranchA3.commit['@id'];
@@ -1983,6 +1993,35 @@ function signedHistories() {
                         { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
                         { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
                     ] });
+
+    // Beta's signature does not verify: Alpha alone, 1 of 2 holders, as in head-selection-single-holder-not-quorum. Each
+    // the counterpart of a vector whose quorum holds with Beta's own signature.
+    const unquorumed = [
+        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+    ];
+
+    headSelection('head-selection-forged-attestation-not-quorum',
+                  'A root attestation of Beta whose signature does not verify (the value of another attestation of its key) does not count toward RNO quorum, so conflicting revision 4 still leads.',
+                  `${B('8.5')}; ${qhBasis}`,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-forged',
+                    tips:         unquorumed });
+
+    headSelection('head-selection-forged-commit-signature-not-quorum',
+                  'A roamingNetworkOperator commit signature of Beta that does not verify (the value of another signature of its key) does not count toward RNO quorum, so conflicting revision 4 still leads.',
+                  qhBasis,
+                  { commits: [ 'commit-1', 'branch-a-2-rno-forged', 'branch-b-2', 'branch-b-3', 'branch-b-4' ],
+                    at:      minute(120),
+                    tips:    unquorumed });
+
+    headSelection('head-selection-forged-checkpoint-signature-not-quorum',
+                  'A roamingNetworkOperator checkpoint signature of Beta that does not verify (the value of another signature of its key) does not count toward RNO quorum, so conflicting revision 4 still leads.',
+                  `${qhBasis}; ${B('10.2')}`,
+                  { commits:     forkAB4,
+                    checkpoints: [ 'checkpoint-branch-a-2-forged' ],
+                    at:          minute(120),
+                    tips:        unquorumed });
 
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.
     for (const vector of replays) {

@@ -624,12 +624,14 @@ assertLoaded('poi-specification.json',  'priceStatements',   specification.price
 assertLoaded('poi-specification.json',  'trustAnchors',      specification.trustAnchors,     1);
 assertLoaded('poi-trust.json',          'stationProofs',     trust.stationProofs,           15);
 assertLoaded('poi-trust.json',          'keyStatementChains', trust.keyStatementChains,     25);
+assertLoaded('poi-trust.json',          'offerProofs',       trust.offerProofs,             15);
 assertLoaded('poi-history.json',        'versions',          history.versions,              10);
 assertLoaded('poi-history.json',        'commits',           history.commits,               40);
 assertLoaded('poi-history.json',        'stationProofs',     history.stationProofs,          4);
 assertLoaded('poi-refusals.json',       'vectors',           refusals.vectors,              30);
 assertLoaded('poi-histories.json',      'replays',           histories.replays,              1);
 assertLoaded('poi-histories.json',      'anchoredSnapshots', histories.anchoredSnapshots,    1);
+assertLoaded('poi-histories.json',      'headSelections',    histories.headSelections,       8);
 assertLoaded('poi-qidigital.json',      'vectors',           qiDigital.vectors,              1);
 assertLoaded('poi-qidigital.json',      'bundles',           qiDigital.bundles,             12);
 assertLoaded('poi-evtaler.json',        'vectors',           evTaler.vectors,               50);
@@ -740,6 +742,8 @@ export interface TariffVector extends Applicability {
 }
 
 export const tariffs = load<{ vectors: TariffVector[] }>('poi-tariffs.json');
+
+assertLoaded('poi-tariffs.json', 'vectors', tariffs.vectors, 25);
 
 
 // ---- poi-status.json --------------------------------------------------------------------------------------------

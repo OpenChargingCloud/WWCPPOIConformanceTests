@@ -70,7 +70,7 @@ key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `521
 fixed in `2baa94b`, its vectors made after it. D21 and D22, found by reading the new verifiers of WWCP_POI.TS against
 those of WWCP_POI3 (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`), were WWCP_POI.TS's and are fixed in `8eb3170`, in
 WWCP_POI3's words. Both
-implementations run every one of the 1323 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
+implementations run every one of the 1326 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
