@@ -152,6 +152,91 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         }
 
+
+        public static IEnumerable<TestCaseData> OfferProofs()  => VectorFiles.Cases(VectorFiles.Trust, "offerProofs");
+
+
+        [Test]
+        public void OfferProofsAreLoaded()
+
+            => Assert.That(OfferProofs().Count(), Is.GreaterThanOrEqualTo(15));
+
+
+        /// <summary>
+        /// Offer proofs of an EVSE, optionally including an e-mobility provider, against a trust anchor at a point in time
+        /// (8.4 and 14.7): complete offer arrays, strong operator groups, weak provider groups and absence bounds, time-zone
+        /// opening-time evaluation, and Precedes resolution.
+        /// </summary>
+        [TestCaseSource(nameof(OfferProofs))]
+        public void An_offer_proof_against_a_trust_anchor(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var text       = (String Name) => Vector[Name]!.Value<String>()!;
+            var providerId = Vector["eMobilityProviderId"]?.Value<String>();
+            var at         = HistoryTests.Time(text("at"));
+            var proofJSON  = (JObject) POIJSON.Read(text("proof"));
+
+            var unattested = (JObject) proofJSON.DeepClone();
+            unattested.Remove(RoamingNetworkProof.PropertyKeys.Attestations);
+
+            Assert.That(RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(text("trustAnchor")), out var anchor, out var error), Is.True, error);
+            Assert.That(RoamingNetworkProof.TryParse(unattested, out var network, out error),                                            Is.True, error);
+            Assert.That(network!.TryCalculateETag(out var root, out error),                                                              Is.True, error);
+            Assert.That(root.ToString(),                                                                                                  Is.EqualTo(text("root")));
+
+            VerifiedChargingTariffOffers? offers = null;
+            var taken    = RoamingNetworkProof.TryParse(proofJSON, out var proof, out error) &&
+                           VerifiedChargingTariffOffers.TryVerify(anchor!, proof, text("evseId"), out offers, out error, providerId, at);
+            var accepted = text("expected") == "accepted";
+
+            if (VectorFiles.Deviates(Vector))
+            {
+                Assert.That(taken, Is.EqualTo(!accepted), () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                return;
+            }
+
+            if (!accepted)
+            {
+                var controlJSON = (JObject) POIJSON.Read(text("control"));
+                Assert.That(RoamingNetworkProof.TryParse(controlJSON, out var controlProof, out var controlError) &&
+                            VerifiedChargingTariffOffers.TryVerify(anchor!, controlProof, text("evseId"), out _, out controlError, providerId, at),
+                            Is.True,
+                            () => $"{Vector["id"]}: its control must be accepted, got: {controlError}");
+
+                Assert.That(taken, Is.False, () => $"{text("description")} ({text("basis")}): taken instead of refused");
+
+                if (Vector["reason"]?.Value<String>() is String reason)
+                    Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+
+                TestContext.Out.WriteLine($"Refused: {error}");
+                return;
+            }
+
+            Assert.That(taken, Is.True, () => $"{text("description")} ({text("basis")}): {error}");
+
+            var expected = (JObject) Vector["result"]!;
+            var idsOf    = (IEnumerable<JObject> Items) => Items.Select(item => item["@id"]!.Value<String>()!).ToArray();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(offers!.TimeZone,                              Is.EqualTo(expected["timeZone"]?.Value<String>()));
+                Assert.That(idsOf(offers.RegularTariffs),                  Is.EqualTo(VectorFiles.Strings(expected, "regularTariffIds")));
+                Assert.That(offers.Provider is not null,                   Is.EqualTo(expected["providerPresent"]!.Value<Boolean>()));
+                Assert.That(idsOf(offers.OperatorCoveringOffers),          Is.EqualTo(VectorFiles.Strings(expected, "operatorCoveringOfferIds")));
+                Assert.That(idsOf(offers.OperatorApplicableOffers),        Is.EqualTo(VectorFiles.Strings(expected, "operatorApplicableOfferIds")));
+                Assert.That(idsOf(offers.ProviderCoveringOffers),          Is.EqualTo(VectorFiles.Strings(expected, "providerCoveringOfferIds")));
+                Assert.That(offers.ProviderApplicableOffer?["@id"]?.Value<String>(), Is.EqualTo(expected["providerApplicableOfferId"]?.Value<String>()));
+                Assert.That(idsOf(offers.ApplicableOffers),                Is.EqualTo(VectorFiles.Strings(expected, "applicableOfferIds")));
+                Assert.That(offers.ExhaustionStatus,                       Is.EqualTo("not-proven"));
+                Assert.That(offers.SessionEligibility,                     Is.EqualTo("not-proven"));
+            }
+
+            TestContext.Out.WriteLine("Taken.");
+
+        }
+
     }
 
 }

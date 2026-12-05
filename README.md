@@ -20,13 +20,13 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `0759aa2`, WWCP_POI.TS `d8da2d3`, Hermod
+Both harnesses are green against the pinned submodules (WWCP_POI `b40a6f0`, WWCP_POI.TS `7828156`, Hermod
 `6d6bf74b`, Styx `bcd4a589`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1088 | 1118 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1088 | 1088 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1105 | 1136 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1105 | 1105 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -111,7 +111,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 
 Hermod and Styx are pinned at `6d6bf74b` and `bcd4a589`, their heads when they were raised last. The frozen run, of
 WWCP_POI `c94c762`, whose WWCP_POI3 is the one of `039303b` (`b1d4113` only takes two checks that could not
-fail out of `TryVerifyChain`, and the pinned `0759aa2` changes no example since), was made with those the RoamingHubCLI pins together with
+fail out of `TryVerifyChain`, and the pinned `b40a6f0` changes no example since), was made with those the RoamingHubCLI pins together with
 WWCP_POI (`233c482`, with WWCP_POI `039303b`: Hermod `c46c8045`, Styx `ff807a46`); WWCP_POI3 with the later ones takes
 and refuses every vector as before. WWCP_POI since
 `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`). Styx keeps custom data as

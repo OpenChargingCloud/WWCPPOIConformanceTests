@@ -17,7 +17,7 @@
 
 import { CONTEXT, SPEC, anchor, fail } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, ed25519Verify, sha256, utf8 } from '../lib/crypto.mjs';
-import { RAW, canonical, effectiveTreeOf, parseRaw } from '../lib/encoding.mjs';
+import { CHILD_PARENTS, RAW, canonical, childArrays, effectiveTreeOf, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { INVALID_SIGNATURE, chainControlOf } from '../lib/poi.mjs';
 
@@ -375,10 +375,552 @@ function trustVectors() {
     vector('statement-signer-not-named', 'accepted', 'The key statement carries, next to the signatures of Alpha and Beta, one of an identity key neither it nor the operator names: passed over, it counts for nothing.', `${B('8.6, Embedding and Verification')}; WWCP_POI 5219653`,
            { proof: proofOf({ network: networkOf(rnoOf({ statement: keyStatement({ signers: [ alphaIdentity, betaIdentity, gammaIdentity ] }), certificates })) }) });
 
+
+    // ---- Offer proofs of an EVSE, optionally including an e-mobility provider (8.4 and 14.7) --------------------------
+    //
+    // A proof/v1 document over effectiveTree proving all covering and applicable charging tariff offers of the EVSE's
+    // operator and of an optional requested e-mobility provider, their precedence, and the absence of withheld offers
+    // or dangling weak group references. Every proof below is pruned from a full effective network, verified here to
+    // hash to the exact effectiveTree Merkle root of that full network before Alpha and Beta attest it.
+
+    quoted(SPEC, '### 14.7 Charging tariff offer verification', 'section 14.7 of SPECIFICATION.md');
+    quoted(SPEC, 'GET ~/RNs/{RN_Id}/EVSEs/{EVSE_Id}/offerProof', 'the offerProof endpoint in SPECIFICATION.md');
+    quoted('libs/WWCP_POI/WWCP_POI3/Verifier/VerifiedChargingTariffOffers.cs', 'public sealed class VerifiedChargingTariffOffers', 'VerifiedChargingTariffOffers in WWCP_POI3');
+    quoted('libs/WWCP_POI.TS/src/verifier/offers.ts', 'export function verifyChargingTariffOffers(', 'verifyChargingTariffOffers in WWCP_POI.TS');
+
+    const sha256Fn = hashOf('sha256');
+
+    /** RFC 9162 section 2.1.3 audit path PATH(index, leaves) of pre-encoded leaf byte buffers. */
+    function auditPathOf(leaves, index) {
+        if (leaves.length <= 1)
+            return [];
+        let k = 1;
+        while (k * 2 < leaves.length)
+            k *= 2;
+        return index < k
+            ? [ ...auditPathOf(leaves.slice(0, k), index), mth(sha256Fn, leaves.slice(k)).toString('hex') ]
+            : [ ...auditPathOf(leaves.slice(k), index - k), mth(sha256Fn, leaves.slice(0, k)).toString('hex') ];
+    }
+
+    /** RFC 9162 section 2.1.3.2 root from leaf bytes, index, size and hex audit path. */
+    function inclusionRootOf(leaf, index, size, path) {
+        let fn = index, sn = size - 1, r = sha256Fn(Buffer.concat([ Buffer.of(0), leaf ]));
+        for (const p of path.map(hex => Buffer.from(hex, 'hex'))) {
+            if (sn === 0)
+                return undefined;
+            if ((fn & 1) === 1 || fn === sn) {
+                r = sha256Fn(Buffer.concat([ Buffer.of(1), p, r ]));
+                while ((fn & 1) === 0 && fn !== 0) { fn >>= 1; sn >>= 1; }
+            }
+            else
+                r = sha256Fn(Buffer.concat([ Buffer.of(1), r, p ]));
+            fn >>= 1; sn >>= 1;
+        }
+        return sn === 0 ? r.toString('hex') : undefined;
+    }
+
+    /** General proof root (8.2, 8.4) for arbitrary complete, pruned or partial child arrays. */
+    function generalProofRootOf(roamingNetwork) {
+        const skeleton = (entity, parent) => {
+            const result = { ...entity };
+            for (const array of childArrays()[parent] ?? []) {
+                const children = entity[array];
+                if (children === undefined || (!Array.isArray(children) && children['@leaves'] === undefined))
+                    continue;
+                if (Array.isArray(children)) {
+                    result[array] = { '@merkleRoot': mth(sha256Fn, children.map(child => utf8(canonical(skeleton(child, CHILD_PARENTS[array]))))).toString('hex'), '@size': children.length };
+                    continue;
+                }
+                const size  = numberOf(children['@size']);
+                const roots = new Set(children['@leaves'].map(leaf => inclusionRootOf(utf8(canonical(skeleton(leaf['@entity'], CHILD_PARENTS[array]))), numberOf(leaf['@index']), size, leaf['@auditPath'])));
+                if (roots.size !== 1 || roots.has(undefined))
+                    return undefined;
+                result[array] = { '@merkleRoot': [ ...roots ][0], '@size': size };
+            }
+            return result;
+        };
+        return mth(sha256Fn, [ utf8(canonical(skeleton(roamingNetwork, 'roaming network'))) ]).toString('hex');
+    }
+
+    /** Full skeleton of a complete entity in effectiveTree. */
+    function fullSkeletonOf(entity, parent) {
+        const result = { ...entity };
+        for (const array of childArrays()[parent] ?? [])
+            if (Array.isArray(entity[array]))
+                result[array] = { '@merkleRoot': mth(sha256Fn, entity[array].map(child => utf8(canonical(fullSkeletonOf(child, CHILD_PARENTS[array]))))).toString('hex'),
+                                  '@size':       entity[array].length };
+        return result;
+    }
+
+    /**
+     * Prunes a complete effective entity according to `plan`:
+     * for each child array `k`, `plan[k]` is `'complete'`, `'pruned'` (default when omitted), or `{ ids: [...], children?: { [id]: subPlan } }`.
+     */
+    function pruneEntity(entity, parent, plan = {}) {
+        const result = { ...entity };
+        for (const array of childArrays()[parent] ?? []) {
+            const items = entity[array];
+            if (!Array.isArray(items))
+                continue;
+            const childKind = CHILD_PARENTS[array];
+            const leafBytes = items.map(item => utf8(canonical(fullSkeletonOf(item, childKind))));
+            const mode      = plan[array] ?? 'pruned';
+            if (mode === 'complete')
+                result[array] = items.map(item => pruneEntity(item, childKind, {}));
+            else if (mode === 'pruned')
+                result[array] = { '@merkleRoot': mth(sha256Fn, leafBytes).toString('hex'), '@size': items.length };
+            else {
+                const wantedIds = new Set(mode.ids);
+                const leaves    = [];
+                items.forEach((item, index) => {
+                    if (wantedIds.has(item['@id']))
+                        leaves.push({ '@index': index, '@auditPath': auditPathOf(leafBytes, index), '@entity': pruneEntity(item, childKind, mode.children?.[item['@id']] ?? {}) });
+                });
+                if (leaves.length !== wantedIds.size)
+                    fail(`pruneEntity(${parent}.${array}): wanted ${[ ...wantedIds ].join(', ')}, found ${leaves.map(l => l['@entity']['@id']).join(', ')}`);
+                result[array] = { '@size': items.length, '@leaves': leaves };
+            }
+        }
+        return result;
+    }
+
+    const TS_META = { created: '2026-01-01T00:00:00.000Z', lastChange: '2026-01-01T00:00:00.000Z' };
+    const tariffEntity = (id, price = '0.49') => ({
+        '@id': id, currency: 'EUR',
+        elements: [ { priceComponents: [ { type: 'ENERGY', price: { [RAW]: price }, stepSize: 1 } ] } ],
+        ...TS_META,
+    });
+    const offerEntity = (id, percent, more = {}) => ({
+        '@id': id, name: { en: id }, discount: { percent }, ...more, ...TS_META,
+    });
+    const evseWithTariff = { ...evse, chargingTariffIds: [ 'DE*GEF*T1' ] };
+    const evseOther      = { '@id': 'DE*GEF*E2*1', maxPower: 11000, ...TS_META };
+
+    const makeGefOperator = ({ timeZone = 'Europe/Berlin', evseNode = evseWithTariff, offers, evseGroups, stationGroups, poolGroups, tariffs = [ tariffEntity('DE*GEF*T1', '0.49'), tariffEntity('DE*GEF*T2', '0.59') ] } = {}) => ({
+        '@id': 'DE*GEF', name: { en: "Charging Station Operator 'DE*GEF'" },
+        ...(tariffs       === undefined || tariffs.length       === 0 ? {} : { chargingTariffs:       tariffs }),
+        ...(evseGroups    === undefined || evseGroups.length    === 0 ? {} : { EVSEGroups:            evseGroups }),
+        ...(stationGroups === undefined || stationGroups.length === 0 ? {} : { chargingStationGroups: stationGroups }),
+        ...(poolGroups    === undefined || poolGroups.length    === 0 ? {} : { chargingPoolGroups:    poolGroups }),
+        ...(offers        === undefined || offers.length        === 0 ? {} : { chargingTariffOffers:  offers }),
+        chargingPools: [
+            { '@id': 'DE*GEF*P1', ...(timeZone === null || timeZone === undefined ? {} : { timeZone }), ...TS_META,
+              chargingStations: [
+                  { '@id': 'DE*GEF*S1', ...TS_META, EVSEs: [ evseNode ] },
+                  { '@id': 'DE*GEF*S2', ...TS_META, EVSEs: [ evseOther ] },
+              ] },
+        ],
+        ...TS_META,
+    });
+
+    const makeIonOperator = () => ({
+        '@id': 'DE*ION', name: { en: 'Ionity' },
+        chargingPoolGroups: [ { '@id': 'DE*ION*PG1', name: { en: 'Highway' }, chargingPoolIds: [ 'DE*ION*P1' ], ...TS_META } ],
+        chargingPools: [ { '@id': 'DE*ION*P1', ...TS_META, chargingStations: [ { '@id': 'DE*ION*S1', ...TS_META, EVSEs: [ { '@id': 'DE*ION*E1*1', maxPower: 350000, ...TS_META } ] } ] } ],
+        ...TS_META,
+    });
+
+    const makeFullOfferNetwork = ({ operators, providers = [] }) => ({
+        '@context': CONTEXT + 'v1', '@id': 'rn1', name: { en: 'Example' }, ...TS_META,
+        operator: rnoOf({ certificates }),
+        chargingStationOperators: operators,
+        ...(providers.length === 0 ? {} : { eMobilityProviders: providers }),
+    });
+
+    const buildAttestedOfferProof = (fullNetwork, plan, label) => {
+        const expectedRoot = effectiveTreeOf(fullNetwork, 'sha256');
+        const prunedNet    = pruneEntity(fullNetwork, 'roaming network', plan);
+        const actualRoot   = generalProofRootOf(prunedNet);
+        anchor(`offer proof root (${label})`, actualRoot, expectedRoot);
+        return {
+            text: proofText(prunedNet, [ attestation(alphaSigning, expectedRoot), attestation(betaSigning, expectedRoot) ]),
+            root: expectedRoot,
+        };
+    };
+
+    const baseGefEvseGroups = [
+        { '@id': 'DE*GEF*EG1', name: { en: 'Target EVSEs' }, EVSEIds: [ 'DE*GEF*E1*1' ], ...TS_META },
+        { '@id': 'DE*GEF*EG2', name: { en: 'Other EVSEs' },  EVSEIds: [ 'DE*GEF*E2*1' ], ...TS_META },
+    ];
+    const baseGefStationGroups = [
+        { '@id': 'DE*GEF*SG_OTHER', name: { en: 'Other Stations' }, chargingStationIds: [ 'DE*GEF*S2' ], ...TS_META },
+    ];
+    const baseGefPoolGroups = [
+        { '@id': 'DE*GEF*PG1', name: { en: 'Pool 1' }, chargingPoolIds: [ 'DE*GEF*P1' ], ...TS_META },
+    ];
+    // At 2026-10-17T18:05:00.000Z: Saturday 20:05 in Europe/Berlin (CEST, UTC+2), Saturday 18:05 in UTC.
+    const baseGefOffers = [
+        offerEntity('gef-evening', 15, {
+            EVSEGroupIds: [ 'DE*GEF*EG1' ],
+            notBefore:    '2026-10-01T00:00:00.000Z',
+            openingTimes: { '24/7': false, regularOpenings: [ { saturday: [ { begin: '20:00', end: '23:59' } ] } ] },
+        }),
+        offerEntity('gef-other-evse', 25, { EVSEGroupIds: [ 'DE*GEF*EG2' ] }),
+        offerEntity('gef-summer-2026', 30, {
+            EVSEGroupIds: [ 'DE*GEF*EG1' ],
+            notBefore:    '2026-06-01T00:00:00.000Z',
+            notAfter:     '2026-09-01T00:00:00.000Z',
+        }),
+    ];
+
+    const stationPlan = { ids: [ 'DE*GEF*S1' ], children: { 'DE*GEF*S1': { EVSEs: 'complete' } } };
+    const poolPlan    = { ids: [ 'DE*GEF*P1' ], children: { 'DE*GEF*P1': { chargingStations: stationPlan } } };
+    const baseGefPlan = (overrides = {}) => ({
+        chargingPools:        poolPlan,
+        chargingTariffs:      { ids: [ 'DE*GEF*T1' ] },
+        EVSEGroups:           { ids: [ 'DE*GEF*EG1', 'DE*GEF*EG2' ] },
+        chargingTariffOffers: 'complete',
+        ...overrides,
+    });
+
+    const offerProofs = [];
+    const OB = `${SPEC}, 8.4 and 14.7; WWCP_POI3 VerifiedChargingTariffOffers.TryVerify; WWCP_POI.TS verifyChargingTariffOffers`;
+
+    const acceptOffer = (id, description, proof, { eMobilityProviderId, at = '2026-10-17T18:05:00.000Z', result }) =>
+        offerProofs.push({
+            id: `offer-${id}`, description, basis: OB, expected: 'accepted',
+            trustAnchor: trustAnchor(), at, evseId: 'DE*GEF*E1*1',
+            ...(eMobilityProviderId === undefined ? {} : { eMobilityProviderId }),
+            root: `effectiveTree:sha256:hex:${proof.root}`,
+            proof: proof.text,
+            result,
+        });
+
+    const refuseOffer = (id, description, proof, control, reason, { eMobilityProviderId, at = '2026-10-17T18:05:00.000Z' } = {}) =>
+        offerProofs.push({
+            id: `offer-${id}`, description, basis: OB, expected: 'refused', reason,
+            trustAnchor: trustAnchor(), at, evseId: 'DE*GEF*E1*1',
+            ...(eMobilityProviderId === undefined ? {} : { eMobilityProviderId }),
+            root: `effectiveTree:sha256:hex:${proof.root}`,
+            proof: proof.text,
+            control: control.text,
+        });
+
+    // 1. Operator-only offers in Europe/Berlin (Saturday 20:05 CEST) vs 2. UTC default (Saturday 18:05 UTC).
+    const berlinNetwork = makeFullOfferNetwork({
+        operators: [ makeGefOperator({ timeZone: 'Europe/Berlin', offers: baseGefOffers, evseGroups: baseGefEvseGroups, stationGroups: baseGefStationGroups, poolGroups: baseGefPoolGroups }), makeIonOperator() ],
+    });
+    const berlinControl = buildAttestedOfferProof(berlinNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+    }, 'berlin-control');
+
+    acceptOffer('operator-berlin-evening',
+                'Operator-only offer proof at 18:05 UTC (Saturday 20:05 in Europe/Berlin): gef-evening (Saturday 20:00-23:59) covers and applies, gef-summer-2026 covers but ended, gef-other-evse covers DE*GEF*E2*1 only.',
+                berlinControl,
+                { result: {
+                    timeZone:                 'Europe/Berlin',
+                    regularTariffIds:         [ 'DE*GEF*T1' ],
+                    providerPresent:          false,
+                    operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                    operatorApplicableOfferIds: [ 'gef-evening' ],
+                    providerCoveringOfferIds:   [],
+                    applicableOfferIds:         [ 'gef-evening' ],
+                } });
+
+    const utcNetwork = makeFullOfferNetwork({
+        operators: [ makeGefOperator({ timeZone: null, offers: baseGefOffers, evseGroups: baseGefEvseGroups }), makeIonOperator() ],
+    });
+    const utcProof = buildAttestedOfferProof(utcNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+    }, 'utc-default');
+
+    acceptOffer('operator-utc-default',
+                'Without a pool timeZone, opening times evaluate in UTC (Saturday 18:05 UTC): gef-evening (Saturday 20:00-23:59) still covers DE*GEF*E1*1, but does not apply yet.',
+                utcProof,
+                { result: {
+                    regularTariffIds:         [ 'DE*GEF*T1' ],
+                    providerPresent:          false,
+                    operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                    operatorApplicableOfferIds: [],
+                    providerCoveringOfferIds:   [],
+                    applicableOfferIds:         [],
+                } });
+
+    // 3. Operator + requested provider (DE*GDF matching DE-GDF) with provider pool group & CSO station group.
+    const gdfBaseProvider = {
+        '@id': 'DE-GDF', name: { en: 'Green Driving' },
+        chargingPoolGroups: [
+            { '@id': 'DE*GDF*PG_FAV',   name: { en: 'Favourites' }, chargingPoolIds: [ 'DE*GEF*P1' ], ...TS_META },
+            { '@id': 'DE*GDF*PG_OTHER', name: { en: 'Other' },      chargingPoolIds: [ 'DE*ION*P1' ], ...TS_META },
+        ],
+        chargingTariffOffers: [
+            offerEntity('gdf-fav-10', 10, { chargingPoolGroupIds: [ 'DE*GDF*PG_FAV' ] }),
+            offerEntity('gdf-other-s2', 20, { chargingStationGroupIds: [ 'DE*GEF*SG_OTHER' ] }),
+        ],
+        ...TS_META,
+    };
+    const threeProviders = (gdf) => [
+        { '@id': 'DE-ABC', name: { en: 'Alpha Mobility' }, ...TS_META },
+        gdf,
+        { '@id': 'DEZZZ',  name: { en: 'Zeta Mobility' },  ...TS_META },
+        { '@id': 'NL-TNM', name: { en: 'NewMotion' },      ...TS_META },
+    ];
+    const providerNetwork = makeFullOfferNetwork({
+        operators: [ makeGefOperator({ timeZone: 'Europe/Berlin', offers: baseGefOffers, evseGroups: baseGefEvseGroups, stationGroups: baseGefStationGroups, poolGroups: baseGefPoolGroups }), makeIonOperator() ],
+        providers: threeProviders(gdfBaseProvider),
+    });
+    const providerControl = buildAttestedOfferProof(providerNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan({ chargingStationGroups: { ids: [ 'DE*GEF*SG_OTHER' ] } }) } },
+        eMobilityProviders:       { ids: [ 'DE-GDF' ], children: { 'DE-GDF': { chargingPoolGroups: { ids: [ 'DE*GDF*PG_FAV' ] }, chargingTariffOffers: 'complete' } } },
+    }, 'provider-control');
+
+    acceptOffer('provider-own-and-cso-groups',
+                'Requested provider DE*GDF (written DE-GDF in the network) with an offer on its own pool group DE*GDF*PG_FAV and a non-covering offer on the operator station group DE*GEF*SG_OTHER.',
+                providerControl,
+                { eMobilityProviderId: 'DE*GDF',
+                  result: {
+                      timeZone:                   'Europe/Berlin',
+                      regularTariffIds:           [ 'DE*GEF*T1' ],
+                      providerPresent:            true,
+                      operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                      operatorApplicableOfferIds: [ 'gef-evening' ],
+                      providerCoveringOfferIds:   [ 'gdf-fav-10' ],
+                      providerApplicableOfferId:  'gdf-fav-10',
+                      applicableOfferIds:         [ 'gef-evening', 'gdf-fav-10' ],
+                  } });
+
+    // 4 & 5. Overlapping provider offers resolved by Precedes: later notBefore, then ordinally lower @id.
+    const precedenceNotBeforeNet = makeFullOfferNetwork({
+        operators: [ makeGefOperator({ timeZone: 'Europe/Berlin', offers: baseGefOffers, evseGroups: baseGefEvseGroups }) ],
+        providers: threeProviders({
+            '@id': 'DE-GDF', name: { en: 'Green Driving' },
+            chargingTariffOffers: [
+                offerEntity('gdf-base',  10, { chargingStationOperatorIds: [ 'DE*GEF' ], notBefore: '2026-10-01T00:00:00.000Z' }),
+                offerEntity('gdf-flash', 25, { chargingStationOperatorIds: [ 'DE*GEF' ], notBefore: '2026-10-15T00:00:00.000Z' }),
+            ],
+            ...TS_META,
+        }),
+    });
+    const precedenceNotBeforeProof = buildAttestedOfferProof(precedenceNotBeforeNet, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+        eMobilityProviders:       { ids: [ 'DE-GDF' ], children: { 'DE-GDF': { chargingTariffOffers: 'complete' } } },
+    }, 'provider-precedence-not-before');
+
+    acceptOffer('provider-precedence-not-before',
+                'Two applicable provider offers cover DE*GEF*E1*1: gdf-flash (notBefore Oct 15) precedes gdf-base (notBefore Oct 1).',
+                precedenceNotBeforeProof,
+                { eMobilityProviderId: 'DE-GDF',
+                  result: {
+                      timeZone:                   'Europe/Berlin',
+                      regularTariffIds:           [ 'DE*GEF*T1' ],
+                      providerPresent:            true,
+                      operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                      operatorApplicableOfferIds: [ 'gef-evening' ],
+                      providerCoveringOfferIds:   [ 'gdf-base', 'gdf-flash' ],
+                      providerApplicableOfferId:  'gdf-flash',
+                      applicableOfferIds:         [ 'gef-evening', 'gdf-flash' ],
+                  } });
+
+    const precedenceTieNet = makeFullOfferNetwork({
+        operators: [ makeGefOperator({ timeZone: 'Europe/Berlin', offers: baseGefOffers, evseGroups: baseGefEvseGroups }) ],
+        providers: threeProviders({
+            '@id': 'DE-GDF', name: { en: 'Green Driving' },
+            chargingTariffOffers: [
+                offerEntity('gdf-alpha', 12, { chargingStationOperatorIds: [ 'DE*GEF' ], notBefore: '2026-10-10T00:00:00.000Z' }),
+                offerEntity('gdf-beta',  18, { chargingStationOperatorIds: [ 'DE*GEF' ], notBefore: '2026-10-10T00:00:00.000Z' }),
+            ],
+            ...TS_META,
+        }),
+    });
+    const precedenceTieProof = buildAttestedOfferProof(precedenceTieNet, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+        eMobilityProviders:       { ids: [ 'DE-GDF' ], children: { 'DE-GDF': { chargingTariffOffers: 'complete' } } },
+    }, 'provider-precedence-tiebreak');
+
+    acceptOffer('provider-precedence-id-tiebreak',
+                'Two applicable provider offers with identical notBefore: gdf-alpha precedes gdf-beta by ordinally lower @id.',
+                precedenceTieProof,
+                { eMobilityProviderId: 'DE-GDF',
+                  result: {
+                      timeZone:                   'Europe/Berlin',
+                      regularTariffIds:           [ 'DE*GEF*T1' ],
+                      providerPresent:            true,
+                      operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                      operatorApplicableOfferIds: [ 'gef-evening' ],
+                      providerCoveringOfferIds:   [ 'gdf-alpha', 'gdf-beta' ],
+                      providerApplicableOfferId:  'gdf-alpha',
+                      applicableOfferIds:         [ 'gef-evening', 'gdf-alpha' ],
+                  } });
+
+    // 6. Weak provider group references: dangling CSO group, dangling own group, dangling absent-EMP group (DE*FFE), and foreign CSO group (DE*ION*PG1).
+    const weakGroupsNet = makeFullOfferNetwork({
+        operators: [ makeGefOperator({ timeZone: 'Europe/Berlin', offers: baseGefOffers, evseGroups: baseGefEvseGroups, poolGroups: baseGefPoolGroups }), makeIonOperator() ],
+        providers: threeProviders({
+            '@id': 'DE-GDF', name: { en: 'Green Driving' },
+            chargingTariffOffers: [
+                offerEntity('gdf-dangling', 20, { chargingPoolGroupIds: [ 'DE*FFE*PG_GONE', 'DE*GDF*PG_GONE', 'DE*GEF*PG_GONE', 'DE*ION*PG1' ] }),
+                offerEntity('gdf-live',      8, { chargingPoolGroupIds: [ 'DE*GEF*PG1' ] }),
+            ],
+            ...TS_META,
+        }),
+    });
+    const weakGroupsControl = buildAttestedOfferProof(weakGroupsNet, {
+        chargingStationOperators: {
+            ids: [ 'DE*GEF', 'DE*ION' ],
+            children: {
+                'DE*GEF': baseGefPlan({ chargingPoolGroups: 'complete' }),
+                'DE*ION': { chargingPoolGroups: { ids: [ 'DE*ION*PG1' ] } },
+            },
+        },
+        eMobilityProviders: {
+            ids: [ 'DE-ABC', 'DE-GDF', 'DEZZZ' ],
+            children: { 'DE-GDF': { chargingTariffOffers: 'complete' } },
+        },
+    }, 'provider-weak-groups');
+
+    acceptOffer('provider-dangling-weak-groups',
+                'Weak group references of a provider: DE*GEF*PG_GONE proven absent by complete CSO pool groups, DE*GDF*PG_GONE by absent EMP pool groups, DE*FFE*PG_GONE by partial neighbor leaves DE-ABC (0), DE-GDF (1) and DEZZZ (2) bounding DE*FFE, DE-FFE and DEFFE (while NL-TNM stays pruned), and DE*ION*PG1 given as a partial leaf.',
+                weakGroupsControl,
+                { eMobilityProviderId: 'DE-GDF',
+                  result: {
+                      timeZone:                   'Europe/Berlin',
+                      regularTariffIds:           [ 'DE*GEF*T1' ],
+                      providerPresent:            true,
+                      operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                      operatorApplicableOfferIds: [ 'gef-evening' ],
+                      providerCoveringOfferIds:   [ 'gdf-live' ],
+                      providerApplicableOfferId:  'gdf-live',
+                      applicableOfferIds:         [ 'gef-evening', 'gdf-live' ],
+                  } });
+
+    // 7 & 8. Requested provider proven absent: via bounding neighbor leaves (DE-ABC, DE-GDF, DEZZZ of 4), and when eMobilityProviders is absent.
+    const absentBoundedProof = buildAttestedOfferProof(providerNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+        eMobilityProviders:       { ids: [ 'DE-ABC', 'DE-GDF', 'DEZZZ' ] },
+    }, 'provider-absent-bounded');
+
+    acceptOffer('provider-absent-bounded',
+                'Requested provider DE-FFE is absent in a network of 4 providers, proven by partial neighbor leaves DE-ABC (0), DE-GDF (1) and DEZZZ (2) bounding DE*FFE, DE-FFE and DEFFE while NL-TNM (3) stays pruned.',
+                absentBoundedProof,
+                { eMobilityProviderId: 'DE-FFE',
+                  result: {
+                      timeZone:                   'Europe/Berlin',
+                      regularTariffIds:           [ 'DE*GEF*T1' ],
+                      providerPresent:            false,
+                      operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                      operatorApplicableOfferIds: [ 'gef-evening' ],
+                      providerCoveringOfferIds:   [],
+                      applicableOfferIds:         [ 'gef-evening' ],
+                  } });
+
+    acceptOffer('provider-absent-empty',
+                'Requested provider DE-GDF is proven absent when the roaming network has no eMobilityProviders at all.',
+                berlinControl,
+                { eMobilityProviderId: 'DE-GDF',
+                  result: {
+                      timeZone:                   'Europe/Berlin',
+                      regularTariffIds:           [ 'DE*GEF*T1' ],
+                      providerPresent:            false,
+                      operatorCoveringOfferIds:   [ 'gef-evening', 'gef-summer-2026' ],
+                      operatorApplicableOfferIds: [ 'gef-evening' ],
+                      providerCoveringOfferIds:   [],
+                      applicableOfferIds:         [ 'gef-evening' ],
+                  } });
+
+    // 9–17. Refusals, each paired with a valid control proof.
+    const operatorOffersPrunedProof = buildAttestedOfferProof(berlinNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan({ chargingTariffOffers: 'pruned' }) } },
+    }, 'refused-operator-offers-pruned');
+    refuseOffer('refused-operator-offers-pruned',
+                'DE*GEF.chargingTariffOffers is pruned to its Merkle root instead of given completely: a server could otherwise withhold higher-precedence or overlapping operator offers.',
+                operatorOffersPrunedProof, berlinControl,
+                "The proof does not give the charging tariff offers of the operator 'DE*GEF' completely!");
+
+    const providerOffersPartialProof = buildAttestedOfferProof(providerNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan({ chargingStationGroups: { ids: [ 'DE*GEF*SG_OTHER' ] } }) } },
+        eMobilityProviders:       { ids: [ 'DE-GDF' ], children: { 'DE-GDF': { chargingPoolGroups: { ids: [ 'DE*GDF*PG_FAV' ] }, chargingTariffOffers: { ids: [ 'gdf-fav-10' ] } } } },
+    }, 'refused-provider-offers-partial');
+    refuseOffer('refused-provider-offers-partial',
+                'DE-GDF.chargingTariffOffers is partial instead of complete: a server could otherwise withhold a higher-precedence provider offer.',
+                providerOffersPartialProof, providerControl,
+                "The proof does not give the charging tariff offers of the e-mobility provider 'DE-GDF' completely!",
+                { eMobilityProviderId: 'DE*GDF' });
+
+    const missingOperatorGroupProof = buildAttestedOfferProof(berlinNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan({ EVSEGroups: { ids: [ 'DE*GEF*EG2' ] } }) } },
+    }, 'refused-missing-operator-group');
+    refuseOffer('refused-missing-operator-group',
+                'Operator offer gef-evening names DE*GEF*EG1, which is pruned from DE*GEF.EVSEGroups: strong operator group references must be given in the proof.',
+                missingOperatorGroupProof, berlinControl,
+                "The EVSE group 'DE*GEF*EG1' of the charging tariff offer 'gef-evening' is not given by the proof!");
+
+    const danglingGroupPrunedProof = buildAttestedOfferProof(weakGroupsNet, {
+        chargingStationOperators: {
+            ids: [ 'DE*GEF', 'DE*ION' ],
+            children: {
+                'DE*GEF': baseGefPlan({ chargingPoolGroups: 'pruned' }),
+                'DE*ION': { chargingPoolGroups: { ids: [ 'DE*ION*PG1' ] } },
+            },
+        },
+        eMobilityProviders: {
+            ids: [ 'DE-ABC', 'DE-GDF', 'DEZZZ' ],
+            children: { 'DE-GDF': { chargingTariffOffers: 'complete' } },
+        },
+    }, 'refused-dangling-group-pruned');
+    refuseOffer('refused-dangling-group-pruned',
+                'Provider offer gdf-dangling names DE*GEF*PG_GONE while DE*GEF.chargingPoolGroups is pruned instead of complete: the proof neither gives the group nor proves its absence.',
+                danglingGroupPrunedProof, weakGroupsControl,
+                "The proof neither gives the charging pool group 'DE*GEF*PG_GONE' of the charging tariff offer 'gdf-dangling' nor proves its absence!",
+                { eMobilityProviderId: 'DE-GDF' });
+
+    const unboundedProviderProof = buildAttestedOfferProof(providerNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+        eMobilityProviders:       { ids: [ 'DE-ABC', 'DE-GDF' ] },
+    }, 'refused-provider-absence-unbounded');
+    refuseOffer('refused-provider-absence-unbounded',
+                'Requested provider DE-FFE is omitted while eMobilityProviders (size 4) reveals DE-ABC (0) and DE-GDF (1) without DEZZZ (2): DE*FFE and DE-FFE are bounded, but the third spelling DEFFE is not!',
+                unboundedProviderProof, absentBoundedProof,
+                "The proof neither gives the e-mobility provider 'DE-FFE' nor proves its absence!",
+                { eMobilityProviderId: 'DE-FFE' });
+
+    const missingRegularTariffProof = buildAttestedOfferProof(berlinNetwork, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan({ chargingTariffs: 'pruned' }) } },
+    }, 'refused-missing-regular-tariff');
+    refuseOffer('refused-missing-regular-tariff',
+                'EVSE DE*GEF*E1*1 names chargingTariffIds [ "DE*GEF*T1" ], while DE*GEF.chargingTariffs is pruned.',
+                missingRegularTariffProof, berlinControl,
+                "The charging tariff 'DE*GEF*T1' of the EVSE 'DE*GEF*E1*1' is not given by the proof!");
+
+    const invalidZoneNet = makeFullOfferNetwork({
+        operators: [ makeGefOperator({ timeZone: 'Mars/Olympus', offers: baseGefOffers, evseGroups: baseGefEvseGroups }) ],
+    });
+    const invalidZoneProof = buildAttestedOfferProof(invalidZoneNet, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+    }, 'refused-invalid-pool-timezone');
+    refuseOffer('refused-invalid-pool-timezone',
+                'Charging pool DE*GEF*P1 carries the invalid timeZone Mars/Olympus, genuinely attested by the RNO.',
+                invalidZoneProof, berlinControl,
+                "The time zone 'Mars/Olympus' of the charging pool 'DE*GEF*P1' is no time zone of a region of the IANA time zone database this reader knows!");
+
+    const overlappingOperatorNet = makeFullOfferNetwork({
+        operators: [ makeGefOperator({
+            timeZone: 'Europe/Berlin',
+            evseGroups: baseGefEvseGroups,
+            offers: [
+                offerEntity('gef-a', 10, { EVSEGroupIds: [ 'DE*GEF*EG1' ] }),
+                offerEntity('gef-b', 20, { chargingStationOperatorIds: [ 'DE*GEF' ] }),
+            ],
+        }) ],
+    });
+    const overlappingOperatorProof = buildAttestedOfferProof(overlappingOperatorNet, {
+        chargingStationOperators: { ids: [ 'DE*GEF' ], children: { 'DE*GEF': baseGefPlan() } },
+    }, 'refused-operator-offers-overlap');
+    refuseOffer('refused-operator-offers-overlap',
+                'Two operator offers gef-a and gef-b cover DE*GEF*E1*1 at overlapping times, genuinely attested by the RNO.',
+                overlappingOperatorProof, berlinControl,
+                "The charging tariff offers 'gef-a' and 'gef-b' of the operator 'DE*GEF' overlap at the EVSE 'DE*GEF*E1*1'!");
+
+    const tamperedParsed = parseRaw(berlinControl.text);
+    tamperedParsed.roamingNetwork.chargingStationOperators['@leaves'][0]['@entity'].chargingTariffOffers[0].discount.percent = 50;
+    const tamperedRoot   = generalProofRootOf(tamperedParsed.roamingNetwork);
+    refuseOffer('refused-tampered-discount',
+                'The discount of gef-evening is changed from 15% to 50% after the RNO attested the root: the proof leads to another root than its attestations sign.',
+                { text: canonical(tamperedParsed), root: tamperedRoot }, berlinControl, undefined);
+
     return vectorFile(
-        'WWCP POI 3 SPECIFICATION.md, sections 8.4 to 8.6 (libs/WWCP_POI/SPECIFICATION.md)',
-        'Station proofs of the example network of section 6, its operator holding the quorum of section 6, signed with the Ed25519 keys of section 6 and two seeds of their own: what a verifier must take and refuse, checked against a trust anchor at a point in time. Trust anchors and proofs are JSON text, to be read as POI reads JSON.',
-        { stationProofs: ids(vectors, 'trust'), keyStatementChains: ids(chains, 'trust (keyStatementChains)') });
+        'WWCP POI 3 SPECIFICATION.md, sections 8.4 to 8.6 and 14.7 (libs/WWCP_POI/SPECIFICATION.md)',
+        'Station proofs, key statement chains, and charging tariff offer proofs of the example network of section 6, its operator holding the quorum of section 6, signed with the Ed25519 keys of section 6 and two seeds of their own: what a verifier must take and refuse, checked against a trust anchor at a point in time. Trust anchors and proofs are JSON text, to be read as POI reads JSON.',
+        { stationProofs: ids(vectors, 'trust'), keyStatementChains: ids(chains, 'trust (keyStatementChains)'), offerProofs: ids(offerProofs, 'trust (offerProofs)') });
 
 }
 

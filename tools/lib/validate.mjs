@@ -56,6 +56,7 @@ const FILE_SCHEMAS = {
         lists: {
             stationProofs:      { min: 15, expected: [ 'accepted', 'refused' ] },
             keyStatementChains: { min: 25, expected: [ 'accepted', 'refused' ] },
+            offerProofs:        { min: 15, expected: [ 'accepted', 'refused' ] },
         },
     },
     'poi-history.json': {

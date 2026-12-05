@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { ChargingStationProof, etagToText, KeyStatement, parseJSON, parseJSONObject, POIPublicKey, TrustAnchor, verifyChargingStation } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { ChargingStationProof, etagToText, KeyStatement, parseJSON, parseJSONObject, POIPublicKey, TrustAnchor, verifyChargingStation, verifyChargingTariffOffers, type JSONObject, type VerifiedChargingTariffOffers } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { deviates, skipReason, trust } from './vectors.ts';
 
@@ -80,6 +80,60 @@ describe('poi-trust.json: the key statements of an operator one after the other,
 
             expect(verified).toBe(last);
             expect(Object.fromEntries([ ...holderOf ].sort(([ left ], [ right ]) => left < right ? -1 : 1))).toEqual(vector.holderOf);
+
+        });
+    }
+
+});
+
+
+describe('poi-trust.json: charging tariff offer proofs of an EVSE, against a trust anchor (8.4 and 14.7)', () => {
+
+    const idsOf = (items: readonly JSONObject[]): string[] => items.map(item => String(item['@id']));
+
+    for (const vector of trust.offerProofs) {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
+
+            const proof   = parseJSONObject(vector.proof);
+            const anchor  = TrustAnchor.fromJSON(parseJSON(vector.trustAnchor));
+            const options = {
+                evseId: vector.evseId,
+                at:     vector.at,
+                ...(vector.eMobilityProviderId === undefined ? {} : { eMobilityProviderId: vector.eMobilityProviderId }),
+            };
+            const verify  = (): VerifiedChargingTariffOffers => verifyChargingTariffOffers(anchor, proof, options);
+
+            expect(etagToText(ChargingStationProof.parse({ ...proof, attestations: [] }).calculate().eTag)).toBe(vector.root);
+
+            if (deviates(vector)) {
+                if (vector.expected === 'accepted')
+                    expect(verify).toThrow();
+                else
+                    verify();
+                return;
+            }
+
+            if (vector.expected === 'refused') {
+                expect(vector.control).toBeDefined();
+                verifyChargingTariffOffers(anchor, parseJSONObject(vector.control ?? '{}'), options);
+                expect(verify).toThrow(vector.reason ?? '');
+                return;
+            }
+
+            const offers   = verify();
+            const expected = vector.result;
+            expect(expected).toBeDefined();
+
+            expect(offers.timeZone).toBe(expected?.timeZone);
+            expect(idsOf(offers.regularTariffs)).toEqual(expected?.regularTariffIds);
+            expect(offers.provider !== undefined).toBe(expected?.providerPresent);
+            expect(idsOf(offers.operatorCoveringOffers)).toEqual(expected?.operatorCoveringOfferIds);
+            expect(idsOf(offers.operatorApplicableOffers)).toEqual(expected?.operatorApplicableOfferIds);
+            expect(idsOf(offers.providerCoveringOffers)).toEqual(expected?.providerCoveringOfferIds);
+            expect(offers.providerApplicableOffer?.['@id']).toBe(expected?.providerApplicableOfferId);
+            expect(idsOf(offers.applicableOffers)).toEqual(expected?.applicableOfferIds);
+            expect(offers.exhaustionStatus).toBe('not-proven');
+            expect(offers.sessionEligibility).toBe('not-proven');
 
         });
     }

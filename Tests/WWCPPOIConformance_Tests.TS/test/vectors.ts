@@ -165,7 +165,34 @@ export interface KeyStatementChainVector extends Applicability {
     readonly holderOf?:           Record<string, string>;
 }
 
-export const trust = load<{ stationProofs: TrustVector[], keyStatementChains: KeyStatementChainVector[] }>('poi-trust.json');
+export interface OfferProofResult {
+    readonly timeZone?:                   string;
+    readonly regularTariffIds:            string[];
+    readonly providerPresent:             boolean;
+    readonly operatorCoveringOfferIds:    string[];
+    readonly operatorApplicableOfferIds:  string[];
+    readonly providerCoveringOfferIds:    string[];
+    readonly providerApplicableOfferId?:  string;
+    readonly applicableOfferIds:          string[];
+}
+
+export interface OfferProofVector extends Applicability {
+    readonly id:                    string;
+    readonly description:           string;
+    readonly basis:                 string;
+    readonly expected:              'accepted' | 'refused';
+    readonly reason?:               string;
+    readonly trustAnchor:           string;
+    readonly proof:                 string;
+    readonly control?:              string;
+    readonly at:                    string;
+    readonly evseId:                string;
+    readonly eMobilityProviderId?:  string;
+    readonly root:                  string;
+    readonly result?:               OfferProofResult;
+}
+
+export const trust = load<{ stationProofs: TrustVector[], keyStatementChains: KeyStatementChainVector[], offerProofs: OfferProofVector[] }>('poi-trust.json');
 
 
 // ---- poi-history.json -------------------------------------------------------------------------------------------
