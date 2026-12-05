@@ -18,9 +18,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { DigitalCalibrationCertificate, DigitalCertificateOfConformity, DigitalDeclarationOfConformity, effectiveChargingStationOperator, isObject,
-         QIDigitalItem, RoamingNetwork, type JSONObject, type JSONValue } from '../../../libs/WWCP_POI.TS/src/index.ts';
+         parseJSON, QIDigitalItem, qiDigitalBodyIds, RoamingNetwork, verifyQIDigitalBundle,
+         type JSONObject, type JSONValue, type QIDigitalBundlePolicy, type VerifiedQIDigitalBundle } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { deviates, patched, qiDigital, qiDigitalDocument, skipReason, type QIDigitalCase, type QIDigitalVector } from './vectors.ts';
+import { deviates, patched, qiDigital, qiDigitalDocument, skipReason,
+         type QIDigitalBundleCase, type QIDigitalBundlePolicyCase, type QIDigitalCase, type QIDigitalVector } from './vectors.ts';
 
 
 /** The roaming network of a case, which must read: it is no document under test. */
@@ -147,6 +149,110 @@ describe('poi-qidigital.json: the QI-Digital documents of example A14, checked a
                 expect(() => { check(vector, vector); }).toThrow();
             else
                 expect(() => { check(vector, vector); }).toThrow(vector.reason);
+
+        });
+
+    }
+
+});
+
+
+function bundlePolicyOf(policy: QIDigitalBundlePolicyCase | undefined): QIDigitalBundlePolicy | undefined {
+    if (policy === undefined)
+        return undefined;
+    return {
+        ...(policy.requireTypeExamination                 === undefined ? {} : { requireTypeExamination:                 policy.requireTypeExamination }),
+        ...(policy.requireQualitySystemApproval           === undefined ? {} : { requireQualitySystemApproval:           policy.requireQualitySystemApproval }),
+        ...(policy.requireDeclarationOfConformity         === undefined ? {} : { requireDeclarationOfConformity:         policy.requireDeclarationOfConformity }),
+        ...(policy.requireCalibrationCertificate          === undefined ? {} : { requireCalibrationCertificate:          policy.requireCalibrationCertificate }),
+        ...(policy.requireCompleteDeclarationCertificates === undefined ? {} : { requireCompleteDeclarationCertificates: policy.requireCompleteDeclarationCertificates }),
+        ...(policy.requirePassingCalibration              === undefined ? {} : { requirePassingCalibration:              policy.requirePassingCalibration }),
+        ...(policy.requireNotDueForRecalibration          === undefined ? {} : { requireNotDueForRecalibration:          policy.requireNotDueForRecalibration }),
+        ...(policy.revokedKeyIds === undefined ? {} : { revocations: policy.revokedKeyIds.map(keyId => ({ keyId, invalidFrom: 0 })) }),
+    };
+}
+
+function checkBundle(given: QIDigitalBundleCase): { bundle: VerifiedQIDigitalBundle, requiredBodyIds: string[] } {
+    const documents       = given.documents.map(ref => qiDigitalDocument(ref));
+    const requiredBodyIds = qiDigitalBodyIds(documents);
+    const policy          = bundlePolicyOf(given.policy);
+    const common          = {
+        documents,
+        at: given.at,
+        ...(given.chargingStationOperatorId === undefined ? {} : { chargingStationOperatorId: given.chargingStationOperatorId }),
+        ...(given.chargingStationId         === undefined ? {} : { chargingStationId:         given.chargingStationId }),
+        ...(given.evseId                    === undefined ? {} : { evseId:                    given.evseId }),
+        ...(given.meterSource               === undefined ? {} : { meterSource:               given.meterSource }),
+        ...(given.meterId                   === undefined ? {} : { meterId:                   given.meterId }),
+        ...(policy                          === undefined ? {} : { policy }),
+    };
+
+    if (given.network !== undefined)
+        return { bundle: verifyQIDigitalBundle({ ...common, network: RoamingNetwork.parse(patched(given.network)) }), requiredBodyIds };
+
+    if (given.trustAnchor === undefined || given.stationProof === undefined)
+        throw new Error('The QI-Digital bundle case names neither network nor trustAnchor + stationProof');
+
+    return {
+        bundle: verifyQIDigitalBundle({ ...common, trust: parseJSON(given.trustAnchor), stationProof: parseJSON(given.stationProof) }),
+        requiredBodyIds,
+    };
+}
+
+const bundleControlOutcomes = new Map<string, CachedOutcome>();
+
+function checkBundleControlOnce(control: QIDigitalBundleCase): void {
+    const key = JSON.stringify(control);
+    let outcome = bundleControlOutcomes.get(key);
+    if (outcome === undefined) {
+        try {
+            checkBundle(control);
+            outcome = { ok: true };
+        }
+        catch (error) {
+            outcome = { ok: false, error };
+        }
+        bundleControlOutcomes.set(key, outcome);
+    }
+    if (!outcome.ok)
+        throw outcome.error;
+}
+
+
+describe('poi-qidigital.json: QI-Digital document bundles (14.10)', () => {
+
+    for (const vector of qiDigital.bundles) {
+
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
+
+            if (vector.expected === 'accepted') {
+                const { bundle, requiredBodyIds } = checkBundle(vector);
+                expect({
+                    trustSource:      bundle.trustSource,
+                    complianceLevel:  bundle.complianceLevel,
+                    targetItemType:   bundle.targetItem?.type,
+                    targetItemId:     bundle.targetItem?.id,
+                    validUntil:       bundle.validUntil === undefined ? undefined : new Date(bundle.validUntil).toISOString(),
+                    documentIds:      bundle.documents.map(doc => doc.id),
+                    requiredBodyIds,
+                }).toEqual(vector.result);
+                return;
+            }
+
+            if (vector.control === undefined)
+                throw new Error(`The bundle refusal ${vector.id} names no control`);
+
+            checkBundleControlOnce(vector.control);
+
+            if (deviates(vector)) {
+                checkBundle(vector);
+                return;
+            }
+
+            if (vector.reason === undefined)
+                expect(() => { checkBundle(vector); }).toThrow();
+            else
+                expect(() => { checkBundle(vector); }).toThrow(vector.reason);
 
         });
 

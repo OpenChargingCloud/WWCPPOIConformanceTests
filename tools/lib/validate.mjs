@@ -90,7 +90,8 @@ const FILE_SCHEMAS = {
     'poi-qidigital.json': {
         requiredStrings: [ 'run', 'at' ],
         lists: {
-            vectors:            { min: 1, expected: [ 'accepted', 'refused' ] },
+            vectors:            { min: 1,  expected: [ 'accepted', 'refused' ] },
+            bundles:            { min: 12, expected: [ 'accepted', 'refused' ] },
         },
     },
     'poi-verifier.json': {

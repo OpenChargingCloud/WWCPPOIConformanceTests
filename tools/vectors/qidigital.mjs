@@ -15,9 +15,9 @@
  * limitations under the License.
  */
 
-import { AT, RUN, fail, without } from '../lib/config.mjs';
-import { verifiesWith } from '../lib/crypto.mjs';
-import { canonical, parseRaw } from '../lib/encoding.mjs';
+import { AT, CONTEXT, RUN, SPEC, anchor, fail, without } from '../lib/config.mjs';
+import { coseKeyOf, ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
+import { CHILD_PARENTS, canonical, effectiveTreeOf, hashOf, mth, parseRaw, skeletonOf } from '../lib/encoding.mjs';
 import { applyPatch, at, ids, jsonRun, quoted, readRun, vectorFile } from '../lib/io.mjs';
 import { keyOf, seedOf } from '../lib/poi.mjs';
 
@@ -239,10 +239,427 @@ function qiDigitalVectors() {
     refuseOfStation('qid-calibration-station-without-serial-number', 'The calibration certificate of the station against QA naming no serial number of the station: the station of the certificate is one of a serial number.',
                     `has the serial number '', not '${SERIAL}'!`, [ withKey ]);
 
+    const PROFILE_DOC = 'libs/WWCP_POI/concepts/QIDigital.md';
+    quoted(SPEC,        '### 14.10 QI-Digital metrological documents and bundle verification', 'section 14.10 of SPECIFICATION.md');
+    quoted(PROFILE_DOC, '## 5. Bundle Verification (`VerifiedQIDigitalBundle` / `verifyQIDigitalBundle`)', 'section 5 of concepts/QIDigital.md');
+
+    // ---- Section 14.10 & concepts/QIDigital.md: bundle verification against QA and RNO-attested ChargingStationProofs.
+
+    const auditPathOf = (hashes, index) => {
+        const hash = hashOf('sha256');
+        const nodeMth = (slice) => {
+            if (slice.length === 0) return hash(Buffer.alloc(0));
+            if (slice.length === 1) return slice[0];
+            let k = 1;
+            while (k * 2 < slice.length) k *= 2;
+            return hash(Buffer.concat([ Buffer.of(1), nodeMth(slice.slice(0, k)), nodeMth(slice.slice(k)) ]));
+        };
+        const path = (list, i) => {
+            if (list.length <= 1)
+                return [];
+            let k = 1;
+            while (k * 2 < list.length)
+                k *= 2;
+            return i < k
+                ? [ ...path(list.slice(0, k), i), nodeMth(list.slice(k)).toString('hex') ]
+                : [ ...path(list.slice(k), i - k), nodeMth(list.slice(0, k)).toString('hex') ];
+        };
+        return path(hashes, index);
+    };
+
+    const leafHashesOf = (entities, parent) => {
+        const hash = hashOf('sha256');
+        return entities.map(entity => hash(Buffer.concat([ Buffer.of(0), utf8(canonical(skeletonOf(entity, parent, hash))) ])));
+    };
+
+    const partialLeaves = (entities, parent, indices, transform = (e) => skeletonOf(e, parent, hashOf('sha256'))) => {
+        const hashes = leafHashesOf(entities, parent);
+        return {
+            '@size':   entities.length,
+            '@leaves': [ ...indices ].sort((a, b) => a - b).map(index => ({
+                '@index':     index,
+                '@auditPath': auditPathOf(hashes, index),
+                '@entity':    transform(entities[index]),
+            })),
+        };
+    };
+
+    // Deterministic RNO quorum (OCC: Alpha + Beta) over an effective network carrying QA's real SAALE, GraphDefined, BSI,
+    // EM-LAB and PTB parties and the effective DE*GEF*S2 / DE*GEF*E2*1 / DE*GEF*M2*1 station & meter.
+    const rnoKey = (label, more = {}) => {
+        const pair = ed25519(seedOf(`qidigital-rno:${label}`));
+        const cose = coseKeyOf(pair.publicKey);
+        const id   = sha256(Buffer.from(cose, 'base64'));
+        return { ...pair, id, json: { '@id': id, key: cose, ...more } };
+    };
+    const alphaId   = rnoKey('alpha-id',   { holder: 'Alpha' });
+    const betaId    = rnoKey('beta-id',    { holder: 'Beta' });
+    const alphaSign = rnoKey('alpha-sign', { notAfter: '2027-11-27T00:00:00.000Z', holder: 'Alpha', usages: [ 'party' ] });
+    const betaSign  = rnoKey('beta-sign',  { notAfter: '2027-11-27T00:00:00.000Z', holder: 'Beta',  usages: [ 'party' ] });
+    const idKeys    = [ alphaId, betaId ].sort((a, b) => a.id < b.id ? -1 : 1);
+
+    const signRno = (signer, ctx, fields) => ({
+        algorithm: 'Ed25519',
+        keyId:     signer.id,
+        value:     signer.sign(canonical({ '@context': ctx, algorithm: 'Ed25519', keyId: signer.id, ...fields })),
+    });
+
+    const stmtFields = {
+        roamingNetworkId:         'QA',
+        roamingNetworkOperatorId: 'OCC',
+        identityKeys:             idKeys.map(k => k.json),
+        minConsensus:             2,
+        signedAt:                 '2026-10-20T00:00:00.000Z',
+        validUntil:               '2026-12-20T00:00:00.000Z',
+    };
+    const rnoKeyStatement = {
+        ...stmtFields,
+        signatures: [ alphaId, betaId ].map(s => signRno(s, CONTEXT + 'keyStatement/v3', stmtFields)),
+    };
+    const rnoCert = (sk, ik) => {
+        const fields = { roamingNetworkOperatorId: 'OCC', signedAt: '2026-10-20T00:00:00.000Z', signingKey: sk.json };
+        return { ...fields, ...signRno(ik, CONTEXT + 'signingKeyCertificate/v2', fields) };
+    };
+    const rnoCerts = [ rnoCert(alphaSign, alphaId), rnoCert(betaSign, betaId) ]
+                         .sort((a, b) => a.signingKey['@id'] < b.signingKey['@id'] ? -1 : 1);
+
+    const rawQa       = parseRaw(readRun(QA));
+    const emtAcObj    = at(rawQa, acMeter);
+    const rawTemplate = at(rawQa, stAC);
+    const s2Meta      = { created: '2026-11-27T01:27:58.325Z', lastChange: '2026-11-27T01:27:58.325Z' };
+    const s2Meter1    = {
+        '@id':              'DE*GEF*M2*1',
+        role:               emtAcObj.role,
+        manufacturerId:     emtAcObj.manufacturerId,
+        modelId:            emtAcObj.modelId,
+        serialNumber:       'ACM-2026-002-1',
+        hardwareRevision:   emtAcObj.hardwareRevision,
+        firmwareVersion:    emtAcObj.firmwareVersion,
+        signatureMethods:   emtAcObj.signatureMethods,
+        publicKeys:         at(rawQa, `${stationOf}/EVSEs/0/energyMeter/publicKeys`),
+        ...s2Meta,
+    };
+    const effStationS2 = {
+        '@id':             'DE*GEF*S2',
+        name:              rawTemplate.name,
+        manufacturerId:    rawTemplate.manufacturerId,
+        modelId:           rawTemplate.modelId,
+        hardwareRevision:  rawTemplate.hardwareRevision,
+        firmwareVersion:   rawTemplate.firmwareVersion,
+        maxPower:          rawTemplate.maxPower,
+        EVSEs: [
+            {
+                '@id':         'DE*GEF*E2*1',
+                currentTypes: [ 'AC_ThreePhases' ],
+                maxPower:     22000,
+                energyMeter:  s2Meter1,
+                ...s2Meta,
+            },
+        ],
+        ...s2Meta,
+    };
+    const effPoolP1 = {
+        '@id':             'DE*GEF*P1',
+        name:              { en: 'Jena Paradies' },
+        chargingStations:  [
+            { '@id': 'DE*GEF*S1', EVSEs: [ { '@id': 'DE*GEF*E1*1', maxPower: 150000, ...s2Meta } ], ...s2Meta },
+            effStationS2,
+        ],
+        ...s2Meta,
+    };
+    const effNetwork = {
+        '@context': CONTEXT + 'v1',
+        '@id':      'QA',
+        name:       rawQa.name,
+        description: rawQa.description,
+        operator: {
+            '@id':                   'OCC',
+            name:                    { en: 'Open Charging Cloud' },
+            minConsensus:            2,
+            keyStatement:            rnoKeyStatement,
+            signingKeyCertificates:  rnoCerts,
+            identityKeys:            idKeys.map(k => k.json),
+            ...s2Meta,
+        },
+        chargingStationOperators: [
+            { '@id': 'DE*GEF', name: { en: 'GraphDefined Charging' }, chargingPools: [ effPoolP1 ], ...s2Meta },
+        ],
+        chargingStationManufacturers: rawQa.chargingStationManufacturers,
+        energyMeterManufacturers:     rawQa.energyMeterManufacturers,
+        conformityAssessmentBodies:   rawQa.conformityAssessmentBodies,
+        ...s2Meta,
+    };
+
+    const s2Root       = effectiveTreeOf(effNetwork, 'sha256');
+    const s2CommitId   = sha256(utf8('qidigital-s2-proof-commit'));
+    const ATTEST_UNTIL = '2026-11-27T01:35:00.000Z';
+    const s2TrustAnchor = canonical({
+        '@id':          'QA',
+        '@context':     CONTEXT + 'trustAnchor/v2',
+        urls:           [ 'https://hub.example/poi/RNs/QA' ],
+        keys:           idKeys.map(k => k.id),
+        minConsensus:   2,
+    });
+
+    const buildS2StationProof = (includeBodyIds) => {
+        const hash      = hashOf('sha256');
+        const rootSkel  = skeletonOf(effNetwork, 'roaming network', hash);
+
+        const op0       = effNetwork.chargingStationOperators[0];
+        const pools     = op0.chargingPools;
+        const p1        = pools[0];
+        const stations  = p1.chargingStations;
+        const poolSkel  = skeletonOf(p1, 'charging pool', hash);
+        poolSkel.chargingStations = partialLeaves(stations, 'charging station', [ 1 ], st => st);
+
+        const opSkel    = skeletonOf(op0, 'charging station operator', hash);
+        opSkel.chargingPools = partialLeaves(pools, 'charging pool', [ 0 ], () => poolSkel);
+        rootSkel.chargingStationOperators = partialLeaves(effNetwork.chargingStationOperators, 'charging station operator', [ 0 ], () => opSkel);
+
+        const csMakers  = effNetwork.chargingStationManufacturers;
+        const gdIdx     = csMakers.findIndex(m => m['@id'] === 'GraphDefined');
+        const gd        = csMakers[gdIdx];
+        const gdModels  = gd.chargingStationModels;
+        const ac44Idx   = gdModels.findIndex(m => m['@id'] === 'GD-AC44');
+        rootSkel.chargingStationManufacturers = partialLeaves(csMakers, 'charging station manufacturer', [ gdIdx ], maker => ({
+            ...skeletonOf(maker, 'charging station manufacturer', hash),
+            chargingStationModels: partialLeaves(gdModels, 'charging station model', [ ac44Idx ]),
+        }));
+
+        const emMakers  = effNetwork.energyMeterManufacturers;
+        const saaleIdx  = emMakers.findIndex(m => m['@id'] === 'SAALE');
+        const saaleObj  = emMakers[saaleIdx];
+        const emModels  = saaleObj.energyMeterModels;
+        const sm3Idx    = emModels.findIndex(m => m['@id'] === 'SM-3');
+        rootSkel.energyMeterManufacturers = partialLeaves(emMakers, 'energy meter manufacturer', [ saaleIdx ], maker => ({
+            ...skeletonOf(maker, 'energy meter manufacturer', hash),
+            energyMeterModels: partialLeaves(emModels, 'energy meter model', [ sm3Idx ]),
+        }));
+
+        const bodies      = effNetwork.conformityAssessmentBodies;
+        const bodyIndices = includeBodyIds.map(id => bodies.findIndex(b => b['@id'] === id)).filter(i => i >= 0);
+        if (bodyIndices.length > 0)
+            rootSkel.conformityAssessmentBodies = partialLeaves(bodies, 'conformity assessment body', bodyIndices);
+
+        const attestOf = (sk) => {
+            const fields = {
+                roamingNetworkId: 'QA',
+                commitId:         s2CommitId,
+                revision:         12,
+                eTag:             [ 'effectiveTree', 'sha256', 'hex', s2Root ],
+                role:             'roamingNetworkOperator',
+                signer:           'OCC',
+                signedAt:         '2026-11-27T01:20:00.000Z',
+                validUntil:       ATTEST_UNTIL,
+            };
+            return { ...fields, ...signRno(sk, CONTEXT + 'attestation/v1', fields) };
+        };
+
+        return canonical({
+            '@context':      CONTEXT + 'proof/v1',
+            hashAlgorithm:   'sha256',
+            commitId:        s2CommitId,
+            revision:        12,
+            roamingNetwork:  rootSkel,
+            attestations:    [ attestOf(alphaSign), attestOf(betaSign) ],
+        });
+    };
+
+    // Deterministic re-signed DCC variants (using labCerts added to EM-LAB) for conformity-fail and recalibration-due refusals.
+    const resignDcc = (mutator) => {
+        const cloneDcc = parseRaw(readRun(DCC));
+        mutator(cloneDcc);
+        const sigHead  = { signedAt: '2026-11-27T01:28:20.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
+        cloneDcc.signature = { ...sigHead, value: labCerts.sign(canonical({ ...cloneDcc, signature: sigHead })) };
+        anchor('re-signed DCC variant', verifiesWith(sigHead.algorithm, labCerts.json.key, canonical({ ...cloneDcc, signature: sigHead }), cloneDcc.signature.value), true);
+        return { text: canonical(cloneDcc) };
+    };
+
+    const failingDccDoc = resignDcc(doc => { doc.measurementResults[0].results[3].quantities[1].conformity = 'Fail'; });
+    const dueDccDoc     = resignDcc(doc => { doc.recalibrationDue = AT; });
+    const validLabCertsDccDoc = resignDcc(() => {});
+
+    const BUNDLE_BASIS    = `${SPEC}, 14.10; ${PROFILE_DOC}`;
+    const fullProof       = buildS2StationProof([ 'EM-LAB', 'PTB' ]);
+    const ptbOnlyProof    = buildS2StationProof([ 'PTB' ]);
+    const labOnlyProof    = buildS2StationProof([ 'EM-LAB' ]);
+    const noBodiesProof   = buildS2StationProof([]);
+    const fullDocs        = [ run(B), run(D), run(DDOC), run(DCC) ];
+    const conformityDocs  = [ run(B), run(D), run(DDOC) ];
+
+    const bundles = [];
+    const takeBundle = (id, description, given, result) =>
+        bundles.push({ id, expected: 'accepted', basis: BUNDLE_BASIS, description, ...given, result });
+    const refuseBundle = (id, description, reason, given, control) => {
+        if (JSON.stringify(given) === JSON.stringify(control))
+            fail(`${id}: bundle refusal equals its control`);
+        bundles.push({ id, expected: 'refused', basis: BUNDLE_BASIS, description, reason, ...given, control });
+    };
+
+    const fullProofControl = {
+        trustAnchor:  s2TrustAnchor,
+        stationProof: fullProof,
+        documents:    fullDocs,
+        at:           AT,
+        evseId:       'DE*GEF*E2*1',
+    };
+    const fullNetControl = {
+        network:      network(),
+        documents:    fullDocs,
+        at:           AT,
+        evseId:       'DE*GEF*E2*1',
+    };
+    const labCertsNetControl = {
+        network:      network([ withKey ]),
+        documents:    [ run(B), run(D), run(DDOC), validLabCertsDccDoc ],
+        at:           AT,
+        evseId:       'DE*GEF*E2*1',
+    };
+
+    // Accepted bundle vectors (6)
+    const minChainValidUntil = new Date(Math.min(...[ B, D, DDOC, DCC ].map(f => Date.parse(signingKeys.get(documents[f].signature.keyId).key.notAfter)))).toISOString();
+    takeBundle('qid-bundle-network-full-chain',
+               'Full metrological chain (Module B D-CoC, Module D D-CoC, DDoC, DCC) verified against QA for DE*GEF*E2*1 with all policy requirements enabled.',
+               { ...fullNetControl,
+                 policy: { requireTypeExamination: true, requireQualitySystemApproval: true, requireDeclarationOfConformity: true, requireCalibrationCertificate: true } },
+               { trustSource:      'roaming-network',
+                 complianceLevel:  'full-metrological-chain',
+                 targetItemType:   'EnergyMeter',
+                 targetItemId:     'DE*GEF*M2*1',
+                 validUntil:       minChainValidUntil,
+                 documentIds:      [ 'DE-26-M-PTB-0108', 'DE-26-QS-PTB-0042', 'DoC-SM-3-2026-01', 'DCC-2026-0815' ],
+                 requiredBodyIds:  [ 'EM-LAB', 'PTB' ] });
+
+    takeBundle('qid-bundle-proof-full-chain',
+               'Full metrological chain verified offline against an RNO-quorum-attested ChargingStationProof (?conformityAssessmentBodyIds=EM-LAB,PTB) and TrustAnchor.',
+               fullProofControl,
+               { trustSource:      'station-proof',
+                 complianceLevel:  'full-metrological-chain',
+                 targetItemType:   'EnergyMeter',
+                 targetItemId:     'DE*GEF*M2*1',
+                 validUntil:       ATTEST_UNTIL,
+                 documentIds:      [ 'DE-26-M-PTB-0108', 'DE-26-QS-PTB-0042', 'DoC-SM-3-2026-01', 'DCC-2026-0815' ],
+                 requiredBodyIds:  [ 'EM-LAB', 'PTB' ] });
+
+    takeBundle('qid-bundle-proof-conformity-only',
+               'Module B D-CoC, Module D D-CoC and DDoC (without a DCC) verified against a station proof including PTB -> conformity-assessed.',
+               { trustAnchor: s2TrustAnchor, stationProof: ptbOnlyProof, documents: conformityDocs, at: AT, evseId: 'DE*GEF*E2*1' },
+               { trustSource:      'station-proof',
+                 complianceLevel:  'conformity-assessed',
+                 targetItemType:   'EnergyMeter',
+                 targetItemId:     'DE*GEF*M2*1',
+                 validUntil:       ATTEST_UNTIL,
+                 documentIds:      [ 'DE-26-M-PTB-0108', 'DE-26-QS-PTB-0042', 'DoC-SM-3-2026-01' ],
+                 requiredBodyIds:  [ 'PTB' ] });
+
+    takeBundle('qid-bundle-proof-calibrated-only',
+               'Standalone DCC verified against a station proof including EM-LAB without an explicit selector: target item resolves from DCC.item -> calibrated.',
+               { trustAnchor: s2TrustAnchor, stationProof: labOnlyProof, documents: [ run(DCC) ], at: AT },
+               { trustSource:      'station-proof',
+                 complianceLevel:  'calibrated',
+                 targetItemType:   'EnergyMeter',
+                 targetItemId:     'DE*GEF*M2*1',
+                 validUntil:       ATTEST_UNTIL,
+                 documentIds:      [ 'DCC-2026-0815' ],
+                 requiredBodyIds:  [ 'EM-LAB' ] });
+
+    takeBundle('qid-bundle-proof-incomplete-declaration-allowed',
+               'Module B D-CoC and DDoC (omitting Module D D-CoC) accepted when requireCompleteDeclarationCertificates is explicitly disabled.',
+               { trustAnchor:  s2TrustAnchor,
+                 stationProof: ptbOnlyProof,
+                 documents:    [ run(B), run(DDOC) ],
+                 at:           AT,
+                 evseId:       'DE*GEF*E2*1',
+                 policy:       { requireCompleteDeclarationCertificates: false } },
+               { trustSource:      'station-proof',
+                 complianceLevel:  'conformity-assessed',
+                 targetItemType:   'EnergyMeter',
+                 targetItemId:     'DE*GEF*M2*1',
+                 validUntil:       ATTEST_UNTIL,
+                 documentIds:      [ 'DE-26-M-PTB-0108', 'DoC-SM-3-2026-01' ],
+                 requiredBodyIds:  [ 'PTB' ] });
+
+    takeBundle('qid-bundle-station-calibration',
+               'Charging-station DCC verified with meterSource "charging-station" against QA carrying station serial number GD-AC44-2026-0002.',
+               { network:           network([ withKey, serialOf(SERIAL) ]),
+                 documents:         [ run(DCC, ofStation) ],
+                 at:                AT,
+                 chargingStationId: 'DE*GEF*S2',
+                 meterSource:       'charging-station' },
+               { trustSource:      'roaming-network',
+                 complianceLevel:  'calibrated',
+                 targetItemType:   'ChargingStation',
+                 targetItemId:     'DE*GEF*S2',
+                 validUntil:       new Date(Date.parse(at(qa, `${labKey}/notAfter`))).toISOString(),
+                 documentIds:      [ 'DCC-2026-0816' ],
+                 requiredBodyIds:  [ 'EM-LAB' ] });
+
+    // Refused bundle vectors (10)
+    refuseBundle('qid-bundle-empty',
+                 'An empty QI-Digital document bundle is refused.',
+                 'A QI-Digital bundle requires at least one document!',
+                 { ...fullProofControl, documents: [] },
+                 fullProofControl);
+
+    refuseBundle('qid-bundle-duplicate-certificate',
+                 'Giving the same certificate of conformity DE-26-M-PTB-0108 twice in one bundle is refused.',
+                 "Duplicate QI-Digital certificate of conformity 'DE-26-M-PTB-0108' in bundle!",
+                 { ...fullProofControl, documents: [ run(B), run(B), run(D), run(DDOC), run(DCC) ] },
+                 fullProofControl);
+
+    refuseBundle('qid-bundle-unknown-context',
+                 'A document naming an unknown QI-Digital @context is refused by polymorphic bundle parsing.',
+                 'Unknown or missing QI-Digital JSON-LD context',
+                 { ...fullProofControl, documents: [ run(B, [ { op: 'replace', path: '/@context', value: 'https://open.charging.cloud/contexts/wwcp/qiDigital/unknown/v1' } ]) ] },
+                 fullProofControl);
+
+    refuseBundle('qid-bundle-proof-missing-bodies',
+                 'A plain ChargingStationProof without ?conformityAssessmentBodyIds= omits PTB and EM-LAB, refusing the QI-Digital bundle.',
+                 "The conformity assessment body 'PTB' of the digital certificate of conformity 'DE-26-M-PTB-0108' is none of the roaming network 'QA'!",
+                 { ...fullProofControl, stationProof: noBodiesProof },
+                 fullProofControl);
+
+    refuseBundle('qid-bundle-missing-declared-certificate',
+                 'Omitting DE-26-QS-PTB-0042 while DDoC DoC-SM-3-2026-01 names it is refused by default (requireCompleteDeclarationCertificates = true).',
+                 "The certificate of conformity 'DE-26-QS-PTB-0042' named by the digital declaration of conformity 'DoC-SM-3-2026-01' is missing from the bundle!",
+                 { ...fullProofControl, documents: [ run(B), run(DDOC), run(DCC) ] },
+                 fullProofControl);
+
+    refuseBundle('qid-bundle-calibration-failed-conformity',
+                 'A validly signed DCC whose measurement error at Imax states conformity "Fail" is refused when requirePassingCalibration is true.',
+                 "The digital calibration certificate 'DCC-2026-0815' does not pass all stated measurement conformity checks!",
+                 { ...labCertsNetControl, documents: [ run(B), run(D), run(DDOC), failingDccDoc ] },
+                 labCertsNetControl);
+
+    refuseBundle('qid-bundle-recalibration-due',
+                 'A validly signed DCC whose recalibrationDue equals the evaluation timestamp AT is refused when requireNotDueForRecalibration is true.',
+                 "The digital calibration certificate 'DCC-2026-0815' is due for recalibration at 2026-11-27T01:29:00.000Z!",
+                 { ...labCertsNetControl, documents: [ run(B), run(D), run(DDOC), dueDccDoc ] },
+                 labCertsNetControl);
+
+    refuseBundle('qid-bundle-wrong-evse-target',
+                 'Bundle for DE*GEF*E2*1 (meter DE*GEF*M2*1) verified against QA while requesting EVSE DE*GEF*E1*1 (meter DE*GEF*M1*1) is refused.',
+                 "The digital calibration certificate 'DCC-2026-0815' is for the energy meter 'DE*GEF*M2*1', not for the energy meter 'DE*GEF*M1*1'!",
+                 { ...fullNetControl, evseId: 'DE*GEF*E1*1' },
+                 fullNetControl);
+
+    refuseBundle('qid-bundle-revoked-signing-key',
+                 'A bundle whose DCC signing key was revoked under caller policy is refused.',
+                 'has been revoked!',
+                 { ...fullProofControl, policy: { revokedKeyIds: [ documents[DCC].signature.keyId ] } },
+                 fullProofControl);
+
+    refuseBundle('qid-bundle-missing-required-calibration',
+                 'Conformity-only bundle [B, D, DDoC] is refused when policy.requireCalibrationCertificate is true.',
+                 'Policy requires a digital calibration certificate!',
+                 { trustAnchor: s2TrustAnchor, stationProof: ptbOnlyProof, documents: conformityDocs, at: AT, evseId: 'DE*GEF*E2*1',
+                   policy: { requireCalibrationCertificate: true } },
+                 { trustAnchor: s2TrustAnchor, stationProof: ptbOnlyProof, documents: conformityDocs, at: AT, evseId: 'DE*GEF*E2*1' });
+
     return vectorFile(
-        `WWCP POI 3: the QI-Digital documents, a proof of concept (${QI_DIGITAL}), as example A14 (${EXAMPLE_A14}) published them in one run: test-vectors/runs/${RUN}`,
-        'The papers of the meter of DE*GEF*E2*1 as their issuers signed them: the digital certificates of conformity of the PTB, the digital declaration of conformity of SAALE and the digital calibration certificate of EM-LAB. A vector names its document (file, JSON pointer, JSON patch; or text) and its check: "verify" against the roaming network "network" at "at", "certificate" the declaration against the certificate of conformity "certificate", "cover" the certificate of conformity covering the energy meter of the EVSE "evseId" of "chargingStationOperatorId" as "network" names it at runtime. A refusal while reading the document is a refusal; the other inputs must read. A refusal takes its "control" first, the same check with the documents of the run, against QA as published, at "at", and names its "reason" where both implementations word it alike.',
-        { run: `runs/${RUN}`, at: AT, vectors: ids(vectors, 'poi-qidigital.json') });
+        `WWCP POI 3: the QI-Digital companion profile (${PROFILE_DOC}; ${SPEC}, 14.10; ${QI_DIGITAL}), as example A14 (${EXAMPLE_A14}) published them in one run: test-vectors/runs/${RUN}`,
+        'The papers of the meter of DE*GEF*E2*1 as their issuers signed them: the digital certificates of conformity of the PTB, the digital declaration of conformity of SAALE and the digital calibration certificate of EM-LAB. "vectors" checks individual documents ("verify", "certificate", "cover"); "bundles" checks complete and partial QI-Digital document bundles against both QA ("network") and RNO-quorum-attested ChargingStationProofs ("stationProof" + "trustAnchor", ?conformityAssessmentBodyIds=). Every refusal verifies its positive "control" first and names its "reason" where both implementations word it alike.',
+        { run: `runs/${RUN}`, at: AT, vectors: ids(vectors, 'poi-qidigital.json'), bundles: ids(bundles, 'poi-qidigital.json#bundles') });
 
 }
 

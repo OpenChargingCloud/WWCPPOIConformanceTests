@@ -18,6 +18,8 @@
 #region Usings
 
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Globalization;
 
 using Newtonsoft.Json.Linq;
 
@@ -38,12 +40,20 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
     {
 
         public static IEnumerable<TestCaseData> Vectors()  => VectorFiles.Cases(VectorFiles.QIDigital, "vectors");
+        public static IEnumerable<TestCaseData> Bundles()  => VectorFiles.Cases(VectorFiles.QIDigital, "bundles");
 
 
         [Test]
         public void VectorsAreLoaded()
         {
             Assert.That(Vectors().Count(), Is.GreaterThanOrEqualTo(1));
+        }
+
+
+        [Test]
+        public void BundlesAreLoaded()
+        {
+            Assert.That(Bundles().Count(), Is.GreaterThanOrEqualTo(12));
         }
 
 
@@ -169,6 +179,149 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             Assert.That(taken, Is.False, $"{Vector["description"]} - taken, but must be refused ({Vector["basis"]})");
 
             // Refused for what the vector is about, where it names it.
+            if (Vector["reason"]?.Value<String>() is String reason)
+                Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+
+            TestContext.Out.WriteLine($"Refused: {error}");
+
+        }
+
+
+        private static readonly ConcurrentDictionary<String, String?> bundleControlErrors = new(StringComparer.Ordinal);
+
+
+        private static QIDigitalBundlePolicy BundlePolicyOf(JObject Case)
+        {
+
+            if (Case["policy"] is not JObject p)
+                return new QIDigitalBundlePolicy();
+
+            Func<String, DateTimeOffset, Boolean>? isRevoked = null;
+            if (p["revokedKeyIds"] is JArray rk)
+            {
+                var set   = new HashSet<String>(rk.Select(item => item.Value<String>()!), StringComparer.Ordinal);
+                isRevoked = (keyId, _) => set.Contains(keyId);
+            }
+
+            return new QIDigitalBundlePolicy(
+                       RequireTypeExamination:                 p["requireTypeExamination"]?.Value<Boolean>()                 ?? false,
+                       RequireQualitySystemApproval:           p["requireQualitySystemApproval"]?.Value<Boolean>()           ?? false,
+                       RequireDeclarationOfConformity:         p["requireDeclarationOfConformity"]?.Value<Boolean>()         ?? false,
+                       RequireCalibrationCertificate:          p["requireCalibrationCertificate"]?.Value<Boolean>()          ?? false,
+                       RequireCompleteDeclarationCertificates: p["requireCompleteDeclarationCertificates"]?.Value<Boolean>() ?? true,
+                       RequirePassingCalibration:              p["requirePassingCalibration"]?.Value<Boolean>()              ?? true,
+                       RequireNotDueForRecalibration:          p["requireNotDueForRecalibration"]?.Value<Boolean>()          ?? true,
+                       IsRevoked:                              isRevoked
+                   );
+
+        }
+
+
+        private static Boolean TryCheckBundle(JObject                                       Case,
+                                              out VerifiedQIDigitalBundle?                  Bundle,
+                                              out ImmutableArray<ConformityAssessmentBody_Id> RequiredBodyIds,
+                                              out String?                                   Error)
+        {
+
+            var documents   = ((JArray) Case["documents"]!).Select(item => DocumentOf((JObject) item)).ToList();
+            RequiredBodyIds = VerifiedQIDigitalBundle.RequiredConformityAssessmentBodyIds(documents);
+            var policy      = BundlePolicyOf(Case);
+            var at          = HistoryTests.Time(Case["at"]!.Value<String>()!);
+
+            MeasurementKeySource? meterSource = null;
+            if (Case["meterSource"]?.Value<String>() is String msText)
+            {
+                if (!MeasurementKeySourceExtensions.TryParse(msText, out var parsedMs))
+                {
+                    Bundle = null;
+                    Error  = $"Unsupported measurement-key source '{msText}'!";
+                    return false;
+                }
+                meterSource = parsedMs;
+            }
+
+            if (Case["network"] is not null)
+                return VerifiedQIDigitalBundle.TryVerify(
+                           NetworkOf(Case),
+                           documents,
+                           out Bundle,
+                           out Error,
+                           at,
+                           Case["chargingStationOperatorId"]?.Value<String>(),
+                           Case["chargingStationId"]?.Value<String>(),
+                           Case["evseId"]?.Value<String>(),
+                           meterSource,
+                           Case["meterId"]?.Value<String>(),
+                           policy
+                       );
+
+            if (!RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(Case["trustAnchor"]!.Value<String>()!), out var anchor, out Error) ||
+                !RoamingNetworkProof.TryParse((JObject) POIJSON.Read(Case["stationProof"]!.Value<String>()!), out var proof, out Error))
+            {
+                Bundle = null;
+                return false;
+            }
+
+            return VerifiedQIDigitalBundle.TryVerify(
+                       anchor,
+                       proof,
+                       documents,
+                       out Bundle,
+                       out Error,
+                       at,
+                       Case["chargingStationId"]?.Value<String>(),
+                       Case["evseId"]?.Value<String>(),
+                       meterSource,
+                       Case["meterId"]?.Value<String>(),
+                       policy
+                   );
+
+        }
+
+
+        [TestCaseSource(nameof(Bundles))]
+        public void A_QI_Digital_bundle_checked_against_network_or_station_proof(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            String? error;
+
+            if (Vector["expected"]!.Value<String>() == "accepted")
+            {
+                Assert.That(TryCheckBundle(Vector, out var bundle, out var requiredBodyIds, out error), Is.True, error);
+                var expected = (JObject) Vector["result"]!;
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(bundle!.TrustSource.ToText(),     Is.EqualTo(expected["trustSource"]!.Value<String>()));
+                    Assert.That(bundle.ComplianceLevel.ToText(),  Is.EqualTo(expected["complianceLevel"]!.Value<String>()));
+                    Assert.That(bundle.TargetItem?.Type,          Is.EqualTo(expected["targetItemType"]!.Value<String>()));
+                    Assert.That(bundle.TargetItem?.Id,            Is.EqualTo(expected["targetItemId"]!.Value<String>()));
+                    Assert.That(bundle.ValidUntil?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
+                                                                  Is.EqualTo(expected["validUntil"]?.Value<String>()));
+                    Assert.That(bundle.Documents.Select(d => d.Id).ToArray(),
+                                                                  Is.EqualTo(((JArray) expected["documentIds"]!).Select(x => x.Value<String>()!).ToArray()));
+                    Assert.That(requiredBodyIds.Select(id => id.ToString()).ToArray(),
+                                                                  Is.EqualTo(((JArray) expected["requiredBodyIds"]!).Select(x => x.Value<String>()!).ToArray()));
+                }
+                return;
+            }
+
+            var control      = (JObject) (Vector["control"] ?? throw new InvalidOperationException($"The bundle refusal {Vector["id"]} names no control!"));
+            var controlKey   = control.ToString(Newtonsoft.Json.Formatting.None);
+            var controlError = bundleControlErrors.GetOrAdd(controlKey, key => TryCheckBundle(control, out _, out _, out var err) ? null : err ?? "Refused!");
+            Assert.That(controlError, Is.Null, () => $"The bundle control is refused: {controlError}");
+
+            var taken = TryCheckBundle(Vector, out _, out _, out error);
+
+            if (VectorFiles.Deviates(Vector))
+            {
+                Assert.That(taken, Is.True, () => $"The known deviation is gone ({error}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                return;
+            }
+
+            Assert.That(taken, Is.False, $"{Vector["description"]} - taken, but must be refused ({Vector["basis"]})");
+
             if (Vector["reason"]?.Value<String>() is String reason)
                 Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
 
