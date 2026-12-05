@@ -20,15 +20,14 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`, Hermod
-`6d6bf74b`, Styx `bcd4a589`); the two vectors of D21 and D22 of `docs/implementation-deviations.md` are red in the
-TypeScript harness until the fix of WWCP_POI.TS is pinned, and eight copy tests of the C# harness are red until WWCP_POI.TS vendors
-the vector files whose refusals name their reasons more strictly or anew:
+Both harnesses run every vector against the pinned submodules (WWCP_POI `e8bf3c2`, WWCP_POI.TS `8eb3170`, Hermod
+`6d6bf74b`, Styx `bcd4a589`); no known deviation is open, and every refusal is refused for the reason it names, as
+each implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1323 | 1355 of 1363 tests (8 copy tests red) | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1323 | 1322 of 1324 tests (D21, D22 red until pinned) | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1323 | 1363 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1323 | 1324 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.

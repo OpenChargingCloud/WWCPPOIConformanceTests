@@ -2,7 +2,7 @@
 
 What running both implementations against the golden vectors of this repository found: where the C# implementation
 (WWCP_POI3, `libs/WWCP_POI` at `e8bf3c2`, Hermod `6d6bf74b`, Styx `bcd4a589`) and the TypeScript port (WWCP_POI.TS,
-`libs/WWCP_POI.TS` at `b9419c2`) take or calculate different things.
+`libs/WWCP_POI.TS` at `8eb3170`) take or calculate different things.
 
 Each deviation is
 
@@ -43,8 +43,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D18](#d18-restrictions) | ✅ A version whose restrictions of a tariff element name a property their type does not define (`maxStateOfCharge`) is taken: WWCP_POI.TS compared the properties of an element and of its price components with those it writes, not of its restrictions: **fixed** in WWCP_POI.TS `ce88620` | WWCP_POI.TS | `version-held-restriction-unknown` | medium (interop) | new |
 | [D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused) | ✅ A key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names is refused, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`: **fixed** in WWCP_POI.TS `a48513a` | WWCP_POI.TS | `chain-signer-not-named-alone`, `trust-statement-signer-not-named` | medium (interop) | new |
 | [D20](#d20-stated-by) | ✅ A certificate naming anybody in its `statedBy` is taken - another body, the roaming network operator in another case, a number -, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone: **fixed** in WWCP_POI.TS `2baa94b` | WWCP_POI.TS | `version-certificate-stated-by-another`, `-in-another-case`, `-no-text`, `rno-states-certificate-stated-by-the-body` | medium (interop) | new |
-| [D21](#d21-an-evidence-record-no-trusted-party-signed-is-taken) | ✅ An evidence record that no trusted party signed is taken, where neither the operator's quorum nor a witness is required: WWCP_POI3 refuses it: **fixed** in WWCP_POI.TS, not yet pinned here | WWCP_POI.TS | `lifecycle-evidence-refused-no-trusted-signature` | medium | new |
-| [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) | ✅ Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken: **fixed** in WWCP_POI.TS, not yet pinned here | WWCP_POI.TS | `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` | low | new |
+| [D21](#d21-an-evidence-record-no-trusted-party-signed-is-taken) | ✅ An evidence record that no trusted party signed is taken, where neither the operator's quorum nor a witness is required: WWCP_POI3 refuses it: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-evidence-refused-no-trusted-signature` | medium | new |
+| [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) | ✅ Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -68,11 +68,11 @@ after the other (`keyStatementChains` of `poi-trust.json`), was WWCP_POI.TS's: a
 key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`; it is fixed in WWCP_POI.TS
 `a48513a`. D20, found by WWCP_POI.TS probing who states a certificate against WWCP_POI3, was WWCP_POI.TS's too, and is
 fixed in `2baa94b`, its vectors made after it. D21 and D22, found by reading the new verifiers of WWCP_POI.TS against
-those of WWCP_POI3 (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`), were WWCP_POI.TS's and are fixed there, in WWCP_POI3's
-words; the fix is not yet pinned here, so that the TS harness is red on their two vectors until it is. Both
+those of WWCP_POI3 (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`), were WWCP_POI.TS's and are fixed in `8eb3170`, in
+WWCP_POI3's words. Both
 implementations run every one of the 1323 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
-their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them, WWCP_POI.TS with its fix of D21
-and D22 (see [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
+their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them (see
+[What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability` ("Status statement '...' was signed after
 checkpoint '...' was created!"), WWCP_POI.TS in `StatusStatementProof.verify` ("The status statement was signed after the
@@ -848,7 +848,7 @@ them (SPECIFICATION.md 14.13); one that no key the verifier trusts signed carrie
 SPECIFICATION.md 14.13 does not say so in words: `requiredWitnesses` defaults to `0`, `requireOperatorQuorum` to
 `true`, and of both turned off it says nothing. WWCP_POI3 decides it; the sentence belongs into 14.13.
 
-**Fixed** in WWCP_POI.TS (not yet pinned here): `verifyCheckpointEvidenceRecord` refuses a record that, with neither
+**Fixed** in WWCP_POI.TS `8eb3170`: `verifyCheckpointEvidenceRecord` refuses a record that, with neither
 the operator's quorum nor a witness required, carries neither a holder nor a trusted witness, in WWCP_POI3's words.
 The sentence of SPECIFICATION.md 14.13 is still to be written.
 
@@ -872,7 +872,7 @@ cannot ask, and the same query is refused once the station exists. SPECIFICATION
 MUST be a defined child array of the current kind, and the target `childArray` one of its parent's; that the rest of
 the path is still checked below an absent ancestor it does not say in words.
 
-**Fixed** in WWCP_POI.TS (not yet pinned here): `verifyAbsenceProof` checks the remaining steps below the absent
+**Fixed** in WWCP_POI.TS `8eb3170`: `verifyAbsenceProof` checks the remaining steps below the absent
 ancestor ("Unknown child array '…' on kind '…'!", as it words it where the ancestor is present) and the target child
 array, in WWCP_POI3's words. The sentence of SPECIFICATION.md 14.12 is still to be written.
 
