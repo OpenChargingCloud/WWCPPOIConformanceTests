@@ -123,6 +123,12 @@ const FILE_SCHEMAS = {
             availability:       { min: 12, expected: [ 'accepted', 'refused' ] },
         },
     },
+    'poi-discovery.json': {
+        lists: {
+            trustLists:         { min: 18, expected: [ 'accepted', 'refused' ] },
+            reviews:            { min: 10, expected: [ 'accepted', 'refused' ] },
+        },
+    },
 };
 
 function checkStringArray(value, allowed, where, field) {

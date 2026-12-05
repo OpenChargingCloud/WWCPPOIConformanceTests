@@ -38,6 +38,7 @@ import { anchorTheRun } from './lib/poi.mjs';
 import { validateOutputs } from './lib/validate.mjs';
 
 import { canonicalVectors }     from './vectors/canonical.mjs';
+import { discoveryVectors }     from './vectors/discovery.mjs';
 import { encodingVectors }      from './vectors/encodings.mjs';
 import { evTalerVectors }       from './vectors/evtaler.mjs';
 import { signedHistories }      from './vectors/histories.mjs';
@@ -155,6 +156,7 @@ const outputs = {
     'poi-evtaler.json':         evTalerVectors(),
     'poi-tariffs.json':         tariffVectors(),
     'poi-status.json':          statusVectors(),
+    'poi-discovery.json':       discoveryVectors(),
 };
 
 validateOutputs(outputs);

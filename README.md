@@ -20,13 +20,13 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `0c92041`, WWCP_POI.TS `805e0b0`, Hermod
+Both harnesses are green against the pinned submodules (WWCP_POI `ff45ad4`, WWCP_POI.TS `6ffa021`, Hermod
 `6d6bf74b`, Styx `bcd4a589`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1246 | 1282 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1246 | 1246 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1278 | 1316 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1278 | 1278 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -89,7 +89,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 
 | Directory | Content |
 |---|---|
-| [`test-vectors/`](test-vectors/README.md) | **The golden vectors**, generated: canonical JSON and CBOR, encodings, the examples of SPECIFICATION.md section 6 and its content with custom data, signed trust scenarios, the documents of the frozen run with what to calculate of them, refusals, histories the generator signs, replayed step by step, the QI-Digital documents of example A14, checked as it checks them, session, meter, price publication and customer consent verification (SPECIFICATION.md sections 13 and 14), deterministic session cost calculation (`poi-tariffs.json`, section 14.8), and CPO-signed operational status statements and AFIR availability verification (`poi-status.json`, sections 12.6 and 14.11). Their format is in the [README](test-vectors/README.md) there. |
+| [`test-vectors/`](test-vectors/README.md) | **The golden vectors**, generated: canonical JSON and CBOR, encodings, the examples of SPECIFICATION.md section 6 and its content with custom data, signed trust scenarios, the documents of the frozen run with what to calculate of them, refusals, histories the generator signs, replayed step by step, the QI-Digital documents of example A14, checked as it checks them, session, meter, price publication and customer consent verification (SPECIFICATION.md sections 13 and 14), deterministic session cost calculation (`poi-tariffs.json`, section 14.8), CPO-signed operational status statements and AFIR availability verification (`poi-status.json`, sections 12.6 and 14.11), and curator-signed trust-anchor and witness discovery lists (`poi-discovery.json`, section 13.4). Their format is in the [README](test-vectors/README.md) there. |
 | `test-vectors/runs/csharp-c94c762/` | **The frozen run**: what the C# examples A1 to A16 of WWCP_POI `c94c762` published and MakeProofs made of the same history, public data only (WWCP_POI.TS keeps a vendored copy, next to its copy of the golden vectors). |
 | `test-vectors/runs/chargy-fc513cd/` | **The fixtures of ChargyWebApp** `fc513cd` of the verifier extensions - meter keys, historical meter evidence, session prices, receipts of witnesses, trust transitions -, frozen; the generator checks every signature, root and digest of them first (WWCP_POI.TS keeps a vendored copy). |
 | `test-vectors/chargy/` | **The documents the generator makes** of the verifier extensions, generated, not frozen: `POIPrices`, the price evidence of sessions as ChargyWebApp made it, every signature deterministic, each case anchored on its fixture, and the two counterexamples as their README means them. Apps vendor them (WWCP_POI.TS does), instead of freezing what each makes. |
