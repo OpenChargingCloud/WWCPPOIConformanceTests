@@ -21,7 +21,7 @@ import { ChargingStationProof, CustomerConsentReceipt, historicalOperatorContext
          parseCustomerConsentPolicy, parseJSON, parseTrustedWitnesses, parseWitnessPublicationPolicy, pricePublicationOfferHashes, PricePublicationReceipt,
          PriceStatement, TrustAnchor, TrustContext, TrustTransition, trustPolicyId, trustStatementDigest, verifyChargingDocumentKeys, verifyChargingStation,
          verifyCustomerConsentReceipt, verifyHistoricalMeterEvidence, verifyMeterKey, verifySessionPriceEvidence, VerifiedTrustTransition,
-         type CustomerConsentPolicy, type HistoricalMeterPolicy, type JSONObject, type JSONValue, type WitnessPublicationPolicy } from '../../../libs/WWCP_POI.TS/src/index.ts';
+         type CustomerConsentPolicy, type HistoricalMeterPolicy, type JSONObject, type JSONValue, type MeasurementKeySource, type WitnessPublicationPolicy } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { assertLoaded, type Applicability } from './vectors.ts';
 
@@ -47,18 +47,22 @@ export interface TrustCase {
 }
 
 export interface VerifierRequest {
-    readonly evseId?:               string;
-    readonly meterSerialNumber?:    string;
-    readonly meterId?:              string;
-    readonly keyId?:                string;
-    readonly keyFormat?:            'spki-der' | 'cose-key';
-    readonly measurementTimes?:     readonly string[];
-    readonly chargingStarted?:      string;
-    readonly startDocumentSHA256?:  string;
-    readonly chargingMode?:         string;
-    readonly providerId?:           string;
-    readonly operatorId?:           string;
-    readonly at?:                   string;
+    readonly evseId?:                   string;
+    readonly meterSerialNumber?:        string;
+    readonly meterId?:                  string;
+    readonly keyId?:                    string;
+    readonly keyFormat?:                'spki-der' | 'cose-key';
+    readonly meterSource?:              MeasurementKeySource;
+    readonly signatureMethod?:          string;
+    readonly trustedCertificates?:      readonly string[];
+    readonly requireCertificateChain?:  boolean;
+    readonly measurementTimes?:         readonly string[];
+    readonly chargingStarted?:          string;
+    readonly startDocumentSHA256?:      string;
+    readonly chargingMode?:             string;
+    readonly providerId?:               string;
+    readonly operatorId?:               string;
+    readonly at?:                       string;
 }
 
 export interface VerifierPolicy {
@@ -173,17 +177,47 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
             if (!(current instanceof TrustContext))
                 throw new Error('A meter key is bound with a current trust context');
             const binding = verifyMeterKey(current, chargyDocument(given(check.proof, 'proof')), {
-                                evseId: given(request.evseId, 'EVSE'), meterSerialNumber: given(request.meterSerialNumber, 'serial number'), keyFormat: given(request.keyFormat, 'key format'),
-                                ...(request.meterId === undefined ? {} : { meterId: request.meterId }), ...(request.keyId === undefined ? {} : { keyId: request.keyId }) });
-            return { evseId: binding.evseId, chargingStationId: binding.chargingStationId, meterId: binding.meterId, meterSerialNumber: binding.meterSerialNumber,
-                     keyId: binding.key.id, keyIdScheme: binding.key.idScheme, canonicalKeyId: binding.key.canonicalId, association: binding.evidence.association };
+                evseId: given(request.evseId, 'EVSE'),
+                meterSerialNumber: given(request.meterSerialNumber, 'serial number'),
+                keyFormat: given(request.keyFormat, 'key format'),
+                ...(request.meterId                 === undefined ? {} : { meterId: request.meterId }),
+                ...(request.keyId                   === undefined ? {} : { keyId: request.keyId }),
+                ...(request.meterSource             === undefined ? {} : { meterSource: request.meterSource }),
+                ...(request.signatureMethod         === undefined ? {} : { signatureMethod: request.signatureMethod }),
+                ...(request.trustedCertificates     === undefined ? {} : { trustedCertificates: request.trustedCertificates }),
+                ...(request.requireCertificateChain === undefined ? {} : { requireCertificateChain: request.requireCertificateChain }),
+            });
+            return {
+                evseId:            binding.evseId,
+                chargingStationId: binding.chargingStationId,
+                meterSource:       binding.meterSource,
+                meterId:           binding.meterId,
+                meterSerialNumber: binding.meterSerialNumber,
+                signatureMethods:  [ ...binding.signatureMethods ],
+                signatureMethod:   binding.signatureMethod ?? null,
+                certificateTrust:  binding.certificateTrust,
+                keyId:             binding.key.id,
+                keyIdScheme:       binding.key.idScheme,
+                canonicalKeyId:    binding.key.canonicalId,
+                algorithm:         binding.key.algorithm,
+                encodings:         [ ...binding.key.encodings ],
+                association:       binding.evidence.association,
+            };
         }
 
         case 'historicalMeterEvidence': {
             const result = verifyHistoricalMeterEvidence(trustOf(check.trust), chargyDocument(given(check.evidence, 'evidence')), {
-                               evseId: given(request.evseId, 'EVSE'), meterSerialNumber: given(request.meterSerialNumber, 'serial number'),
-                               measurementTimes: given(request.measurementTimes, 'measurement times').map(item => time(item)), keyFormat: given(request.keyFormat, 'key format') },
-                               policyOf(check.policy));
+                evseId: given(request.evseId, 'EVSE'),
+                meterSerialNumber: given(request.meterSerialNumber, 'serial number'),
+                measurementTimes: given(request.measurementTimes, 'measurement times').map(item => time(item)),
+                keyFormat: given(request.keyFormat, 'key format'),
+                ...(request.meterId                 === undefined ? {} : { meterId: request.meterId }),
+                ...(request.keyId                   === undefined ? {} : { keyId: request.keyId }),
+                ...(request.meterSource             === undefined ? {} : { meterSource: request.meterSource }),
+                ...(request.signatureMethod         === undefined ? {} : { signatureMethod: request.signatureMethod }),
+                ...(request.trustedCertificates     === undefined ? {} : { trustedCertificates: request.trustedCertificates }),
+                ...(request.requireCertificateChain === undefined ? {} : { requireCertificateChain: request.requireCertificateChain }),
+            }, policyOf(check.policy));
             return { bindings:      result.bindings.map(binding => ({ meterId: binding.meterId, keyId: binding.key.id, association: binding.evidence.association })),
                      publications:  result.versions.map(version => version.publication),
                      independentTime: result.independentTime };

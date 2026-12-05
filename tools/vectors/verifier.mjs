@@ -15,11 +15,11 @@
  * limitations under the License.
  */
 
-import { createHash, createPublicKey, verify, X509Certificate } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, sign, verify, X509Certificate } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { CHARGY, CHARGY_DIR, CONTEXT, CONTEXTS, OWN_CHARGY, OWN_CHARGY_DIR, ROOT, SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
-import { coseKeyOf, decodeCbor, ed25519, es256, fromBase45, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
+import { bigintOf, bytesOf, coseKeyOf, decodeCbor, ed25519, es256, fromBase45, inverse, ML_DSA_SPKI, modulo, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
 import {
@@ -778,7 +778,449 @@ function ownPriceSessions() {
         countersignedOutsideWindow: buildConsentReceipt({ counter: defaultKey, tariffObj: validTariff, statementObj: validStmt, receiptChanges: { countersignedAt: iso(START - 21_000) } }),
     };
 
+    // Generalized meter-key binding and historical meter evidence (SPECIFICATION.md, sections 8.8 point 1, 14.1 and 14.2):
+    // deterministic multi-curve, Ed25519, ML-DSA-65, X.509 certificateChain, CA root and station-level signer fixtures.
+    documents[`${SET}/meter-key-vectors.json`] = buildMeterKeyVectors(original);
+
     return documents;
+
+}
+
+function buildMeterKeyVectors(archivedOriginal) {
+
+    const sessionDoc      = parseRaw(readChargy('POISession/completed-session-with-evse-proof.chargy'));
+    const sessionProv     = JSON.parse(readChargy('POISession/provenance.json'));
+    const baseSessionProof = sessionDoc.poiEvidence.chargingStationProof;
+
+    const edKeyPair = (byte) => {
+        const priv = createPrivateKey({
+            key:    Buffer.concat([ Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, byte) ]),
+            format: 'der',
+            type:   'pkcs8',
+        });
+        const spki = createPublicKey(priv).export({ format: 'der', type: 'spki' });
+        const raw  = spki.subarray(12);
+        const cose = Buffer.concat([ Buffer.from('a301012006215820', 'hex'), raw ]);
+        return {
+            priv,
+            pub:          createPublicKey(priv),
+            spkiDer:      spki,
+            spkiBase64:   spki.toString('base64'),
+            spkiId:       sha256(spki),
+            coseBase64:   cose.toString('base64'),
+            coseId:       sha256(cose),
+            signBytes:    (buf) => sign(null, buf, priv),
+        };
+    };
+
+    const derTLV = (tag, ...parts) => {
+        const body = Buffer.concat(parts);
+        if (body.length < 0x80)  return Buffer.concat([ Buffer.of(tag, body.length), body ]);
+        if (body.length < 0x100) return Buffer.concat([ Buffer.of(tag, 0x81, body.length), body ]);
+        return Buffer.concat([ Buffer.of(tag, 0x82, (body.length >> 8) & 0xff, body.length & 0xff), body ]);
+    };
+
+    const CURVES = {
+        p384: {
+            oidDer: Buffer.from('06052b81040022', 'hex'),
+            coseHeader: Buffer.from('a401022002215830', 'hex'),
+            coseYHeader: Buffer.from('225830', 'hex'),
+            size: 48,
+            p:  0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffffn,
+            a:  0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000fffffffcn,
+            n:  0xffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973n,
+            G: [ 0xaa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7n,
+                 0x3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5fn ],
+        },
+        bp256r1: {
+            oidDer: Buffer.from('06092b2403030208010107', 'hex'),
+            coseHeader: Buffer.from('a4010220190100215820', 'hex'),
+            coseYHeader: Buffer.from('225820', 'hex'),
+            size: 32,
+            p:  0xa9fb57dba1eea9bc3e660a909d838d726e3bf623d52620282013481d1f6e5377n,
+            a:  0x7d5a0975fc2c3057eef67530417affe7fb8055c126dc5c6ce94a4b44f330b5d9n,
+            n:  0xa9fb57dba1eea9bc3e660a909d838d718c397aa3b561a6f7901e0e82974856a7n,
+            G: [ 0x8bd2aeb9cb7e57cb2c4b482ffc81b7afb9de27e1e3bd23c23a4453bd9ace3262n,
+                 0x547ef835c3dac4fd97f8461a14611dc9c27745132ded8e545c1d54c72f046997n ],
+        },
+        p192r1: {
+            oidDer: Buffer.from('06082a8648ce3d030101', 'hex'),
+            coseHeader: null,
+            coseYHeader: null,
+            size: 24,
+            p:  0xfffffffffffffffffffffffffffffffeffffffffffffffffn,
+            a:  0xfffffffffffffffffffffffffffffffefffffffffffffffcn,
+            n:  0xffffffffffffffffffffffff99def836146bc9b1b4d22831n,
+            G: [ 0x188da80eb03090f67cbf20eb43a18800f4ff0afd82ff1012n,
+                 0x07192b95ffc8da78631011ed6b24cdd573f977a11e794811n ],
+        },
+    };
+
+    const curveAdd = (curve, P, Q) => {
+        if (P === null) return Q;
+        if (Q === null) return P;
+        if (P[0] === Q[0] && modulo(P[1] + Q[1], curve.p) === 0n)
+            return null;
+        const lambda = P[0] === Q[0]
+                           ? modulo(3n * P[0] * P[0] + curve.a, curve.p) * inverse(modulo(2n * P[1], curve.p), curve.p) % curve.p
+                           : modulo(Q[1] - P[1], curve.p) * inverse(modulo(Q[0] - P[0], curve.p), curve.p) % curve.p;
+        const x = modulo(lambda * lambda - P[0] - Q[0], curve.p);
+        return [ x, modulo(lambda * (P[0] - x) - P[1], curve.p) ];
+    };
+
+    const curveTimes = (curve, k) => [ ...k.toString(2) ].reduce((sum, bit) => bit === '1' ? curveAdd(curve, curveAdd(curve, sum, sum), curve.G) : curveAdd(curve, sum, sum), null);
+
+    const ecMaterialOf = (curve, label) => {
+        const d      = modulo(bigintOf(Buffer.from(seedOf(label), 'hex')), curve.n - 1n) + 1n;
+        const [ x, y ] = curveTimes(curve, d);
+        const xBytes = bytesOf(x, curve.size);
+        const yBytes = bytesOf(y, curve.size);
+        const algSeq = derTLV(0x30, Buffer.from('06072a8648ce3d0201', 'hex'), curve.oidDer);
+        const spkiUncompressed = derTLV(0x30, algSeq, derTLV(0x03, Buffer.of(0x00, 0x04), xBytes, yBytes));
+        const spkiCompressed   = derTLV(0x30, algSeq, derTLV(0x03, Buffer.of(0x00, (y & 1n) === 1n ? 0x03 : 0x02), xBytes));
+        // Independently verify that OpenSSL / node:crypto accepts the generated SPKI DER
+        createPublicKey({ key: spkiUncompressed, format: 'der', type: 'spki' });
+        createPublicKey({ key: spkiCompressed,   format: 'der', type: 'spki' });
+        const cose = curve.coseHeader === null ? null : Buffer.concat([ curve.coseHeader, xBytes, curve.coseYHeader, yBytes ]);
+        return {
+            spkiDer:            spkiUncompressed,
+            spkiBase64:         spkiUncompressed.toString('base64'),
+            spkiId:             sha256(spkiUncompressed),
+            compressedBase64:   spkiCompressed.toString('base64'),
+            compressedId:       sha256(spkiCompressed),
+            coseBase64:         cose === null ? null : cose.toString('base64'),
+            coseId:             cose === null ? sha256(spkiUncompressed) : sha256(cose),
+        };
+    };
+
+    // Deterministic X.509 v3 certificate builder signed with Ed25519 (RFC 5280 + RFC 8410) and verified with node:crypto
+    const x509NameCN = (cn) => {
+        const cnBytes = utf8(cn);
+        return derTLV(0x30, derTLV(0x31, derTLV(0x30, Buffer.from('0603550403', 'hex'), derTLV(0x0c, cnBytes))));
+    };
+    const utcTimeDer = (isoText) => {
+        const d   = new Date(isoText);
+        const pad = (n) => String(n).padStart(2, '0');
+        const txt = `${pad(d.getUTCFullYear() % 100)}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+        return derTLV(0x17, utf8(txt));
+    };
+    const buildEd25519X509 = ({ serialByte, issuerCN, subjectCN, notBefore, notAfter, spkiDer, isCA, keyUsageBitString, signer }) => {
+        const edAlg = Buffer.from('300506032b6570', 'hex');
+        const bcVal = isCA ? derTLV(0x30, Buffer.from('0101ff', 'hex')) : Buffer.from('3000', 'hex');
+        const bcExt = derTLV(0x30, Buffer.from('0603551d13', 'hex'), Buffer.from('0101ff', 'hex'), derTLV(0x04, bcVal));
+        const kuExt = derTLV(0x30, Buffer.from('0603551d0f', 'hex'), Buffer.from('0101ff', 'hex'), derTLV(0x04, derTLV(0x03, keyUsageBitString)));
+        const tbs = derTLV(
+            0x30,
+            Buffer.from('a003020102', 'hex'),
+            Buffer.of(0x02, 0x01, serialByte),
+            edAlg,
+            x509NameCN(issuerCN),
+            derTLV(0x30, utcTimeDer(notBefore), utcTimeDer(notAfter)),
+            x509NameCN(subjectCN),
+            spkiDer,
+            derTLV(0xa3, derTLV(0x30, bcExt, kuExt)),
+        );
+        const sig  = signer.signBytes(tbs);
+        const cert = derTLV(0x30, tbs, edAlg, derTLV(0x03, Buffer.of(0x00), sig));
+        if (!new X509Certificate(cert).verify(signer.pub))
+            fail(`meter-key-vectors: node:crypto failed to verify generated X.509 certificate '${subjectCN}'`);
+        return cert.toString('base64');
+    };
+
+    const reattestAt = (baseProof, editFn, signerSeeds = [ 42, 44 ]) => {
+        const proof = copyOf(baseProof);
+        editFn(proof);
+        const eTag = [ 'effectiveTree', 'sha256', 'hex', rootOfProof(proof.roamingNetwork) ];
+        const eTags = [
+            [ 'json', 'sha256', 'hex', sha256(utf8(canonical(proof.roamingNetwork))) ],
+            [ 'cbor', 'sha256', 'hex', createHash('sha256').update(cborOf(proof.roamingNetwork)).digest('hex') ],
+            eTag,
+        ];
+        const content  = { '@context': CONTEXTS.commit, roamingNetworkId: proof.roamingNetwork['@id'], revision: 2, eTags };
+        const commitId = commitIdOf(content, 'sha256');
+        proof.commitId = commitId;
+        proof.revision = 2;
+        proof.attestations = baseProof.attestations.map((item, index) => {
+            const unsigned = { ...item, commitId, revision: 2, eTag, value: 'placeholder' };
+            return { ...unsigned, value: edKeyPair(signerSeeds[index]).signBytes(utf8(attestationSignatureInput(unsigned))).toString('base64') };
+        });
+        return { proof, eTags, commitId };
+    };
+
+    const stationEntityOf = (proof) => proof.roamingNetwork.chargingStationOperators[0].chargingPools[0].chargingStations['@leaves'][0]['@entity'];
+    const evseMeterOf     = (proof) => stationEntityOf(proof).EVSEs[0].energyMeter;
+
+    // 1. Existing P-256 meter key converted to canonical COSE_Key format
+    const baseP256SPKI = Buffer.from(sessionDoc.publicKey, 'base64');
+    const baseP256COSE = Buffer.concat([ Buffer.from('a401022001215820', 'hex'), baseP256SPKI.subarray(27, 59), Buffer.from('225820', 'hex'), baseP256SPKI.subarray(59) ]);
+    const p256CoseEntry = { '@id': sha256(baseP256COSE), key: baseP256COSE.toString('base64') };
+
+    // 2. Curve & PQC materials
+    const p384Mat   = ecMaterialOf(CURVES.p384,    'CHARGY-POI-METER-P384-2026');
+    const bp256Mat  = ecMaterialOf(CURVES.bp256r1, 'CHARGY-POI-METER-BP256R1-2026');
+    const bp256Aux  = ecMaterialOf(CURVES.bp256r1, 'CHARGY-POI-METER-BP256R1-AUX-2026');
+    const p192Mat   = ecMaterialOf(CURVES.p192r1,  'CHARGY-POI-METER-SECP192R1-2026');
+    const stationEd = edKeyPair(181);
+
+    // Public ML-DSA-65 test key frozen in POIPrices/pqc-price.chargy
+    const pqcFrozenCoseText = parseRaw(readChargy('POIPrices/pqc-price.chargy')).poiEvidence.priceEvidence.chargingStationProof.roamingNetwork.chargingStationOperators[0].signingKeys[0].key;
+    const pqcCoseBytes      = Buffer.from(pqcFrozenCoseText, 'base64');
+    const pqcPubBytes       = decodeCbor(pqcCoseBytes)[-1];
+    const pqcSPKIBytes      = Buffer.concat([ Buffer.from(ML_DSA_SPKI[-49], 'hex'), pqcPubBytes ]);
+    const mldsaSPKIEntry    = { '@id': sha256(pqcSPKIBytes), key: pqcSPKIBytes.toString('base64') };
+    const mldsaCOSEEntry    = { '@id': sha256(pqcCoseBytes), key: pqcFrozenCoseText };
+
+    // Deterministic 2048-bit RSA SPKI (product of RFC 2409 Oakley Group 2 and RFC 5114 2.1 1024-bit safe primes, e = 65537)
+    const rsaP1 = BigInt('0xFFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE65381FFFFFFFFFFFFFFFF');
+    const rsaP2 = BigInt('0xB10B8F96A080E01DDE92DE5EAE5D54EC52C99FBCFB06A3C69A6A9DCA52D23B616073E28675A23D189838EF1E2EE652C013ECB4AEA906112324975C3CD49B83BFACCBDD7D90C4BD7098488E9C219A73724EFFD6FAE5644738FAA31A4FF55BCCC0A151AF5F0DC8B4BD45BF37DF365C1A65E68CFDA76D4DA708DF1FB2BC2E4A4371');
+    const rsaModBytes = Buffer.concat([ Buffer.of(0x00), bytesOf(rsaP1 * rsaP2, 256) ]);
+    const rsaPubInner = derTLV(0x30, derTLV(0x02, rsaModBytes), Buffer.from('0203010001', 'hex'));
+    const rsaSPKIDer  = derTLV(0x30, Buffer.from('300d06092a864886f70d0101010500', 'hex'), derTLV(0x03, Buffer.of(0x00), rsaPubInner));
+    createPublicKey({ key: rsaSPKIDer, format: 'der', type: 'spki' });
+    const rsaSPKIEntry = { '@id': sha256(rsaSPKIDer), key: rsaSPKIDer.toString('base64') };
+
+    // 3. Deterministic X.509 certificates (CA keyCertSign|cRLSign = 0x01,0x06; leaf digitalSignature = 0x07,0x80; leaf keyEncipherment-only = 0x05,0x20)
+    const metrologyCA = edKeyPair(182);
+    const foreignCA   = edKeyPair(183);
+    const nonCAIssuer = edKeyPair(184);
+
+    const metrologyRootCert = buildEd25519X509({
+        serialByte: 1, issuerCN: 'PTB Metrology Root CA', subjectCN: 'PTB Metrology Root CA',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2030-01-01T00:00:00.000Z',
+        spkiDer: metrologyCA.spkiDer, isCA: true, keyUsageBitString: Buffer.of(0x01, 0x06), signer: metrologyCA,
+    });
+    const foreignRootCert = buildEd25519X509({
+        serialByte: 2, issuerCN: 'Unrelated Vendor Root CA', subjectCN: 'Unrelated Vendor Root CA',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2030-01-01T00:00:00.000Z',
+        spkiDer: foreignCA.spkiDer, isCA: true, keyUsageBitString: Buffer.of(0x01, 0x06), signer: foreignCA,
+    });
+    const nonCACert = buildEd25519X509({
+        serialByte: 3, issuerCN: 'PTB Metrology Root CA', subjectCN: 'Non-CA Device Certificate',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2030-01-01T00:00:00.000Z',
+        spkiDer: nonCAIssuer.spkiDer, isCA: false, keyUsageBitString: Buffer.of(0x07, 0x80), signer: metrologyCA,
+    });
+    const validP192LeafCert = buildEd25519X509({
+        serialByte: 4, issuerCN: 'PTB Metrology Root CA', subjectCN: 'CHARGY-POI-METER-001',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2028-01-01T00:00:00.000Z',
+        spkiDer: p192Mat.spkiDer, isCA: false, keyUsageBitString: Buffer.of(0x07, 0x80), signer: metrologyCA,
+    });
+    const validBP256LeafCert = buildEd25519X509({
+        serialByte: 5, issuerCN: 'PTB Metrology Root CA', subjectCN: 'STATION-EDL40-METER-01',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2028-01-01T00:00:00.000Z',
+        spkiDer: bp256Mat.spkiDer, isCA: false, keyUsageBitString: Buffer.of(0x07, 0x80), signer: metrologyCA,
+    });
+    const expiredLeafCert = buildEd25519X509({
+        serialByte: 6, issuerCN: 'PTB Metrology Root CA', subjectCN: 'CHARGY-POI-METER-001',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2026-10-01T00:00:00.000Z',
+        spkiDer: p192Mat.spkiDer, isCA: false, keyUsageBitString: Buffer.of(0x07, 0x80), signer: metrologyCA,
+    });
+    const noDigitalSigLeafCert = buildEd25519X509({
+        serialByte: 7, issuerCN: 'PTB Metrology Root CA', subjectCN: 'CHARGY-POI-METER-001',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2028-01-01T00:00:00.000Z',
+        spkiDer: p192Mat.spkiDer, isCA: false, keyUsageBitString: Buffer.of(0x05, 0x20), signer: metrologyCA,
+    });
+    const issuedByNonCALeafCert = buildEd25519X509({
+        serialByte: 8, issuerCN: 'Non-CA Device Certificate', subjectCN: 'CHARGY-POI-METER-001',
+        notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2028-01-01T00:00:00.000Z',
+        spkiDer: p192Mat.spkiDer, isCA: false, keyUsageBitString: Buffer.of(0x07, 0x80), signer: nonCAIssuer,
+    });
+
+    // 4. Re-attested station proofs for each scenario
+    const p256CoseProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).publicKeys = [ p256CoseEntry ];
+    }).proof;
+
+    const p384Proof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).publicKeys = [ { '@id': p384Mat.spkiId, key: p384Mat.spkiBase64 } ];
+    }).proof;
+
+    const p192UncompressedProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).signatureMethods = [ 'EDL40', 'OCMF' ];
+        evseMeterOf(p).publicKeys = [ { '@id': p192Mat.spkiId, key: p192Mat.spkiBase64 } ];
+    }).proof;
+
+    const p192CompressedProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).signatureMethods = [ 'EDL40', 'OCMF' ];
+        evseMeterOf(p).publicKeys = [ { '@id': p192Mat.compressedId, key: p192Mat.compressedBase64 } ];
+    }).proof;
+
+    const multiSourceProof = reattestAt(baseSessionProof, p => {
+        const station = stationEntityOf(p);
+        station.serialNumber = 'STATION-WB-2026-01';
+        station.signatureMethods = [ 'EDL40', 'OCMF' ];
+        station.publicKeys = [ { '@id': stationEd.spkiId, key: stationEd.spkiBase64 } ];
+        station.energyMeters = [
+            {
+                '@id': 'DE*POI*SM1',
+                role: 'station',
+                serialNumber: 'STATION-EDL40-METER-01',
+                signatureMethods: [ 'EDL40' ],
+                publicKeys: [ { '@id': bp256Mat.spkiId, key: bp256Mat.spkiBase64, certificateChain: [ validBP256LeafCert ] } ],
+                created: '2026-01-01T00:00:00.000Z',
+                lastChange: '2026-01-01T00:00:00.000Z',
+            },
+            {
+                '@id': 'DE*POI*SM2',
+                role: 'station',
+                serialNumber: 'STATION-AUX-METER-02',
+                signatureMethods: [ 'OCMF' ],
+                publicKeys: [ { '@id': bp256Aux.spkiId, key: bp256Aux.spkiBase64 } ],
+                created: '2026-01-01T00:00:00.000Z',
+                lastChange: '2026-01-01T00:00:00.000Z',
+            },
+        ];
+    }).proof;
+
+    const mldsaSPKIProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).publicKeys = [ mldsaSPKIEntry ];
+    }).proof;
+
+    const mldsaCOSEProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).publicKeys = [ mldsaCOSEEntry ];
+    }).proof;
+
+    const rsaProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).publicKeys = [ rsaSPKIEntry ];
+    }).proof;
+
+    const certChainProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).signatureMethods = [ 'EDL40', 'OCMF' ];
+        evseMeterOf(p).publicKeys = [ {
+            '@id': p192Mat.spkiId,
+            key: p192Mat.spkiBase64,
+            certificateChain: [ validP192LeafCert, metrologyRootCert ],
+        } ];
+    }).proof;
+
+    const certLeafOnlyProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).signatureMethods = [ 'EDL40', 'OCMF' ];
+        evseMeterOf(p).publicKeys = [ {
+            '@id': p192Mat.spkiId,
+            key: p192Mat.spkiBase64,
+            certificateChain: [ validP192LeafCert ],
+        } ];
+    }).proof;
+
+    const certExpiredProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).signatureMethods = [ 'EDL40', 'OCMF' ];
+        evseMeterOf(p).publicKeys = [ {
+            '@id': p192Mat.spkiId,
+            key: p192Mat.spkiBase64,
+            certificateChain: [ expiredLeafCert, metrologyRootCert ],
+        } ];
+    }).proof;
+
+    const certNoDigitalSigProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).signatureMethods = [ 'EDL40', 'OCMF' ];
+        evseMeterOf(p).publicKeys = [ {
+            '@id': p192Mat.spkiId,
+            key: p192Mat.spkiBase64,
+            certificateChain: [ noDigitalSigLeafCert, metrologyRootCert ],
+        } ];
+    }).proof;
+
+    const certNonCAIssuerProof = reattestAt(baseSessionProof, p => {
+        evseMeterOf(p).signatureMethods = [ 'EDL40', 'OCMF' ];
+        evseMeterOf(p).publicKeys = [ {
+            '@id': p192Mat.spkiId,
+            key: p192Mat.spkiBase64,
+            certificateChain: [ issuedByNonCALeafCert, nonCACert ],
+        } ];
+    }).proof;
+
+    // 5. Historical station-level EDL40 Brainpool meter evidence with checkpoint inclusion (14.2)
+    const histVersion0  = archivedOriginal.poiEvidence.historicalEvidence.versions[0];
+    const histOperator  = histVersion0.checkpoints[0].operator;
+    const histReattested = reattestAt(histVersion0.chargingStationProof, p => {
+        stationEntityOf(p).energyMeters = [
+            {
+                '@id': 'DE*POI*SM1',
+                role: 'station',
+                serialNumber: 'STATION-EDL40-METER-01',
+                signatureMethods: [ 'EDL40' ],
+                publicKeys: [ { '@id': bp256Mat.spkiId, key: bp256Mat.spkiBase64, certificateChain: [ validBP256LeafCert ] } ],
+                created: '2026-01-01T00:00:00.000Z',
+                lastChange: '2026-01-01T00:00:00.000Z',
+            },
+        ];
+    }, [ 142, 144 ]);
+    const histCheckpointAt = histVersion0.checkpoints[0].checkpoint.createdAt;
+    const histCommitObj    = { '@id': histReattested.commitId, eTags: histReattested.eTags, revision: 2 };
+    const histCpBody       = {
+        '@context': CONTEXTS.checkpoint,
+        roamingNetworkId: archivedOriginal.poiEvidence.roamingNetworkId,
+        epoch: 1,
+        sequence: 0,
+        commitId: histReattested.commitId,
+        revision: 2,
+        eTags: histReattested.eTags,
+        commits: { '@merkleRoot': mth(hashOf('sha256'), [ commitLeafOf(histCommitObj) ]).toString('hex'), '@size': 1 },
+        createdAt: histCheckpointAt,
+    };
+    const histCpIdentified = { '@id': checkpointIdOf(histCpBody, 'sha256'), ...histCpBody };
+    const histCpSignatures = [ 42, 44, 151 ].map((seed, index) => {
+        const sig = {
+            role: index < 2 ? 'roamingNetworkOperator' : 'witness',
+            signer: index < 2 ? histOperator['@id'] : 'CHARGY-DEMO-WITNESS',
+            signedAt: histCheckpointAt,
+            algorithm: 'Ed25519',
+            keyId: index < 2 ? histOperator.signingKeyCertificates[index].signingKey['@id'] : histVersion0.checkpoints[0].checkpoint.signatures[2].keyId,
+        };
+        return { ...sig, value: edKeyPair(seed).signBytes(utf8(roleSignatureInput(CONTEXTS.checkpointSignature, sig, 'checkpoint', checkpointAsSigned(histCpIdentified)))).toString('base64') };
+    });
+    const histCheckpoint = { ...histCpIdentified, signatures: histCpSignatures };
+    const histStationMeterEvidence = {
+        '@context': EXTENSION_CONTEXTS.historicalMeterEvidence,
+        EVSEId: archivedOriginal.poiEvidence.EVSEId,
+        versions: [ {
+            chargingStationProof: histReattested.proof,
+            commitProof: {
+                '@context': CONTEXT + 'checkpointProof/v1',
+                checkpointId: histCheckpoint['@id'],
+                leaf: { commitId: histReattested.commitId, eTags: histReattested.eTags, revision: 2 },
+                '@index': 0,
+                '@size': 1,
+                '@auditPath': [],
+            },
+            checkpoints: [ { checkpoint: histCheckpoint, operator: copyOf(histOperator) } ],
+        } ],
+    };
+
+    return {
+        generatedAt: sessionProv.generatedAt,
+        expected: {
+            p256CoseId:             p256CoseEntry['@id'],
+            p384SpkiId:             p384Mat.spkiId,
+            p384CanonicalId:        p384Mat.coseId,
+            bp256SpkiId:            bp256Mat.spkiId,
+            bp256CanonicalId:       bp256Mat.coseId,
+            p192UncompressedId:     p192Mat.spkiId,
+            p192CompressedId:       p192Mat.compressedId,
+            p192CanonicalId:        p192Mat.spkiId,
+            stationEdSpkiId:        stationEd.spkiId,
+            stationEdCanonicalId:   stationEd.coseId,
+            mldsaSpkiId:            mldsaSPKIEntry['@id'],
+            mldsaCanonicalId:       mldsaCOSEEntry['@id'],
+        },
+        certificates: {
+            metrologyRootCA: metrologyRootCert,
+            foreignRootCA:   foreignRootCert,
+        },
+        p256CoseProof,
+        p384Proof,
+        p192UncompressedProof,
+        p192CompressedProof,
+        multiSourceProof,
+        mldsaSPKIProof,
+        mldsaCOSEProof,
+        rsaProof,
+        certChainProof,
+        certLeafOnlyProof,
+        certExpiredProof,
+        certNoDigitalSigProof,
+        certNonCAIssuerProof,
+        histStationMeterEvidence,
+    };
 
 }
 
@@ -806,6 +1248,7 @@ const OWN_SAYS = {
     'consent-tampered-customer.chargy': 'Customer ephemeral consent signature tampered after signing: rejected',
     'consent-tampered-counter.chargy':  'CPO consent countersignature tampered after signing: rejected',
     'consent-vectors.json':          'Customer consent policies, EMSP-countersigned roaming offer receipt, and malformed consent receipt counterexamples (section 14.9)',
+    'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
 
 /** The files of chargy/ as text: each document, and the README and provenance of each set. */
@@ -921,9 +1364,13 @@ function verifierVectors() {
 
     // ---- The key of the meter of an EVSE, of a current station proof (VerifiedMeterKeyBinding): the one key the proof
     //      gives its meter, of the serial number asked for, identified by the SHA-256 of its SubjectPublicKeyInfo and,
-    //      canonically, by its COSE thumbprint - both calculated here.
+    //      canonically, by its COSE thumbprint - both calculated here -, plus generalized multi-curve, EdDSA, ML-DSA,
+    //      station-meter, charging-station, EDL40/OCMF and X.509 certificateChain bindings (section 14.1).
+    const MKV = 'POIPrices/meter-key-vectors.json';
     {
         const session  = provenance('POISession');
+        const mkv      = at(MKV, '');
+        const sessionTrust = bootstrapOf('POISession/completed-session-with-evse-proof.chargy', session.generatedAt);
         const meterKey = (id, file, description, request = {}) => {
             const proof = at(file, '/poiEvidence/chargingStationProof');
             const keys  = all(proof, value => value.serialNumber === SERIAL).flatMap(meter => meter.publicKeys);
@@ -932,8 +1379,11 @@ function verifierVectors() {
             accept({ id, kind: 'meterKey', basis: basis('Meter-key association', 'VerifiedMeterKeyBinding.cs'), description,
                      trust: bootstrapOf(file, session.generatedAt), proof: ref(file, '/poiEvidence/chargingStationProof'),
                      request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der', ...request },
-                     result: { evseId: EVSE, chargingStationId: 'DE*POI*S1', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL, keyId: key['@id'], keyIdScheme: 'sha256-spki',
-                               canonicalKeyId: coseThumbprintOfSPKI(key.key), association: 'current-snapshot' } });
+                     result: { evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                               signatureMethods: [ 'OCMF' ], signatureMethod: null, certificateTrust: 'none',
+                               keyId: key['@id'], keyIdScheme: 'sha256-spki',
+                               canonicalKeyId: coseThumbprintOfSPKI(key.key), algorithm: 'ECDSA-secp256r1',
+                               encodings: [ 'COSE_Key', 'CBOR', 'base64' ], association: 'current-snapshot' } });
         };
         anchor('the meter key of POISession', at('POISession/completed-session-with-evse-proof.chargy', '/publicKey') && sha256(Buffer.from(at('POISession/completed-session-with-evse-proof.chargy', '/publicKey'), 'base64')), session.meterKeyId);
         meterKey('meterKey-session', 'POISession/completed-session-with-evse-proof.chargy', 'The key of the meter of DE*POI*E1*1 its station proof gives, at the time the session was generated.');
@@ -942,6 +1392,141 @@ function verifierVectors() {
         meterKey('meterKey-tampered-end-reading', 'POISession/tampered-end-reading.chargy', `${said('POISession', 'tampered-end-reading.chargy')}: the binding is of the proof alone.`);
         meterKey('meterKey-ambiguous-by-id', 'POISession/ambiguous-meter-keys.chargy', `${said('POISession', 'ambiguous-meter-keys.chargy')}: asked for one by its identification, that one is bound.`,
                  { keyId: session.meterKeyId });
+
+        const B14_1 = basis('Meter-key association', 'VerifiedMeterKeyBinding.cs');
+        const COSE_ENC = [ 'COSE_Key', 'CBOR', 'base64' ];
+        const SPKI_ENC = [ 'SubjectPublicKeyInfo', 'DER', 'base64' ];
+
+        accept({
+            id: 'meterKey-p256-cose-key', kind: 'meterKey', basis: B14_1,
+            description: 'The same P-256 meter key supplied in explicit cose-key format, yielding the same RFC 9679 canonicalKeyId as spki-der.',
+            trust: sessionTrust, proof: ref(MKV, '/p256CoseProof'),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'cose-key', signatureMethod: 'ocmf' },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'OCMF' ], signatureMethod: 'OCMF', certificateTrust: 'none',
+                keyId: mkv.expected.p256CoseId, keyIdScheme: 'sha256-cose-key-thumbprint', canonicalKeyId: mkv.expected.p256CoseId,
+                algorithm: 'ECDSA-secp256r1', encodings: COSE_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-p384-spki', kind: 'meterKey', basis: B14_1,
+            description: 'EVSE meter ECDSA secp384r1 (P-384) SubjectPublicKeyInfo normalized to a canonical COSE_Key.',
+            trust: sessionTrust, proof: ref(MKV, '/p384Proof'),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der' },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'OCMF' ], signatureMethod: null, certificateTrust: 'none',
+                keyId: mkv.expected.p384SpkiId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.p384CanonicalId,
+                algorithm: 'ECDSA-secp384r1', encodings: COSE_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-station-meter-brainpool-edl40', kind: 'meterKey', basis: B14_1,
+            description: 'Explicit station-meter selection from chargingStation.energyMeters binding a brainpoolP256r1 EDL40 meter with CA-anchored leaf certificate.',
+            trust: sessionTrust, proof: ref(MKV, '/multiSourceProof'),
+            request: {
+                evseId: EVSE, meterSerialNumber: 'STATION-EDL40-METER-01', keyFormat: 'spki-der',
+                meterSource: 'station-meter', signatureMethod: 'edl40',
+                trustedCertificates: [ mkv.certificates.metrologyRootCA ],
+            },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'station-meter', meterId: 'DE*POI*SM1', meterSerialNumber: 'STATION-EDL40-METER-01',
+                signatureMethods: [ 'EDL40' ], signatureMethod: 'EDL40', certificateTrust: 'ca-anchored',
+                keyId: mkv.expected.bp256SpkiId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.bp256CanonicalId,
+                algorithm: 'ECDSA-brainpoolP256r1', encodings: COSE_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-secp192r1-uncompressed', kind: 'meterKey', basis: B14_1,
+            description: 'Non-COSE metrology curve secp192r1 uncompressed SubjectPublicKeyInfo normalized to canonical uncompressed SPKI DER with EDL40 signatureMethod.',
+            trust: sessionTrust, proof: ref(MKV, '/p192UncompressedProof'),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der', signatureMethod: 'EDL40' },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'EDL40', 'OCMF' ], signatureMethod: 'EDL40', certificateTrust: 'none',
+                keyId: mkv.expected.p192UncompressedId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.p192CanonicalId,
+                algorithm: 'ECDSA-secp192r1', encodings: SPKI_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-secp192r1-compressed', kind: 'meterKey', basis: B14_1,
+            description: 'Compressed secp192r1 SubjectPublicKeyInfo normalizes to the exact same uncompressed SPKI DER canonicalKeyId while retaining its own @id.',
+            trust: sessionTrust, proof: ref(MKV, '/p192CompressedProof'),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der', signatureMethod: 'EDL40' },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'EDL40', 'OCMF' ], signatureMethod: 'EDL40', certificateTrust: 'none',
+                keyId: mkv.expected.p192CompressedId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.p192CanonicalId,
+                algorithm: 'ECDSA-secp192r1', encodings: SPKI_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-charging-station-ed25519', kind: 'meterKey', basis: B14_1,
+            description: 'Explicit charging-station measurement signer binding the charging station\'s own Ed25519 measurement public key and OCMF signatureMethod.',
+            trust: sessionTrust, proof: ref(MKV, '/multiSourceProof'),
+            request: {
+                evseId: EVSE, meterSerialNumber: 'STATION-WB-2026-01', meterId: 'DE*POI*S1',
+                keyFormat: 'spki-der', meterSource: 'charging-station', signatureMethod: 'OCMF',
+            },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'charging-station', meterId: 'DE*POI*S1', meterSerialNumber: 'STATION-WB-2026-01',
+                signatureMethods: [ 'EDL40', 'OCMF' ], signatureMethod: 'OCMF', certificateTrust: 'none',
+                keyId: mkv.expected.stationEdSpkiId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.stationEdCanonicalId,
+                algorithm: 'EdDSA-Ed25519', encodings: COSE_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-mldsa65-spki', kind: 'meterKey', basis: B14_1,
+            description: 'Post-quantum ML-DSA-65 measurement SubjectPublicKeyInfo normalized to a canonical AKP COSE_Key.',
+            trust: sessionTrust, proof: ref(MKV, '/mldsaSPKIProof'),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der' },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'OCMF' ], signatureMethod: null, certificateTrust: 'none',
+                keyId: mkv.expected.mldsaSpkiId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.mldsaCanonicalId,
+                algorithm: 'ML-DSA-65', encodings: COSE_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-mldsa65-cose', kind: 'meterKey', basis: B14_1,
+            description: 'Post-quantum ML-DSA-65 AKP COSE_Key sharing the exact RFC 9679 / RFC 9964 canonicalKeyId with its SubjectPublicKeyInfo form.',
+            trust: sessionTrust, proof: ref(MKV, '/mldsaCOSEProof'),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'cose-key' },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'OCMF' ], signatureMethod: null, certificateTrust: 'none',
+                keyId: mkv.expected.mldsaCanonicalId, keyIdScheme: 'sha256-cose-key-thumbprint', canonicalKeyId: mkv.expected.mldsaCanonicalId,
+                algorithm: 'ML-DSA-65', encodings: COSE_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-cert-chain-verified', kind: 'meterKey', basis: B14_1,
+            description: 'secp192r1 meter key carrying a 2-certificate X.509 chain (leaf + PTB Metrology Root CA) verified under RNO attestation without external CA pins.',
+            trust: sessionTrust, proof: ref(MKV, '/certChainProof'),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der', requireCertificateChain: true },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'EDL40', 'OCMF' ], signatureMethod: null, certificateTrust: 'chain-verified',
+                keyId: mkv.expected.p192UncompressedId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.p192CanonicalId,
+                algorithm: 'ECDSA-secp192r1', encodings: SPKI_ENC, association: 'current-snapshot',
+            },
+        });
+        accept({
+            id: 'meterKey-cert-ca-anchored', kind: 'meterKey', basis: B14_1,
+            description: 'secp192r1 meter key carrying its end-entity X.509 certificate anchored to a caller-pinned manufacturer/metrology CA root certificate (section 8.8 point 1, 14.1).',
+            trust: sessionTrust, proof: ref(MKV, '/certLeafOnlyProof'),
+            request: {
+                evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der',
+                trustedCertificates: [ mkv.certificates.metrologyRootCA ],
+            },
+            result: {
+                evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                signatureMethods: [ 'EDL40', 'OCMF' ], signatureMethod: null, certificateTrust: 'ca-anchored',
+                keyId: mkv.expected.p192UncompressedId, keyIdScheme: 'sha256-spki', canonicalKeyId: mkv.expected.p192CanonicalId,
+                algorithm: 'ECDSA-secp192r1', encodings: SPKI_ENC, association: 'current-snapshot',
+            },
+        });
     }
 
     // ---- Historical meter evidence (HistoricalMeterEvidence): the keys of the meter at the signed times of the readings,
@@ -969,6 +1554,30 @@ function verifierVectors() {
         historical('historical-missing-checkpoint', 'POIHistory/missing-checkpoint.chargy', `${said('POIHistory', 'missing-checkpoint.chargy')}.`, [ 'missing' ], [ archived, archived ]);
         historical('historical-key-rotation', 'POIHistory/key-rotation.chargy', `${said('POIHistory', 'key-rotation.chargy')}.`, [ 'missing', 'missing' ],
                    [ keyIdOf('POIHistory/key-rotation.chargy', 0), keyIdOf('POIHistory/key-rotation.chargy', 1) ]);
+
+        const mkv = at(MKV, '');
+        accept({
+            id: 'historical-station-meter-edl40',
+            kind: 'historicalMeterEvidence',
+            basis: basis('Historical meter evidence', 'HistoricalMeterEvidence.cs'),
+            description: 'Historical meter evidence binding a station-level brainpoolP256r1 EDL40 meter with CA-anchored X.509 certificateChain and witnessed checkpoint inclusion.',
+            trust: bootstrapOf(ARCHIVED, history.evaluatedAt),
+            evidence: ref(MKV, '/histStationMeterEvidence'),
+            policy: { witnesses: ref('POIHistory/trusted-witnesses.json'), requiredWitnesses: 1 },
+            request: {
+                evseId: EVSE, meterSerialNumber: 'STATION-EDL40-METER-01', measurementTimes: times,
+                keyFormat: 'spki-der', meterSource: 'station-meter', signatureMethod: 'EDL40',
+                trustedCertificates: [ mkv.certificates.metrologyRootCA ],
+            },
+            result: {
+                bindings: [
+                    { meterId: 'DE*POI*SM1', keyId: mkv.expected.bp256SpkiId, association: 'historical-attestation' },
+                    { meterId: 'DE*POI*SM1', keyId: mkv.expected.bp256SpkiId, association: 'historical-attestation' },
+                ],
+                publications: [ 'witnessed-checkpoint' ],
+                independentTime: 'not-proven',
+            },
+        });
     }
 
     // ---- Prices bound to a session (SessionPriceEvidence): the verdicts both give, each apart - the signatures of the
@@ -1247,6 +1856,85 @@ function verifierVectors() {
                   meterCase(SESSION, { evseId: OTHER_EVSE }), meterCase(SESSION), `The proof gives no charging station of the EVSE '${OTHER_EVSE}' completely!`, [ '/request/evseId' ]);
         refuseKey('meterKey-cose-key', 'The key of the meter, a SubjectPublicKeyInfo, read as a COSE key. Both refuse it as no COSE key, worded otherwise: WWCP_POI3 names the COSE key, WWCP_POI.TS its CBOR decoder.',
                   meterCase(SESSION, { keyFormat: 'cose-key' }), meterCase(SESSION), undefined, [ '/request/keyFormat' ]);
+
+        const mkv = at(MKV, '');
+        const sessionTrust = bootstrapOf(SESSION, session.generatedAt);
+        const mkvCase = (pointer, request = {}) => ({
+            trust: sessionTrust,
+            proof: ref(MKV, pointer),
+            request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der', ...request },
+        });
+        const EVSE_METER_PATH = '/roamingNetwork/chargingStationOperators/0/chargingPools/0/chargingStations/@leaves/0/@entity/EVSEs/0/energyMeter';
+
+        refuseKey('meterKey-no-cross-source-fallback',
+                  'Station energyMeter serial number requested under default evse-meter source: refused without falling back to chargingStation.energyMeters.',
+                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-EDL40-METER-01' }),
+                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-EDL40-METER-01', meterSource: 'station-meter' }),
+                  NO_MATCH, [ '/request/meterSource' ]);
+
+        refuseKey('meterKey-no-station-signer-fallback',
+                  'ChargingStation serial number requested under default evse-meter source: refused without falling back to chargingStation.publicKeys.',
+                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-WB-2026-01' }),
+                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-WB-2026-01', meterSource: 'charging-station' }),
+                  NO_MATCH, [ '/request/meterSource' ]);
+
+        refuseKey('meterKey-missing-station-meters',
+                  'Explicit station-meter source requested against a station proof whose chargingStation has no energyMeters array.',
+                  meterCase(SESSION, { meterSource: 'station-meter' }),
+                  meterCase(SESSION),
+                  'The charging station of the selected EVSE supplies no station energy meters', [ '/request/meterSource' ]);
+
+        refuseKey('meterKey-missing-station-keys',
+                  'Explicit charging-station source requested against a station proof whose chargingStation declares no measurement publicKeys or signatureMethods.',
+                  meterCase(SESSION, { meterSource: 'charging-station' }),
+                  meterCase(SESSION),
+                  'The charging station of the selected EVSE supplies no station measurement keys', [ '/request/meterSource' ]);
+
+        refuseKey('meterKey-unsupported-signature-method',
+                  'EDL40 signatureMethod requested against an OCMF-only EVSE meter: refused as unsupported-signature-method.',
+                  meterCase(SESSION, { signatureMethod: 'EDL40' }),
+                  meterCase(SESSION, { signatureMethod: 'OCMF' }),
+                  "The selected measurement signer does not declare the requested signature method 'EDL40'", [ '/request/signatureMethod' ]);
+
+        refuseKey('meterKey-unsupported-rsa-key',
+                  'EVSE meter declaring an RSA-2048 SubjectPublicKeyInfo: refused as unsupported-key.',
+                  mkvCase('/rsaProof'),
+                  mkvCase('/p384Proof'),
+                  "Unsupported measurement public key algorithm '1.2.840.113549.1.1.1'",
+                  [ '/proof/pointer' ], [ EVSE_METER_PATH + '/publicKeys/0', '/commitId', '/attestations' ]);
+
+        refuseKey('meterKey-cert-missing-when-required',
+                  'Meter key without an X.509 certificateChain refused when requireCertificateChain is true.',
+                  mkvCase('/p192UncompressedProof', { requireCertificateChain: true }),
+                  mkvCase('/p192UncompressedProof'),
+                  'The measurement public key supplies no X.509 certificateChain', [ '/request/requireCertificateChain' ]);
+
+        refuseKey('meterKey-cert-untrusted-ca',
+                  'Valid meter X.509 certificate chain checked against an unrelated caller-pinned root CA: refused as untrusted-certificate.',
+                  mkvCase('/certLeafOnlyProof', { trustedCertificates: [ mkv.certificates.foreignRootCA ] }),
+                  mkvCase('/certLeafOnlyProof', { trustedCertificates: [ mkv.certificates.metrologyRootCA ] }),
+                  'The measurement certificate chain does not terminate at a caller-trusted CA certificate', [ '/request/trustedCertificates/0' ]);
+
+        refuseKey('meterKey-cert-expired',
+                  'Meter X.509 certificate expired before context.evaluatedAt: refused as invalid-key.',
+                  mkvCase('/certExpiredProof'),
+                  mkvCase('/certChainProof'),
+                  'The certificate 1 of the measurement public key is not valid at',
+                  [ '/proof/pointer' ], [ EVSE_METER_PATH + '/publicKeys/0/certificateChain/0', '/commitId', '/attestations' ]);
+
+        refuseKey('meterKey-cert-no-digital-signature',
+                  'End-entity meter X.509 certificate whose keyUsage omits digitalSignature: refused as invalid-key.',
+                  mkvCase('/certNoDigitalSigProof'),
+                  mkvCase('/certChainProof'),
+                  'The end-entity measurement certificate does not allow digital signatures',
+                  [ '/proof/pointer' ], [ EVSE_METER_PATH + '/publicKeys/0/certificateChain/0', '/commitId', '/attestations' ]);
+
+        refuseKey('meterKey-cert-non-ca-issuer',
+                  'Meter X.509 certificateChain whose issuing certificate lacks basicConstraints cA=true: refused as invalid-key.',
+                  mkvCase('/certNonCAIssuerProof'),
+                  mkvCase('/certChainProof'),
+                  'The certificate 1 of a measurement public key is not validly issued by the CA certificate 2',
+                  [ '/proof/pointer' ], [ EVSE_METER_PATH + '/publicKeys/0/certificateChain', '/commitId', '/attestations' ]);
     }
 
     // ---- Historical meter evidence: the counterexamples of POIHistory against archived-session.chargy, a publication or

@@ -163,15 +163,37 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 {
                     var proof = Ok(RoamingNetworkProof.TryParse((JObject) ChargyDocument(Check["proof"]), out var p, out var error), p, error);
                     var format = Given(request["keyFormat"], "key format") == "cose-key" ? MeasurementKeyFormat.COSEKey : MeasurementKeyFormat.SPKIDER;
-                    var binding = Ok(VerifiedMeterKeyBinding.TryVerify(CurrentTrustOf(Check["trust"]), proof, Given(request["evseId"], "EVSE"), Given(request["meterSerialNumber"], "serial number"),
-                                                                       format, out var b, out _, out error, request["meterId"]?.Value<String>(), request["keyId"]?.Value<String>()), b, error);
+                    if (!MeasurementKeySourceExtensions.TryParse(request["meterSource"]?.Value<String>(), out var meterSource))
+                        throw new VerifierRefusal($"Unsupported measurement-key source '{request["meterSource"]?.Value<String>()}'!");
+                    var trustedCerts = request["trustedCertificates"] is JArray tcArray ? tcArray.Select(item => item.Value<String>()!).ToArray() : null;
+                    var requireChain = request["requireCertificateChain"]?.Value<Boolean>() ?? false;
+                    var binding = Ok(VerifiedMeterKeyBinding.TryVerify(CurrentTrustOf(Check["trust"]),
+                                                                       proof,
+                                                                       Given(request["evseId"], "EVSE"),
+                                                                       Given(request["meterSerialNumber"], "serial number"),
+                                                                       format,
+                                                                       out var b,
+                                                                       out _,
+                                                                       out error,
+                                                                       MeterId:                 request["meterId"]?.Value<String>(),
+                                                                       KeyId:                   request["keyId"]?.Value<String>(),
+                                                                       MeterSource:             meterSource,
+                                                                       SignatureMethod:         request["signatureMethod"]?.Value<String>(),
+                                                                       TrustedCertificates:     trustedCerts,
+                                                                       RequireCertificateChain: requireChain), b, error);
                     return new JObject(new JProperty("evseId",             binding.EVSEId),
                                        new JProperty("chargingStationId",  binding.ChargingStationId),
+                                       new JProperty("meterSource",        binding.MeterSource.ToText()),
                                        new JProperty("meterId",            binding.MeterId),
                                        new JProperty("meterSerialNumber",  binding.MeterSerialNumber),
+                                       new JProperty("signatureMethods",   new JArray(binding.SignatureMethods)),
+                                       new JProperty("signatureMethod",    binding.SignatureMethod is null ? JValue.CreateNull() : new JValue(binding.SignatureMethod)),
+                                       new JProperty("certificateTrust",   binding.CertificateTrust),
                                        new JProperty("keyId",              binding.Key.Id),
                                        new JProperty("keyIdScheme",        binding.Key.IdScheme),
                                        new JProperty("canonicalKeyId",     binding.Key.CanonicalId),
+                                       new JProperty("algorithm",          binding.Key.Algorithm),
+                                       new JProperty("encodings",          new JArray(binding.Key.Encodings)),
                                        new JProperty("association",        binding.Evidence.Association));
                 }
 
@@ -179,8 +201,24 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 {
                     var evidence = Ok(HistoricalMeterEvidence.TryParse(ChargyDocument(Check["evidence"]), out var e, out var error), e, error);
                     var format   = Given(request["keyFormat"], "key format") == "cose-key" ? MeasurementKeyFormat.COSEKey : MeasurementKeyFormat.SPKIDER;
-                    var result   = Ok(evidence.TryVerify(TrustOf(Check["trust"]), Given(request["evseId"], "EVSE"), Given(request["meterSerialNumber"], "serial number"),
-                                                         ((JArray) request["measurementTimes"]!).Select(Time), format, out var r, out error, PolicyOf(Check["policy"])), r, error);
+                    if (!MeasurementKeySourceExtensions.TryParse(request["meterSource"]?.Value<String>(), out var meterSource))
+                        throw new VerifierRefusal($"Unsupported measurement-key source '{request["meterSource"]?.Value<String>()}'!");
+                    var trustedCerts = request["trustedCertificates"] is JArray tcArray ? tcArray.Select(item => item.Value<String>()!).ToArray() : null;
+                    var requireChain = request["requireCertificateChain"]?.Value<Boolean>() ?? false;
+                    var result   = Ok(evidence.TryVerify(TrustOf(Check["trust"]),
+                                                         Given(request["evseId"], "EVSE"),
+                                                         Given(request["meterSerialNumber"], "serial number"),
+                                                         ((JArray) request["measurementTimes"]!).Select(Time),
+                                                         format,
+                                                         out var r,
+                                                         out error,
+                                                         PolicyOf(Check["policy"]),
+                                                         MeterId:                 request["meterId"]?.Value<String>(),
+                                                         KeyId:                   request["keyId"]?.Value<String>(),
+                                                         MeterSource:             meterSource,
+                                                         SignatureMethod:         request["signatureMethod"]?.Value<String>(),
+                                                         TrustedCertificates:     trustedCerts,
+                                                         RequireCertificateChain: requireChain), r, error);
                     return new JObject(new JProperty("bindings",         new JArray(result.Bindings.Select(binding => new JObject(new JProperty("meterId",     binding.MeterId),
                                                                                                                                   new JProperty("keyId",       binding.Key.Id),
                                                                                                                                   new JProperty("association", binding.Evidence.Association))))),
