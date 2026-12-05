@@ -32,7 +32,8 @@ import {
     skeletonOf,
 } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
-import { changeSetIdOf, commitIdOf, keyOf, seedOf } from '../lib/poi.mjs';
+import { epochRecoveryControl, evidenceRecordControl } from '../lib/lifecycle-control.mjs';
+import { changeSetIdOf, checkAgainstControl, commitIdOf, keyOf, policyIdOf, seedOf } from '../lib/poi.mjs';
 
 
 // =====================================================================================================================
@@ -63,21 +64,6 @@ const EPOCH_RECOVERY_CONTEXT            = 'https://open.charging.cloud/contexts/
 
 const ordinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const sha384  = (bytes) => createHash('sha384').update(bytes).digest('hex');
-
-function normalizeUrl(u) {
-    return new URL(u).href.replace(/\/+$/u, '');
-}
-
-function policyIdOf(anchor) {
-    const holders = anchor.keys.map(h => typeof h === 'string' ? [ h ] : [ ...h ]);
-    const urls    = (anchor.urls ?? []).map(normalizeUrl).sort(ordinal);
-    return sha256(utf8(canonical({
-        holders,
-        minConsensus: anchor.minConsensus ?? 1,
-        network:      anchor['@id'],
-        urls,
-    })));
-}
 
 function auditPathOf(hashFn, leafBytes, index) {
     if (leafBytes.length === 1)
@@ -1748,6 +1734,10 @@ export function lifecycleVectors() {
             control:     baseRecoveryCase,
         },
     ];
+
+    // Each evidence record and epoch recovery verified a second time, of the texts of its vector alone.
+    checkAgainstControl('the evidence record', evidenceRecords, evidenceRecordControl);
+    checkAgainstControl('the epoch recovery',  epochRecoveries, epochRecoveryControl);
 
     void childArrays;
 

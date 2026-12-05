@@ -16,7 +16,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { CONTEXT, CONTEXTS, RUN_DIR, anchor, fail, without } from './config.mjs';
+import { CONTEXT, CONTEXTS, CSHARP, RUN_DIR, anchor, fail, without } from './config.mjs';
 import { coseKeyOf, decodeCbor, ed25519, ed448, es256, es256Of, fromBase45, sha256, utf8, verifiesWith } from './crypto.mjs';
 import { RAW, canonical, cborOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from './encoding.mjs';
 import { at, rawRun, readRun, runFile, walk } from './io.mjs';
@@ -345,7 +345,55 @@ const keyOf = (algorithm, seed, more = {}) => {
     return { algorithm, id, sign: pair.sign, json: { '@id': id, key: pair.coseKey, ...more } };
 };
 
+// ---- The controls of the generator: what a vector claims, calculated a second time of its own texts ----------------
+
+/** The policy of a trust anchor (13, Trust transitions): the digest of its holders, its quorum, its network and URLs. */
+function policyIdOf(anchor) {
+    const urls = (anchor.urls ?? []).map(u => new URL(u).href.replace(/\/+$/u, '')).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+    return sha256(utf8(canonical({ holders: anchor.keys.map(holder => Array.isArray(holder) ? holder : [ holder ]), minConsensus: anchor.minConsensus ?? 1, network: anchor['@id'], urls })));
+}
+
+/**
+ * Every vector of a list checked against a control, a function of the inputs of a vector to its result, or an Error in
+ * the words of WWCP_POI3: an accepted one must give its result, a refused one must be refused with its reason
+ * (WWCP_POI3's where they are worded otherwise), its control accepted.
+ */
+function checkAgainstControl(what, vectors, control) {
+
+    const run = (inputs) => {
+        try { return { result: control(inputs) }; }
+        catch (error) { return { error: error.message }; }
+    };
+
+    for (const vector of vectors) {
+
+        const { result, error } = run(vector);
+
+        if (vector.expected === 'accepted') {
+            if (error !== undefined)
+                fail(`control: ${what} ${vector.id} is accepted, the generator refuses it: ${error}`);
+            if (canonical(result) !== canonical(vector.result))
+                fail(`control: ${what} ${vector.id} gives ${canonical(result)}, not ${canonical(vector.result)}`);
+            continue;
+        }
+
+        const reason = vector.reason ?? vector.reasons?.[CSHARP];
+        if (error === undefined)
+            fail(`control: ${what} ${vector.id} is refused, the generator accepts it`);
+        if (!error.includes(reason))
+            fail(`control: ${what} ${vector.id} is refused with "${reason}", the generator refuses it with "${error}"`);
+        if (vector.control === undefined)
+            fail(`control: ${what} ${vector.id} is refused and names no control`);
+        const controlled = run(vector.control);
+        if (controlled.error !== undefined)
+            fail(`control: the control of ${what} ${vector.id} is refused: ${controlled.error}`);
+
+    }
+
+}
+
 export {
+    policyIdOf, checkAgainstControl,
     INVALID_SIGNATURE, chainControlOf, trustAnchorOfQRCode,
     IDENTIFICATION_LENGTHS, identificationHashOf, digestHex,
     changeSetIdOf, commitIdOf, checkpointIdOf, commitLeafOf,

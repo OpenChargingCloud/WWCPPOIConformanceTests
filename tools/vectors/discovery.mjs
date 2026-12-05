@@ -18,8 +18,9 @@
 import { SPEC, without } from '../lib/config.mjs';
 import { sha256, utf8 } from '../lib/crypto.mjs';
 import { canonical } from '../lib/encoding.mjs';
+import { checkReviewLists, trustListControl } from '../lib/discovery-control.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
-import { keyOf, seedOf } from '../lib/poi.mjs';
+import { checkAgainstControl, keyOf, seedOf } from '../lib/poi.mjs';
 
 
 // =====================================================================================================================
@@ -1035,6 +1036,10 @@ export function discoveryVectors() {
     ];
 
     void rnDeFullAnchor;
+
+    // Each trust list verified a second time, of the texts of its vector alone; the list of each review as well.
+    checkAgainstControl('the trust list', trustLists, trustListControl);
+    checkReviewLists(reviews);
 
     return vectorFile(
         `${SPEC}, sections 8.8, 10.7, 13.4 and 14.12`,

@@ -18,6 +18,7 @@
 import { CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, SPEC, TYPESCRIPT, anchor, fail, without } from '../lib/config.mjs';
 import { ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { RAW, canonical, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, skeletonOf } from '../lib/encoding.mjs';
+import { headSelectionControl } from '../lib/head-selection-control.mjs';
 import { evTalerOfTheExample, ids, quoted, vectorFile } from '../lib/io.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, changeSetIdOf, changeSetSignatureInput,
@@ -2043,6 +2044,13 @@ function signedHistories() {
         for (const name of [ vector.root, ...vector.commits, ...(vector.checkpoints ?? []), ...(vector.attestations === undefined ? [] : [ vector.attestations ]) ])
             if (qhHistory.documents[name] === undefined)
                 fail(`${vector.id}: no document ${name} in ${vector.history}`);
+
+    // Which tip leads, calculated a second time of the documents of the history alone, every signature verified.
+    for (const vector of headSelections) {
+        const result = headSelectionControl(vector, qhHistory.documents);
+        if (canonical(result) !== canonical(vector.result))
+            fail(`control: ${vector.id} gives ${canonical(result)}, not ${canonical(vector.result)}`);
+    }
 
 
     return vectorFile(

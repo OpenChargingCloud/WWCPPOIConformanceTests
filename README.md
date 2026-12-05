@@ -174,6 +174,11 @@ node tools/generate-test-vectors.mjs --mirror libs/WWCP_POI.TS/tests/vectors
    it first calculates of the frozen run what it calculates of them: the json and cbor ETags of every version, the
    identification of every commit, change set and checkpoint and the tree of its commits, and the input of every
    signature of the run node:crypto verifies, which must verify with its key; and ES256 against RFC 6979, A.2.5.
+   What it signs itself, it verifies a second time of the texts of the vector alone, as a verifier is given them
+   (`tools/lib/*-control.mjs`): the evidence records and epoch recoveries (14.13, 14.14), the trust lists of the
+   discovery and the list each review starts from (13.4), each in the order and the words of WWCP_POI3, and the head
+   selections (5.3) - every signature verified, an accepted vector giving its `result`, a refused one its `reason`,
+   its `control` accepted.
 3. Both harnesses run every vector; a vector enters only when two implementations agree on it, or carries the
    `knownDeviations` of the one that does not, and that harness holds its implementation to the deviation.
 4. CI gates the pinned submodules: the drift guard, the C# harness on Windows and in a bare Debian 13 container (where
