@@ -31,7 +31,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 {
 
     /// <summary>
-    /// poi-history.json: what the C# examples A1 to A15 of WWCP_POI published in one run, frozen - checked by the
+    /// poi-history.json: what the C# examples A1 to A16 of WWCP_POI published in one run, frozen - checked by the
     /// implementation as it is now, so that the day it calculates otherwise than it did, this turns red.
     /// </summary>
     [TestFixture]
@@ -208,6 +208,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             VectorFiles.SkipUnlessApplicable(Vector);
 
+            var anchor  = TrustAnchor(Text(Vector, "trustAnchor"));
+            var at      = Time(Text(Vector, "at"));
+
             Assert.That(RoamingNetworkProof.TryParse((JObject) VectorFiles.RunDocument(Vector), out var proof, out var error), Is.True, error);
             Assert.That(proof!.TryCalculateETag(out var root, out error), Is.True, error);
 
@@ -216,7 +219,21 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.That(root.ToString(),                Is.EqualTo(Text(Vector, "root")));
                 Assert.That(proof.CommitId?.ToString(),     Is.EqualTo(Text(Vector, "commitId")));
                 Assert.That(proof.Revision,                 Is.EqualTo(Number(Vector, "revision")));
-                Assert.That(proof.Verify(TrustAnchor(Text(Vector, "trustAnchor")), out _, out error, Time(Text(Vector, "at"))), Is.True, error);
+                Assert.That(proof.Verify(anchor, out _, out error, at), Is.True, error);
+
+                foreach (var station in ((JArray) Vector["chargingStations"]!).Cast<JObject>())
+                {
+                    var stationId = station["chargingStationId"]?.Type == JTokenType.String
+                                        ? station["chargingStationId"]!.Value<String>()
+                                        : null;
+
+                    foreach (var evseId in ((JArray) station["evseIds"]!).Select(id => id.Value<String>()!))
+                    {
+                        Assert.That(VerifiedChargingStation.TryVerify(anchor, proof, out var verified, out var stationError, EVSEId: evseId, At: at), Is.True, stationError);
+                        if (stationId is not null)
+                            Assert.That(verified?.ChargingStation["@id"]?.Value<String>(), Is.EqualTo(stationId));
+                    }
+                }
             }
 
         }

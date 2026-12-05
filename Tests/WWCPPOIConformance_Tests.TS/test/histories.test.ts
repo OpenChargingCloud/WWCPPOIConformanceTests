@@ -17,10 +17,58 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { History, parseJSON, TrustAnchor } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { History, parseJSON, TrustAnchor, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { replay, replayStep } from './replay.ts';
+import { replay, replayStep, type ReplayOptions } from './replay.ts';
 import { deviates, histories, historyDocument, skipReason, type AnchoredSnapshotCase, type ReplayStep } from './vectors.ts';
+
+
+const UNCHECKED = { unanchored: true, verifyCommit: () => undefined, verifyCheckpoint: () => undefined } as const;
+
+type CachedOutcome = { readonly ok: true } | { readonly ok: false, readonly error: unknown };
+
+/**
+ * Pure append-only epoch-1 prefixes (`fromSnapshot`, `append`, `expectHead`) are cached as their resulting head snapshot
+ * `{ commit, roamingNetwork }` and built recursively one step at a time, so every unique commit in the prefix tree is
+ * verified and applied once while each test still receives a fresh, isolated `History` via `History.fromSnapshot`.
+ */
+const prefixSnapshots = new Map<string, JSONObject>();
+const controlOutcomes = new Map<string, CachedOutcome>();
+
+const isLinearAppendPrefix = (steps: readonly ReplayStep[]): boolean =>
+    steps.length > 0 &&
+    steps[0]?.op === 'fromSnapshot' &&
+    steps.every(step => step.op === 'fromSnapshot' || step.op === 'append' || step.op === 'expectHead');
+
+function prefixSnapshotOf(historyId: string, steps: readonly ReplayStep[], options: ReplayOptions): JSONObject {
+
+    const key = JSON.stringify([ historyId, options.requiredSignatureRoles ?? null, steps ]);
+    let snapshot = prefixSnapshots.get(key);
+
+    if (snapshot === undefined) {
+        const documentOf = (step: { document?: string }) => historyDocument(historyId, step.document);
+        const current    = steps.length === 1
+                               ? replayStep(undefined, steps[0]!, documentOf, options)
+                               : replayStep(historyFromPrefix(historyId, steps.slice(0, -1), options), steps.at(-1)!, documentOf, options);
+        snapshot = { commit: current.head.commit.json, roamingNetwork: current.head.network.content };
+        prefixSnapshots.set(key, snapshot);
+    }
+
+    return snapshot;
+
+}
+
+function historyFromPrefix(historyId: string, steps: readonly ReplayStep[], options: ReplayOptions): History {
+
+    const documentOf = (step: { document?: string }) => historyDocument(historyId, step.document);
+
+    if (!isLinearAppendPrefix(steps))
+        return replay(steps, documentOf, options)!;
+
+    const snapshot = prefixSnapshotOf(historyId, steps, options);
+    return History.fromSnapshot(snapshot, { ...UNCHECKED, ...(options.requiredSignatureRoles === undefined ? {} : { requiredSignatureRoles: options.requiredSignatureRoles }) });
+
+}
 
 
 describe('poi-histories.json: histories the generator signed, what they take and refuse', () => {
@@ -36,7 +84,10 @@ describe('poi-histories.json: histories the generator signed, what they take and
             const options    = vector.requiredSignatureRoles === undefined ? {} : { requiredSignatureRoles: vector.requiredSignatureRoles };
 
             if (vector.expected === 'accepted') {
-                replay(vector.steps, documentOf, options);
+                if (isLinearAppendPrefix(vector.steps))
+                    prefixSnapshotOf(vector.history, vector.steps, options);
+                else
+                    replay(vector.steps, documentOf, options);
                 return;
             }
 
@@ -47,9 +98,28 @@ describe('poi-histories.json: histories the generator signed, what they take and
                 throw new Error(`The refusal ${vector.id} names no step to refuse, or no control`);
 
             // The control: in place of the refused document, the one refused but for what the replay is about is taken.
-            replay([ ...before, { ...last, document: vector.control } as ReplayStep ], documentOf, options);
+            const controlStep = { ...last, document: vector.control } as ReplayStep;
+            const controlKey  = JSON.stringify([ vector.history, options.requiredSignatureRoles ?? null, before, controlStep ]);
+            let controlOutcome = controlOutcomes.get(controlKey);
 
-            const current = replay(before, documentOf, options);
+            if (controlOutcome === undefined) {
+                try {
+                    if (before.length === 0)
+                        replayStep(undefined, controlStep, documentOf, options);
+                    else
+                        replayStep(historyFromPrefix(vector.history, before, options), controlStep, documentOf, options);
+                    controlOutcome = { ok: true };
+                }
+                catch (error) {
+                    controlOutcome = { ok: false, error };
+                }
+                controlOutcomes.set(controlKey, controlOutcome);
+            }
+
+            if (!controlOutcome.ok)
+                throw controlOutcome.error;
+
+            const current = before.length === 0 ? undefined : historyFromPrefix(vector.history, before, options);
 
             if (deviates(vector)) {
                 // Pinned: the known deviation still holds. Once it is refused, remove the marker in the generator.

@@ -17,6 +17,7 @@
 
 #region Usings
 
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -229,55 +230,74 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         }
 
+        private static readonly ConcurrentDictionary<String, (VerifiedChargingStation Station, RoamingNetworkPriceStatement[] PriceStatements, JObject Evidence)>
+            evidenceCache = new(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<String, IReadOnlyList<EVTalerVerifiedStep>>
+            stepsCache    = new(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<String, String?>
+            controlErrors = new(StringComparer.Ordinal);
+
+        private static String EvidenceKeyOf(JObject Vector)
+            => $"{Vector["evidenceFile"]}\0{Vector["trustAnchor"]}\0{Vector["at"]}\0{Vector["evseId"]}";
+
         private static (VerifiedChargingStation Station, RoamingNetworkPriceStatement[] PriceStatements, JObject Evidence) EvidenceOf(JObject Vector)
+
+            => evidenceCache.GetOrAdd(EvidenceKeyOf(Vector), _ => {
+
+                var evidence     = (JObject) VectorFiles.RunDocument(Vector["evidenceFile"]!.Value<String>()!);
+                var trustAnchor  = HistoryTests.TrustAnchor(Vector["trustAnchor"]!.Value<String>()!);
+                var evseId       = Vector["evseId"]!.Value<String>()!;
+                var at           = HistoryTests.Time(Vector["at"]!.Value<String>()!);
+
+                if (!RoamingNetworkProof.TryParse((JObject) evidence["stationProof"]!, out var proof, out var proofError))
+                    throw new InvalidOperationException($"The station proof of the evidence does not read: {proofError}");
+
+                if (!VerifiedChargingStation.TryVerify(trustAnchor, proof, out var station, out var stationError, EVSEId: evseId, At: at))
+                    throw new InvalidOperationException($"The station proof of the evidence does not verify: {stationError}");
+
+                var priceStatements = ((JArray) evidence["priceStatements"]!)
+                                          .Cast<JObject>()
+                                          .Select(json => RoamingNetworkPriceStatement.TryParse(json, out var ps, out var psError)
+                                                              ? ps
+                                                              : throw new InvalidOperationException($"A price statement of the evidence does not read: {psError}"))
+                                          .ToArray();
+
+                return (station, priceStatements, evidence);
+
+            });
+
+        private static IReadOnlyList<EVTalerVerifiedStep> VerifyFixtureSteps(String                          EvidenceKey,
+                                                                             VerifiedChargingStation         Station,
+                                                                             RoamingNetworkPriceStatement[]  PriceStatements,
+                                                                             JObject                         Evidence,
+                                                                             Int32                           Count)
+
+            => stepsCache.GetOrAdd($"{EvidenceKey}\0{Count}", _ => {
+
+                var result = new List<EVTalerVerifiedStep>(Count);
+                var list   = (JArray) Evidence["contractTerms"]!;
+
+                for (var i = 0; i < Count; i++)
+                {
+                    if (!EVTalerContractTerms.TryParse(list[i], out var terms, out var parseError))
+                        throw new InvalidOperationException($"Fixture step {i + 1} does not read: {parseError}");
+
+                    var previous = i == 0 ? null : result[i - 1];
+
+                    if (!terms.TryVerify(Station, PriceStatements, previous, VerifyOCMF, out var verified, out var verifyError))
+                        throw new InvalidOperationException($"Fixture step {i + 1} does not verify: {verifyError}");
+
+                    result.Add(verified);
+                }
+
+                return result;
+
+            });
+
+        private static void AssertControlOnce(String Key, Func<String?> Check, String FailurePrefix)
         {
-
-            var evidence     = (JObject) VectorFiles.RunDocument(Vector["evidenceFile"]!.Value<String>()!);
-            var trustAnchor  = HistoryTests.TrustAnchor(Vector["trustAnchor"]!.Value<String>()!);
-            var evseId       = Vector["evseId"]!.Value<String>()!;
-            var at           = HistoryTests.Time(Vector["at"]!.Value<String>()!);
-
-            if (!RoamingNetworkProof.TryParse((JObject) evidence["stationProof"]!, out var proof, out var proofError))
-                throw new InvalidOperationException($"The station proof of the evidence does not read: {proofError}");
-
-            if (!VerifiedChargingStation.TryVerify(trustAnchor, proof, out var station, out var stationError, EVSEId: evseId, At: at))
-                throw new InvalidOperationException($"The station proof of the evidence does not verify: {stationError}");
-
-            var priceStatements = ((JArray) evidence["priceStatements"]!)
-                                      .Cast<JObject>()
-                                      .Select(json => RoamingNetworkPriceStatement.TryParse(json, out var ps, out var psError)
-                                                          ? ps
-                                                          : throw new InvalidOperationException($"A price statement of the evidence does not read: {psError}"))
-                                      .ToArray();
-
-            return (station, priceStatements, evidence);
-
-        }
-
-        private static List<EVTalerVerifiedStep> VerifyFixtureSteps(VerifiedChargingStation         Station,
-                                                                    RoamingNetworkPriceStatement[]  PriceStatements,
-                                                                    JObject                         Evidence,
-                                                                    Int32                           Count)
-        {
-
-            var result = new List<EVTalerVerifiedStep>(Count);
-            var list   = (JArray) Evidence["contractTerms"]!;
-
-            for (var i = 0; i < Count; i++)
-            {
-                if (!EVTalerContractTerms.TryParse(list[i], out var terms, out var parseError))
-                    throw new InvalidOperationException($"Fixture step {i + 1} does not read: {parseError}");
-
-                var previous = i == 0 ? null : result[i - 1];
-
-                if (!terms.TryVerify(Station, PriceStatements, previous, VerifyOCMF, out var verified, out var verifyError))
-                    throw new InvalidOperationException($"Fixture step {i + 1} does not verify: {verifyError}");
-
-                result.Add(verified);
-            }
-
-            return result;
-
+            var controlError = controlErrors.GetOrAdd(Key, _ => Check());
+            Assert.That(controlError, Is.Null, () => $"{FailurePrefix}: {controlError}");
         }
 
         private static Boolean VerifyOCMF(EVTalerSignedMeterValue                        Value,
@@ -406,7 +426,15 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             if (expected is not "accepted" and not "refused")
                 Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
 
-            var doc = VectorFiles.Patched((JObject) Vector["document"]!);
+            var docRef = (JObject) Vector["document"]!;
+
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (expected == "refused" && ((JArray) docRef["patch"]!).Count > 0)
+                AssertControlOnce($"step\0{docRef["file"]}\0{docRef["pointer"]}",
+                                  () => EVTalerStep.TryParse(VectorFiles.RunDocument(docRef), out _, out var err) ? null : err ?? "Refused!",
+                                  "The unpatched step document is refused already");
+
+            var doc = VectorFiles.Patched(docRef);
             var ok  = EVTalerStep.TryParse(doc, out var step, out var error);
 
             if (expected == "refused")
@@ -438,11 +466,23 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
 
             var (station, _, _) = EvidenceOf(Vector);
-            var doc             = VectorFiles.Patched((JObject) Vector["document"]!);
+            var evseId          = Vector["evseId"]!.Value<String>()!;
+            var docRef          = (JObject) Vector["document"]!;
+
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (expected == "refused" && ((JArray) docRef["patch"]!).Count > 0)
+                AssertControlOnce($"meter\0{EvidenceKeyOf(Vector)}\0{docRef["file"]}\0{docRef["pointer"]}",
+                                  () => EVTalerSignedMeterValue.TryParse(VectorFiles.RunDocument(docRef), out var controlMv, out var err) &&
+                                        EVTalerSignedMeterValue.TryVerify(station, evseId, controlMv, VerifyOCMF, out _, out err)
+                                            ? null
+                                            : err ?? "Refused!",
+                                  "The unpatched signed meter value is refused already");
+
+            var doc = VectorFiles.Patched(docRef);
             EVTalerVerifiedMeterValue? verified = null;
 
             var ok = EVTalerSignedMeterValue.TryParse(doc, out var mv, out var error) &&
-                     EVTalerSignedMeterValue.TryVerify(station, Vector["evseId"]!.Value<String>()!, mv, VerifyOCMF, out verified, out error);
+                     EVTalerSignedMeterValue.TryVerify(station, evseId, mv, VerifyOCMF, out verified, out error);
 
             if (expected == "refused")
             {
@@ -483,8 +523,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
 
             var (station, priceStatements, evidence) = EvidenceOf(Vector);
-            var stepIndex  = Vector["stepIndex"]!.Value<Int32>();
-            var previous   = stepIndex > 0 ? VerifyFixtureSteps(station, priceStatements, evidence, stepIndex)[^1] : null;
+            var evidenceKey = EvidenceKeyOf(Vector);
+            var stepIndex   = Vector["stepIndex"]!.Value<Int32>();
+            var previous    = stepIndex > 0 ? VerifyFixtureSteps(evidenceKey, station, priceStatements, evidence, stepIndex)[^1] : null;
 
             EVTalerPayURI? payURI = null;
             if (Vector["payURI"]?.Value<String>() is String payURIText &&
@@ -493,7 +534,18 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 throw new InvalidOperationException($"Fixture payURI '{payURIText}' does not read: {payURIError}");
             }
 
-            var doc = VectorFiles.Patched((JObject) Vector["document"]!);
+            var docRef = (JObject) Vector["document"]!;
+
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (expected == "refused" && ((JArray) docRef["patch"]!).Count > 0)
+                AssertControlOnce($"terms\0{evidenceKey}\0{stepIndex}\0{Vector["payURI"]}\0{docRef["file"]}\0{docRef["pointer"]}",
+                                  () => EVTalerContractTerms.TryParse(VectorFiles.RunDocument(docRef), out var controlTerms, out var err) &&
+                                        controlTerms.TryVerify(station, priceStatements, previous, VerifyOCMF, out _, out err, payURI)
+                                            ? null
+                                            : err ?? "Refused!",
+                                  "The unpatched contract terms are refused already");
+
+            var doc = VectorFiles.Patched(docRef);
             EVTalerVerifiedStep? verified = null;
 
             var ok = EVTalerContractTerms.TryParse(doc, out var terms, out var error) &&
@@ -546,9 +598,21 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.Fail($"A vector expecting '{expected}' is not known to this harness: the vector files are newer than the harness!");
 
             var (station, priceStatements, evidence) = EvidenceOf(Vector);
-            var stepCount  = Vector["stepCount"]!.Value<Int32>();
-            var steps      = VerifyFixtureSteps(station, priceStatements, evidence, stepCount);
-            var doc        = VectorFiles.Patched((JObject) Vector["document"]!);
+            var evidenceKey = EvidenceKeyOf(Vector);
+            var stepCount   = Vector["stepCount"]!.Value<Int32>();
+            var steps       = VerifyFixtureSteps(evidenceKey, station, priceStatements, evidence, stepCount);
+            var docRef      = (JObject) Vector["document"]!;
+
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (expected == "refused" && ((JArray) docRef["patch"]!).Count > 0)
+                AssertControlOnce($"settlement\0{evidenceKey}\0{stepCount}\0{docRef["file"]}\0{docRef["pointer"]}",
+                                  () => EVTalerSettlement.TryParse(VectorFiles.RunDocument(docRef), out var controlSettlement, out var err) &&
+                                        controlSettlement.TryVerify(station, steps, VerifyOCMF, out _, out err)
+                                            ? null
+                                            : err ?? "Refused!",
+                                  "The unpatched settlement statement is refused already");
+
+            var doc = VectorFiles.Patched(docRef);
             EVTalerSettlementVerification? verification = null;
 
             var ok = EVTalerSettlement.TryParse(doc, out var settlement, out var error) &&

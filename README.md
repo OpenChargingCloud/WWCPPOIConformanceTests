@@ -25,7 +25,7 @@ Both harnesses are green against the pinned submodules (WWCP_POI `de74a55`, WWCP
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1088 | 1116 tests | none |
+| C# harness (NUnit), WWCP_POI3 | 1088 | 1118 tests | none |
 | TypeScript harness (vitest), WWCP_POI.TS | 1088 | 1088 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,

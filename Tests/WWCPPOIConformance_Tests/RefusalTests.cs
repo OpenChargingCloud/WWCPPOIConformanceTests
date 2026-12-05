@@ -17,6 +17,8 @@
 
 #region Usings
 
+using System.Collections.Concurrent;
+
 using Newtonsoft.Json.Linq;
 
 using NUnit.Framework;
@@ -125,6 +127,27 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         }
 
 
+        private static readonly ConcurrentDictionary<String, String?> controlErrors = new(StringComparer.Ordinal);
+
+        private static String ControlKeyOf(JObject Vector, JObject Reference)
+        {
+            static String Field(JToken? token) => token?.ToString(Newtonsoft.Json.Formatting.None) ?? "";
+            var ps = Vector["priceStatements"] as JObject;
+            return String.Join('\0',
+                               Vector["kind"]?.Value<String>() ?? "",
+                               Reference["file"]?.Value<String>() ?? "",
+                               Reference["pointer"]?.Value<String>() ?? "",
+                               Field(Vector["checkpoint"]),
+                               Vector["trustAnchor"]?.Value<String>() ?? "",
+                               Vector["at"]?.Value<String>() ?? "",
+                               Field(Vector["keysFrom"]),
+                               Field(Vector["stationProof"]),
+                               Field(Vector["snapshot"]),
+                               ps?["file"]?.Value<String>() ?? "",
+                               ps?["pointer"]?.Value<String>() ?? "");
+        }
+
+
         [TestCaseSource(nameof(Vectors))]
         public void Refuses(JObject Vector)
         {
@@ -135,9 +158,14 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             var document  = reference is null ? null : VectorFiles.Patched(reference);
             String? error;
 
-            // The control: the document as published passes the same check, so the refusal is the patch's doing.
+            // The control: the document as published passes the same check, so the refusal is the patch's doing
+            // (memoized across patched variants sharing the exact same unpatched control).
             if (reference is not null && ((JArray) reference["patch"]!).Count > 0)
-                Assert.That(Taken(Vector, VectorFiles.RunDocument(reference), out error, Control: true), Is.True, () => $"The document as published is refused already: {error}");
+            {
+                var controlError = controlErrors.GetOrAdd(ControlKeyOf(Vector, reference),
+                                                          _ => Taken(Vector, VectorFiles.RunDocument(reference), out var err, Control: true) ? null : err ?? "Refused!");
+                Assert.That(controlError, Is.Null, () => $"The document as published is refused already: {controlError}");
+            }
 
             if (VectorFiles.Deviates(Vector))
             {

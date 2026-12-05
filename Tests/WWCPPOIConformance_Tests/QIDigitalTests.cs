@@ -17,6 +17,8 @@
 
 #region Usings
 
+using System.Collections.Concurrent;
+
 using Newtonsoft.Json.Linq;
 
 using NUnit.Framework;
@@ -132,6 +134,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         }
 
 
+        private static readonly ConcurrentDictionary<String, String?> controlErrors = new(StringComparer.Ordinal);
+
+
         [TestCaseSource(nameof(Vectors))]
         public void A_QI_Digital_document_checked_as_example_A14_checks_it(JObject Vector)
         {
@@ -146,9 +151,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 return;
             }
 
-            // The control: the same check of the documents of the run, against QA as published, taken.
-            var control = (JObject) (Vector["control"] ?? throw new InvalidOperationException($"The refusal {Vector["id"]} names no control!"));
-            Assert.That(TryCheck(Vector, control, out error), Is.True, () => $"The control is refused: {error}");
+            // The control: the same check of the documents of the run, against QA as published, taken (memoized across vectors sharing it).
+            var control      = (JObject) (Vector["control"] ?? throw new InvalidOperationException($"The refusal {Vector["id"]} names no control!"));
+            var controlKey   = $"{Vector["kind"]}\0{Vector["check"]}\0{control.ToString(Newtonsoft.Json.Formatting.None)}";
+            var controlError = controlErrors.GetOrAdd(controlKey, _ => TryCheck(Vector, control, out var err) ? null : err ?? "Refused!");
+            Assert.That(controlError, Is.Null, () => $"The control is refused: {controlError}");
 
             var taken = TryCheck(Vector, Vector, out error);
 

@@ -66,7 +66,7 @@ after the other (`keyStatementChains` of `poi-trust.json`), was WWCP_POI.TS's: a
 key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`; it is fixed in WWCP_POI.TS
 `a48513a`. D20, found by WWCP_POI.TS probing who states a certificate against WWCP_POI3, was WWCP_POI.TS's too, and is
 fixed in `2baa94b`, its vectors made after it. Both implementations run every
-one of the 1031 vectors - WWCP_POI3
+one of the 1088 vectors - WWCP_POI3
 alone signs the 7 signatures of section 6 again from their private seeds, which WWCP_POI.TS verifies only - and agree on
 every one of them (see [What both do alike](#what-both-do-alike)). Among them are the 13 replays of `poi-histories.json`
 WWCP_POI.TS left to WWCP_POI before: the references a version holds, which it checks since `813e1d7`, and the changes of
@@ -1042,15 +1042,20 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   the verification or before the key statement, a trust transition without a quorum, tampered, out of order or accepted
   before it was signed, keys of a CPO for prices only, of another CPO or after the verification, a receipt of a private
   source;
-- all 57 vectors of the amounts of EV Taler (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, open point 3, no
-  part of SPECIFICATION.md), calculated by the generator with fractions of integers and anchored on the EV Taler
-  session of the frozen run: the gross rates of the simple profile, with VAT, not rounded, and 14 tariffs that have
-  none, in the same words; what a step costs, rounded up to the minor unit - half a cent and a tenth of a cent up, an
-  exact amount not a cent more, an hour in minutes at 0.40 € not a cent more (multiplied before divided, WWCP_POI
-  `a374855`), the yen without a minor unit, the dinar with a thousandth, the Unidad de Fomento with four places, and a
-  step of a unit the tariff does not price; and the price of a session, to the nearest minor unit, a half away from
+- all 114 vectors of EV Taler (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
+  no part of SPECIFICATION.md): 57 vectors of the amounts, calculated by the generator with fractions of integers and
+  anchored on the EV Taler session of the frozen run - the gross rates of the simple profile, with VAT, not rounded, and
+  14 tariffs that have none, in the same words; what a step costs, rounded up to the minor unit - half a cent and a tenth
+  of a cent up, an exact amount not a cent more, an hour in minutes at 0.40 € not a cent more (multiplied before divided,
+  WWCP_POI `a374855`), the yen without a minor unit, the dinar with a thousandth, the Unidad de Fomento with four places,
+  and a step of a unit the tariff does not price; and the price of a session, to the nearest minor unit, a half away from
   zero and not to the even digit, its energy and time billed in whole step sizes, a minute begun by a second or a
-  millisecond, steps that do not divide a kWh or an hour.
+  millisecond, steps that do not divide a kWh or an hour -, plus 57 document vectors anchored on
+  `driver/evidence-DE_GEF_E1_1-evTaler.json` and `published/QA-trustAnchor-mldsa.txt`: `taler://pay` URIs (12),
+  `EVTalerStep` documents and canonical round-trips including non-canonical 22-character base64url `sessionId` bits (14),
+  `EVTalerSignedMeterValue` OCMF P-256 verification against the station proof (8), `EVTalerContractTerms` verification of
+  step 1 and chained step 2 (13), and `EVTalerSettlement` ML-DSA-65 verification against verified steps and OCMF meter
+  values (10).
 
 
 ## Observations
@@ -1131,12 +1136,12 @@ database does not know, rather than taking it as UTC; how old its database is st
 refuses them (`POITimeZones`), WWCP_POI.TS since `9cc620a` ([D17](#d17-time-zones)). A server running WWCP_POI3 on Windows under
 invariant globalization refuses every version naming a time zone now, in place of comparing its offers in UTC.
 
-**Not covered** by the vectors of reading: a change set of an e-mobility provider making two of its offers overlap
-(`NewProviderOfferOverlap`), which needs a history signed anew; a decimal
+**Not covered** by the vectors of reading: a decimal
 with places in a `reason`, which WWCP_POI3 words in the culture of its machine; the `(Parameter '...')` .NET appends,
 which names a parameter of a constructor; and what WWCP_POI.TS lists as agreed differences of its probes against
 WWCP_POI3 at `89d2e02` (identifications of the network given as numbers, messages of the CBOR and COSE libraries, a
-number with an exponent).
+number with an exponent). (A change set of an e-mobility provider making two of its offers overlap,
+`NewProviderOfferOverlap`, is covered by `offer-of-a-provider-overlapping` in `poi-histories.json`.)
 
 
 ## The findings of csharp-review and their vectors

@@ -96,6 +96,29 @@ function check(vector: QIDigitalVector, given: QIDigitalCase): void {
 }
 
 
+type CachedOutcome = { readonly ok: true } | { readonly ok: false, readonly error: unknown };
+
+/** Identical unpatched QI-Digital controls are verified once and memoized across all refusal vectors sharing them. */
+const controlOutcomes = new Map<string, CachedOutcome>();
+
+function checkControlOnce(vector: QIDigitalVector, control: QIDigitalCase): void {
+    const key = JSON.stringify([ vector.kind, vector.check, control ]);
+    let outcome = controlOutcomes.get(key);
+    if (outcome === undefined) {
+        try {
+            check(vector, control);
+            outcome = { ok: true };
+        }
+        catch (error) {
+            outcome = { ok: false, error };
+        }
+        controlOutcomes.set(key, outcome);
+    }
+    if (!outcome.ok)
+        throw outcome.error;
+}
+
+
 describe('poi-qidigital.json: the QI-Digital documents of example A14, checked as it checks them', () => {
 
     for (const vector of qiDigital.vectors) {
@@ -111,7 +134,7 @@ describe('poi-qidigital.json: the QI-Digital documents of example A14, checked a
                 throw new Error(`The refusal ${vector.id} names no control`);
 
             // The control: the same check of the documents of the run, against QA as published, taken.
-            check(vector, vector.control);
+            checkControlOnce(vector, vector.control);
 
             if (deviates(vector)) {
                 // Pinned: the known deviation still holds. Once it is refused, remove the marker in the generator.

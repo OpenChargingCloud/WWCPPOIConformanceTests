@@ -92,6 +92,36 @@ function check(vector: RefusalVector, document: JSONValue | undefined, control =
 }
 
 
+type CachedOutcome = { readonly ok: true } | { readonly ok: false, readonly error: unknown };
+
+/** Identical unpatched control checks are verified once and memoized across all patched variants sharing them. */
+const controlOutcomes = new Map<string, CachedOutcome>();
+
+function checkControlOnce(vector: RefusalVector): void {
+    const document = vector.document!;
+    const key = JSON.stringify([
+        vector.kind, document.file, document.pointer, vector.checkpoint, vector.trustAnchor, vector.at,
+        vector.keysFrom, vector.stationProof, vector.snapshot,
+        vector.priceStatements === undefined ? undefined : [ vector.priceStatements.file, vector.priceStatements.pointer ],
+    ]);
+
+    let outcome = controlOutcomes.get(key);
+    if (outcome === undefined) {
+        try {
+            check(vector, runDocument(document), true);
+            outcome = { ok: true };
+        }
+        catch (error) {
+            outcome = { ok: false, error };
+        }
+        controlOutcomes.set(key, outcome);
+    }
+
+    if (!outcome.ok)
+        throw outcome.error;
+}
+
+
 describe(`poi-refusals.json: what an implementation must refuse`, () => {
 
     for (const vector of refusals.vectors) {
@@ -102,7 +132,7 @@ describe(`poi-refusals.json: what an implementation must refuse`, () => {
 
             // The control: the document as published passes the same check, so the refusal is the patch's doing.
             if (vector.document !== undefined && vector.document.patch.length > 0)
-                check(vector, runDocument(vector.document), true);
+                checkControlOnce(vector);
 
             if (deviates(vector)) {
                 // Pinned: the known deviation still holds. Once it is refused, remove the marker in the generator.

@@ -66,7 +66,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             // A proof whose attestations can not be read is refused, as one they do not attest.
             var taken    = RoamingNetworkProof.TryParse(proofJSON, out var proof, out error) &&
-                           proof.Verify(anchor!, out _, out error, HistoryTests.Time(text("at")));
+                           VerifiedChargingStation.TryVerify(anchor!, proof, out _, out error, EVSEId: text("evseId"), At: HistoryTests.Time(text("at")));
             var accepted = text("expected") == "accepted";
 
             // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.

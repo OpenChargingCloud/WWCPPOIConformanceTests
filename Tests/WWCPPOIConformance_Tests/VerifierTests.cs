@@ -17,6 +17,8 @@
 
 #region Usings
 
+using System.Collections.Concurrent;
+
 using Newtonsoft.Json.Linq;
 
 using NUnit.Framework;
@@ -37,8 +39,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         #region Documents of the fixtures
 
+        private static readonly ConcurrentDictionary<String, JToken>  parsedChargyFiles = new(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<String, String?> controlErrors     = new(StringComparer.Ordinal);
+
         /// <summary>
-        /// A document of the fixtures, read as POI reads JSON: a file and a JSON pointer (RFC 6901) into it. Where the
+        /// A document of the fixtures, read once as POI reads JSON: a file and a JSON pointer (RFC 6901) into it. Where the
         /// pointer goes on into a string, the string is a JSON document of its own (a fixture keeps signed decimals so).
         /// A file of the documents the generator makes is named with their directory, "documents" (e.g. "chargy",
         /// test-vectors/chargy); every other one is of the run of poi-verifier.json.
@@ -53,7 +58,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             var directory  = reference["documents"]?.Value<String>() is String documents
                                  ? Path.Combine(VectorFiles.VectorsDirectory, documents.Replace('/', Path.DirectorySeparatorChar))
                                  : VectorFiles.ChargyDirectory;
-            var value      = POIJSON.Read(File.ReadAllText(Path.Combine(directory, file.Replace('/', Path.DirectorySeparatorChar))));
+            var fullPath   = Path.Combine(directory, file.Replace('/', Path.DirectorySeparatorChar));
+            var value      = parsedChargyFiles.GetOrAdd(fullPath, static path => POIJSON.Read(File.ReadAllText(path)));
 
             foreach (var token in (reference["pointer"]?.Value<String>() ?? "") is { Length: > 0 } pointer
                                       ? pointer[1..].Split('/').Select(token => token.Replace("~1", "/").Replace("~0", "~"))
@@ -252,6 +258,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public static IEnumerable<TestCaseData> Vectors
             => VectorFiles.Cases(VectorFiles.Verifier, "vectors");
 
+        [Test]
+        public void VectorsAreLoaded()
+
+            => Assert.That(Vectors.Count(), Is.GreaterThanOrEqualTo(50));
+
         /// <summary>
         /// An accepted vector gives what both implementations give of it; a refusal is refused, its control taken.
         /// </summary>
@@ -286,8 +297,21 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 return;
             }
 
-            // The control: the same check, of what the vector is about given otherwise, taken.
-            Results(kind, control);
+            // The control: the same check, of what the vector is about given otherwise, taken (memoized across vectors sharing it).
+            var controlKey   = $"{kind}\0{control.ToString(Newtonsoft.Json.Formatting.None)}";
+            var controlError = controlErrors.GetOrAdd(controlKey, _ => {
+                try
+                {
+                    Results(kind, control);
+                    return null;
+                }
+                catch (Exception e)
+                {
+                    return e.Message;
+                }
+            });
+            if (controlError is not null)
+                Assert.Fail($"The control of {Vector["id"]} is refused: {controlError}");
 
             if (VectorFiles.Deviates(Vector))
             {

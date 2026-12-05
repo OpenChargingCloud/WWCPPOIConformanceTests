@@ -17,6 +17,8 @@
 
 #region Usings
 
+using System.Collections.Concurrent;
+
 using Newtonsoft.Json.Linq;
 
 using NUnit.Framework;
@@ -172,16 +174,20 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         #region Documents of the run: RunText(File) / RunDocument(File, Pointer) / Patched(Document)
 
+        private static readonly ConcurrentDictionary<String, String> runTexts       = new(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<String, JToken> parsedRunFiles = new(StringComparer.Ordinal);
+
         public static String RunText(String File)
 
-            => System.IO.File.ReadAllText(Path.Combine(RunDirectory, File.Replace('/', Path.DirectorySeparatorChar)));
+            => runTexts.GetOrAdd(File, static file => System.IO.File.ReadAllText(Path.Combine(RunDirectory, file.Replace('/', Path.DirectorySeparatorChar))));
 
         /// <summary>
-        /// A document of the frozen run, read as POI reads JSON: the file and a JSON pointer (RFC 6901) into it.
+        /// A document of the frozen run, read once as POI reads JSON: the file and a JSON pointer (RFC 6901) into it;
+        /// returns an isolated copy so callers may patch it freely.
         /// </summary>
         public static JToken RunDocument(String File, String Pointer = "")
 
-            => Resolve(POIJSON.Read(RunText(File)), Pointer, File).DeepClone();
+            => Resolve(parsedRunFiles.GetOrAdd(File, static file => POIJSON.Read(RunText(file))), Pointer, File).DeepClone();
 
         public static JToken RunDocument(JObject Reference)
 

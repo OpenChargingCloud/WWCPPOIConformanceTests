@@ -22,7 +22,7 @@ import { HistoricalTrustContext, initialTrustEpoch, isArray, isObject, KeyStatem
          verifyChargingDocumentKeys, verifyHistoricalMeterEvidence, verifyMeterKey, verifySessionPriceEvidence, VerifiedTrustTransition,
          type JSONObject, type JSONValue } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import type { Applicability } from './vectors.ts';
+import { assertLoaded, type Applicability } from './vectors.ts';
 
 
 // ---- poi-verifier.json: the verifier extensions of WWCP_POI.TS 0.2.0, of the fixtures of ChargyWebApp ---------------
@@ -100,23 +100,24 @@ export interface VerifierVector extends Applicability, VerifierCase {
 
 export const verifier = JSON.parse(readFileSync(new URL('../../../test-vectors/poi-verifier.json', import.meta.url), 'utf8')) as { run: string, vectors: VerifierVector[] };
 
+assertLoaded('poi-verifier.json', 'vectors', verifier.vectors, 50);
+
 const RUN = new URL(`../../../test-vectors/${verifier.run}/`, import.meta.url);
 
-const texts = new Map<string, string>();
+const parsedFiles = new Map<string, JSONValue>();
 
-/** A document of the fixtures, read as POI reads JSON; a pointer into a string reads the string as JSON. */
+/** A document of the fixtures, read once as POI reads JSON; a pointer into a string reads the string as JSON. */
 export function chargyDocument(ref: ChargyRef): JSONValue {
 
     const where = ref.documents === undefined ? RUN : new URL(`../../../test-vectors/${ref.documents}/`, import.meta.url);
     const key   = `${where.href}${ref.file}`;
 
-    let text = texts.get(key);
-    if (text === undefined) {
-        text = readFileSync(new URL(ref.file, where), 'utf8');
-        texts.set(key, text);
+    let value = parsedFiles.get(key);
+    if (value === undefined) {
+        value = parseJSON(readFileSync(new URL(ref.file, where), 'utf8'));
+        parsedFiles.set(key, value);
     }
 
-    let value: JSONValue = parseJSON(text);
     for (const token of ref.pointer === '' ? [] : ref.pointer.slice(1).split('/').map(item => item.replaceAll('~1', '/').replaceAll('~0', '~'))) {
         if (typeof value === 'string')
             value = parseJSON(value);

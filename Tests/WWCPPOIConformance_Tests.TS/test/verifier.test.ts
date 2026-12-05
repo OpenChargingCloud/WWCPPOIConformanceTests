@@ -17,8 +17,31 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { results, verifier } from './verifier.ts';
+import { results, verifier, type VerifierCase, type VerifierVector } from './verifier.ts';
 import { deviates, skipReason } from './vectors.ts';
+
+
+type CachedOutcome = { readonly ok: true } | { readonly ok: false, readonly error: unknown };
+
+/** Identical verifier controls are verified once and memoized across all refusal vectors sharing them. */
+const controlOutcomes = new Map<string, CachedOutcome>();
+
+function checkControlOnce(kind: VerifierVector['kind'], control: VerifierCase): void {
+    const key = JSON.stringify([ kind, control ]);
+    let outcome = controlOutcomes.get(key);
+    if (outcome === undefined) {
+        try {
+            results(kind, control);
+            outcome = { ok: true };
+        }
+        catch (error) {
+            outcome = { ok: false, error };
+        }
+        controlOutcomes.set(key, outcome);
+    }
+    if (!outcome.ok)
+        throw outcome.error;
+}
 
 
 describe('poi-verifier.json: the verifier extensions of WWCP_POI.TS 0.2.0, of the fixtures of ChargyWebApp', () => {
@@ -44,7 +67,7 @@ describe('poi-verifier.json: the verifier extensions of WWCP_POI.TS 0.2.0, of th
                 throw new Error(`The refusal ${vector.id} names no control`);
 
             // The control: the same check, of what the vector is about given otherwise, taken.
-            results(vector.kind, vector.control);
+            checkControlOnce(vector.kind, vector.control);
 
             if (deviates(vector)) {
                 // Pinned: the known deviation still holds. Once it is refused, remove the marker in the generator.

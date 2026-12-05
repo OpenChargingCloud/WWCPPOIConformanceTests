@@ -11,8 +11,11 @@ node_modules/
 dist/
 coverage/
 
-# A run of the C# examples of your own (tools/run-csharp-examples), before it is frozen.
+# A run of the C# examples of your own, before it is frozen.
 runs_localOnly/
+
+# Local assistant worktrees
+.claude/
 
 # OS
 .DS_Store

@@ -131,18 +131,24 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         [TestCaseSource(nameof(Base64))]
         public void Reads_Base64(JObject Vector)
-
-            => Assert.That(Convert.ToHexStringLower(CanonicalBase64(Vector["text"]!.Value<String>()!) ?? []),
-                           Is.EqualTo(Vector["hex"]!.Value<String>()));
+        {
+            VectorFiles.SkipUnlessApplicable(Vector);
+            Assert.That(Convert.ToHexStringLower(CanonicalBase64(Vector["text"]!.Value<String>()!) ?? []),
+                        Is.EqualTo(Vector["hex"]!.Value<String>()));
+        }
 
         [TestCaseSource(nameof(Base64Invalid))]
         public void Refuses_Base64(JObject Vector)
-
-            => Assert.That(CanonicalBase64(Vector["text"]!.Value<String>()!), Is.Null);
+        {
+            VectorFiles.SkipUnlessApplicable(Vector);
+            Assert.That(CanonicalBase64(Vector["text"]!.Value<String>()!), Is.Null);
+        }
 
         [TestCaseSource(nameof(Base45))]
         public void Reads_and_writes_Base45(JObject Vector)
         {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
 
             var text = Vector["text"]!.Value<String>()!;
             var hex  = Vector["hex"]!.Value<String>()!;
@@ -158,8 +164,10 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         [TestCaseSource(nameof(Base45Invalid))]
         public void Refuses_Base45(JObject Vector)
-
-            => Assert.That(Vector["text"]!.Value<String>()!.TryParseBASE45(out _, out _), Is.False);
+        {
+            VectorFiles.SkipUnlessApplicable(Vector);
+            Assert.That(Vector["text"]!.Value<String>()!.TryParseBASE45(out _, out _), Is.False);
+        }
 
     }
 

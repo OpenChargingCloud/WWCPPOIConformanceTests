@@ -7004,7 +7004,22 @@ function evTalerVectors() {
     ];
 
     // 2. EVTalerStep (extra.wwcp)
-    const stepRef = (pointer, patch = []) => ({ file: EVIDENCE, pointer, patch });
+    // Every patch must name an existing document and change it, as refusalVectors() guards its patches.
+    const stepRef = (pointer, patch = []) => {
+        const document = at(evidence, pointer);
+        for (const operation of patch) {
+            if (operation.op === 'add') {
+                const parentPointer = operation.path.slice(0, operation.path.lastIndexOf('/'));
+                if (parentPointer.length > 0)
+                    at(document, parentPointer);
+                continue;
+            }
+            const before = at(document, operation.path);
+            if (operation.op === 'replace' && JSON.stringify(before) === JSON.stringify(operation.value))
+                fail(`${EVIDENCE}${pointer}${operation.path}: the patch changes nothing`);
+        }
+        return { file: EVIDENCE, pointer, patch };
+    };
     const steps = [
         {
             id: 'evtaler-step-doc-1-of-the-run',

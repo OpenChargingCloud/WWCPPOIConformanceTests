@@ -200,24 +200,47 @@ function merchantOf(merchantBaseURL: string): EVTalerMerchant {
     };
 }
 
-function evidenceOf(vector: { evidenceFile: string, trustAnchor: string, at: string, evseId: string }): {
-    station:          VerifiedChargingStation;
-    priceStatements:  JSONValue;
-    contractTerms:    readonly JSONValue[];
-} {
-    const evidence = runDocument(vector.evidenceFile);
-    if (!isObject(evidence))
-        throw new Error(`Evidence '${vector.evidenceFile}' is no JSON object`);
+interface VerifiedEvidence {
+    readonly station:          VerifiedChargingStation;
+    readonly priceStatements:  JSONValue;
+    readonly contractTerms:    readonly JSONValue[];
+}
 
-    const anchor  = TrustAnchor.parse(runText(vector.trustAnchor));
-    const station = verifyChargingStation(anchor, evidence['stationProof'] ?? null, { at: vector.at, evseId: vector.evseId });
-    const terms   = evidence['contractTerms'];
+const evidenceCache  = new Map<string, VerifiedEvidence>();
+const stepCache      = new Map<string, readonly EVTalerVerifiedStep[]>();
+const controlChecked = new Set<string>();
 
-    return {
-        station,
-        priceStatements: evidence['priceStatements'] ?? [],
-        contractTerms:   isArray(terms) ? terms : [],
-    };
+function evidenceKeyOf(vector: { evidenceFile: string, trustAnchor: string, at: string, evseId: string }): string {
+    return `${vector.evidenceFile}\0${vector.trustAnchor}\0${vector.at}\0${vector.evseId}`;
+}
+
+function evidenceOf(vector: { evidenceFile: string, trustAnchor: string, at: string, evseId: string }): VerifiedEvidence {
+    const key = evidenceKeyOf(vector);
+    let cached = evidenceCache.get(key);
+    if (cached === undefined) {
+        const evidence = runDocument(vector.evidenceFile);
+        if (!isObject(evidence))
+            throw new Error(`Evidence '${vector.evidenceFile}' is no JSON object`);
+
+        const anchor  = TrustAnchor.parse(runText(vector.trustAnchor));
+        const station = verifyChargingStation(anchor, evidence['stationProof'] ?? null, { at: vector.at, evseId: vector.evseId });
+        const terms   = evidence['contractTerms'];
+
+        cached = {
+            station,
+            priceStatements: evidence['priceStatements'] ?? [],
+            contractTerms:   isArray(terms) ? terms : [],
+        };
+        evidenceCache.set(key, cached);
+    }
+    return cached;
+}
+
+function checkControlOnce(key: string, fn: () => void): void {
+    if (controlChecked.has(key))
+        return;
+    fn();
+    controlChecked.add(key);
 }
 
 function verifyOCMF(value: EVTalerSignedMeterValue, key: EVTalerMeasurementKey): EVTalerMeterReading {
@@ -261,13 +284,19 @@ function verifyOCMF(value: EVTalerSignedMeterValue, key: EVTalerMeasurementKey):
 
 }
 
-function verifyFixtureSteps(station: VerifiedChargingStation, priceStatements: JSONValue, contractTerms: readonly JSONValue[], count: number): EVTalerVerifiedStep[] {
-    const result: EVTalerVerifiedStep[] = [];
-    for (let i = 0; i < count; i++) {
-        const terms = EVTalerContractTerms.parse(contractTerms[i]);
-        result.push(terms.verify(station, priceStatements, i === 0 ? undefined : result[i - 1], verifyOCMF));
+function verifyFixtureSteps(evidenceKey: string, station: VerifiedChargingStation, priceStatements: JSONValue, contractTerms: readonly JSONValue[], count: number): readonly EVTalerVerifiedStep[] {
+    const key = `${evidenceKey}\0${count}`;
+    let cached = stepCache.get(key);
+    if (cached === undefined) {
+        const result: EVTalerVerifiedStep[] = [];
+        for (let i = 0; i < count; i++) {
+            const terms = EVTalerContractTerms.parse(contractTerms[i]);
+            result.push(terms.verify(station, priceStatements, i === 0 ? undefined : result[i - 1], verifyOCMF));
+        }
+        cached = result;
+        stepCache.set(key, cached);
     }
-    return result;
+    return cached;
 }
 
 
@@ -315,6 +344,12 @@ describe('poi-evtaler.json: EV Taler steps (EVTalerStep)', () => {
 
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
 
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (vector.expected === 'refused' && vector.document.patch.length > 0)
+                checkControlOnce(`step\0${vector.document.file}\0${vector.document.pointer}`, () => {
+                    EVTalerStep.parse(runDocument(vector.document));
+                });
+
             const doc    = patched(vector.document);
             const result = runCheck(() => EVTalerStep.parse(doc));
 
@@ -347,6 +382,13 @@ describe('poi-evtaler.json: EV Taler signed meter values (EVTalerSignedMeterValu
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
 
             const { station } = evidenceOf(vector);
+
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (vector.expected === 'refused' && vector.document.patch.length > 0)
+                checkControlOnce(`meter\0${evidenceKeyOf(vector)}\0${vector.document.file}\0${vector.document.pointer}`, () => {
+                    verifyMeterValue(station, vector.evseId, EVTalerSignedMeterValue.parse(runDocument(vector.document)), verifyOCMF);
+                });
+
             const doc         = patched(vector.document);
             const result      = runCheck(() => verifyMeterValue(station, vector.evseId, EVTalerSignedMeterValue.parse(doc), verifyOCMF));
 
@@ -385,10 +427,18 @@ describe('poi-evtaler.json: EV Taler contract terms (EVTalerContractTerms)', () 
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
 
             const { station, priceStatements, contractTerms } = evidenceOf(vector);
+            const evKey    = evidenceKeyOf(vector);
             const previous = vector.stepIndex > 0
-                                 ? verifyFixtureSteps(station, priceStatements, contractTerms, vector.stepIndex).at(-1)
+                                 ? verifyFixtureSteps(evKey, station, priceStatements, contractTerms, vector.stepIndex).at(-1)
                                  : undefined;
             const payURI   = vector.payURI !== undefined ? EVTalerPayURI.parse(vector.payURI) : undefined;
+
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (vector.expected === 'refused' && vector.document.patch.length > 0)
+                checkControlOnce(`terms\0${evKey}\0${vector.stepIndex}\0${vector.payURI ?? ''}\0${vector.document.file}\0${vector.document.pointer}`, () => {
+                    EVTalerContractTerms.parse(runDocument(vector.document)).verify(station, priceStatements, previous, verifyOCMF, payURI);
+                });
+
             const doc      = patched(vector.document);
             const result   = runCheck(() => EVTalerContractTerms.parse(doc).verify(station, priceStatements, previous, verifyOCMF, payURI));
 
@@ -436,7 +486,15 @@ describe('poi-evtaler.json: EV Taler settlement statements (EVTalerSettlement)',
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
 
             const { station, priceStatements, contractTerms } = evidenceOf(vector);
-            const steps  = verifyFixtureSteps(station, priceStatements, contractTerms, vector.stepCount);
+            const evKey  = evidenceKeyOf(vector);
+            const steps  = verifyFixtureSteps(evKey, station, priceStatements, contractTerms, vector.stepCount);
+
+            // The control: the unpatched document passes the same check, so the refusal is the patch's doing.
+            if (vector.expected === 'refused' && vector.document.patch.length > 0)
+                checkControlOnce(`settlement\0${evKey}\0${vector.stepCount}\0${vector.document.file}\0${vector.document.pointer}`, () => {
+                    EVTalerSettlement.parse(runDocument(vector.document)).verify(station, steps, verifyOCMF);
+                });
+
             const doc    = patched(vector.document);
             const result = runCheck(() => EVTalerSettlement.parse(doc).verify(station, steps, verifyOCMF));
 

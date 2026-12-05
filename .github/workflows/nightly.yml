@@ -1,5 +1,8 @@
 name: Nightly
 
+permissions:
+  contents: read
+
 # The counterpart to ci.yml. The gate runs against the PINNED submodules, and every golden vector is fixed - the frozen
 # run of the C# examples, the deterministic Ed25519 signatures of the trust vectors - so a nightly repetition of the
 # gate could only reproduce the previous run.
@@ -161,6 +164,9 @@ jobs:
 
       - name: Install the implementation's dependencies
         run: npm --prefix libs/WWCP_POI.TS ci
+
+      - name: Typecheck
+        run: npm --prefix Tests/WWCPPOIConformance_Tests.TS run typecheck
 
       - name: Test
         run: npm --prefix Tests/WWCPPOIConformance_Tests.TS test

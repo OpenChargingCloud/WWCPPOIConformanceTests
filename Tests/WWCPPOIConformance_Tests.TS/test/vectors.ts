@@ -47,6 +47,12 @@ function load<T>(fileName: string): T {
     return JSON.parse(readFileSync(new URL(fileName, VECTORS), 'utf8')) as T;
 }
 
+/** Guard against empty or truncated vector files (mirrors the C# harness's VectorsAreLoaded tests). */
+export function assertLoaded(fileName: string, listName: string, list: readonly unknown[] | undefined, minCount: number): void {
+    if (!Array.isArray(list) || list.length < minCount)
+        throw new Error(`${fileName}: expected at least ${minCount} entries in '${listName}', found ${list?.length ?? 0}`);
+}
+
 
 // ---- What every vector may say about who it applies to ---------------------------------------------------------------
 
@@ -276,15 +282,24 @@ export interface AnchoredSnapshotVector extends Applicability, AnchoredSnapshotC
 
 export const histories = load<{ histories: GeneratedHistory[], replays: HistoryReplayVector[], anchoredSnapshots: AnchoredSnapshotVector[] }>('poi-histories.json');
 
-/** A document of a history of poi-histories.json, read as POI reads JSON. */
+const historiesById     = new Map<string, GeneratedHistory>(histories.histories.map(item => [ item.id, item ]));
+const parsedHistoryDocs = new Map<string, JSONValue>();
+
+/** A document of a history of poi-histories.json, read once as POI reads JSON (callers must not mutate it). */
 export function historyDocument(historyId: string, name: string | undefined): JSONValue {
 
-    const text = histories.histories.find(item => item.id === historyId)?.documents[name ?? ''];
+    const key = `${historyId}\0${name ?? ''}`;
+    let parsed = parsedHistoryDocs.get(key);
 
-    if (text === undefined)
-        throw new Error(`The history '${historyId}' has no document '${name ?? ''}'`);
+    if (parsed === undefined) {
+        const text = historiesById.get(historyId)?.documents[name ?? ''];
+        if (text === undefined)
+            throw new Error(`The history '${historyId}' has no document '${name ?? ''}'`);
+        parsed = parseJSON(text);
+        parsedHistoryDocs.set(key, parsed);
+    }
 
-    return parseJSON(text);
+    return parsed;
 
 }
 
@@ -465,12 +480,43 @@ export const evTaler = load<{
     settlements:        EVTalerSettlementVector[];
 }>('poi-evtaler.json');
 
+assertLoaded('poi-canonical-json.json', 'vectors',           canonical.vectors,             50);
+assertLoaded('poi-canonical-json.json', 'invalidInputs',     canonical.invalidInputs,       20);
+assertLoaded('poi-encodings.json',      'base64',            encodings.base64,               1);
+assertLoaded('poi-encodings.json',      'base64Invalid',     encodings.base64Invalid,        1);
+assertLoaded('poi-encodings.json',      'base45',            encodings.base45,               1);
+assertLoaded('poi-encodings.json',      'base45Invalid',     encodings.base45Invalid,        1);
+assertLoaded('poi-specification.json',  'contents',          specification.contents,         1);
+assertLoaded('poi-specification.json',  'skeletons',         specification.skeletons,        1);
+assertLoaded('poi-specification.json',  'commits',           specification.commits,          1);
+assertLoaded('poi-specification.json',  'keys',              specification.keys,             1);
+assertLoaded('poi-specification.json',  'signatures',        specification.signatures,       7);
+assertLoaded('poi-specification.json',  'invalidSignatures', specification.invalidSignatures, 1);
+assertLoaded('poi-specification.json',  'priceStatements',   specification.priceStatements,  1);
+assertLoaded('poi-specification.json',  'trustAnchors',      specification.trustAnchors,     1);
+assertLoaded('poi-trust.json',          'stationProofs',     trust.stationProofs,           15);
+assertLoaded('poi-trust.json',          'keyStatementChains', trust.keyStatementChains,     25);
+assertLoaded('poi-history.json',        'versions',          history.versions,              10);
+assertLoaded('poi-history.json',        'commits',           history.commits,               40);
+assertLoaded('poi-history.json',        'stationProofs',     history.stationProofs,          4);
+assertLoaded('poi-refusals.json',       'vectors',           refusals.vectors,              30);
+assertLoaded('poi-histories.json',      'replays',           histories.replays,              1);
+assertLoaded('poi-histories.json',      'anchoredSnapshots', histories.anchoredSnapshots,    1);
+assertLoaded('poi-qidigital.json',      'vectors',           qiDigital.vectors,              1);
+assertLoaded('poi-evtaler.json',        'vectors',           evTaler.vectors,               50);
+assertLoaded('poi-evtaler.json',        'payURIs',           evTaler.payURIs,               10);
+assertLoaded('poi-evtaler.json',        'steps',             evTaler.steps,                 10);
+assertLoaded('poi-evtaler.json',        'signedMeterValues', evTaler.signedMeterValues,      6);
+assertLoaded('poi-evtaler.json',        'contractTerms',     evTaler.contractTerms,         10);
+assertLoaded('poi-evtaler.json',        'settlements',       evTaler.settlements,            8);
+
 
 // ---- Documents of the frozen run ----------------------------------------------------------------------------------
 
 const RUN = new URL(`${history.run}/`, VECTORS);
 
-const texts = new Map<string, string>();
+const texts      = new Map<string, string>();
+const parsedRuns = new Map<string, JSONValue>();
 
 /** A file of the run as text, read once. */
 export function runText(file: string): string {
@@ -482,10 +528,15 @@ export function runText(file: string): string {
     return text;
 }
 
-/** A document of the run, read as POI reads JSON (decimals as decimals, strings as strings); a copy of its own. */
+/** A document of the run, read once as POI reads JSON (decimals as decimals, strings as strings); a copy of its own. */
 export function runDocument(ref: DocumentRef | string): JSONValue {
     const { file, pointer } = typeof ref === 'string' ? { file: ref, pointer: '' } : ref;
-    return clone(resolve(parseJSON(runText(file)), pointer, file));
+    let parsed = parsedRuns.get(file);
+    if (parsed === undefined) {
+        parsed = parseJSON(runText(file));
+        parsedRuns.set(file, parsed);
+    }
+    return clone(resolve(parsed, pointer, file));
 }
 
 function tokens(pointer: string): string[] {

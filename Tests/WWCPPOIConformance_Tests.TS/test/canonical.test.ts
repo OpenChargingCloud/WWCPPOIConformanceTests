@@ -57,18 +57,18 @@ describe('poi-canonical-json.json: canonical JSON and deterministic CBOR', () =>
 describe('poi-encodings.json: Base64 and Base45', () => {
 
     for (const vector of encodings.base64)
-        it(`${vector.id}: ${vector.description}`, () => { expect(toHex(fromBase64(vector.text))).toBe(vector.hex); });
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => { expect(toHex(fromBase64(vector.text))).toBe(vector.hex); });
 
     for (const vector of encodings.base64Invalid)
-        it(`${vector.id}: ${vector.description}`, () => { expect(() => fromBase64(vector.text)).toThrow(); });
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => { expect(() => fromBase64(vector.text)).toThrow(); });
 
     for (const vector of encodings.base45)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             expect(toHex(fromBase45(vector.text))).toBe(vector.hex);
             expect(toBase45(Uint8Array.from(Buffer.from(vector.hex, 'hex')))).toBe(vector.text);
         });
 
     for (const vector of encodings.base45Invalid)
-        it(`${vector.id}: ${vector.description}`, () => { expect(() => fromBase45(vector.text)).toThrow(); });
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => { expect(() => fromBase45(vector.text)).toThrow(); });
 
 });

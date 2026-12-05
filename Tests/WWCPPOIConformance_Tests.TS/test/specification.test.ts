@@ -35,7 +35,7 @@ const utf8 = (text: string): Uint8Array =>
 describe('poi-specification.json: the examples of SPECIFICATION.md, section 6, and custom data (section 2)', () => {
 
     for (const vector of specification.contents)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             const content = parseJSONObject(vector.content);
             const network = RoamingNetwork.parse(content);
             expect(canonicalJSON(content)).toBe(vector.content);
@@ -45,14 +45,14 @@ describe('poi-specification.json: the examples of SPECIFICATION.md, section 6, a
         });
 
     for (const vector of specification.skeletons)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             const skeleton = parseJSONObject(vector.skeleton);
             expect(canonicalJSON(skeleton)).toBe(vector.skeleton);
             expect(toHex(hash(vector.hashAlgorithm as HashAlgorithm, Uint8Array.of(0x00, ...canonicalJSONBytes(skeleton))))).toBe(vector.digest);
         });
 
     for (const vector of specification.commits)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             const commit = Commit.parse(parseJSON(JSON.stringify(vector.commit)));
             expect(commit.id).toBe(vector.commitId);
             expect(commit.identificationHash).toBe(vector.hashAlgorithm);
@@ -60,29 +60,29 @@ describe('poi-specification.json: the examples of SPECIFICATION.md, section 6, a
         });
 
     for (const vector of specification.keys)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             expect(POIPublicKey.parse({ '@id': vector.keyId, key: vector.coseKey }).id).toBe(vector.keyId);
             expect(() => POIPublicKey.parse({ '@id': '0'.repeat(64), key: vector.coseKey })).toThrow();
         });
 
     for (const vector of specification.signatures)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             expect(canonicalJSON(parseJSONObject(vector.input))).toBe(vector.input);
             verifySignature(vector.algorithm, keyOf(vector).key, utf8(vector.input), vector.value);
         });
 
     for (const vector of specification.signatures)
-        it.skipIf(skipReason({ requires: [ 'signing' ] }) !== undefined)(`${vector.id} (signing): the same value of the private seed`, () => {
+        it.skipIf(skipReason({ ...vector, requires: [ ...(vector.requires ?? []), 'signing' ] }) !== undefined)(`${vector.id} (signing): the same value of the private seed`, () => {
             throw new Error('WWCP_POI.TS signs nothing');
         });
 
     for (const vector of specification.invalidSignatures)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             expect(() => { verifySignature(vector.algorithm, keyOf(vector).key, utf8(vector.input), vector.value); }).toThrow();
         });
 
     for (const vector of specification.priceStatements)
-        it(`${vector.id}: ${vector.description}`, () => {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
             expect(PriceStatement.parse(parseJSON(vector.statement)).digestHex()).toBe(vector.digest);
         });
 

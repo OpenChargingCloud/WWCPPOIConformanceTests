@@ -67,9 +67,28 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                };
 
 
+        [Test]
+        public void VectorsAreLoaded()
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Contents().Count(),           Is.GreaterThanOrEqualTo(1));
+                Assert.That(Skeletons().Count(),          Is.GreaterThanOrEqualTo(1));
+                Assert.That(Commits().Count(),            Is.GreaterThanOrEqualTo(1));
+                Assert.That(Keys().Count(),               Is.GreaterThanOrEqualTo(1));
+                Assert.That(Signatures().Count(),         Is.GreaterThanOrEqualTo(7));
+                Assert.That(InvalidSignatures().Count(),  Is.GreaterThanOrEqualTo(1));
+                Assert.That(PriceStatements().Count(),    Is.GreaterThanOrEqualTo(1));
+                Assert.That(TrustAnchors().Count(),       Is.GreaterThanOrEqualTo(1));
+            }
+        }
+
+
         [TestCaseSource(nameof(Contents))]
         public void The_content_and_its_ETags(JObject Vector)
         {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
 
             var content = (JObject) POIJSON.Read(Text(Vector, "content"));
 
@@ -89,6 +108,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public void A_skeleton_and_its_digest(JObject Vector)
         {
 
+            VectorFiles.SkipUnlessApplicable(Vector);
+
             var skeleton = POIJSON.Read(Text(Vector, "skeleton"));
 
             using (Assert.EnterMultipleScope())
@@ -103,6 +124,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         [TestCaseSource(nameof(Commits))]
         public void A_commit_and_its_identification(JObject Vector)
         {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
 
             Assert.That(RoamingNetworkCommit.TryParse((JObject) Vector["commit"]!.DeepClone(), out var commit, out var error), Is.True, error);
 
@@ -122,6 +145,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         [TestCaseSource(nameof(Keys))]
         public void A_key_and_its_thumbprint(JObject Vector)
         {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
 
             var cose = Convert.FromBase64String(Text(Vector, "coseKey"));
 
@@ -156,6 +181,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public void A_signature_verifies(JObject Vector)
         {
 
+            VectorFiles.SkipUnlessApplicable(Vector);
+
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(CanonicalJSON.Serialize(POIJSON.Read(Text(Vector, "input"))),  Is.EqualTo(Text(Vector, "input")));
@@ -168,6 +195,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public void A_signature_is_made_again_from_its_private_seed(JObject Vector)
         {
 
+            VectorFiles.SkipUnlessApplicable(Vector);
             VectorFiles.SkipUnlessApplicable(new JObject(new JProperty("requires", new JArray("signing"))));
 
             Assert.That(COSEAlgorithm.TryParse(Text(Vector, "algorithm"), out var algorithm), Is.True);
@@ -182,12 +210,16 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         [TestCaseSource(nameof(InvalidSignatures))]
         public void A_signature_does_not_verify(JObject Vector)
-
-            => Assert.That(Verifies(Vector, out _), Is.False);
+        {
+            VectorFiles.SkipUnlessApplicable(Vector);
+            Assert.That(Verifies(Vector, out _), Is.False);
+        }
 
         [TestCaseSource(nameof(PriceStatements))]
         public void A_price_statement_and_its_digest(JObject Vector)
         {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
 
             Assert.That(RoamingNetworkPriceStatement.TryParse(Text(Vector, "statement"), out var statement, out var error), Is.True, error);
             Assert.That(statement!.Digest, Is.EqualTo(Text(Vector, "digest")));
@@ -196,8 +228,10 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         [TestCaseSource(nameof(TrustAnchors))]
         public void A_trust_anchor_and_its_QR_code(JObject Vector)
-
-            => HistoryTests.CheckTrustAnchor(Text(Vector, "qrCode"), Vector, CanonicalJSON.Serialize(POIJSON.Read(Text(Vector, "json"))));
+        {
+            VectorFiles.SkipUnlessApplicable(Vector);
+            HistoryTests.CheckTrustAnchor(Text(Vector, "qrCode"), Vector, CanonicalJSON.Serialize(POIJSON.Read(Text(Vector, "json"))));
+        }
 
     }
 
