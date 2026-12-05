@@ -29,13 +29,13 @@ import {
 
 
 // =====================================================================================================================
-//  9. The verifier extensions of WWCP_POI.TS 0.2.0 (experimental): the fixtures of ChargyWebApp, frozen
+//  9. Trust transitions and session, meter and price publication verification (SPECIFICATION.md, sections 13 and 14)
 // =====================================================================================================================
 //
-// What WWCP_POI.TS 0.2.0 verifies beyond SPECIFICATION.md, and WWCP_POI3 since 89d2e02 as it does (WWCP_POI3/Verifier):
+// What SPECIFICATION.md specifies in sections 13 and 14 (introduced in WWCP_POI.TS 0.2.0 and WWCP_POI3/Verifier since
+// WWCP_POI 89d2e02):
 // the key of the meter of an EVSE, historical meter evidence, prices bound to a session, receipts of witnesses that a
-// price was public before it, trust transitions and the keys a CPO signs its documents with. SPECIFICATION.md names only
-// the usages chargeTransparencyRecords and witnessPublications; both READMEs call the rest experimental. The documents
+// price was public before it, trust transitions and the keys a CPO signs its documents with. The documents
 // are the fixtures of ChargyWebApp fc513cd (tests/fixtures), which its generators made with WWCP_POI.TS itself and keys
 // of public seeds - Ed25519 41 to 44 and others, ML-DSA-65, the published P-256 test key of a meter -, frozen in
 // runs/chargy-fc513cd: their ECDSA signatures are not deterministic. Before a vector takes anything of them, this script
@@ -59,8 +59,9 @@ const SHARED_FIXTURES = {
 const chargyFiles = () => walk(CHARGY_DIR).map(path => relative(CHARGY_DIR, path).split(sep).join('/'));
 const readChargy  = (file) => readFileSync(join(CHARGY_DIR, file), 'utf8');
 
-/** The JSON-LD context of a document of an extension, as WWCP_POI3 names it. */
-const verifierContext = (file, context) => quoted(`${VERIFIER}/${file}`, `"${context}"`, `the JSON-LD context ${context}`) && context;
+/** The JSON-LD context of a verifier document, as SPECIFICATION.md and WWCP_POI3 name it. */
+const verifierContext = (file, context) => quoted(SPEC, `"${context}"`, `the JSON-LD context ${context} in SPECIFICATION.md`) &&
+                                           quoted(`${VERIFIER}/${file}`, `"${context}"`, `the JSON-LD context ${context}`) && context;
 
 const EXTENSION_CONTEXTS = {
     trustTransition:           verifierContext('TrustTransition.cs',       'https://open.charging.cloud/contexts/wwcp/trustTransition/v1'),
@@ -710,10 +711,28 @@ function verifierVectors() {
     const at         = (file, pointer) => OWN_DOCUMENTS[file] === undefined ? frozenAt(file, pointer) : ownAt(file, pointer);
     const provenance = (set) => JSON.parse(readChargy(`${set}/provenance.json`));
 
-    // What both READMEs say of the extensions: experimental, made in WWCP_POI3 as WWCP_POI.TS verifies them.
-    quoted(TS_README,  'The versioned historical\nand session-price evidence, compact trust delegation and publication-receipt profiles remain experimental', 'that the extensions are experimental');
-    quoted(POI_README, '**Verifier extensions of WWCP_POI.TS 0.2.0 (experimental):**', 'that WWCP_POI3 has the extensions of WWCP_POI.TS 0.2.0');
-    const basis = (section, file) => `${TS_README}, ${quoted(TS_README, `### ${section}`, `the section ${section}`).slice(4)} (experimental); WWCP_POI3/Verifier/${file}`;
+    // Anchored on SPECIFICATION.md sections 13 and 14, and on both READMEs and WWCP_POI3/Verifier.
+    quoted(SPEC,       '## 13. Local trust contexts and trust transitions',          'section 13 of SPECIFICATION.md');
+    quoted(SPEC,       '## 14. Session, meter and price publication verification',   'section 14 of SPECIFICATION.md');
+    quoted(SPEC,       '"chargy-gross-rates/v1"',                                    'the simple gross-rate profile in SPECIFICATION.md');
+    quoted(SPEC,       '"chargy-contract-gross-rates/v1"',                           'the contract gross-rate profile in SPECIFICATION.md');
+    quoted(SPEC,       '"witnessed-before-signed-start"',                            'the witnessed publication verdict in SPECIFICATION.md');
+    quoted(TS_README,  '## Shared trust and session verification (sections 13 and 14)', 'that WWCP_POI.TS names sections 13 and 14');
+    quoted(POI_README, '**Session, meter and price publication verification ([SPECIFICATION.md](SPECIFICATION.md), sections 13.2, 13.3 and 14):**', 'that WWCP_POI names sections 13 and 14');
+    const SPEC_SECTIONS = {
+        'Meter-key association:VerifiedMeterKeyBinding.cs':                                      '14.1 Meter-key binding',
+        'Historical meter evidence:HistoricalMeterEvidence.cs':                                  '14.2 Historical meter evidence and authorized checkpoints',
+        'CPO envelope authority and compact trust succession:AuthorizedChargingDocumentKeys.cs': '14.3 CPO charging document keys',
+        'CPO envelope authority and compact trust succession:TrustTransition.cs':                '13.3 Compact trust transitions',
+        'Session-bound prices:SessionPriceEvidence.cs':                                          '14.5 Session price evidence',
+        'Independent price publication receipts:PricePublication.cs':                            '14.6 Independent price publication policies and receipts',
+    };
+    const basis = (section, file) => {
+        const specSection = SPEC_SECTIONS[`${section}:${file}`] ?? fail(`no SPECIFICATION.md section mapped for ${section}:${file}`);
+        quoted(SPEC, `### ${specSection}`, `section ${specSection} of SPECIFICATION.md`);
+        quoted(TS_README, `### ${section}`, `the section ${section}`);
+        return `${SPEC}, section ${specSection.split(' ')[0]}; ${TS_README}, ${section}; WWCP_POI3/Verifier/${file}`;
+    };
 
     /** What a README of the run says a counterexample is: its row of the table. */
     const said = (set, name) => (readChargy(`${set}/README.md`).match(new RegExp(`^\\| \`${name.replaceAll('.', '\\.')}\` \\| (.+?) \\|$`, 'm')) ?? fail(`${set}/README.md: no row of ${name}`))[1];
@@ -1167,8 +1186,8 @@ function verifierVectors() {
     }
 
     return vectorFile(
-        `WWCP_POI.TS 0.2.0 (README, experimental) and WWCP_POI3/Verifier of WWCP_POI; documents of test-vectors/runs/${CHARGY}`,
-        'The verifier extensions of WWCP_POI.TS 0.2.0, which WWCP_POI3 has as well: no part of SPECIFICATION.md but the usages chargeTransparencyRecords and witnessPublications. Each vector names a check ("kind"), its inputs as documents of the run (a file and a JSON pointer, read on into a string, which is a JSON document of its own) and what both implementations give of it ("result", normalized), or that it is refused: then its "control", the same check of what the refusal is about given otherwise, is taken first, and "reason" is what both name, where they word it alike. "changes" are the JSON pointers of the case in which it differs from its control, "documentChanges", where a document of the run is another one, prefixes of every pointer in which that document differs. "trust" is a trust anchor and a key statement, every identity key of the anchor trusted, current or historical, at a time.',
+        `WWCP POI 3 SPECIFICATION.md, sections 13 and 14 (${SPEC}); WWCP_POI3/Verifier and WWCP_POI.TS; documents of test-vectors/runs/${CHARGY}`,
+        'Local trust contexts, compact trust transitions and session, meter and price publication verification (SPECIFICATION.md, sections 13 and 14), run against WWCP_POI3 and WWCP_POI.TS. Each vector names a check ("kind"), its inputs as documents of the run (a file and a JSON pointer, read on into a string, which is a JSON document of its own) and what both implementations give of it ("result", normalized), or that it is refused: then its "control", the same check of what the refusal is about given otherwise, is taken first, and "reason" is what both name, where they word it alike. "changes" are the JSON pointers of the case in which it differs from its control, "documentChanges", where a document of the run is another one, prefixes of every pointer in which that document differs. "trust" is a trust anchor and a key statement, every identity key of the anchor trusted, current or historical, at a time.',
         { run: `runs/${CHARGY}`, vectors: ids(vectors, 'verifier') });
 
 }

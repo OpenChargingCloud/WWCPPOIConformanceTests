@@ -57,9 +57,9 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   (ML-DSA-65, ES256, Ed25519) over its input as WWCP_POI3 writes it first. A document whose number text matters is
   given as `{ text }`: TS reads the vector files with `JSON.parse`, which would carry a patched 2^63 as
   9223372036854776000.
-- **The verifier extensions of WWCP_POI.TS 0.2.0** (`poi-verifier.json`, its section 9): meter keys, historical meter
-  evidence, session prices, receipts of witnesses, trust transitions, document keys of a CPO - experimental, no part of
-  SPECIFICATION.md but two usages; WWCP_POI3 has them in `WWCP_POI3/Verifier`. Their documents are the fixtures of
+- **Session, meter and price publication verification** (`poi-verifier.json`, its section 9; `SPECIFICATION.md`
+  sections 13 and 14, introduced in WWCP_POI.TS 0.2.0 and `WWCP_POI3/Verifier`): meter keys, historical meter
+  evidence, session prices, receipts of witnesses, trust transitions, document keys of a CPO. Their documents are the fixtures of
   ChargyWebApp `fc513cd`, frozen in `test-vectors/runs/chargy-fc513cd` (made with WWCP_POI.TS itself, ECDSA not
   deterministic). The generator checks every signature, root, inclusion and digest of them with `node:crypto` first;
   what does not hold must be exactly `CHARGY_BROKEN`, the counterexamples their READMEs name. Seven of them are the
