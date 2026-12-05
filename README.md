@@ -20,7 +20,7 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `e8bf3c2`, WWCP_POI.TS `8eb3170`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `8a977f1`, WWCP_POI.TS `8eb3170`, Hermod
 `6d6bf74b`, Styx `bcd4a589`); no known deviation is open, and every refusal is refused for the reason it names, as
 each implementation words it. One copy test of the C# harness is red until WWCP_POI.TS vendors `poi-histories.json`
 with its three head selections of a forged signature:

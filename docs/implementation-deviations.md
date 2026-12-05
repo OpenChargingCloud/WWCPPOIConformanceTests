@@ -1,7 +1,7 @@
 # Where WWCP_POI3 and WWCP_POI.TS differ
 
 What running both implementations against the golden vectors of this repository found: where the C# implementation
-(WWCP_POI3, `libs/WWCP_POI` at `e8bf3c2`, Hermod `6d6bf74b`, Styx `bcd4a589`) and the TypeScript port (WWCP_POI.TS,
+(WWCP_POI3, `libs/WWCP_POI` at `8a977f1`, Hermod `6d6bf74b`, Styx `bcd4a589`) and the TypeScript port (WWCP_POI.TS,
 `libs/WWCP_POI.TS` at `8eb3170`) take or calculate different things.
 
 Each deviation is
@@ -850,7 +850,8 @@ SPECIFICATION.md 14.13 does not say so in words: `requiredWitnesses` defaults to
 
 **Fixed** in WWCP_POI.TS `8eb3170`: `verifyCheckpointEvidenceRecord` refuses a record that, with neither
 the operator's quorum nor a witness required, carries neither a holder nor a trusted witness, in WWCP_POI3's words.
-The sentence of SPECIFICATION.md 14.13 is still to be written.
+SPECIFICATION.md 14.13 says so since WWCP_POI `8a977f1`: a record MUST carry at least one valid signature of an RNO
+holder or of a trusted witness, also where `requireOperatorQuorum` is `false` and `requiredWitnesses` is `0`.
 
 
 <a id="d22-below-an-absent-ancestor-an-unknown-child-array-is-taken"></a>
@@ -874,7 +875,8 @@ the path is still checked below an absent ancestor it does not say in words.
 
 **Fixed** in WWCP_POI.TS `8eb3170`: `verifyAbsenceProof` checks the remaining steps below the absent
 ancestor ("Unknown child array '…' on kind '…'!", as it words it where the ancestor is present) and the target child
-array, in WWCP_POI3's words. The sentence of SPECIFICATION.md 14.12 is still to be written.
+array, in WWCP_POI3's words. SPECIFICATION.md 14.12 says so since WWCP_POI `8a977f1`: below an ancestor proven
+absent, every further `stepArray` and the target `childArray` are checked all the same, else the proof MUST be refused.
 
 
 ## What both do alike
