@@ -39,6 +39,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         public static IEnumerable<TestCaseData> Replays()            => VectorFiles.Cases(VectorFiles.Histories, "replays");
         public static IEnumerable<TestCaseData> AnchoredSnapshots()  => VectorFiles.Cases(VectorFiles.Histories, "anchoredSnapshots");
+        public static IEnumerable<TestCaseData> HeadSelections()     => VectorFiles.Cases(VectorFiles.Histories, "headSelections");
 
 
         [Test]
@@ -46,6 +47,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         {
             Assert.That(Replays().Count(),            Is.GreaterThanOrEqualTo(1));
             Assert.That(AnchoredSnapshots().Count(),  Is.GreaterThanOrEqualTo(1));
+            Assert.That(HeadSelections().Count(),     Is.GreaterThanOrEqualTo(8));
         }
 
 
@@ -281,6 +283,82 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
 
             TestContext.Out.WriteLine($"Refused: {error}");
+
+        }
+
+
+        [TestCaseSource(nameof(HeadSelections))]
+        public void Quorum_anchored_head_selection_picks_the_canonical_head(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var historyId = Vector["history"]!.Value<String>()!;
+            var rootDoc   = (JObject) HistoryDocument(historyId, Vector["root"]!.Value<String>()!);
+            var at        = HistoryTests.Time(Vector["at"]!.Value<String>()!);
+
+            Assert.That(RoamingNetworkHistory.TryFromSnapshot(rootDoc, out var history, out var error), Is.True, error);
+            Assert.That(history, Is.Not.Null);
+
+            foreach (var commitDocName in ((JArray) Vector["commits"]!).Select(t => t.Value<String>()!))
+            {
+                var commitObj = (JObject) HistoryDocument(historyId, commitDocName);
+                Assert.That(RoamingNetworkCommit.TryParse(commitObj, out var commit, out error), Is.True, error);
+                Assert.That(history!.TryAppend(commit!, out error, VerifyCommitSignature: (_, _, _) => true), Is.True, error);
+            }
+
+            if (Vector["checkpoints"] is JArray checkpointDocNames)
+            {
+                foreach (var cpDocName in checkpointDocNames.Select(t => t.Value<String>()!))
+                {
+                    var cpObj = (JObject) HistoryDocument(historyId, cpDocName);
+                    Assert.That(RoamingNetworkCheckpoint.TryParse(cpObj, out var checkpoint, out error), Is.True, error);
+                    Assert.That(history!.TryAddCheckpoint(checkpoint!, out error, VerifyCheckpointSignature: (_, _) => true), Is.True, error);
+                }
+            }
+
+            if (Vector["attestations"]?.Value<String>() is String attestDocName)
+            {
+                var attestArray = (JArray) HistoryDocument(historyId, attestDocName);
+                foreach (var attToken in attestArray.Cast<JObject>())
+                {
+                    Assert.That(RoamingNetworkAttestation.TryParse(attToken, out var attestation, out error), Is.True, error);
+                    history!.TryAddAttestation(attestation!, _ => true, out _, At: attestation!.SignedAt);
+                }
+            }
+
+            history!.ReevaluateHead(at);
+
+            var expected         = (JObject) Vector["result"]!;
+            var expectedHeadId   = expected["headCommitId"]!.Value<String>()!;
+            var expectedHeadRev  = (UInt64) expected["headRevision"]!.Value<Int64>();
+            var expectedHeadQRev = expected["headQuorumAnchoredRevision"]?.Type == JTokenType.Integer
+                                       ? expected["headQuorumAnchoredRevision"]!.Value<Int64>()
+                                       : (Int64?) null;
+
+            Assert.That(history.Head.Commit.Id.ToString(),                   Is.EqualTo(expectedHeadId));
+            Assert.That(history.Head.Commit.Revision,                        Is.EqualTo(expectedHeadRev));
+            Assert.That(history.QuorumAnchoredRevision(history.Head.Commit.Id, at), Is.EqualTo(expectedHeadQRev));
+
+            var expectedTips = ((JArray) expected["tips"]!).Cast<JObject>().ToArray();
+            var actualTips   = history.Tips;
+
+            Assert.That(actualTips.Count, Is.EqualTo(expectedTips.Length));
+
+            for (var i = 0; i < expectedTips.Length; i++)
+            {
+                var expTip    = expectedTips[i];
+                var expTipId  = expTip["commitId"]!.Value<String>()!;
+                var expTipRev = (UInt64) expTip["revision"]!.Value<Int64>();
+                var expTipQ   = expTip["quorumAnchoredRevision"]?.Type == JTokenType.Integer
+                                    ? expTip["quorumAnchoredRevision"]!.Value<Int64>()
+                                    : (Int64?) null;
+
+                var actTip    = actualTips[i];
+                Assert.That(actTip.Commit.Id.ToString(), Is.EqualTo(expTipId));
+                Assert.That(actTip.Commit.Revision, Is.EqualTo(expTipRev));
+                Assert.That(history.QuorumAnchoredRevision(actTip.Commit.Id, at), Is.EqualTo(expTipQ));
+            }
 
         }
 

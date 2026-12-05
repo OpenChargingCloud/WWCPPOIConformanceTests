@@ -20,13 +20,13 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `f5b3dfd`, WWCP_POI.TS `0c6e8fa`, Hermod
+Both harnesses are green against the pinned submodules (WWCP_POI `0a144c1`, WWCP_POI.TS `4692045`, Hermod
 `6d6bf74b`, Styx `bcd4a589`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1158 | 1191 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1158 | 1158 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1170 | 1203 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1170 | 1170 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.

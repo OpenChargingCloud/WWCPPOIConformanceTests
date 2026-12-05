@@ -307,7 +307,32 @@ export interface AnchoredSnapshotVector extends Applicability, AnchoredSnapshotC
     readonly reason?:      string;
 }
 
-export const histories = load<{ histories: GeneratedHistory[], replays: HistoryReplayVector[], anchoredSnapshots: AnchoredSnapshotVector[] }>('poi-histories.json');
+export interface HeadSelectionTipExpected {
+    readonly commitId:                string;
+    readonly revision:                number;
+    readonly quorumAnchoredRevision:  number | null;
+}
+
+export interface HeadSelectionVector extends Applicability {
+    readonly id:            string;
+    readonly description:   string;
+    readonly basis:         string;
+    readonly history:       string;
+    readonly expected:      'accepted';
+    readonly root:          string;
+    readonly commits:       readonly string[];
+    readonly checkpoints?:  readonly string[];
+    readonly attestations?: string;
+    readonly at:            string;
+    readonly result: {
+        readonly headCommitId:                string;
+        readonly headRevision:                number;
+        readonly headQuorumAnchoredRevision:  number | null;
+        readonly tips:                        readonly HeadSelectionTipExpected[];
+    };
+}
+
+export const histories = load<{ histories: GeneratedHistory[], replays: HistoryReplayVector[], anchoredSnapshots: AnchoredSnapshotVector[], headSelections: HeadSelectionVector[] }>('poi-histories.json');
 
 const historiesById     = new Map<string, GeneratedHistory>(histories.histories.map(item => [ item.id, item ]));
 const parsedHistoryDocs = new Map<string, JSONValue>();

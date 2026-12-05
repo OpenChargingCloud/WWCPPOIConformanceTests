@@ -84,6 +84,7 @@ const FILE_SCHEMAS = {
             histories:          { min: 1 },
             replays:            { min: 1, expected: [ 'accepted', 'refused' ] },
             anchoredSnapshots:  { min: 1, expected: [ 'accepted', 'refused' ] },
+            headSelections:     { min: 8, expected: [ 'accepted' ] },
         },
     },
     'poi-qidigital.json': {

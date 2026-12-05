@@ -1486,7 +1486,7 @@ function signedHistories() {
     anchored.take('commit-1', anchored.prepare({
         createdAt:    minute(1),
         description:  'DE*GEF',
-        changes:      [ add('ChargingStationOperator', party('DE*GEF', { en: 'GraphDefined Charging Solutions' }, [ gefIdentity ], [ gefInfrastructure ])) ],
+        changes:      [ add('ChargingStationOperator', party('DE*GEF', { en: 'GraphDefined Charging Solutions' }, [ gefIdentity ], [ gefParty, gefInfrastructure ])) ],
         signers:      [ alphaParty, betaParty, gefIdentity ],
     }));
 
@@ -1644,6 +1644,328 @@ function signedHistories() {
     anchoredSnapshot('anchored-checkpoint-one-key-twice-besides',     'checkpoint', 'accepted', 'The checkpoint signed by the signing key of Alpha twice, at 08:02 and 08:03, and by Beta: the second signature of a key in its role adds nothing, and refuses nothing.', `${B('5.4; 10.2')}; ${anchoredBasis}`,
                      { document: besides.twiceBesides });
 
+
+    // =================================================================================================================
+    //  history-quorum-head: conflicting tips and quorum-anchored head selection (5.3, 7, 8.5)
+    // =================================================================================================================
+
+    quoted(SPEC, '**Conflicting tips and quorum-anchored head selection.**', 'quorum-anchored head selection of 5.3');
+
+    const qhLeader    = { key: alphaParty, role: 'leader', signer: 'hub-1' };
+    const betaTariffsKey = rnoSigning('Beta, tariffs, quorum-head', 'Beta', [ 'tariffs' ]);
+    const qhHistory   = generatedHistory(
+                            'history-quorum-head',
+                            'Conflicting branches on rn1 (2-of-2 quorum of Alpha and Beta): branch A at revision 2..3 vs conflicting branch B at revision 2..4, exercising quorum-anchored head selection across RNO root attestations, RNO commit signatures, and RNO checkpoint signatures.',
+                            networkOf(rnoOf([
+                                [ alphaParty,     alphaIdentity ],
+                                [ betaParty,      betaIdentity  ],
+                                [ alphaSecond,    alphaIdentity ],
+                                [ betaEnding,     betaIdentity  ],
+                                [ betaTariffsKey, betaIdentity  ],
+                            ])),
+                            qhLeader
+                        );
+    histories.push(qhHistory);
+
+    const signRoleOnCommit = (commit, signers, signedAt) => ({
+        ...without(commit, 'signatures'),
+        signatures: signers.map(({ key, role = 'roamingNetworkOperator', signer = 'DE*RNO' }) => {
+            const signature = { role, signer, signedAt, algorithm: key.algorithm, keyId: key.id };
+            return { ...signature, value: key.sign(roleSignatureInput(CONTEXTS.commitSignature, signature, 'commit', commitAsSigned(commit))) };
+        }),
+    });
+
+    const makeBranchCommit = (parentPrepared, { createdAt, description: what, changes, signers, commitSigners = [ qhLeader ] }) => {
+        const before      = parentPrepared.content;
+        const after       = checkEffective(applied(before, changes, createdAt));
+        const changeSet   = {
+            roamingNetworkId:  'rn1',
+            createdAt,
+            description:       { en: what },
+            changes,
+            beforeETags:       eTagsOf(before).slice(0, 2),
+            afterETags:        eTagsOf(after).slice(0, 2),
+        };
+        const changeSetId = changeSetIdOf(changeSet);
+        const signedCS    = { '@id': changeSetId, ...changeSet };
+        const rawCommit   = {
+            roamingNetworkId:  'rn1',
+            revision:          parentPrepared.commit.revision + 1,
+            eTags:             eTagsOf(after),
+            parentIds:         [ parentPrepared.commit['@id'] ],
+            changeSet: {
+                ...signedCS,
+                signatures: signers.map(key => ({
+                    algorithm:  key.algorithm,
+                    keyId:      key.id,
+                    value:      key.sign(changeSetSignatureInput(signedCS, { algorithm: key.algorithm, keyId: key.id })),
+                })),
+            },
+        };
+        const identified  = { '@id': commitIdOf(rawCommit, 'sha256'), ...rawCommit };
+        return {
+            commit:   signRoleOnCommit(identified, commitSigners, createdAt),
+            content:  after,
+        };
+    };
+
+    const qhGenesis = { commit: JSON.parse(qhHistory.documents.genesis).commit, content: JSON.parse(qhHistory.documents.genesis).roamingNetwork };
+    const qhCommit1 = makeBranchCommit(qhGenesis, {
+        createdAt:    minute(1),
+        description:  'Add DE*GEF',
+        changes:      [ add('ChargingStationOperator', party('DE*GEF', { en: 'GraphDefined Charging Solutions' }, [ gefIdentity ], [ gefParty, gefInfrastructure ])) ],
+        signers:      [ alphaParty, betaParty, gefIdentity ],
+    });
+    const qhCommit1RnoSigned = {
+        ...qhCommit1,
+        commit: signRoleOnCommit(qhCommit1.commit, [ { key: alphaParty }, { key: betaParty } ], minute(1)),
+    };
+
+    const qhBranchA2 = makeBranchCommit(qhCommit1, {
+        createdAt:    minute(2),
+        description:  'Canonical DE*GEF dataSource',
+        changes:      [ update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://canonical.example/poi') ],
+        signers:      [ gefParty ],
+    });
+    const qhBranchA2RnoSigned = {
+        ...qhBranchA2,
+        commit: signRoleOnCommit(qhBranchA2.commit, [ { key: alphaParty }, { key: betaParty } ], minute(2)),
+    };
+    const qhBranchA3 = makeBranchCommit(qhBranchA2, {
+        createdAt:    minute(3),
+        description:  'Canonical DE*GEF homepage on top of branch A',
+        changes:      [ update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://canonical.example') ],
+        signers:      [ gefParty ],
+    });
+
+    const qhBranchB2 = makeBranchCommit(qhCommit1, {
+        createdAt:    minute(2),
+        description:  'Conflicting DE*GEF dataSource v1',
+        changes:      [ update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://rogue.example/poi/v1') ],
+        signers:      [ gefParty ],
+    });
+    const qhBranchB3 = makeBranchCommit(qhBranchB2, {
+        createdAt:    minute(3),
+        description:  'Conflicting DE*GEF dataSource v2',
+        changes:      [ update('ChargingStationOperator', 'DE*GEF', 'dataSource', 'https://rogue.example/poi/v1', 'https://rogue.example/poi/v2') ],
+        signers:      [ gefParty ],
+    });
+    const qhBranchB4 = makeBranchCommit(qhBranchB3, {
+        createdAt:    minute(4),
+        description:  'Conflicting DE*GEF dataSource v3',
+        changes:      [ update('ChargingStationOperator', 'DE*GEF', 'dataSource', 'https://rogue.example/poi/v2', 'https://rogue.example/poi/v3') ],
+        signers:      [ gefParty ],
+    });
+
+    qhHistory.keep('commit-1',            qhCommit1);
+    qhHistory.keep('commit-1-rno-signed', qhCommit1RnoSigned);
+    qhHistory.keep('branch-a-2',          qhBranchA2);
+    qhHistory.keep('branch-a-2-rno',      qhBranchA2RnoSigned);
+    qhHistory.keep('branch-a-3',          qhBranchA3);
+    qhHistory.keep('branch-b-2',          qhBranchB2);
+    qhHistory.keep('branch-b-3',          qhBranchB3);
+    qhHistory.keep('branch-b-4',          qhBranchB4);
+
+    // Checkpoint on branch-a-2 signed by Alpha and Beta in role roamingNetworkOperator.
+    const qhCheckpointCommits = [ qhGenesis.commit, qhCommit1.commit, qhBranchA2.commit ]
+        .sort((l, r) => l.revision - r.revision || (l['@id'] < r['@id'] ? -1 : 1));
+    const qhCheckpointContent = {
+        roamingNetworkId:  'rn1',
+        epoch:             1,
+        sequence:          0,
+        commitId:          qhBranchA2.commit['@id'],
+        revision:          qhBranchA2.commit.revision,
+        eTags:             qhBranchA2.commit.eTags,
+        commits:           { '@merkleRoot': mth(hashOf('sha256'), qhCheckpointCommits.map(commitLeafOf)).toString('hex'), '@size': qhCheckpointCommits.length },
+        createdAt:         minute(5),
+    };
+    const qhCheckpointIdentified = { '@id': checkpointIdOf(qhCheckpointContent, 'sha256'), ...qhCheckpointContent };
+    const qhCheckpointBranchA2 = {
+        ...qhCheckpointIdentified,
+        signatures: [ alphaParty, betaParty ].map(key => {
+            const sig = { role: 'roamingNetworkOperator', signer: 'DE*RNO', signedAt: minute(5), algorithm: key.algorithm, keyId: key.id };
+            return { ...sig, value: key.sign(roleSignatureInput(CONTEXTS.checkpointSignature, sig, 'checkpoint', checkpointAsSigned(qhCheckpointIdentified))) };
+        }),
+    };
+    qhHistory.keep('checkpoint-branch-a-2', qhCheckpointBranchA2);
+
+    const qhAttest = (key, prepared, { signedAt = minute(10), validUntil = minute(25), role = 'roamingNetworkOperator' } = {}) => {
+        const fields = {
+            roamingNetworkId:  'rn1',
+            commitId:          prepared.commit['@id'],
+            revision:          prepared.commit.revision,
+            eTag:              prepared.commit.eTags.find(eTag => eTag[0] === 'effectiveTree'),
+            role,
+            signer:            'DE*RNO',
+            signedAt,
+            validUntil,
+            algorithm:         key.algorithm,
+            keyId:             key.id,
+        };
+        return { ...fields, value: key.sign(attestationSignatureInput(fields)) };
+    };
+
+    const qhAttestDoc = (name, list) => qhHistory.keepDocument(name, list);
+    qhAttestDoc('attest-a2-quorum',        [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaParty,      qhBranchA2) ]);
+    qhAttestDoc('attest-a2-alpha-only',    [ qhAttest(alphaParty, qhBranchA2) ]);
+    qhAttestDoc('attest-a2-one-holder',    [ qhAttest(alphaParty, qhBranchA2), qhAttest(alphaSecond,    qhBranchA2) ]);
+    qhAttestDoc('attest-a2-wrong-usage',   [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaTariffsKey, qhBranchA2) ]);
+    qhAttestDoc('attest-a2-witness-role',  [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaParty,      qhBranchA2, { role: 'witness' }) ]);
+    qhAttestDoc('attest-a2-key-ending',    [ qhAttest(alphaParty, qhBranchA2), qhAttest(betaEnding,     qhBranchA2) ]);
+
+    const idA2 = qhBranchA2.commit['@id'];
+    const idA3 = qhBranchA3.commit['@id'];
+    const idB2 = qhBranchB2.commit['@id'];
+    const idB4 = qhBranchB4.commit['@id'];
+    const [ firstRev2, secondRev2 ] = idA2 < idB2 ? [ idA2, idB2 ] : [ idB2, idA2 ];
+
+    const headSelections = [];
+    const headSelection = (id, description, basis, { commits, checkpoints = [], attestations, at = minute(15), tips }) => {
+        const head = tips[0];
+        headSelections.push({
+            id,
+            description,
+            basis,
+            history:       qhHistory.id,
+            expected:      'accepted',
+            root:          'genesis',
+            commits,
+            ...(checkpoints.length === 0 ? {} : { checkpoints }),
+            ...(attestations === undefined ? {} : { attestations }),
+            at,
+            result: {
+                headCommitId:                head.commitId,
+                headRevision:                head.revision,
+                headQuorumAnchoredRevision:  head.quorumAnchoredRevision,
+                tips,
+            },
+        });
+    };
+
+    const qhBasis = B('5.3, Conflicting tips and quorum-anchored head selection; 7; 8.5');
+    const forkAB4 = [ 'commit-1', 'branch-a-2', 'branch-b-2', 'branch-b-3', 'branch-b-4' ];
+
+    headSelection('head-selection-unquorumed-higher-revision',
+                  'Conflicting unquorumed branches (revision 2 vs revision 4): with quorumAnchoredRevision null on both tips, pure canonical commit order picks higher revision 4.',
+                  qhBasis,
+                  { commits: forkAB4,
+                    tips: [
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-unquorumed-equal-revision-ordinal-id',
+                  'Conflicting unquorumed branches of equal revision 2: canonical commit order breaks ties by lexicographically lower commit @id.',
+                  qhBasis,
+                  { commits: [ 'commit-1', 'branch-a-2', 'branch-b-2' ],
+                    tips: [
+                        { commitId: firstRev2,  revision: 2, quorumAnchoredRevision: null },
+                        { commitId: secondRev2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-attested-quorum-beats-higher-revision',
+                  'Branch A at revision 2 attested by the 2-of-2 RNO quorum (Alpha and Beta) outranks an unquorumed conflicting branch B pushed to revision 4.',
+                  qhBasis,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-quorum',
+                    tips: [
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-commit-signatures-quorum-permanent',
+                  'Branch A at revision 2 carrying 2-of-2 roamingNetworkOperator commit signatures outranks an unquorumed conflicting branch B at revision 4 permanently, without short-lived attestations.',
+                  qhBasis,
+                  { commits: [ 'commit-1', 'branch-a-2-rno', 'branch-b-2', 'branch-b-3', 'branch-b-4' ],
+                    at:      minute(120),
+                    tips: [
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-checkpoint-quorum-beats-higher-revision',
+                  'Branch A at revision 2 backed by a checkpoint signed by 2-of-2 RNO holders outranks an unquorumed conflicting branch B at revision 4.',
+                  `${qhBasis}; ${B('10.2')}`,
+                  { commits:     forkAB4,
+                    checkpoints: [ 'checkpoint-branch-a-2' ],
+                    at:          minute(120),
+                    tips: [
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-descendant-inherits-quorum-anchor',
+                  'Unattested revision 3 on branch A inherits quorumAnchoredRevision 2 from attested revision 2, beating conflicting revision 4 whose highest quorum-backed ancestor is revision 1.',
+                  qhBasis,
+                  { commits:      [ 'commit-1-rno-signed', 'branch-a-2', 'branch-a-3', 'branch-b-2', 'branch-b-3', 'branch-b-4' ],
+                    attestations: 'attest-a2-quorum',
+                    tips: [
+                        { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: 1 },
+                    ] });
+
+    headSelection('head-selection-single-holder-not-quorum',
+                  'A root attestation by Alpha alone (1 of 2 required holders) does not establish RNO quorum, so conflicting revision 4 still leads.',
+                  qhBasis,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-alpha-only',
+                    tips: [
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-two-keys-same-holder-not-quorum',
+                  'Two certified signing keys belonging to the same holder Alpha count as 1 holder (< minConsensus 2), so conflicting revision 4 still leads.',
+                  `${B('4.1')}; ${qhBasis}`,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-one-holder',
+                    tips: [
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-wrong-usage-key-not-quorum',
+                  'Beta signing an attestation with a key restricted to usage "tariffs" (lacking "party") does not count toward RNO quorum.',
+                  `${B('4.1')}; ${qhBasis}`,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-wrong-usage',
+                    tips: [
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-witness-role-not-quorum',
+                  'Beta attesting in role "witness" rather than "roamingNetworkOperator" does not count toward RNO quorum.',
+                  qhBasis,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-witness-role',
+                    tips: [
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-expired-attestation-reverts',
+                  'Once the RNO root attestations of branch A expire (at 08:26 > validUntil 08:25), quorumAnchoredRevision reverts to null unless renewed or checkpointed.',
+                  `${B('8.5, Validity')}; ${qhBasis}`,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-quorum',
+                    at:           minute(26),
+                    tips: [
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-expired-signing-key-not-quorum',
+                  'Beta attesting at 08:10 with a signing key whose notAfter is 08:12 no longer counts at 08:15, even though the attestation validUntil is 08:25.',
+                  `${B('8.5, Validity; 8.6')}; ${qhBasis}`,
+                  { commits:      forkAB4,
+                    attestations: 'attest-a2-key-ending',
+                    at:           minute(15),
+                    tips: [
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: null },
+                    ] });
+
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.
     for (const vector of replays) {
         const documents = histories.find(history => history.id === vector.history).documents;
@@ -1660,12 +1982,19 @@ function signedHistories() {
                 fail(`${vector.id}: no document ${name} in ${vector.history}`);
 
 
+    for (const vector of headSelections)
+        for (const name of [ vector.root, ...vector.commits, ...(vector.checkpoints ?? []), ...(vector.attestations === undefined ? [] : [ vector.attestations ]) ])
+            if (qhHistory.documents[name] === undefined)
+                fail(`${vector.id}: no document ${name} in ${vector.history}`);
+
+
     return vectorFile(
-        'WWCP POI 3 SPECIFICATION.md, sections 4, 5, 8.5, 10 and 11 (libs/WWCP_POI/SPECIFICATION.md)',
-        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about. Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise.',
+        'WWCP POI 3 SPECIFICATION.md, sections 4, 5, 7, 8.5, 10 and 11 (libs/WWCP_POI/SPECIFICATION.md)',
+        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about. Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise. Head selections: branching DAGs with conflicting tips evaluated at "at" (5.3, Conflicting tips and quorum-anchored head selection).',
         { histories:          ids(histories.map(history => ({ id: history.id, description: history.description, documents: history.documents })), 'histories'),
           replays:            ids(replays, 'replays'),
-          anchoredSnapshots:  ids(anchoredSnapshots, 'anchoredSnapshots') });
+          anchoredSnapshots:  ids(anchoredSnapshots, 'anchoredSnapshots'),
+          headSelections:     ids(headSelections, 'headSelections') });
 
 }
 

@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { History, parseJSON, TrustAnchor, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { History, isArray, parseJSON, selectCanonicalHead, TrustAnchor, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { replay, replayStep, type ReplayOptions } from './replay.ts';
 import { deviates, histories, historyDocument, skipReason, type AnchoredSnapshotCase, type ReplayStep } from './vectors.ts';
@@ -180,6 +180,35 @@ describe('poi-histories.json: snapshots of another server, a history started fro
                 expect(() => start(vector)).toThrow();
             else
                 expect(() => start(vector)).toThrow(vector.reason);
+
+        });
+
+    }
+
+});
+
+
+describe('poi-histories.json: conflicting tips and quorum-anchored head selection (5.3)', () => {
+
+    for (const vector of histories.headSelections) {
+
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
+
+            const root         = historyDocument(vector.history, vector.root);
+            const commits      = vector.commits.map(name => historyDocument(vector.history, name));
+            const checkpoints  = (vector.checkpoints ?? []).map(name => historyDocument(vector.history, name));
+            const attestDoc    = vector.attestations === undefined ? [] : historyDocument(vector.history, vector.attestations);
+            const attestations = isArray(attestDoc) ? attestDoc : [];
+
+            const actual = selectCanonicalHead({
+                root,
+                commits,
+                checkpoints,
+                attestations,
+                at: vector.at,
+            });
+
+            expect(actual).toEqual(vector.result);
 
         });
 
