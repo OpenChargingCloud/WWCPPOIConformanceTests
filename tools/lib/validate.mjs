@@ -109,6 +109,11 @@ const FILE_SCHEMAS = {
             settlements:        { min: 8,  expected: [ 'accepted', 'refused' ] },
         },
     },
+    'poi-tariffs.json': {
+        lists: {
+            vectors:            { min: 25, expected: [ 'accepted', 'refused' ] },
+        },
+    },
 };
 
 function checkStringArray(value, allowed, where, field) {

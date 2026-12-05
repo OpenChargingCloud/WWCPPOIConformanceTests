@@ -68,8 +68,10 @@ const EXTENSION_CONTEXTS = {
     sessionPriceAgreement:     verifierContext('SessionPriceAgreement.cs', 'https://open.charging.cloud/contexts/wwcp/sessionPriceAgreement/v1'),
     pricePublicationReceipt:   verifierContext('PricePublication.cs',      'https://open.charging.cloud/contexts/wwcp/pricePublicationReceipt/v1'),
     witnessPublicationPolicy:  verifierContext('PricePublication.cs',      'https://open.charging.cloud/contexts/wwcp/witnessPublicationPolicy/v1'),
-    sessionPriceEvidence:      verifierContext('SessionPriceEvidence.cs',  'https://open.charging.cloud/contexts/wwcp/sessionPriceEvidence/v1'),
+    sessionPriceEvidence:      verifierContext('SessionPriceEvidence.cs',   'https://open.charging.cloud/contexts/wwcp/sessionPriceEvidence/v1'),
     historicalMeterEvidence:   verifierContext('HistoricalMeterEvidence.cs', 'https://open.charging.cloud/contexts/wwcp/historicalMeterEvidence/v1'),
+    customerConsent:           verifierContext('CustomerConsentReceipt.cs', 'https://open.charging.cloud/contexts/wwcp/customerConsent/v1'),
+    customerConsentReceipt:    verifierContext('CustomerConsentReceipt.cs', 'https://open.charging.cloud/contexts/wwcp/customerConsentReceipt/v1'),
 };
 
 /** A document of the run, read with its numbers as written, and every JSON document it holds as a string, read so too. */
@@ -523,7 +525,7 @@ function ownPriceSessions() {
     };
 
     /** A session with the price evidence of a case, its readings given (the anchor) or signed anew with the rate given. */
-    const made = ({ usages, statements: editStatements, agreement: editAgreement, missingAgreement = false, rate = '35', missingProof = false, tamperedProof = false, fork = false } = {},
+    const made = ({ usages, statements: editStatements, agreement: editAgreement, missingAgreement = false, rate = '35', missingProof = false, tamperedProof = false, fork = false, consentReceipt } = {},
                   readings) => {
 
         const key        = cpoKey(usages);
@@ -540,8 +542,9 @@ function ownPriceSessions() {
             priceProofs[0].priceStatement = { ...selected, value: selected.value.slice(0, -4) + 'AAAA' };
 
         const evidence = { '@context': EXTENSION_CONTEXTS.sessionPriceEvidence, EVSEId: EVSE, chargingStationProof: published.proof, priceStatements: statements,
-                           ...(missingAgreement ? {} : { agreement: agreementOf(key, selected, begin, editAgreement) }),
-                           ...(missingProof     ? {} : { priceStatementProofs: priceProofs, checkpoints: published.checkpoints }) };
+                           ...(missingAgreement    ? {} : { agreement: agreementOf(key, selected, begin, editAgreement) }),
+                           ...(missingProof        ? {} : { priceStatementProofs: priceProofs, checkpoints: published.checkpoints }),
+                           ...(consentReceipt === undefined ? {} : { consentReceipt: consentReceipt(key, selected, published.proof) }) };
         const history  = { ...copyOf(original.poiEvidence.historicalEvidence), versions: [ { chargingStationProof: published.proof, commitProof: published.commitProof, checkpoints: published.checkpoints } ] };
 
         if (fork) {
@@ -617,6 +620,164 @@ function ownPriceSessions() {
     documents[`${SET}/adhoc-contract-profile.chargy`] = made({ agreement: { chargingMode: 'adhoc',        pricingProfile: CONTRACT_PROFILE } });
     documents[`${SET}/subscription-mode.chargy`]      = made({ agreement: { chargingMode: 'subscription', pricingProfile: CONTRACT_PROFILE } });
 
+    // Customer consent receipts (SPECIFICATION.md, section 14.9): deterministic ephemeral Ed25519 customer key (seed 171)
+    // and EMSP keys (seeds 172/173), countersigned before chargingStarted by the CPO or EMSP.
+    const ephemeralOf = (byte) => {
+        const k  = ed(byte);
+        const ck = coseKeyOf(k.publicKey);
+        return { algorithm: 'Ed25519', sign: k.sign, json: { '@id': sha256(Buffer.from(ck, 'base64')), key: ck } };
+    };
+    const partyKeyOf = (byte, usages) => {
+        const k  = ed(byte);
+        const ck = coseKeyOf(k.publicKey);
+        return { algorithm: 'Ed25519', sign: k.sign,
+                 json: { '@id': sha256(Buffer.from(ck, 'base64')), key: ck, ...(usages === undefined ? {} : { usages }),
+                         notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2030-01-01T00:00:00.000Z' } };
+    };
+    const driverEph   = ephemeralOf(171);
+    const empSignKey  = partyKeyOf(172, [ 'priceStatements', 'tariffs' ]);
+    const empIdKey    = partyKeyOf(173);
+    const NONCE       = '00112233445566778899aabbccddeeff';
+    const CONSENT_AT  = iso(START - 20_000);
+    const CONSENT_END = iso(START + 280_000);
+    const COUNTER_AT  = iso(START - 19_000);
+
+    const buildConsentReceipt = ({ eph = driverEph, counter, role = 'chargingStationOperator', signer = CPO,
+                                   tariffObj, statementObj, offerObj,
+                                   consentChanges = {}, receiptChanges = {}, tamperCustomer = false, tamperCounter = false }) => {
+        const consentUnsigned = {
+            '@context':         EXTENSION_CONTEXTS.customerConsent,
+            roamingNetworkId:   NETWORK,
+            EVSEId:             EVSE,
+            chargingMode:       'adhoc',
+            ...(tariffObj    === undefined ? {} : { chargingTariffId: tariffObj['@id'], tariffSHA256: sha256(utf8(canonical(tariffObj))) }),
+            ...(statementObj === undefined ? {} : { priceStatementDigest: digestOf(statementObj), priceStatementSHA256: sha256(utf8(canonical(statementObj))) }),
+            ...(offerObj     === undefined ? {} : { chargingTariffOfferId: offerObj['@id'], offerSHA256: sha256(utf8(canonical(offerObj))) }),
+            nonce:              NONCE,
+            ephemeralKey:       eph.json,
+            consentedAt:        CONSENT_AT,
+            notAfter:           CONSENT_END,
+            algorithm:          eph.algorithm,
+            ...consentChanges,
+        };
+        const customerSig   = eph.sign(canonical(consentUnsigned));
+        const consentSigned = { ...consentUnsigned, value: tamperCustomer ? customerSig.slice(0, -4) + 'AAAA' : customerSig };
+        const receiptUnsigned = {
+            '@context':       EXTENSION_CONTEXTS.customerConsentReceipt,
+            consent:          consentSigned,
+            role,
+            signer,
+            countersignedAt:  COUNTER_AT,
+            algorithm:        counter.algorithm,
+            keyId:            counter.json['@id'],
+            ...receiptChanges,
+        };
+        const counterSig = counter.sign(canonical(receiptUnsigned));
+        return { ...receiptUnsigned, value: tamperCounter ? counterSig.slice(0, -4) + 'AAAA' : counterSig };
+    };
+
+    const tariffOfProof = (proof) => proof.roamingNetwork.chargingStationOperators[0].chargingTariffs.find(item => item['@id'] === TARIFF);
+
+    documents[`${SET}/consent-valid.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({ counter: key, tariffObj: tariffOfProof(proof), statementObj: selected }),
+    });
+    documents[`${SET}/consent-cpo-key.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({
+            eph: { algorithm: key.algorithm, sign: key.sign, json: { '@id': key.json['@id'], key: key.json.key } },
+            counter: key, tariffObj: tariffOfProof(proof), statementObj: selected,
+        }),
+    });
+    documents[`${SET}/consent-rno-key.chargy`] = made({
+        consentReceipt: (key, selected, proof) => {
+            const rnoSign = operatorOf.signingKeyCertificates[0].signingKey;
+            return buildConsentReceipt({
+                eph: { algorithm: 'Ed25519', sign: ed(42).sign, json: { '@id': rnoSign['@id'], key: rnoSign.key } },
+                counter: key, tariffObj: tariffOfProof(proof), statementObj: selected,
+            });
+        },
+    });
+    documents[`${SET}/consent-after-start.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({
+            counter: key, tariffObj: tariffOfProof(proof), statementObj: selected,
+            receiptChanges: { countersignedAt: iso(START + 1_000) },
+        }),
+    });
+    documents[`${SET}/consent-expired-before-start.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({
+            counter: key, tariffObj: tariffOfProof(proof), statementObj: selected,
+            consentChanges: { consentedAt: iso(START - 120_000), notAfter: iso(START - 1_000) },
+            receiptChanges: { countersignedAt: iso(START - 60_000) },
+        }),
+    });
+    documents[`${SET}/consent-wrong-price.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({
+            counter: key, tariffObj: tariffOfProof(proof),
+            statementObj: reprice(selected, key, status(selected, prices => element(prices).priceComponents[0].price = raw('0.29'))),
+        }),
+    });
+    documents[`${SET}/consent-mode-mismatch.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({
+            counter: key, tariffObj: tariffOfProof(proof), statementObj: selected,
+            consentChanges: { chargingMode: 'contract' },
+        }),
+    });
+    documents[`${SET}/consent-tampered-customer.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({
+            counter: key, tariffObj: tariffOfProof(proof), statementObj: selected, tamperCustomer: true,
+        }),
+    });
+    documents[`${SET}/consent-tampered-counter.chargy`] = made({
+        consentReceipt: (key, selected, proof) => buildConsentReceipt({
+            counter: key, tariffObj: tariffOfProof(proof), statementObj: selected, tamperCounter: true,
+        }),
+    });
+
+    const validReceipt = documents[`${SET}/consent-valid.chargy`].poiEvidence.priceEvidence.consentReceipt;
+    const validProof   = documents[`${SET}/consent-valid.chargy`].poiEvidence.priceEvidence.chargingStationProof;
+    const validStmt    = documents[`${SET}/consent-valid.chargy`].poiEvidence.priceEvidence.priceStatements[0];
+    const validTariff  = tariffOfProof(validProof);
+    const defaultKey   = cpoKey();
+
+    const empOffer = {
+        '@id':                        'gdf-roaming-flat',
+        name:                         { en: 'GDF Roaming' },
+        chargingTariff:               { currency: 'EUR', elements: [ { priceComponents: [ { type: 'ENERGY', price: raw('0.39'), stepSize: 1 } ] } ] },
+        chargingStationOperatorIds:   [ CPO ],
+        created:                      '2026-01-01T00:00:00.000Z',
+        lastChange:                   '2026-01-01T00:00:00.000Z',
+    };
+    const empProvider = {
+        '@id':         'DE-GDF',
+        name:          { en: 'GDF Mobility' },
+        signingKeys:   [ empSignKey.json ],
+        identityKeys:  [ empIdKey.json ],
+        created:       '2026-01-01T00:00:00.000Z',
+        lastChange:    '2026-01-01T00:00:00.000Z',
+    };
+    const empReceipt = buildConsentReceipt({
+        counter:        empSignKey,
+        role:           'eMobilityProvider',
+        signer:         'DE-GDF',
+        offerObj:       empOffer,
+        consentChanges: { chargingMode: 'contract', eMobilityProviderId: 'DE-GDF' },
+    });
+
+    documents[`${SET}/consent-vectors.json`] = {
+        driverPinPolicy:            { expectedEphemeralKeyThumbprint: driverEph.json['@id'] },
+        receiptPinPolicy:           { expectedReceiptSHA256: sha256(utf8(canonical(validReceipt))) },
+        wrongPinPolicy:             { expectedEphemeralKeyThumbprint: 'aa'.repeat(32) },
+        invalidHexPolicy:           { expectedEphemeralKeyThumbprint: 'not-64-hex' },
+        empProvider,
+        empOffer,
+        empReceipt,
+        windowTooLong:              buildConsentReceipt({ counter: defaultKey, tariffObj: validTariff, statementObj: validStmt, consentChanges: { notAfter: iso(START - 20_000 + 901_000) } }),
+        ephemeralHolder:            buildConsentReceipt({ counter: defaultKey, tariffObj: validTariff, statementObj: validStmt, consentChanges: { ephemeralKey: { ...driverEph.json, holder: 'Alice' } } }),
+        shortNonce:                 buildConsentReceipt({ counter: defaultKey, tariffObj: validTariff, statementObj: validStmt, consentChanges: { nonce: '00112233445566778899aabbccddee' } }),
+        adhocWithProvider:          buildConsentReceipt({ counter: defaultKey, tariffObj: validTariff, statementObj: validStmt, consentChanges: { eMobilityProviderId: 'DE-GDF' } }),
+        empWrongSigner:             buildConsentReceipt({ counter: empSignKey, role: 'eMobilityProvider', signer: 'DE-GDF', offerObj: empOffer, consentChanges: { chargingMode: 'contract', eMobilityProviderId: 'NL-TNM' } }),
+        countersignedOutsideWindow: buildConsentReceipt({ counter: defaultKey, tariffObj: validTariff, statementObj: validStmt, receiptChanges: { countersignedAt: iso(START - 21_000) } }),
+    };
+
     return documents;
 
 }
@@ -635,6 +796,16 @@ const OWN_SAYS = {
     'contract-profile.chargy':  `A session started through an e-mobility provider (contract) of the profile of contracts (${CONTRACT_PROFILE}): the price the CPO charges the provider, bound`,
     'adhoc-contract-profile.chargy': `A session paid ad hoc (adhoc) of the profile of contracts (${CONTRACT_PROFILE}), not the one of its charging mode: unsupported`,
     'subscription-mode.chargy': `A session of another charging mode (subscription) of the profile of contracts (${CONTRACT_PROFILE}): no profile is the one of it, unsupported`,
+    'consent-valid.chargy':          'Pre-start bilateral customer consent receipt with a fresh ephemeral Ed25519 session key, countersigned by DE*POI before chargingStarted',
+    'consent-cpo-key.chargy':        'Customer consent receipt reusing the CPO signing key as the customer ephemeral key: rejected',
+    'consent-rno-key.chargy':        'Customer consent receipt reusing an RNO signing key as the customer ephemeral key: rejected',
+    'consent-after-start.chargy':    'Customer consent receipt countersigned after chargingStarted: rejected',
+    'consent-expired-before-start.chargy': 'Customer consent window expired before chargingStarted: rejected',
+    'consent-wrong-price.chargy':    'Customer consented to 0.29 EUR/kWh while the session binds 0.35 EUR/kWh: rejected',
+    'consent-mode-mismatch.chargy':  'Customer consented to contract mode while the CPO agreement claims adhoc: rejected',
+    'consent-tampered-customer.chargy': 'Customer ephemeral consent signature tampered after signing: rejected',
+    'consent-tampered-counter.chargy':  'CPO consent countersignature tampered after signing: rejected',
+    'consent-vectors.json':          'Customer consent policies, EMSP-countersigned roaming offer receipt, and malformed consent receipt counterexamples (section 14.9)',
 };
 
 /** The files of chargy/ as text: each document, and the README and provenance of each set. */
@@ -717,6 +888,8 @@ function verifierVectors() {
     quoted(SPEC,       '"chargy-gross-rates/v1"',                                    'the simple gross-rate profile in SPECIFICATION.md');
     quoted(SPEC,       '"chargy-contract-gross-rates/v1"',                           'the contract gross-rate profile in SPECIFICATION.md');
     quoted(SPEC,       '"witnessed-before-signed-start"',                            'the witnessed publication verdict in SPECIFICATION.md');
+    quoted(SPEC,       '"bilateral-receipt-verified"',                               'the bilateral consent verdict in SPECIFICATION.md');
+    quoted(SPEC,       '"driver-pinned-receipt-verified"',                           'the driver-pinned consent verdict in SPECIFICATION.md');
     quoted(TS_README,  '## Shared trust and session verification (sections 13 and 14)', 'that WWCP_POI.TS names sections 13 and 14');
     quoted(POI_README, '**Session, meter and price publication verification ([SPECIFICATION.md](SPECIFICATION.md), sections 13.2, 13.3 and 14):**', 'that WWCP_POI names sections 13 and 14');
     const SPEC_SECTIONS = {
@@ -726,6 +899,7 @@ function verifierVectors() {
         'CPO envelope authority and compact trust succession:TrustTransition.cs':                '13.3 Compact trust transitions',
         'Session-bound prices:SessionPriceEvidence.cs':                                          '14.5 Session price evidence',
         'Independent price publication receipts:PricePublication.cs':                            '14.6 Independent price publication policies and receipts',
+        'Customer consent receipts:CustomerConsentReceipt.cs':                                   '14.9 Customer consent receipts',
     };
     const basis = (section, file) => {
         const specSection = SPEC_SECTIONS[`${section}:${file}`] ?? fail(`no SPECIFICATION.md section mapped for ${section}:${file}`);
@@ -808,15 +982,17 @@ function verifierVectors() {
         ({ trust: bootstrapOf(`${set}/${file}`, provenance(set).evaluatedAt ?? provenance(set).now, 'historical', undefined, frozen ? frozenRef : ref),
            evidence: (frozen ? frozenRef : ref)(`${set}/${file}`, '/poiEvidence/priceEvidence'),
            request: { evseId: EVSE, meterSerialNumber: SERIAL, chargingStarted: provenance(set).chargingStarted, startDocumentSHA256: sha256(utf8((frozen ? frozenAt : at)(`${set}/${file}`, '/ocmfBegin'))), ...request } });
-    const priceVector = (id, set, file, description, verdicts, selected, { policy, organizations = selected === null ? null : [], request, specified, deviates, frozen = false } = {}) => {
+    const priceVector = (id, set, file, description, verdicts, selected, { policy, organizations = selected === null ? null : [], customerConsent = 'not-proven', request, specified, deviates, frozen = false } = {}) => {
         const [ signatures, agreement, applicability, publication, publicationBeforeStart ] = verdicts.split(' ');
         const evidence  = (frozen ? frozenAt : at)(`${set}/${file}`, '/poiEvidence/priceEvidence');
         if (selected !== null && !(evidence.priceStatements ?? []).some(statement => sha256(utf8(canonical({ '@context': CONTEXTS.priceStatement, ...without(statement, 'value') }))) === selected.digest))
             fail(`${set}/${file}: the selected digest ${selected.digest} is of no statement of the evidence`);
-        accept({ id, kind: 'sessionPrice', basis: specified ?? basis(policy === undefined ? 'Session-bound prices' : 'Independent price publication receipts', policy === undefined ? 'SessionPriceEvidence.cs' : 'PricePublication.cs'),
+        const consentBasis = customerConsent !== 'not-proven' || policy?.consentPolicy !== undefined;
+        accept({ id, kind: 'sessionPrice', basis: specified ?? basis(consentBasis ? 'Customer consent receipts' : policy === undefined ? 'Session-bound prices' : 'Independent price publication receipts',
+                                                                     consentBasis ? 'CustomerConsentReceipt.cs' : policy === undefined ? 'SessionPriceEvidence.cs' : 'PricePublication.cs'),
                  description, ...priceCase(set, file, request, frozen),
                  ...(policy === undefined ? {} : { policy }),
-                 result: { signatures, agreement, applicability, publication, publicationBeforeStart, customerConsent: 'not-proven', witnessedBy: [], selected, organizations },
+                 result: { signatures, agreement, applicability, publication, publicationBeforeStart, customerConsent, witnessedBy: [], selected, organizations },
                  ...(deviates === undefined ? {} : deviation(deviates)) });
     };
     const ED      = (energyPerKWh = '0.35') => ({ digest: 'e3581482ba56a562f612a0f70fa08be468e32d74bed90072d6f4e55a746259ac', algorithm: 'Ed25519', energyPerKWh });
@@ -955,6 +1131,25 @@ function verifierVectors() {
         publication('private-source',       'A receipt of a private source URL, changed after it was signed',                         'invalid',    'invalid', [ A ]);
     }
 
+    // ---- Customer consent receipts in SessionPriceEvidence (14.5, 14.9): bilateral pre-start CPO receipt, caller-pinned
+    //      ephemeral key or receipt digest, wrong pin, party-key reuse, post-start/expired windows, bait-and-switch price,
+    //      chargingMode mismatch and signature tampering.
+    {
+        const CV = 'POIPrices/consent-vectors.json';
+        priceVector('consent-session-bilateral',            'POIPrices', 'consent-valid.chargy',                `${OWN_SAYS['consent-valid.chargy']}; no local consentPolicy pinned.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'bilateral-receipt-verified' });
+        priceVector('consent-session-driver-pinned',        'POIPrices', 'consent-valid.chargy',                `${OWN_SAYS['consent-valid.chargy']}; pinned to the driver's ephemeral key thumbprint.`, 'valid valid bound valid not-proven', ED(), { policy: { consentPolicy: ref(CV, '/driverPinPolicy') }, customerConsent: 'driver-pinned-receipt-verified' });
+        priceVector('consent-session-receipt-pinned',       'POIPrices', 'consent-valid.chargy',                `${OWN_SAYS['consent-valid.chargy']}; pinned to the expected receipt SHA-256.`, 'valid valid bound valid not-proven', ED(), { policy: { consentPolicy: ref(CV, '/receiptPinPolicy') }, customerConsent: 'driver-pinned-receipt-verified' });
+        priceVector('consent-session-wrong-pin',            'POIPrices', 'consent-valid.chargy',                `${OWN_SAYS['consent-valid.chargy']}; caller pins another ephemeral key thumbprint.`, 'valid valid bound valid not-proven', ED(), { policy: { consentPolicy: ref(CV, '/wrongPinPolicy') }, customerConsent: 'invalid' });
+        priceVector('consent-session-cpo-key-reused',       'POIPrices', 'consent-cpo-key.chargy',              `${OWN_SAYS['consent-cpo-key.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+        priceVector('consent-session-rno-key-reused',       'POIPrices', 'consent-rno-key.chargy',              `${OWN_SAYS['consent-rno-key.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+        priceVector('consent-session-countersigned-after-start', 'POIPrices', 'consent-after-start.chargy',     `${OWN_SAYS['consent-after-start.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+        priceVector('consent-session-expired-before-start', 'POIPrices', 'consent-expired-before-start.chargy', `${OWN_SAYS['consent-expired-before-start.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+        priceVector('consent-session-wrong-price-statement','POIPrices', 'consent-wrong-price.chargy',          `${OWN_SAYS['consent-wrong-price.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+        priceVector('consent-session-mode-mismatch',        'POIPrices', 'consent-mode-mismatch.chargy',        `${OWN_SAYS['consent-mode-mismatch.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+        priceVector('consent-session-tampered-customer-sig','POIPrices', 'consent-tampered-customer.chargy',    `${OWN_SAYS['consent-tampered-customer.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+        priceVector('consent-session-tampered-countersig',  'POIPrices', 'consent-tampered-counter.chargy',     `${OWN_SAYS['consent-tampered-counter.chargy']}.`, 'valid valid bound valid not-proven', ED(), { customerConsent: 'invalid' });
+    }
+
     // ---- Trust transitions (VerifiedTrustTransition), of the trust anchor and operator of POITrustTransitions/vectors.json
     //      at its time: both quorums signed; the policy of the next anchor, calculated here; a transition opening epoch 2.
     const TT        = 'POITrustTransitions/vectors.json';
@@ -1007,7 +1202,8 @@ function verifierVectors() {
             fail(`${vector.id}: ${documents.length} documents change, ${documentChanges === undefined ? 'none' : 'one'} named`);
         for (const path of documents) {
             const named  = (object) => path.split('/').slice(1).reduce((item, key) => item[key], object);
-            const found  = differences(chargyAt(named(refused).file, named(refused).pointer), chargyAt(named(control).file, named(control).pointer));
+            const docOf  = (r) => r.documents === OWN_CHARGY ? ownAt(r.file, r.pointer) : chargyAt(r.file, r.pointer);
+            const found  = differences(docOf(named(refused)), docOf(named(control)));
             const covers = (prefix, difference) => difference === prefix || difference.startsWith(prefix + '/');
             const loose  = found.filter(difference => !documentChanges.some(prefix => covers(prefix, difference)));
             const unused = documentChanges.filter(prefix => !found.some(difference => covers(prefix, difference)));
@@ -1183,6 +1379,93 @@ function verifierVectors() {
         refuse({ id: 'publicationReceipt-private-source', kind: 'publicationReceipt', basis: B,
                  description: `private-source.chargy: the receipt of organization B names ${at(PRIVATE, '/poiEvidence/priceEvidence/publicationReceipts/1/publicSourceURL')} as its source, no public DNS host name - refused as read, before its signature is looked at.`,
                  ...receipt(PRIVATE, 1), control: receipt(BEFORE, 1), reason: 'Publication sources require a public DNS hostname', changes: [ '/receipt/file' ], documentChanges: [ '/publicSourceURL' ] });
+    }
+
+    // ---- Customer consent receipts read and verified standalone (14.9, CustomerConsentReceipt): CPO and EMSP receipts,
+    //      EMSP contract roaming offer verification, malformed consentPolicy, and schema-enforced privacy/window refusals.
+    {
+        const B        = basis('Customer consent receipts', 'CustomerConsentReceipt.cs');
+        const VALID    = 'POIPrices/consent-valid.chargy';
+        const CV       = 'POIPrices/consent-vectors.json';
+        const cpoControl = { receipt: ref(VALID, '/poiEvidence/priceEvidence/consentReceipt') };
+        const empControl = { receipt: ref(CV, '/empReceipt') };
+
+        const cpoDoc = at(VALID, '/poiEvidence/priceEvidence/consentReceipt');
+        const empDoc = at(CV,    '/empReceipt');
+
+        accept({ id: 'customerConsentReceipt-cpo-digest', kind: 'customerConsentReceipt', basis: B,
+                 description: 'The CPO-countersigned customer consent receipt of consent-valid.chargy, read standalone with its canonical SHA-256 digest.',
+                 ...cpoControl,
+                 result: { digest: sha256(utf8(canonical(cpoDoc))), ephemeralKeyId: cpoDoc.consent.ephemeralKey['@id'], role: 'chargingStationOperator', signer: 'DE*POI' } });
+
+        accept({ id: 'customerConsentReceipt-emp-digest', kind: 'customerConsentReceipt', basis: B,
+                 description: 'The EMSP-countersigned customer consent receipt of consent-vectors.json (DE-GDF contract roaming offer), read standalone with its canonical SHA-256 digest.',
+                 ...empControl,
+                 result: { digest: sha256(utf8(canonical(empDoc))), ephemeralKeyId: empDoc.consent.ephemeralKey['@id'], role: 'eMobilityProvider', signer: 'DE-GDF' } });
+
+        const empVerifyBase = {
+            trust:   bootstrapOf(VALID, provenance('POIPrices').evaluatedAt, 'historical'),
+            proof:   ref(VALID, '/poiEvidence/priceEvidence/chargingStationProof'),
+            receipt: ref(CV, '/empReceipt'),
+            offer:   ref(CV, '/empOffer'),
+            provider: ref(CV, '/empProvider'),
+            request: { evseId: EVSE, chargingStarted: provenance('POIPrices').chargingStarted, chargingMode: 'contract', providerId: 'DE-GDF' },
+        };
+
+        accept({ id: 'customerConsentVerification-emp-offer', kind: 'customerConsentVerification', basis: B,
+                 description: 'Standalone verification of an EMSP-countersigned (DE-GDF) contract roaming offer consent receipt against the verified station and EMSP keys.',
+                 ...empVerifyBase,
+                 result: { status: 'bilateral-receipt-verified', customerIdentity: 'ephemeral-unlinked', driverOrigin: 'unpinned',
+                           role: 'eMobilityProvider', signer: 'DE-GDF', ephemeralKeyThumbprint: empDoc.consent.ephemeralKey['@id'], receiptDigest: sha256(utf8(canonical(empDoc))) } });
+
+        accept({ id: 'customerConsentVerification-emp-offer-pinned', kind: 'customerConsentVerification', basis: B,
+                 description: 'The same EMSP-countersigned roaming offer consent receipt verified with the driver-pinned ephemeral key policy.',
+                 ...empVerifyBase, policy: { consentPolicy: ref(CV, '/driverPinPolicy') },
+                 result: { status: 'driver-pinned-receipt-verified', customerIdentity: 'ephemeral-unlinked', driverOrigin: 'caller-pinned',
+                           role: 'eMobilityProvider', signer: 'DE-GDF', ephemeralKeyThumbprint: empDoc.consent.ephemeralKey['@id'], receiptDigest: sha256(utf8(canonical(empDoc))) } });
+
+        refuse({ id: 'customerConsentReceipt-window-too-long', kind: 'customerConsentReceipt', basis: B,
+                 description: 'Customer consent with notAfter 901 seconds after consentedAt (above the 15-minute maximum): refused as read.',
+                 receipt: ref(CV, '/windowTooLong'), control: cpoControl,
+                 reason: 'Customer consent validity window must be positive and at most 15 minutes',
+                 changes: [ '/receipt/file', '/receipt/pointer' ], documentChanges: [ '/consent/notAfter', '/consent/value', '/value' ] });
+
+        refuse({ id: 'customerConsentReceipt-ephemeral-holder', kind: 'customerConsentReceipt', basis: B,
+                 description: 'Customer consent whose ephemeralKey carries a holder property (violating schema-enforced session unlinkability): refused as read.',
+                 receipt: ref(CV, '/ephemeralHolder'), control: cpoControl,
+                 reason: 'Invalid ephemeral customer consent key',
+                 changes: [ '/receipt/file', '/receipt/pointer' ], documentChanges: [ '/consent/ephemeralKey/holder', '/consent/value', '/value' ] });
+
+        refuse({ id: 'customerConsentReceipt-short-nonce', kind: 'customerConsentReceipt', basis: B,
+                 description: 'Customer consent with a 15-byte nonce (below the 16-byte / 128-bit minimum): refused as read.',
+                 receipt: ref(CV, '/shortNonce'), control: cpoControl,
+                 reason: 'Customer consent nonce must be 16 to 64 bytes of lowercase hex',
+                 changes: [ '/receipt/file', '/receipt/pointer' ], documentChanges: [ '/consent/nonce', '/consent/value', '/value' ] });
+
+        refuse({ id: 'customerConsentReceipt-adhoc-with-provider', kind: 'customerConsentReceipt', basis: B,
+                 description: 'Ad-hoc customer consent naming an eMobilityProviderId: refused as read.',
+                 receipt: ref(CV, '/adhocWithProvider'), control: cpoControl,
+                 reason: 'Ad-hoc customer consent must not name an e-mobility provider',
+                 changes: [ '/receipt/file', '/receipt/pointer' ], documentChanges: [ '/consent/eMobilityProviderId', '/consent/value', '/value' ] });
+
+        refuse({ id: 'customerConsentReceipt-emp-wrong-signer', kind: 'customerConsentReceipt', basis: B,
+                 description: 'Provider-countersigned consent receipt where signer (DE-GDF) differs from consent.eMobilityProviderId (NL-TNM): refused as read.',
+                 receipt: ref(CV, '/empWrongSigner'), control: empControl,
+                 reason: 'Provider-countersigned consent receipt requires contract mode naming that provider',
+                 changes: [ '/receipt/pointer' ], documentChanges: [ '/consent/eMobilityProviderId', '/consent/value', '/value' ] });
+
+        refuse({ id: 'customerConsentReceipt-countersigned-outside-window', kind: 'customerConsentReceipt', basis: B,
+                 description: 'Customer consent receipt countersigned 1 second before consent.consentedAt: refused as read.',
+                 receipt: ref(CV, '/countersignedOutsideWindow'), control: cpoControl,
+                 reason: 'Customer consent receipt must be countersigned within the consent validity window',
+                 changes: [ '/receipt/file', '/receipt/pointer' ], documentChanges: [ '/countersignedAt', '/value' ] });
+
+        refuse({ id: 'sessionPrice-invalid-consent-policy', kind: 'sessionPrice', basis: B,
+                 description: 'Session price verification called with a malformed local consentPolicy thumbprint: refused.',
+                 ...priceCase('POIPrices', 'consent-valid.chargy'), policy: { consentPolicy: ref(CV, '/invalidHexPolicy') },
+                 control: { ...priceCase('POIPrices', 'consent-valid.chargy'), policy: { consentPolicy: ref(CV, '/driverPinPolicy') } },
+                 reason: 'Invalid customer consent evaluation context',
+                 changes: [ '/policy/consentPolicy/pointer' ], documentChanges: [ '/expectedEphemeralKeyThumbprint' ] });
     }
 
     return vectorFile(

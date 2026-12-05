@@ -17,7 +17,7 @@
 
 import { readFileSync } from 'node:fs';
 
-import { clone, isArray, isObject, parseJSON, type JSONValue } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { clone, isArray, isObject, parseJSON, type JSONObject, type JSONValue } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 
 /**
@@ -619,6 +619,22 @@ export function patched(ref: DocumentRef & { patch: readonly PatchOperation[] })
 
     }
 
-    return document;
+        return document;
 
 }
+
+
+// ---- poi-tariffs.json -------------------------------------------------------------------------------------------
+
+export interface TariffVector extends Applicability {
+    readonly id:           string;
+    readonly description:  string;
+    readonly basis:        string;
+    readonly expected:     'accepted' | 'refused';
+    readonly reason?:      string;
+    readonly request:      string;
+    readonly control?:     string;
+    readonly result?:      JSONObject;
+}
+
+export const tariffs = load<{ vectors: TariffVector[] }>('poi-tariffs.json');

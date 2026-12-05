@@ -138,6 +138,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                    ? Ok(WitnessPublicationPolicy.TryParse(ChargyDocument(reference), out var policy, out var error), policy, error)
                    : null;
 
+        private static CustomerConsentPolicy? ConsentPolicyOf(JToken? Policy)
+            => Policy?["consentPolicy"] is JObject reference
+                   ? Ok(CustomerConsentPolicy.TryParse(ChargyDocument(reference), out var policy, out var error), policy, error)
+                   : null;
+
         #endregion
 
         #region Results(Kind, Check)
@@ -188,7 +193,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                     var evidence = Ok(SessionPriceEvidence.TryParse(ChargyDocument(Check["evidence"]), out var e, out var error), e, error);
                     var result   = Ok(evidence.TryVerify(TrustOf(Check["trust"]), Given(request["evseId"], "EVSE"), Given(request["meterSerialNumber"], "serial number"),
                                                          Time(request["chargingStarted"]), Given(request["startDocumentSHA256"], "start document"), out var r, out error,
-                                                         PolicyOf(Check["policy"]), PublicationPolicy: PublicationPolicyOf(Check["policy"])), r, error);
+                                                         PolicyOf(Check["policy"]), PublicationPolicy: PublicationPolicyOf(Check["policy"]),
+                                                         ConsentPolicy: ConsentPolicyOf(Check["policy"])), r, error);
                     return new JObject(new JProperty("signatures",              result.Signatures),
                                        new JProperty("agreement",               result.Agreement),
                                        new JProperty("applicability",           result.Applicability),
@@ -242,6 +248,52 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
                 case "publicationReceipt":
                     return new JObject(new JProperty("digest", Ok(PricePublicationReceipt.TryParse(ChargyDocument(Check["receipt"]), out var receipt, out var receiptError), receipt, receiptError).Digest()));
+
+                case "customerConsentReceipt":
+                {
+                    var consentReceipt = Ok(CustomerConsentReceipt.TryParse(ChargyDocument(Check["receipt"]), out var parsed, out var parseError), parsed, parseError);
+                    return new JObject(new JProperty("digest",          consentReceipt.Digest()),
+                                       new JProperty("ephemeralKeyId",  consentReceipt.Consent.EphemeralKey.Id),
+                                       new JProperty("role",            consentReceipt.Role),
+                                       new JProperty("signer",          consentReceipt.Signer));
+                }
+
+                case "customerConsentVerification":
+                {
+                    var current         = TrustOf(Check["trust"]);
+                    var proof           = Ok(RoamingNetworkProof.TryParse((JObject) ChargyDocument(Check["proof"]), out var p, out var error), p, error);
+                    var chargingStarted = Time(request["chargingStarted"]);
+                    var evseId          = Given(request["evseId"], "EVSE");
+                    var opContext       = Ok(HistoricalTrustContext.TryGetOperatorContext(current, proof.RoamingNetwork[RoamingNetwork.PropertyKeys.Operator], chargingStarted, out var ctx, out error), ctx, error);
+                    var station         = Ok(VerifiedChargingStation.TryVerify(opContext, proof, out var st, out error, EVSEId: evseId), st, error);
+                    var tariff          = Check["tariff"]         is JObject tRef  ? (JObject) ChargyDocument(tRef)  : null;
+                    var priceStatement  = Check["priceStatement"] is JObject psRef ? (JObject) ChargyDocument(psRef) : null;
+                    var offer           = Check["offer"]          is JObject oRef  ? (JObject) ChargyDocument(oRef)  : null;
+                    var provider        = Check["provider"]       is JObject prRef ? (JObject) ChargyDocument(prRef) : null;
+                    var verified        = Ok(CustomerConsentVerification.TryVerify(ChargyDocument(Check["receipt"]),
+                                                                                   station,
+                                                                                   evseId,
+                                                                                   chargingStarted,
+                                                                                   current.EvaluatedAt,
+                                                                                   out var v,
+                                                                                   out error,
+                                                                                   ChargingMode:     request["chargingMode"]?.Value<String>(),
+                                                                                   Tariff:           tariff,
+                                                                                   PriceStatement:   priceStatement,
+                                                                                   Offer:            offer,
+                                                                                   ProviderId:       request["providerId"]?.Value<String>(),
+                                                                                   Provider:         provider,
+                                                                                   HistoricalPolicy: PolicyOf(Check["policy"]),
+                                                                                   Policy:           ConsentPolicyOf(Check["policy"])),
+                                             v, error);
+                    return new JObject(new JProperty("status",                  verified.Status),
+                                       new JProperty("customerIdentity",        verified.CustomerIdentity),
+                                       new JProperty("driverOrigin",            verified.DriverOrigin),
+                                       new JProperty("role",                    verified.Role                   is null ? JValue.CreateNull() : verified.Role),
+                                       new JProperty("signer",                  verified.Signer                 is null ? JValue.CreateNull() : verified.Signer),
+                                       new JProperty("ephemeralKeyThumbprint",  verified.EphemeralKeyThumbprint is null ? JValue.CreateNull() : verified.EphemeralKeyThumbprint),
+                                       new JProperty("receiptDigest",           verified.ReceiptDigest          is null ? JValue.CreateNull() : verified.ReceiptDigest));
+                }
 
                 default:
                     throw new InvalidOperationException($"A verifier vector of the kind '{Kind}' is not known to this harness: the vector files are newer than the harness!");

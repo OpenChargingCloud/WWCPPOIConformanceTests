@@ -20,13 +20,13 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `eb61a55`, WWCP_POI.TS `7828156`, Hermod
+Both harnesses are green against the pinned submodules (WWCP_POI `f5b3dfd`, WWCP_POI.TS `0c6e8fa`, Hermod
 `6d6bf74b`, Styx `bcd4a589`):
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1105 | 1136 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1105 | 1105 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1158 | 1191 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1158 | 1158 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -89,7 +89,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 
 | Directory | Content |
 |---|---|
-| [`test-vectors/`](test-vectors/README.md) | **The golden vectors**, generated: canonical JSON and CBOR, encodings, the examples of SPECIFICATION.md section 6 and its content with custom data, signed trust scenarios, the documents of the frozen run with what to calculate of them, refusals, histories the generator signs, replayed step by step, the QI-Digital documents of example A14, checked as it checks them, and session, meter and price publication verification (SPECIFICATION.md sections 13 and 14). Their format is in the [README](test-vectors/README.md) there. |
+| [`test-vectors/`](test-vectors/README.md) | **The golden vectors**, generated: canonical JSON and CBOR, encodings, the examples of SPECIFICATION.md section 6 and its content with custom data, signed trust scenarios, the documents of the frozen run with what to calculate of them, refusals, histories the generator signs, replayed step by step, the QI-Digital documents of example A14, checked as it checks them, session, meter, price publication and customer consent verification (SPECIFICATION.md sections 13 and 14), and deterministic session cost calculation (`poi-tariffs.json`, section 14.8). Their format is in the [README](test-vectors/README.md) there. |
 | `test-vectors/runs/csharp-c94c762/` | **The frozen run**: what the C# examples A1 to A16 of WWCP_POI `c94c762` published and MakeProofs made of the same history, public data only (WWCP_POI.TS keeps a vendored copy, next to its copy of the golden vectors). |
 | `test-vectors/runs/chargy-fc513cd/` | **The fixtures of ChargyWebApp** `fc513cd` of the verifier extensions - meter keys, historical meter evidence, session prices, receipts of witnesses, trust transitions -, frozen; the generator checks every signature, root and digest of them first (WWCP_POI.TS keeps a vendored copy). |
 | `test-vectors/chargy/` | **The documents the generator makes** of the verifier extensions, generated, not frozen: `POIPrices`, the price evidence of sessions as ChargyWebApp made it, every signature deterministic, each case anchored on its fixture, and the two counterexamples as their README means them. Apps vendor them (WWCP_POI.TS does), instead of freezing what each makes. |
@@ -112,7 +112,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 
 Hermod and Styx are pinned at `6d6bf74b` and `bcd4a589`, their heads when they were raised last. The frozen run, of
 WWCP_POI `c94c762`, whose WWCP_POI3 is the one of `039303b` (`b1d4113` only takes two checks that could not
-fail out of `TryVerifyChain`, and the pinned `eb61a55` changes no example since), was made with those the RoamingHubCLI pins together with
+fail out of `TryVerifyChain`, and the pinned `f5b3dfd` changes no example since), was made with those the RoamingHubCLI pins together with
 WWCP_POI (`233c482`, with WWCP_POI `039303b`: Hermod `c46c8045`, Styx `ff807a46`); WWCP_POI3 with the later ones takes
 and refuses every vector as before. WWCP_POI since
 `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`). Styx keeps custom data as

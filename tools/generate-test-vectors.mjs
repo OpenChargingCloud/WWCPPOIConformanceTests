@@ -45,6 +45,7 @@ import { historyVectors }       from './vectors/history.mjs';
 import { qiDigitalVectors }     from './vectors/qidigital.mjs';
 import { refusalVectors }       from './vectors/refusals.mjs';
 import { specificationVectors } from './vectors/specification.mjs';
+import { tariffVectors }        from './vectors/tariffs.mjs';
 import { trustVectors }         from './vectors/trust.mjs';
 import { ownChargyFiles, verifierVectors } from './vectors/verifier.mjs';
 
@@ -151,6 +152,7 @@ const outputs = {
     'poi-qidigital.json':       qiDigitalVectors(),
     'poi-verifier.json':        verifierVectors(),
     'poi-evtaler.json':         evTalerVectors(),
+    'poi-tariffs.json':         tariffVectors(),
 };
 
 validateOutputs(outputs);

@@ -17,10 +17,11 @@
 
 import { readFileSync } from 'node:fs';
 
-import { HistoricalTrustContext, initialTrustEpoch, isArray, isObject, KeyStatement, parseJSON, parseTrustedWitnesses, parseWitnessPublicationPolicy,
-         pricePublicationOfferHashes, PricePublicationReceipt, PriceStatement, TrustAnchor, TrustContext, TrustTransition, trustPolicyId, trustStatementDigest,
-         verifyChargingDocumentKeys, verifyHistoricalMeterEvidence, verifyMeterKey, verifySessionPriceEvidence, VerifiedTrustTransition,
-         type JSONObject, type JSONValue } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { ChargingStationProof, CustomerConsentReceipt, historicalOperatorContext, HistoricalTrustContext, initialTrustEpoch, isArray, isObject, KeyStatement,
+         parseCustomerConsentPolicy, parseJSON, parseTrustedWitnesses, parseWitnessPublicationPolicy, pricePublicationOfferHashes, PricePublicationReceipt,
+         PriceStatement, TrustAnchor, TrustContext, TrustTransition, trustPolicyId, trustStatementDigest, verifyChargingDocumentKeys, verifyChargingStation,
+         verifyCustomerConsentReceipt, verifyHistoricalMeterEvidence, verifyMeterKey, verifySessionPriceEvidence, VerifiedTrustTransition,
+         type CustomerConsentPolicy, type HistoricalMeterPolicy, type JSONObject, type JSONValue, type WitnessPublicationPolicy } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { assertLoaded, type Applicability } from './vectors.ts';
 
@@ -54,6 +55,8 @@ export interface VerifierRequest {
     readonly measurementTimes?:     readonly string[];
     readonly chargingStarted?:      string;
     readonly startDocumentSHA256?:  string;
+    readonly chargingMode?:         string;
+    readonly providerId?:           string;
     readonly operatorId?:           string;
     readonly at?:                   string;
 }
@@ -63,6 +66,7 @@ export interface VerifierPolicy {
     readonly requiredWitnesses?:  number;
     readonly requirePublication?: boolean;
     readonly publicationPolicy?:  ChargyRef;
+    readonly consentPolicy?:      ChargyRef;
 }
 
 export interface VerifierCase {
@@ -79,13 +83,15 @@ export interface VerifierCase {
     readonly keyStatement?:    ChargyRef;
     readonly priceStatement?:  ChargyRef;
     readonly tariff?:          ChargyRef;
+    readonly offer?:           ChargyRef;
+    readonly provider?:        ChargyRef;
     readonly receipt?:         ChargyRef;
 }
 
 export interface VerifierVector extends Applicability, VerifierCase {
     readonly id:           string;
     readonly kind:         'meterKey' | 'historicalMeterEvidence' | 'sessionPrice' | 'trustTransition' | 'chargingDocumentKeys' | 'trustPolicyId' | 'keyStatementDigest' | 'offerHashes'
-                         | 'publicationReceipt';
+                         | 'publicationReceipt' | 'customerConsentReceipt' | 'customerConsentVerification';
     readonly basis:        string;
     readonly description:  string;
     readonly expected:     'accepted' | 'refused';
@@ -144,11 +150,12 @@ function trustOf(trust: TrustCase | undefined): TrustContext | HistoricalTrustCo
                : TrustContext.create(trustAnchor, statement, { trustedIdentityKeyIds: trustAnchor.keys, at: time(at) });
 }
 
-const policyOf = (policy: VerifierPolicy | undefined) => ({
+const policyOf = (policy: VerifierPolicy | undefined): HistoricalMeterPolicy & { readonly publicationPolicy?: WitnessPublicationPolicy; readonly consentPolicy?: CustomerConsentPolicy } => ({
     ...(policy?.witnesses          === undefined ? {} : { witnesses: parseTrustedWitnesses(chargyDocument(policy.witnesses)) }),
     ...(policy?.requiredWitnesses  === undefined ? {} : { requiredWitnesses: policy.requiredWitnesses }),
     ...(policy?.requirePublication === undefined ? {} : { requirePublication: policy.requirePublication }),
     ...(policy?.publicationPolicy  === undefined ? {} : { publicationPolicy: parseWitnessPublicationPolicy(chargyDocument(policy.publicationPolicy)) }),
+    ...(policy?.consentPolicy      === undefined ? {} : { consentPolicy: parseCustomerConsentPolicy(chargyDocument(policy.consentPolicy)) }),
 });
 
 /**
@@ -226,6 +233,54 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
 
         case 'publicationReceipt':
             return { digest: PricePublicationReceipt.parse(chargyDocument(given(check.receipt, 'receipt'))).digest() };
+
+        case 'customerConsentReceipt': {
+            const r = CustomerConsentReceipt.parse(chargyDocument(given(check.receipt, 'receipt')));
+            return { digest: r.digest(), ephemeralKeyId: r.consent.ephemeralKey.id, role: r.role, signer: r.signer };
+        }
+
+        case 'customerConsentVerification': {
+            const current         = trustOf(check.trust);
+            const rawProof        = chargyDocument(given(check.proof, 'proof'));
+            const parsedProof     = ChargingStationProof.parse(rawProof);
+            const chargingStarted = time(request.chargingStarted);
+            const evseId          = given(request.evseId, 'EVSE');
+            const opContext       = historicalOperatorContext(current, parsedProof.roamingNetwork['operator'] ?? null, chargingStarted);
+            const station         = verifyChargingStation(opContext, rawProof, { evseId });
+            const pol             = policyOf(check.policy);
+            const obj             = (ref: ChargyRef | undefined, label: string): JSONObject | undefined => {
+                if (ref === undefined) return undefined;
+                const d = chargyDocument(ref);
+                if (!isObject(d)) throw new Error(`${label} is no JSON object`);
+                return d;
+            };
+            const tariff         = obj(check.tariff,         'tariff');
+            const priceStatement = obj(check.priceStatement, 'priceStatement');
+            const offer          = obj(check.offer,          'offer');
+            const provider       = obj(check.provider,       'provider');
+            const verified       = verifyCustomerConsentReceipt(chargyDocument(given(check.receipt, 'receipt')), station, {
+                evseId,
+                chargingStarted,
+                now: current.evaluatedAt,
+                ...(request.chargingMode  === undefined ? {} : { chargingMode: request.chargingMode }),
+                ...(tariff                === undefined ? {} : { tariff }),
+                ...(priceStatement        === undefined ? {} : { statement: priceStatement }),
+                ...(offer                 === undefined ? {} : { offer }),
+                ...(request.providerId    === undefined ? {} : { providerId: request.providerId }),
+                ...(provider              === undefined ? {} : { provider }),
+                ...(pol.revocations       === undefined ? {} : { revocations: pol.revocations }),
+                ...(pol.consentPolicy     === undefined ? {} : { policy: pol.consentPolicy }),
+            });
+            return {
+                status:                 verified.status,
+                customerIdentity:       verified.customerIdentity,
+                driverOrigin:           verified.driverOrigin,
+                role:                   verified.role                   ?? null,
+                signer:                 verified.signer                 ?? null,
+                ephemeralKeyThumbprint: verified.ephemeralKeyThumbprint ?? null,
+                receiptDigest:          verified.receiptDigest          ?? null,
+            };
+        }
 
         default:
             throw new Error(`A verifier vector of the kind '${String(kind)}' is not known to this harness: the vector files are newer than the harness!`);

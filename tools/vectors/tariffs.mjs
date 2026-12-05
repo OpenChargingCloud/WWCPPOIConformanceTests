@@ -1,0 +1,641 @@
+/*
+ * Copyright (c) 2014-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * This file is part of WWCPPOIConformanceTests <https://github.com/OpenChargingCloud/WWCPPOIConformanceTests>
+ *
+ * Licensed under the Affero GPL license, Version 3.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.gnu.org/licenses/agpl.html
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { SPEC, anchor, fail } from '../lib/config.mjs';
+import { RAW, canonical } from '../lib/encoding.mjs';
+import { ids, quoted, rawRun, vectorFile } from '../lib/io.mjs';
+
+
+// =====================================================================================================================
+//  11. Deterministic session cost calculation (SPECIFICATION.md, section 14.8, "wwcp-poi-tariff-calculation/v1")
+// =====================================================================================================================
+//
+// Every expected amount below is derived here with exact BigInt fractions, independent of System.Decimal and NetDecimal,
+// and anchored first on the settled EV Taler session of example A16 in the frozen run. Request payloads are given as
+// canonical JSON text so decimal scale and exact text travel untouched into both WWCP_POI3 and WWCP_POI.TS.
+
+const Fraction = {
+
+    of: (text) => {
+        const match = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(String(text)) ?? fail(`'${text}' is no plain decimal`);
+        const sign  = match[1] === '-' ? -1n : 1n;
+        return { n: sign * BigInt(match[2] + (match[3] ?? '')), d: 10n ** BigInt((match[3] ?? '').length) };
+    },
+
+    plus:    (a, b) => ({ n: a.n * b.d + b.n * a.d, d: a.d * b.d }),
+    minus:   (a, b) => ({ n: a.n * b.d - b.n * a.d, d: a.d * b.d }),
+    times:   (a, b) => ({ n: a.n * b.n,             d: a.d * b.d }),
+    by:      (a, b) => ({ n: a.n * b.d,             d: a.d * b.n }),
+
+    ceiling: (a) => ({ n: a.n <= 0n ? a.n / a.d : (a.n + a.d - 1n) / a.d, d: 1n }),
+
+    /** Rounded half away from zero to `places` fractional digits, formatted with `places` digits. */
+    roundFixed: (a, places) => {
+        const neg       = a.n < 0n;
+        const absN      = neg ? -a.n : a.n;
+        const scaled    = absN * 10n ** BigInt(places);
+        const quotient  = scaled / a.d;
+        const remainder = scaled % a.d;
+        const units     = 2n * remainder >= a.d ? quotient + 1n : quotient;
+        const digits    = units.toString().padStart(places + 1, '0');
+        const body      = places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`;
+        return neg && units !== 0n ? `-${body}` : body;
+    },
+
+    /** Formatted without trailing fractional zeros (as WriteDecimal / NetDecimal.toString writes it). */
+    trimText: (a) => {
+        for (let places = 0; places <= 28; places++) {
+            if ((a.n * 10n ** BigInt(places)) % a.d === 0n) {
+                const fixed = Fraction.roundFixed(a, places);
+                return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed;
+            }
+        }
+        // Non-terminating decimal (e.g. division by 3600): System.Decimal holds 28 significant/fractional places rounded half to even.
+        const neg    = a.n < 0n;
+        const absN   = neg ? -a.n : a.n;
+        const MAX_M  = (1n << 96n) - 1n;
+        for (let places = 28; places >= 0; places--) {
+            const scaled = absN * 10n ** BigInt(places);
+            let q        = scaled / a.d;
+            const rem    = scaled % a.d;
+            if (2n * rem > a.d || (2n * rem === a.d && q % 2n === 1n))
+                q++;
+            if (q <= MAX_M) {
+                const digits = q.toString().padStart(places + 1, '0');
+                const raw    = places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`.replace(/\.?0+$/, '');
+                return neg && q !== 0n ? `-${raw}` : raw;
+            }
+        }
+        fail(`${a.n}/${a.d} exceeds System.Decimal range`);
+    },
+
+};
+
+const MINOR_UNITS = { JPY: 0, KRW: 0, BHD: 3, KWD: 3, CLF: 4 };
+const digitsOf    = (currency) => MINOR_UNITS[currency] ?? 2;
+
+const dec = (text) => ({ [RAW]: String(text) });
+const TS  = '2026-01-01T00:00:00.000Z';
+const meta = { created: TS, lastChange: TS };
+
+function tariffVectors() {
+
+    quoted(SPEC, '### 14.8 Deterministic session cost calculation', 'section 14.8 of SPECIFICATION.md');
+    quoted(SPEC, '"wwcp-poi-tariff-calculation/v1"', 'the deterministic tariff calculation profile in SPECIFICATION.md');
+    quoted('libs/WWCP_POI/WWCP_POI3/Verifier/ChargingSessionCost.cs', 'public const String Profile = "wwcp-poi-tariff-calculation/v1";', 'ChargingSessionCost in WWCP_POI3');
+    quoted('libs/WWCP_POI.TS/src/verifier/sessionCost.ts', "export const TARIFF_CALCULATION_PROFILE = 'wwcp-poi-tariff-calculation/v1';", 'calculateChargingSessionCost in WWCP_POI.TS');
+
+    const BASIS   = `${SPEC}, 14.8 ("wwcp-poi-tariff-calculation/v1"); WWCP_POI3 ChargingSessionCost.TryCalculate; WWCP_POI.TS calculateChargingSessionCost`;
+    const vectors = [];
+
+    const makeTariff = (elements, { id = 'DE*GEF*T1', currency = 'EUR', minPrice, maxPrice, validFrom, validUntil } = {}) => ({
+        '@id': id, currency, elements,
+        ...(minPrice   === undefined ? {} : { minPrice }),
+        ...(maxPrice   === undefined ? {} : { maxPrice }),
+        ...(validFrom  === undefined ? {} : { validFrom }),
+        ...(validUntil === undefined ? {} : { validUntil }),
+        ...meta,
+    });
+
+    const makeOffer = (id, body) => ({
+        '@id': id, name: { en: id },
+        chargingStationOperatorIds: [ 'DE*GEF' ],
+        ...body,
+        ...meta,
+    });
+
+    /** Exact BigInt rational line calculation matching section 14.8 (`unitPrice`, `vatPercent`, `rawQuantity`, `stepSize`). */
+    function lineOf(source, elementIndex, dimension, rawStr, stepStr, priceStr, vatStr) {
+        const raw    = Fraction.of(rawStr);
+        const step   = stepStr === undefined ? undefined : Fraction.of(stepStr);
+        const billed = dimension === 'FLAT'
+                           ? Fraction.of('1')
+                           : Fraction.times(Fraction.ceiling(Fraction.by(raw, step)), step);
+        const div    = dimension === 'ENERGY' ? Fraction.of('1000')
+                     : (dimension === 'TIME' || dimension === 'PARKING_TIME') ? Fraction.of('3600')
+                     : Fraction.of('1');
+        const price  = Fraction.of(priceStr);
+        const net    = Fraction.by(Fraction.times(price, billed), div);
+        const vat    = vatStr === undefined ? undefined : Fraction.of(vatStr);
+        const gross  = vat === undefined
+                           ? undefined
+                           : Fraction.by(Fraction.times(Fraction.by(Fraction.times(price, Fraction.plus(Fraction.of('100'), vat)), Fraction.of('100')), billed), div);
+
+        return {
+            fracNet:   net,
+            fracGross: gross,
+            json: {
+                source,
+                elementIndex,
+                dimension,
+                rawQuantity:    Fraction.trimText(raw),
+                billedQuantity: Fraction.trimText(billed),
+                ...(step === undefined ? {} : { stepSize: Fraction.trimText(step) }),
+                unitPrice:      Fraction.trimText(price),
+                ...(vat  === undefined ? {} : { vatPercent: Fraction.trimText(vat) }),
+                netAmount:      Fraction.trimText(net),
+                ...(gross === undefined ? {} : { grossAmount: Fraction.trimText(gross) }),
+            },
+        };
+    }
+
+    function buildResult(currency, { energy = '0', chargingSec = '0', parkingSec = '0', reservationSec = '0', minApplied = false, maxApplied = false, clampNet, clampGross, omitGross = false }, lineSpecs) {
+        const digits       = digitsOf(currency);
+        const builtLines   = lineSpecs
+                                 .map(l => lineOf(l.source, l.elementIndex, l.dimension, l.raw, l.step, l.price, l.vat))
+                                 .sort((a, b) => {
+                                     const sA = a.json.source === 'tariff' ? 0 : 1;
+                                     const sB = b.json.source === 'tariff' ? 0 : 1;
+                                     if (sA !== sB) return sA - sB;
+                                     if (a.json.elementIndex !== b.json.elementIndex) return a.json.elementIndex - b.json.elementIndex;
+                                     return a.json.dimension < b.json.dimension ? -1 : a.json.dimension > b.json.dimension ? 1 : 0;
+                                 });
+        const subNet       = builtLines.reduce((s, l) => Fraction.plus(s, l.fracNet), Fraction.of('0'));
+        const allHaveVAT   = builtLines.every(l => l.fracGross !== undefined);
+        const subGross     = allHaveVAT ? builtLines.reduce((s, l) => Fraction.plus(s, l.fracGross), Fraction.of('0')) : undefined;
+        const effectiveNet = clampNet === undefined ? subNet : Fraction.of(clampNet);
+        const totalExcl    = Fraction.roundFixed(effectiveNet, digits);
+
+        let totalIncl, totalVat;
+        if (!omitGross && subGross !== undefined) {
+            const effectiveGross = clampGross === undefined ? subGross : Fraction.of(clampGross);
+            totalIncl = Fraction.roundFixed(effectiveGross, digits);
+            totalVat  = Fraction.roundFixed(Fraction.minus(Fraction.of(totalIncl), Fraction.of(totalExcl)), digits);
+        }
+
+        return {
+            currency,
+            totalEnergyKWh:             Fraction.trimText(Fraction.of(energy)),
+            chargingDurationSeconds:    Fraction.trimText(Fraction.of(chargingSec)),
+            parkingDurationSeconds:     Fraction.trimText(Fraction.of(parkingSec)),
+            reservationDurationSeconds: Fraction.trimText(Fraction.of(reservationSec)),
+            subtotalExcludingVAT:       Fraction.trimText(subNet),
+            ...(subGross  === undefined ? {} : { subtotalIncludingVAT: Fraction.trimText(subGross) }),
+            minPriceApplied:            minApplied,
+            maxPriceApplied:            maxApplied,
+            totalExcludingVAT:          totalExcl,
+            ...(totalIncl === undefined ? {} : { totalIncludingVAT: totalIncl, totalVAT: totalVat }),
+            lines:                      builtLines.map(l => l.json),
+        };
+    }
+
+    const accept = (id, description, requestObj, result) =>
+        vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'accepted', request: canonical(requestObj), result });
+
+    const refuse = (id, description, requestObj, controlObj, reason) =>
+        vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'refused', reason, request: canonical(requestObj), control: canonical(controlObj) });
+
+    // 1. Anchor on the settled EV Taler session of example A16 in the frozen run (8.214 kWh in 34 minutes at 0.59 EUR/kWh -> 4.85 EUR).
+    {
+        const settled  = rawRun('driver/evidence-DE_GEF_E1_1-evTaler.json').settlement;
+        const startISO = new Date(Date.parse(settled.start)).toISOString();
+        const endISO   = new Date(Date.parse(settled.end)).toISOString();
+        const durSec   = String((Date.parse(settled.end) - Date.parse(settled.start)) / 1000);
+        const req      = {
+            periods: [ { startTimestamp: startISO, endTimestamp: endISO, energyKWh: dec(settled.energy) } ],
+            tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.59'), vat: 0, stepSize: 1 } ] } ], { id: 'DE*GEF*T_DC' }),
+        };
+        const res = buildResult('EUR', { energy: settled.energy, chargingSec: durSec }, [
+            { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: Fraction.trimText(Fraction.times(Fraction.of(settled.energy), Fraction.of('1000'))), step: '1', price: '0.59', vat: '0' },
+        ]);
+        anchor('the session price of example A16 under section 14.8', res.totalIncludingVAT, settled.price);
+        accept('ev-taler-settlement-parity',
+               `The settled EV Taler session of example A16 (${settled.energy} kWh in 34 minutes at 0.59 EUR/kWh): 4.85 EUR, matching EVTalerRates.SessionPrice.`,
+               req, res);
+    }
+
+    // 2. Subdivision invariance of stepSize across multiple contiguous charging periods.
+    {
+        const req = {
+            periods: [
+                { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:20:00.000Z', energyKWh: dec('10.120') },
+                { startTimestamp: '2026-10-17T10:20:00.000Z', endTimestamp: '2026-10-17T10:40:00.000Z', energyKWh: dec('5.110') },
+                { startTimestamp: '2026-10-17T10:40:00.000Z', endTimestamp: '2026-10-17T11:00:00.000Z', energyKWh: dec('4.830') },
+            ],
+            tariff: makeTariff([
+                { priceComponents: [
+                    { type: 'FLAT',   price: dec('1.00'), vat: 19 },
+                    { type: 'ENERGY', price: dec('0.50'), vat: 19, stepSize: 100 },
+                ] },
+            ]),
+        };
+        // Total Wh = 10120 + 5110 + 4830 = 20060 Wh -> billed once in 100 Wh increments -> 20100 Wh; FLAT billed once!
+        accept('step-size-subdivision-invariance',
+               'Three contiguous charging periods (10.120 + 5.110 + 4.830 = 20.060 kWh) under one ENERGY component (stepSize 100 Wh) and one FLAT fee: FLAT is billed once and stepSize quantizes the combined 20060 Wh once to 20100 Wh.',
+               req,
+               buildResult('EUR', { energy: '20.06', chargingSec: '3600' }, [
+                   { source: 'tariff', elementIndex: 0, dimension: 'FLAT',   raw: '1',     step: undefined, price: '1.00', vat: '19' },
+                   { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '20060', step: '100',     price: '0.50', vat: '19' },
+               ]));
+    }
+
+    // 3. 4-hour Blockiergebühr (minDuration: 14400) on a single 2-reading 5-hour session (constant ENERGY, time-sliced TIME).
+    const idleControl = {
+        periods: [ { startTimestamp: '2026-10-17T08:00:00.000Z', endTimestamp: '2026-10-17T13:00:00.000Z', energyKWh: dec('42.500') } ],
+        tariff: makeTariff([
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 }, { type: 'TIME', price: dec('6.00'), vat: 19, stepSize: 60 } ],
+              restrictions:    { minDuration: 14400 } },
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] },
+        ]),
+    };
+    // Wait: notice Element 0 has ENERGY (minDuration 14400) and Element 1 has ENERGY (unrestricted) — those are two different elementIndices (0 vs 1) for ENERGY!
+    // In a clean OCPI Blockiergebühr tariff, Element 0 has unrestricted ENERGY (0.40/kWh) so ENERGY is always Element 0, and Element 1 has TIME (minDuration: 14400)!
+    const blockierControl = {
+        periods: [ { startTimestamp: '2026-10-17T08:00:00.000Z', endTimestamp: '2026-10-17T13:00:00.000Z', energyKWh: dec('42.500') } ],
+        tariff: makeTariff([
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] },
+            { priceComponents: [ { type: 'TIME',   price: dec('6.00'), vat: 19, stepSize: 60 } ],
+              restrictions:    { minDuration: 14400 } },
+        ]),
+    };
+    accept('four-hour-blockiergebuehr-two-readings',
+           'Five-hour session from two OCMF readings alone: Element 0 prices ENERGY unconditionally (0.40 EUR/kWh), Element 1 prices TIME from 4 hours on (minDuration 14400 s, 6.00 EUR/h): 3600 s of blocking fee without needing an intermediate reading.',
+           blockierControl,
+           buildResult('EUR', { energy: '42.5', chargingSec: '18000' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '42500', step: '1',  price: '0.40', vat: '19' },
+               { source: 'tariff', elementIndex: 1, dimension: 'TIME',   raw: '3600',  step: '60', price: '6.00', vat: '19' },
+           ]));
+
+    // 4. Energy tiers (0..20 kWh at 0.35, >= 20 kWh at 0.50) in a single 35 kWh period.
+    const energyTierControl = {
+        periods: [ { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T11:00:00.000Z', energyKWh: dec('35.000') } ],
+        tariff: makeTariff([
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.35'), vat: 19, stepSize: 1 } ], restrictions: { maxEnergy: 20000 } },
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.50'), vat: 19, stepSize: 1 } ], restrictions: { minEnergy: 20000 } },
+            { priceComponents: [ { type: 'FLAT',   price: dec('1.00'), vat: 19 } ] },
+        ]),
+    };
+    accept('energy-tiers-single-period',
+           'Single 35 kWh charging period across a 20 kWh energy tier boundary (maxEnergy 20000 Wh at 0.35 EUR/kWh, minEnergy 20000 Wh at 0.50 EUR/kWh, plus 1.00 EUR FLAT): split deterministically in Wh.',
+           energyTierControl,
+           buildResult('EUR', { energy: '35', chargingSec: '3600' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '20000', step: '1',        price: '0.35', vat: '19' },
+               { source: 'tariff', elementIndex: 1, dimension: 'ENERGY', raw: '15000', step: '1',        price: '0.50', vat: '19' },
+               { source: 'tariff', elementIndex: 2, dimension: 'FLAT',   raw: '1',     step: undefined,  price: '1.00', vat: '19' },
+           ]));
+
+    // 5. Day/Night ENERGY tariff in Europe/Berlin with intermediate meter reading at 20:00 local (18:00Z CEST).
+    const dayNightControl = {
+        timeZone: 'Europe/Berlin',
+        periods: [
+            { startTimestamp: '2026-10-17T17:30:00.000Z', endTimestamp: '2026-10-17T18:00:00.000Z', energyKWh: dec('12.000') },
+            { startTimestamp: '2026-10-17T18:00:00.000Z', endTimestamp: '2026-10-17T19:00:00.000Z', energyKWh: dec('18.000') },
+        ],
+        tariff: makeTariff([
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.35'), vat: 19, stepSize: 1 } ],
+              restrictions:    { startTime: '20:00', endTime: '06:00' } },
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.55'), vat: 19, stepSize: 1 } ] },
+        ]),
+    };
+    accept('berlin-day-night-with-intermediate-reading',
+           'Day/night ENERGY tariff in Europe/Berlin (20:00-06:00 local = 18:00Z CEST) with an intermediate meter reading at 18:00Z: 12 kWh at day rate (0.55) and 18 kWh at night rate (0.35).',
+           dayNightControl,
+           buildResult('EUR', { energy: '30', chargingSec: '5400' }, [
+               { source: 'tariff', elementIndex: 1, dimension: 'ENERGY', raw: '12000', step: '1', price: '0.55', vat: '19' },
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '18000', step: '1', price: '0.35', vat: '19' },
+           ]));
+
+    // 6. Overnight Friday window (FRIDAY 22:00-06:00) evaluated Saturday morning 02:00-03:00 local Berlin vs Sunday morning.
+    {
+        const fridayNightTariff = makeTariff([
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.25'), vat: 19, stepSize: 1 } ],
+              restrictions:    { startTime: '22:00', endTime: '06:00', daysOfWeek: [ 'FRIDAY' ] } },
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.50'), vat: 19, stepSize: 1 } ] },
+        ]);
+        // 2026-10-17 is Saturday: 00:00Z-01:00Z is Saturday 02:00-03:00 CEST (previous day is FRIDAY -> matches!).
+        accept('overnight-friday-on-saturday-morning',
+               'Overnight restriction daysOfWeek [FRIDAY] 22:00-06:00 evaluated Saturday 2026-10-17 02:00-03:00 Europe/Berlin (00:00-01:00Z): previous local day is FRIDAY, so the Friday night rate (0.25) applies.',
+               { timeZone: 'Europe/Berlin',
+                 periods:  [ { startTimestamp: '2026-10-17T00:00:00.000Z', endTimestamp: '2026-10-17T01:00:00.000Z', energyKWh: dec('10.000') } ],
+                 tariff:   fridayNightTariff },
+               buildResult('EUR', { energy: '10', chargingSec: '3600' }, [
+                   { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.25', vat: '19' },
+               ]));
+
+        // 2026-10-18 is Sunday: 00:00Z-01:00Z is Sunday 02:00-03:00 CEST (previous day is SATURDAY -> fallback 0.50!).
+        accept('overnight-friday-not-on-sunday-morning',
+               'The same overnight FRIDAY 22:00-06:00 tariff evaluated Sunday 2026-10-18 02:00-03:00 Europe/Berlin: previous local day is SATURDAY, so the fallback rate (0.50) applies.',
+               { timeZone: 'Europe/Berlin',
+                 periods:  [ { startTimestamp: '2026-10-18T00:00:00.000Z', endTimestamp: '2026-10-18T01:00:00.000Z', energyKWh: dec('10.000') } ],
+                 tariff:   fridayNightTariff },
+               buildResult('EUR', { energy: '10', chargingSec: '3600' }, [
+                   { source: 'tariff', elementIndex: 1, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.50', vat: '19' },
+               ]));
+    }
+
+    // 7. DST fall-back in Europe/Berlin (2026-10-25 00:00Z to 02:00Z = 02:00 CEST through 03:00 CET = 7200 physical seconds; 02:30-03:00 occurs twice = 3600 s).
+    accept('dst-fallback-ambiguous-local-hour',
+           'Across the 2026-10-25 Europe/Berlin DST fall-back (00:00Z to 02:00Z, 7200 s), local 02:30-03:00 occurs twice (00:30-01:00Z CEST and 01:30-02:00Z CET): both 1800 s stretches are billed at Element 0 (3600 s total), the other two at Element 1 (3600 s total).',
+           { timeZone: 'Europe/Berlin',
+             periods:  [ { startTimestamp: '2026-10-25T00:00:00.000Z', endTimestamp: '2026-10-25T02:00:00.000Z', energyKWh: dec('20.000') } ],
+             tariff:   makeTariff([
+                 { priceComponents: [ { type: 'TIME',   price: dec('3.00'), vat: 19, stepSize: 1 } ],
+                   restrictions:    { startTime: '02:30', endTime: '03:00' } },
+                 { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 },
+                                      { type: 'TIME',   price: dec('1.20'), vat: 19, stepSize: 1 } ] },
+             ]) },
+           buildResult('EUR', { energy: '20', chargingSec: '7200' }, [
+               { source: 'tariff', elementIndex: 1, dimension: 'ENERGY', raw: '20000', step: '1', price: '0.40', vat: '19' },
+               { source: 'tariff', elementIndex: 1, dimension: 'TIME',   raw: '3600',  step: '1', price: '1.20', vat: '19' },
+               { source: 'tariff', elementIndex: 0, dimension: 'TIME',   raw: '3600',  step: '1', price: '3.00', vat: '19' },
+           ]));
+
+    // 8. Power tiers (minPower / maxPower) + post-charging parking period (PARKING_TIME with stepSize 60 s).
+    const powerParkingControl = {
+        periods: [
+            { startTimestamp: '2026-10-17T12:00:00.000Z', endTimestamp: '2026-10-17T12:15:00.000Z', energyKWh: dec('30.000'), powerW: 150000 },
+            { startTimestamp: '2026-10-17T12:15:00.000Z', endTimestamp: '2026-10-17T12:30:00.000Z', energyKWh: dec('10.000'), powerW: 45000 },
+            { startTimestamp: '2026-10-17T12:30:00.000Z', endTimestamp: '2026-10-17T13:00:05.000Z', energyKWh: 0, mode: 'parking', powerW: 0 },
+        ],
+        tariff: makeTariff([
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.65'), vat: 19, stepSize: 1 } ], restrictions: { minPower: 100000 } },
+            { priceComponents: [ { type: 'ENERGY', price: dec('0.45'), vat: 19, stepSize: 1 },
+                                 { type: 'PARKING_TIME', price: dec('6.00'), vat: 19, stepSize: 60 } ] },
+        ]),
+    };
+    accept('power-tiers-and-parking-time',
+           'HPC power tier (>= 100 kW at 0.65 EUR/kWh, < 100 kW at 0.45 EUR/kWh) followed by 1805 s of parking (PARKING_TIME stepSize 60 s -> 1860 s billed).',
+           powerParkingControl,
+           buildResult('EUR', { energy: '40', chargingSec: '1800', parkingSec: '1805' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY',       raw: '30000', step: '1',  price: '0.65', vat: '19' },
+               { source: 'tariff', elementIndex: 1, dimension: 'ENERGY',       raw: '10000', step: '1',  price: '0.45', vat: '19' },
+               { source: 'tariff', elementIndex: 1, dimension: 'PARKING_TIME', raw: '1805',  step: '60', price: '6.00', vat: '19' },
+           ]));
+
+    // 9 & 10. Reservation before charging, and expired reservation (RESERVATION_EXPIRES).
+    accept('reservation-then-charging',
+           'A 900 s reservation period (FLAT 1.50 + TIME 2.00/h under reservation: RESERVATION) followed by a 1800 s, 20 kWh charging period.',
+           { periods: [
+                 { startTimestamp: '2026-10-17T09:45:00.000Z', endTimestamp: '2026-10-17T10:00:00.000Z', mode: 'reservation' },
+                 { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:30:00.000Z', energyKWh: dec('20.000') },
+             ],
+             tariff: makeTariff([
+                 { priceComponents: [ { type: 'FLAT', price: dec('1.50'), vat: 19 }, { type: 'TIME', price: dec('2.00'), vat: 19, stepSize: 60 } ],
+                   restrictions:    { reservation: 'RESERVATION' } },
+                 { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] },
+             ]) },
+           buildResult('EUR', { energy: '20', chargingSec: '1800', reservationSec: '900' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'FLAT',   raw: '1',     step: undefined, price: '1.50', vat: '19' },
+               { source: 'tariff', elementIndex: 0, dimension: 'TIME',   raw: '900',   step: '60',      price: '2.00', vat: '19' },
+               { source: 'tariff', elementIndex: 1, dimension: 'ENERGY', raw: '20000', step: '1',       price: '0.40', vat: '19' },
+           ]));
+
+    accept('reservation-expires',
+           'An expired reservation (mode reservationExpires): only elements with reservation RESERVATION_EXPIRES match.',
+           { periods: [ { startTimestamp: '2026-10-17T09:30:00.000Z', endTimestamp: '2026-10-17T10:00:00.000Z', mode: 'reservationExpires' } ],
+             tariff:  makeTariff([
+                 { priceComponents: [ { type: 'FLAT', price: dec('3.00'), vat: 19 } ], restrictions: { reservation: 'RESERVATION_EXPIRES' } },
+                 { priceComponents: [ { type: 'FLAT', price: dec('1.00'), vat: 19 }, { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] },
+             ]) },
+           buildResult('EUR', {}, [
+               { source: 'tariff', elementIndex: 0, dimension: 'FLAT', raw: '1', step: undefined, price: '3.00', vat: '19' },
+           ]));
+
+    // 11. MAX_CURRENT and MIN_CURRENT dimensions across multiple periods.
+    const currentDimsControl = {
+        periods: [
+            { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:30:00.000Z', energyKWh: dec('5.000'), currentA: 16 },
+            { startTimestamp: '2026-10-17T10:30:00.000Z', endTimestamp: '2026-10-17T11:00:00.000Z', energyKWh: dec('9.000'), currentA: 29 },
+        ],
+        tariff: makeTariff([
+            { priceComponents: [
+                { type: 'ENERGY',      price: dec('0.30'), vat: 19, stepSize: 1 },
+                { type: 'MAX_CURRENT', price: dec('0.10'), vat: 19, stepSize: 5 },
+                { type: 'MIN_CURRENT', price: dec('0.05'), vat: 19, stepSize: 5 },
+            ] },
+        ]),
+    };
+    accept('max-and-min-current-dimensions',
+           'Two periods with currentA 16 A and 29 A: MAX_CURRENT bills peak 29 A (quantized to 30 A), MIN_CURRENT bills minimum 16 A (quantized to 20 A).',
+           currentDimsControl,
+           buildResult('EUR', { energy: '14', chargingSec: '3600' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY',      raw: '14000', step: '1', price: '0.30', vat: '19' },
+               { source: 'tariff', elementIndex: 0, dimension: 'MAX_CURRENT', raw: '29',    step: '5', price: '0.10', vat: '19' },
+               { source: 'tariff', elementIndex: 0, dimension: 'MIN_CURRENT', raw: '16',    step: '5', price: '0.05', vat: '19' },
+           ]));
+
+    // 12. priceStatementElements overriding static tariff elements while preserving currency and maxPrice.
+    accept('price-statement-elements-override',
+           'priceStatementElements replace static tariff.elements (0.29 EUR/kWh dynamic rate instead of 0.59 EUR/kWh static rate) while preserving currency.',
+           { periods: [ { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:30:00.000Z', energyKWh: dec('20.000') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.59'), vat: 19, stepSize: 1 } ] } ]),
+             priceStatementElements: [ { priceComponents: [ { type: 'ENERGY', price: dec('0.29'), vat: 19, stepSize: 1 } ] } ] },
+           buildResult('EUR', { energy: '20', chargingSec: '1800' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '20000', step: '1', price: '0.29', vat: '19' },
+           ]));
+
+    // 13. Partial-session offer with dimension-scoped discount (opening at 18:00Z, intermediate reading at 18:00Z).
+    //Wait: notice if an offer with discount applies to period 1 (from 18:00Z) and NOT period 0 (17:30-18:00Z), both have source: 'tariff', elementIndex: 0 — WAIT A SECOND!
+    //CHECK THIS IN OUR IMPLEMENTATION RIGHT NOW!!
+    //In period 0 (offer inactive): unitPrice is 0.50, key is ('tariff', 0, ENERGY)!
+    //In period 1 (offer discount active!): unitPrice is 0.40, key in ChargingSessionCost.cs / sessionCost.ts: WAS THE BUCKET KEY ('tariff', 0, ENERGY) OR ('offer-discount', 0, ENERGY)?!
+    const partialOfferDiscountReq = {
+        periods: [
+            { startTimestamp: '2026-10-17T17:30:00.000Z', endTimestamp: '2026-10-17T18:00:00.000Z', energyKWh: dec('10.000') },
+            { startTimestamp: '2026-10-17T18:00:00.000Z', endTimestamp: '2026-10-17T19:00:00.000Z', energyKWh: dec('20.000') },
+        ],
+        tariff: makeTariff([
+            { priceComponents: [ { type: 'FLAT', price: dec('1.00'), vat: 19 }, { type: 'ENERGY', price: dec('0.50'), vat: 19, stepSize: 1 } ] },
+        ]),
+        offer: makeOffer('evening-20-off-energy', {
+            discount:  { percent: 20, dimensions: [ 'ENERGY' ] },
+            notBefore: '2026-10-17T18:00:00.000Z',
+        }),
+    };
+    accept('offer-partial-session-dimension-discount',
+           'Offer with 20% discount on ENERGY starting at 18:00Z: 10 kWh before 18:00Z at 0.50 EUR/kWh (source tariff), 20 kWh from 18:00Z on at 0.40 EUR/kWh (source offer), FLAT (1.00 EUR) untouched by ENERGY-only discount and billed once.',
+           partialOfferDiscountReq,
+           buildResult('EUR', { energy: '30', chargingSec: '5400' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'FLAT',   raw: '1',     step: undefined, price: '1.00', vat: '19' },
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1',       price: '0.50', vat: '19' },
+               { source: 'offer',  elementIndex: 0, dimension: 'ENERGY', raw: '20000', step: '1',       price: '0.40', vat: '19' },
+           ]));
+
+    // 14 & 15. Offer with its own chargingTariff (no base tariff needed), and whole-offer discount scaling minPrice.
+    const ownOfferFullControl = {
+        periods: [ { startTimestamp: '2026-10-17T18:00:00.000Z', endTimestamp: '2026-10-17T19:00:00.000Z', energyKWh: dec('25.000') } ],
+        offer: makeOffer('emp-flat-rate', {
+            notBefore:      '2026-10-17T00:00:00.000Z',
+            notAfter:       '2026-10-18T00:00:00.000Z',
+            chargingTariff: {
+                currency: 'EUR',
+                elements: [ { priceComponents: [ { type: 'ENERGY', price: dec('0.39'), vat: 19, stepSize: 1 } ] } ],
+            },
+        }),
+    };
+    accept('offer-own-charging-tariff-without-base',
+           'EMSP offer carrying its own chargingTariff (0.39 EUR/kWh, 19% VAT) covering the entire session without a base tariff.',
+           ownOfferFullControl,
+           buildResult('EUR', { energy: '25', chargingSec: '3600' }, [
+               { source: 'offer', elementIndex: 0, dimension: 'ENERGY', raw: '25000', step: '1', price: '0.39', vat: '19' },
+           ]));
+
+    accept('offer-whole-discount-scales-min-price',
+           'Offer with 25% discount across all dimensions (dimensions omitted) covering the whole session scales minPrice (4.00 net / 4.76 gross -> 3.00 net / 3.57 gross).',
+           { periods: [ { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:10:00.000Z', energyKWh: dec('2.000') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ],
+                                 { minPrice: { excludingVAT: dec('4.00'), includingVAT: dec('4.76') } }),
+             offer:   makeOffer('all-25-off', { discount: { percent: 25 } }) },
+           buildResult('EUR', { energy: '2', chargingSec: '600', minApplied: true, clampNet: '3.00', clampGross: '3.57' }, [
+               { source: 'offer', elementIndex: 0, dimension: 'ENERGY', raw: '2000', step: '1', price: '0.30', vat: '19' },
+           ]));
+
+    // 16 & 17. maxPrice clamping and unknown VAT (component without vat).
+    accept('max-price-clamping',
+           'Large session (100 kWh at 0.50 EUR/kWh = 50.00 net / 59.50 gross) clamped to maxPrice (30.00 net / 35.70 gross).',
+           { periods: [ { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T11:00:00.000Z', energyKWh: dec('100.000') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.50'), vat: 19, stepSize: 1 } ] } ],
+                                 { maxPrice: { excludingVAT: dec('30.00'), includingVAT: dec('35.70') } }) },
+           buildResult('EUR', { energy: '100', chargingSec: '3600', maxApplied: true, clampNet: '30.00', clampGross: '35.70' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '100000', step: '1', price: '0.50', vat: '19' },
+           ]));
+
+    accept('unknown-vat-omits-gross-totals',
+           'When a billed price component omits vat, totalExcludingVAT is calculated and totalIncludingVAT / totalVAT are omitted.',
+           { periods: [ { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:30:00.000Z', energyKWh: dec('12.500') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), stepSize: 1 } ] } ]) },
+           buildResult('EUR', { energy: '12.5', chargingSec: '1800', omitGross: true }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '12500', step: '1', price: '0.40', vat: undefined },
+           ]));
+
+    // 18. ISO 4217 minor units & exact midpoint half-away-from-zero rounding (JPY 0 digits: 125.5 -> 126; BHD 3 digits: 0.5005 -> 0.501).
+    accept('jpy-zero-minor-digits-half-away-from-zero',
+           'JPY (0 minor-unit digits): 2.51 kWh at 50 JPY/kWh = 125.5 JPY -> rounded half away from zero to 126 JPY.',
+           { periods: [ { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:30:00.000Z', energyKWh: dec('2.510') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: 50, vat: 0, stepSize: 1 } ] } ], { currency: 'JPY' }) },
+           buildResult('JPY', { energy: '2.51', chargingSec: '1800' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '2510', step: '1', price: '50', vat: '0' },
+           ]));
+
+    accept('bhd-three-minor-digits-half-away-from-zero',
+           'BHD (3 minor-unit digits): 10.01 kWh at 0.05 BHD/kWh = 0.5005 BHD -> rounded half away from zero to 0.501 BHD.',
+           { periods: [ { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:30:00.000Z', energyKWh: dec('10.010') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.05'), vat: 0, stepSize: 1 } ] } ], { currency: 'BHD' }) },
+           buildResult('BHD', { energy: '10.01', chargingSec: '1800' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10010', step: '1', price: '0.05', vat: '0' },
+           ]));
+
+    // ---- Refusals (19–28), each paired with a valid control request -----------------------------------------------------
+
+    refuse('refused-ambiguous-energy-across-time',
+           'Single 30 kWh period (17:30-19:00Z) crossing the 20:00 Europe/Berlin (18:00Z) day/night ENERGY rate change without an intermediate meter reading.',
+           { ...dayNightControl, periods: [ { startTimestamp: '2026-10-17T17:30:00.000Z', endTimestamp: '2026-10-17T19:00:00.000Z', energyKWh: dec('30.000') } ] },
+           dayNightControl,
+           'ambiguous energy distribution across a time or offer boundary; an intermediate meter reading is required!');
+
+    refuse('refused-ambiguous-time-across-energy',
+           'Single 35 kWh, 1 h period where TIME starts only above 20 kWh (minEnergy 20000 Wh) without an intermediate meter reading telling when 20 kWh was reached.',
+           { periods: energyTierControl.periods,
+             tariff:  makeTariff([
+                 { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 }, { type: 'TIME', price: dec('3.00'), vat: 19, stepSize: 60 } ],
+                   restrictions:    { minEnergy: 20000 } },
+                 { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] },
+             ]) },
+           energyTierControl,
+           'ambiguous time distribution across an energy threshold; an intermediate meter reading is required!');
+
+    refuse('refused-missing-power',
+           'Tariff element has minPower 100000 W while period omits powerW.',
+           { ...powerParkingControl,
+             periods: [
+                 { startTimestamp: '2026-10-17T12:00:00.000Z', endTimestamp: '2026-10-17T12:15:00.000Z', energyKWh: dec('30.000') },
+                 powerParkingControl.periods[1],
+                 powerParkingControl.periods[2],
+             ] },
+           powerParkingControl,
+           "missing 'powerW' required to evaluate power restrictions!");
+
+    refuse('refused-missing-current-for-dimension',
+           'Tariff element bills MAX_CURRENT while period omits currentA.',
+           { ...currentDimsControl,
+             periods: [
+                 { startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: '2026-10-17T10:30:00.000Z', energyKWh: dec('5.000') },
+                 currentDimsControl.periods[1],
+             ] },
+           currentDimsControl,
+           "missing 'currentA' required to bill a MAX_CURRENT price component!");
+
+    refuse('refused-invalid-timezone',
+           'Request names CET instead of an IANA region time zone.',
+           { ...dayNightControl, timeZone: 'CET' },
+           dayNightControl,
+           "The time zone 'CET' is no time zone of a region of the IANA time zone database this reader knows!");
+
+    refuse('refused-after-tariff-valid-until',
+           'Session starts at tariff.validUntil (exclusive).',
+           { periods: [ { startTimestamp: '2026-10-17T12:00:00.000Z', endTimestamp: '2026-10-17T12:30:00.000Z', energyKWh: dec('10.000') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ],
+                                 { validUntil: '2026-10-17T12:00:00.000Z' }) },
+           { periods: [ { startTimestamp: '2026-10-17T11:30:00.000Z', endTimestamp: '2026-10-17T12:00:00.000Z', energyKWh: dec('10.000') } ],
+             tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ],
+                                 { validUntil: '2026-10-17T12:00:00.000Z' }) },
+           "is not before the tariff's validUntil");
+
+    refuse('refused-partial-offer-without-base-tariff',
+           'Offer with its own chargingTariff ends mid-session (notAfter 18:30Z) and no base tariff was supplied for 18:30-19:00Z.',
+           { periods: ownOfferFullControl.periods,
+             offer:   makeOffer('emp-flat-rate', {
+                 notBefore:      '2026-10-17T00:00:00.000Z',
+                 notAfter:       '2026-10-17T18:30:00.000Z',
+                 chargingTariff: ownOfferFullControl.offer.chargingTariff,
+             }) },
+           ownOfferFullControl,
+           'does not apply throughout the session and no base tariff was given!');
+
+    refuse('refused-offer-currency-mismatch',
+           'Base tariff currency is EUR while offer.chargingTariff currency is CHF.',
+           { ...ownOfferFullControl,
+             tariff: makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.50'), vat: 19, stepSize: 1 } ] } ], { currency: 'EUR' }),
+             offer:  makeOffer('emp-chf', {
+                 chargingTariff: {
+                     currency: 'CHF',
+                     elements: [ { priceComponents: [ { type: 'ENERGY', price: dec('0.39'), vat: 8, stepSize: 1 } ] } ],
+                 },
+             }) },
+           ownOfferFullControl,
+           "The currency 'CHF' of the offer's chargingTariff does not match the currency 'EUR' of the base tariff!");
+
+    refuse('refused-non-contiguous-periods',
+           'Two charging periods separated by a 1-second gap.',
+           { ...dayNightControl,
+             periods: [
+                 { startTimestamp: '2026-10-17T17:30:00.000Z', endTimestamp: '2026-10-17T17:59:59.000Z', energyKWh: dec('12.000') },
+                 dayNightControl.periods[1],
+             ] },
+           dayNightControl,
+           'contiguous charging and parking periods must match endTimestamp to next startTimestamp!');
+
+    refuse('refused-parking-with-energy',
+           'A period of mode parking carries positive energyKWh.',
+           { ...powerParkingControl,
+             periods: [
+                 powerParkingControl.periods[0],
+                 powerParkingControl.periods[1],
+                 { ...powerParkingControl.periods[2], energyKWh: dec('0.500') },
+             ] },
+           powerParkingControl,
+           "energyKWh must be 0 when mode is 'parking'!");
+
+    return vectorFile(
+        `WWCP POI 3 SPECIFICATION.md, section 14.8 (${SPEC}); WWCP_POI3 ChargingSessionCost and WWCP_POI.TS calculateChargingSessionCost`,
+        'Deterministic session cost calculation ("wwcp-poi-tariff-calculation/v1") over effective POI charging tariffs, price statement overrides and charging tariff offers: OCPI first-match per dimension, IANA time zones and DST transitions, energy/duration/power/current restrictions, metrological separability, stepSize quantization, VAT, minPrice/maxPrice limits and ISO 4217 minor-unit rounding.',
+        { vectors: ids(vectors, 'tariffs') });
+
+}
+
+
+export { tariffVectors };

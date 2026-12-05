@@ -109,6 +109,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public static JObject QIDigital      { get; } = Load("poi-qidigital.json");
         public static JObject Verifier       { get; } = Load("poi-verifier.json");
         public static JObject EVTaler        { get; } = Load("poi-evtaler.json");
+        public static JObject Tariffs        { get; } = Load("poi-tariffs.json");
 
 
         private static JObject Load(String FileName)
