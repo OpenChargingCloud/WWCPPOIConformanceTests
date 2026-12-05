@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { SPEC, without } from '../lib/config.mjs';
+import { SPEC, deviation, without } from '../lib/config.mjs';
 import { sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import {
     CHILD_PARENTS,
@@ -379,6 +379,19 @@ export function lifecycleVectors() {
         at:               T0_EVAL,
     };
 
+    const absentAncestorCase = {
+        roamingNetworkId: 'rn-life',
+        expectedETag:     net0EffText,
+        proof:            canonical(proofAbsentAncestor),
+        path: [
+            { childArray: 'chargingStationOperators', id: 'DE*GEF' },
+            { childArray: 'chargingPools',            id: 'DE*GEF*P1' },
+            { childArray: 'chargingStations',         id: 'DE*GEF*S15' },
+        ],
+        childArray: 'EVSEs',
+        targetIds:  [ 'DE*GEF*E15*1' ],
+    };
+
     const absenceProofs = [
         {
             id:               'lifecycle-absence-empty-array',
@@ -469,16 +482,7 @@ export function lifecycleVectors() {
             description:      'Proves absence of EVSEs below absent station DE*GEF*S15 against a checkpoint effectiveTree ETag.',
             basis:            BASIS_ABSENCE,
             expected:         'accepted',
-            roamingNetworkId: 'rn-life',
-            expectedETag:     net0EffText,
-            proof:            canonical(proofAbsentAncestor),
-            path: [
-                { childArray: 'chargingStationOperators', id: 'DE*GEF' },
-                { childArray: 'chargingPools',            id: 'DE*GEF*P1' },
-                { childArray: 'chargingStations',         id: 'DE*GEF*S15' },
-            ],
-            childArray: 'EVSEs',
-            targetIds:  [ 'DE*GEF*E15*1' ],
+            ...absentAncestorCase,
             result: {
                 trustSource:    'checkpoint-etag',
                 absentAncestor: { stepIndex: 2, childArray: 'chargingStations', absentId: 'DE*GEF*S15', proofForm: 'between-adjacent' },
@@ -525,6 +529,17 @@ export function lifecycleVectors() {
             ...baseBetweenCase,
             childArray:  'nonExistentChildren',
             control:     baseBetweenCase,
+        },
+        {
+            id:          'lifecycle-absence-refused-unknown-child-array-below-absent-ancestor',
+            description: 'Refuses an absence query naming an unknown target childArray below the absent station DE*GEF*S15: the query is checked to its end, also where an ancestor on its path is proven absent.',
+            basis:       BASIS_ABSENCE,
+            expected:    'refused',
+            reason:      "Unknown target child array 'nonExistentChildren'!",
+            ...absentAncestorCase,
+            childArray:  'nonExistentChildren',
+            control:     absentAncestorCase,
+            ...deviation('absentAncestorUnknownArray'),
         },
         {
             id:          'lifecycle-absence-refused-expired-attestation',
@@ -1084,6 +1099,16 @@ export function lifecycleVectors() {
         at:                    '2026-10-20T12:20:00.000Z',
     };
 
+    // Signed by WITNESS-1 and WITNESS-2 alone, neither the operator nor any witness required: one trusted witness of
+    // them carries it.
+    const witnessOnlyUnrequiredCase = {
+        ...baseEvidenceCase,
+        record:                canonical(erWitnessOnly.full),
+        requireOperatorQuorum: false,
+        witnesses:             [ { witness: 'WITNESS-1', key: canonical(wit1.json) } ],
+        requiredWitnesses:     0,
+    };
+
     const evidenceRecords = [
         {
             id:          'lifecycle-evidence-sha512-quorum-witnessed',
@@ -1221,6 +1246,17 @@ export function lifecycleVectors() {
             ...baseEvidenceCase,
             requiredWitnesses: 2,
             control:           baseEvidenceCase,
+        },
+        {
+            id:          'lifecycle-evidence-refused-no-trusted-signature',
+            description: 'Refuses a checkpointEvidenceRecord/v1 no trusted party signed: requireOperatorQuorum false and requiredWitnesses 0, its two witness signatures by witnesses the verifier does not trust.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record is witnessed by 0 trusted witness(es), requiring 0!',
+            ...witnessOnlyUnrequiredCase,
+            witnesses:   [],
+            control:     witnessOnlyUnrequiredCase,
+            ...deviation('evidenceWithoutSignature'),
         },
     ];
 

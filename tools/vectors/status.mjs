@@ -1204,6 +1204,33 @@ export function statusVectors() {
         baseControlSpec
     );
 
+    // The checkpoint was created at 18:10, but includes adminDown1, which was signed at 18:15: one of the two times
+    // is not what it says.
+    const earlyBundle = buildCheckpointAndProofs([ adminDown0, adminDown1 ], {
+        createdAt: '2026-10-17T18:10:00.000Z',
+        witnesses: [
+            { id: 'witness-1', key: witness1Key },
+            { id: 'witness-2', key: witness2Key },
+        ],
+    });
+    if (!(Date.parse(adminDown1.json.signedAt) > Date.parse(earlyBundle.checkpoint.createdAt)) ||
+        !(Date.parse(adminDown0.json.signedAt) <= Date.parse(earlyBundle.checkpoint.createdAt)))
+        fail('status-avail-refuse-statement-signed-after-checkpoint: only the second statement must be signed after the checkpoint');
+
+    // Both refuse it, in other words: WWCP_POI3 "Status statement '<digest>' was signed after checkpoint '<id>' was
+    // created!" (VerifiedStatusAvailability), WWCP_POI.TS "The status statement was signed after the checkpoint naming
+    // it!" (StatusStatementProof.verify).
+    addAvailRefused(
+        'status-avail-refuse-statement-signed-after-checkpoint',
+        'Refuses availability audit when a checkpoint created at 18:10 includes a status statement signed at 18:15.',
+        'was signed after',
+        {
+            checkpoints: [ earlyBundle.checkpoint ],
+            proofs:      earlyBundle.proofs,
+        },
+        baseControlSpec
+    );
+
     addAvailRefused(
         'status-avail-refuse-revoked-cpo-signing-key',
         'Refuses availability audit when the CPO status signing key was revoked at or before statement signedAt.',

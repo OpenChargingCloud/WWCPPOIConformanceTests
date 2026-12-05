@@ -61,6 +61,8 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
+    evidenceWithoutSignature:    { implementations: [ TYPESCRIPT ], anchor: 'd21-an-evidence-record-no-trusted-party-signed-is-taken' },
+    absentAncestorUnknownArray:  { implementations: [ TYPESCRIPT ], anchor: 'd22-below-an-absent-ancestor-an-unknown-child-array-is-taken' },
 };
 
 export function fail(message) {

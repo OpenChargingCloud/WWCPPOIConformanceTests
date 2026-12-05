@@ -20,13 +20,15 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`, Hermod
-`6d6bf74b`, Styx `bcd4a589`):
+Both harnesses run every vector against the pinned submodules (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`, Hermod
+`6d6bf74b`, Styx `bcd4a589`); two vectors hold WWCP_POI.TS to a known deviation (D21, D22 of
+`docs/implementation-deviations.md`), and two copy tests of the C# harness are red until WWCP_POI.TS vendors
+`poi-lifecycle.json` and `poi-status.json`:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1320 | 1360 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1320 | 1321 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
+| C# harness (NUnit), WWCP_POI3 | 1323 | 1361 of 1363 tests (2 copy tests red) | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1323 | 1324 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.

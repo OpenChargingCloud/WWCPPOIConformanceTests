@@ -43,6 +43,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D18](#d18-restrictions) | ✅ A version whose restrictions of a tariff element name a property their type does not define (`maxStateOfCharge`) is taken: WWCP_POI.TS compared the properties of an element and of its price components with those it writes, not of its restrictions: **fixed** in WWCP_POI.TS `ce88620` | WWCP_POI.TS | `version-held-restriction-unknown` | medium (interop) | new |
 | [D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused) | ✅ A key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names is refused, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`: **fixed** in WWCP_POI.TS `a48513a` | WWCP_POI.TS | `chain-signer-not-named-alone`, `trust-statement-signer-not-named` | medium (interop) | new |
 | [D20](#d20-stated-by) | ✅ A certificate naming anybody in its `statedBy` is taken - another body, the roaming network operator in another case, a number -, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone: **fixed** in WWCP_POI.TS `2baa94b` | WWCP_POI.TS | `version-certificate-stated-by-another`, `-in-another-case`, `-no-text`, `rno-states-certificate-stated-by-the-body` | medium (interop) | new |
+| [D21](#d21-an-evidence-record-no-trusted-party-signed-is-taken) | An evidence record that no trusted party signed is taken, where neither the operator's quorum nor a witness is required: WWCP_POI3 refuses it | WWCP_POI.TS | `lifecycle-evidence-refused-no-trusted-signature` | medium | new |
+| [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) | Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken | WWCP_POI.TS | `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -65,10 +67,15 @@ written as a charging tariff holds them, which SPECIFICATION.md 12.1 says since 
 after the other (`keyStatementChains` of `poi-trust.json`), was WWCP_POI.TS's: a key statement signed also by a
 key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653`; it is fixed in WWCP_POI.TS
 `a48513a`. D20, found by WWCP_POI.TS probing who states a certificate against WWCP_POI3, was WWCP_POI.TS's too, and is
-fixed in `2baa94b`, its vectors made after it. Both implementations run every
-one of the 1088 vectors - WWCP_POI3
-alone signs the 7 signatures of section 6 again from their private seeds, which WWCP_POI.TS verifies only - and agree on
-every one of them (see [What both do alike](#what-both-do-alike)). Among them are the 13 replays of `poi-histories.json`
+fixed in `2baa94b`, its vectors made after it. D21 and D22, found by reading the new verifiers of WWCP_POI.TS against
+those of WWCP_POI3 (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`), are WWCP_POI.TS's and open. Both
+implementations run every one of the 1323 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
+their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them but the two of D21 and D22 (see
+[What both do alike](#what-both-do-alike)). A third difference read in the code was none:
+`status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
+checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability` ("Status statement '...' was signed after
+checkpoint '...' was created!"), WWCP_POI.TS in `StatusStatementProof.verify` ("The status statement was signed after the
+checkpoint naming it!"); its `reason` is what both say alike, "was signed after". Among them are the 13 replays of `poi-histories.json`
 WWCP_POI.TS left to WWCP_POI before: the references a version holds, which it checks since `813e1d7`, and the changes of
 a group of an e-mobility provider and of a grid connection point, which it applies since `1946013`.
 
@@ -819,6 +826,50 @@ WWCP_POI.TS probing 11 versions and 17 change sets against WWCP_POI3, of which 2
 
 **Fixed** in WWCP_POI.TS `2baa94b`: `statedBy` is read as `ConformityCertificate.TryParse` reads it, and a change set
 names the change after which a certificate names another. Both refuse the four vectors in the same words.
+
+
+<a id="d21-an-evidence-record-no-trusted-party-signed-is-taken"></a>
+## D21. An evidence record no trusted party signed is taken
+
+**Vector:** `lifecycle-evidence-refused-no-trusted-signature` of `poi-lifecycle.json`: a checkpoint evidence record
+signed by WITNESS-1 and WITNESS-2 alone, verified with `requireOperatorQuorum: false`, `requiredWitnesses: 0` and no
+trusted witness. Its control trusts WITNESS-1. WWCP_POI3 refuses it, "Checkpoint evidence record is witnessed by 0
+trusted witness(es), requiring 0!"; WWCP_POI.TS takes it.
+
+**Where:** `CheckpointEvidenceRecord.TryVerify` of WWCP_POI3 refuses a record that, with neither the operator's quorum
+nor a witness required, carries not one signature it could verify (`CheckpointEvidenceRecord.cs`, the clause
+`!policy.RequireOperatorQuorum && policy.RequiredWitnesses == 0 && holders.Count == 0 && witnesses.Count == 0`).
+`verifyCheckpointEvidenceRecord` of WWCP_POI.TS has no such clause: it counts the witnesses against
+`requiredWitnesses`, 0, and returns the record.
+
+**Why it matters:** medium. An evidence record is to carry the evidence of checkpoints across the end of what signed
+them (SPECIFICATION.md 14.13); one that no key the verifier trusts signed carries nothing, anybody can make it.
+SPECIFICATION.md 14.13 does not say so in words: `requiredWitnesses` defaults to `0`, `requireOperatorQuorum` to
+`true`, and of both turned off it says nothing. WWCP_POI3 decides it; the sentence belongs into 14.13.
+
+**To fix** in WWCP_POI.TS: refuse a record that carries neither a holder nor a trusted witness, in WWCP_POI3's words.
+
+
+<a id="d22-below-an-absent-ancestor-an-unknown-child-array-is-taken"></a>
+## D22. Below an absent ancestor, an unknown child array is taken
+
+**Vector:** `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` of `poi-lifecycle.json`: the proof of
+`lifecycle-absence-absent-ancestor-etag`, whose station DE*GEF*S15 is proven absent on the path, asked for the child
+array `nonExistentChildren` of that station instead of `EVSEs`. Its control is that vector. WWCP_POI3 refuses it,
+"Unknown target child array 'nonExistentChildren'!"; WWCP_POI.TS takes it, proving the station absent.
+
+**Where:** `VerifiedAbsenceProof` of WWCP_POI3, once an ancestor is proven absent, checks the rest of the query all the
+same: every further step of the path a child array of the kind before it, the target child array one of the last
+(`VerifiedAbsenceProof.cs`, "Validate remaining declared childArray kind chain"). `verifyAbsenceProof` of WWCP_POI.TS
+returns as soon as the ancestor is absent (`absenceProof.ts`), and checks the target child array only where it reaches
+the target.
+
+**Why it matters:** low. The answer does not lie - nothing is below an absent station -, but it answers a question POI
+cannot ask, and the same query is refused once the station exists. SPECIFICATION.md 14.12 says that every `stepArray`
+MUST be a defined child array of the current kind, and the target `childArray` one of its parent's; that the rest of
+the path is still checked below an absent ancestor it does not say in words.
+
+**To fix** in WWCP_POI.TS: check the remaining steps and the target child array before returning the absent ancestor.
 
 
 ## What both do alike
