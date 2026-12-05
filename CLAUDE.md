@@ -105,8 +105,7 @@ The TS harness imports WWCP_POI.TS from source, so the implementation's own depe
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
 Expected: C# 1363 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
-WWCP_POI.TS: a copy missing or drifted is red; two are, until WWCP_POI.TS vendors `poi-lifecycle.json` and
-`poi-status.json`), TS 1324 passed / 7 skipped (7 signing: WWCP_POI.TS verifies only).
+WWCP_POI.TS: a copy missing or drifted is red; eight are, until WWCP_POI.TS vendors `poi-discovery.json`, `poi-histories.json`, `poi-lifecycle.json`, `poi-qidigital.json`, `poi-refusals.json`, `poi-status.json`, `poi-trust.json` and `poi-verifier.json`), TS 1324 passed / 7 skipped (7 signing: WWCP_POI.TS verifies only).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.
 
@@ -119,8 +118,10 @@ WWCP_POI builds for `net11.0` since `50f772a`.
   carries the `knownDeviations` of the one that does not.
 - A refusal vector must change what it claims to change: the harnesses check the unpatched document first (control),
   and the generator refuses a patch that changes nothing. A refusal for the wrong reason (e.g. a time before the key
-  statement instead of before the attestation) proves nothing - look at the error message both give, and where both
-  word it alike, name it in the vector's `reason`, which both harnesses check.
+  statement instead of before the attestation) proves nothing - look at the error message both give
+  (`POI_REASON_DUMP=<file>` makes both harnesses write every refusal message as a JSON line). Every refusal names its
+  `reason`, the generator refuses one without: the whole sentence where both word it alike, else the part both share,
+  else `reasons` by implementation (O6 of `docs/implementation-deviations.md`); both harnesses compare it as written.
 - `libs/Directory.Build.props` shields the submodules from this repository's build settings - keep it.
 - The C# harness runs WWCP_POI3 with ICU, in the invariant culture (`Directory.Build.props`, `VectorFiles.cs`): under
   invariant globalization .NET on Windows finds no time zone by its IANA name, and offers in `Europe/Berlin` would be

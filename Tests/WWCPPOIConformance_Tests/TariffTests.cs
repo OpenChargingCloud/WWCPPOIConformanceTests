@@ -72,8 +72,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
                 Assert.That(taken, Is.False, () => $"{text("description")} ({text("basis")}): taken instead of refused");
 
-                if (Vector["reason"]?.Value<String>() is String reason)
-                    Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+                VectorFiles.AssertReason(Vector, error);
 
                 TestContext.Out.WriteLine($"Refused: {error}");
                 return;

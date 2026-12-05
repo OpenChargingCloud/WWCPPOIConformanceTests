@@ -167,6 +167,32 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             => Strings(Vector, "knownDeviations").Contains(ImplementationName);
 
+
+        private static readonly Object reasonDumpLock = new();
+
+        /// <summary>
+        /// A refusal names its reason, and the implementation gives it, as written (ordinal, case and all): the one of
+        /// its `reasons` where the implementations word it otherwise, else the `reason` both give. With the environment
+        /// variable POI_REASON_DUMP naming a file, every error is written there as a JSON line, to compare what both
+        /// implementations say.
+        /// </summary>
+        public static void AssertReason(JObject Vector, String? Error)
+        {
+
+            var reason = Vector["reasons"]?[ImplementationName]?.Value<String>() ?? Vector["reason"]?.Value<String>();
+
+            if (Environment.GetEnvironmentVariable("POI_REASON_DUMP") is String dump && dump.Length > 0)
+                lock (reasonDumpLock)
+                    File.AppendAllText(dump, new JObject(new JProperty("implementation", ImplementationName),
+                                                         new JProperty("id",             Vector["id"]?.Value<String>()),
+                                                         new JProperty("reason",         reason),
+                                                         new JProperty("error",          Error)).ToString(Newtonsoft.Json.Formatting.None) + "\n");
+
+            Assert.That(reason, Is.Not.Null.And.Not.Empty, $"{Vector["id"]}: a refusal names its reason");
+            Assert.That(Error,  Does.Contain(reason),     $"{Vector["id"]}: refused, but not for what it is about");
+
+        }
+
         public static String[] Strings(JObject Vector, String Name)
 
             => Vector[Name] is JArray array

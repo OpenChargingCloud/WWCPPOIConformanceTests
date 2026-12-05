@@ -95,8 +95,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 Assert.That(control, Is.Not.Null, "Every refusal vector requires a positive control!");
                 Assert.That(Runner(control!, out _, out var controlError), Is.True, $"Control must be accepted, but failed: {controlError}");
                 Assert.That(ok, Is.False, "Refused vector was unexpectedly accepted!");
-                if (Vector["reason"]?.Value<String>() is String reason && reason.Length > 0)
-                    Assert.That(error, Does.Contain(reason).IgnoreCase);
+                VectorFiles.AssertReason(Vector, error);
                 return;
             }
 

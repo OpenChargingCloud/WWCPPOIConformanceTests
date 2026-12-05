@@ -274,8 +274,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                             Is.EqualTo(((JObject) Vector["holderOf"]!).Properties().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => $"{property.Name}: {property.Value.Value<String>()}")));
             }
 
-            else if (Vector["reason"]?.Value<String>() is String reason)
-                Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+            else
+                VectorFiles.AssertReason(Vector, error);
 
         }
 

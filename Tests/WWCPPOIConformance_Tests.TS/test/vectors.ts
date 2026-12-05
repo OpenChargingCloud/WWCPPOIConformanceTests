@@ -15,7 +15,9 @@
  * limitations under the License.
  */
 
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+
+import { expect } from 'vitest';
 
 import { clone, isArray, isObject, parseJSON, type JSONObject, type JSONValue } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
@@ -65,6 +67,34 @@ export interface Applicability {
 /** Whether this implementation is known to deviate from the vector: it is then held to its deviation, not the vector. */
 export const deviates = (vector: Applicability): boolean =>
     vector.knownDeviations?.includes(IMPLEMENTATION_NAME) ?? false;
+
+/**
+ * A refusal names its reason, and the implementation gives it, as written (case and all): the one of its `reasons`
+ * where the implementations word it otherwise, else the `reason` both give. With the environment variable
+ * POI_REASON_DUMP naming a file, every error is written there as a JSON line, to compare what both implementations say.
+ */
+export function expectRefusal(run: () => unknown, vector: { readonly id: string, readonly reason?: string | undefined, readonly reasons?: Readonly<Record<string, string>> | undefined }): void {
+
+    let message: string | undefined;
+    try {
+        run();
+    }
+    catch (error) {
+        message = error instanceof Error ? error.message : String(error);
+    }
+
+    const reason = vector.reasons?.[IMPLEMENTATION_NAME] ?? vector.reason;
+
+    const dump = process.env['POI_REASON_DUMP'];
+    if (dump !== undefined && dump !== '')
+        appendFileSync(dump, JSON.stringify({ implementation: IMPLEMENTATION_NAME, id: vector.id, reason: reason ?? null, error: message ?? null }) + '\n');
+
+    expect(reason, `${vector.id}: a refusal names its reason`).toBeTypeOf('string');
+    expect(reason, `${vector.id}: a refusal names its reason`).not.toBe('');
+    expect(message, `${vector.id}: taken instead of refused`).toBeDefined();
+    expect(message, `${vector.id}: refused, but not for what it is about`).toContain(reason);
+
+}
 
 /** Why this harness skips a vector, or undefined when it runs it. */
 export function skipReason(vector: Applicability): string | undefined {
@@ -144,6 +174,7 @@ export interface TrustVector extends Applicability {
     readonly at:           string;
     readonly evseId:       string;
     readonly root:         string;
+    readonly reason?:      string;
 }
 
 /** Key statements of an operator one after the other, against the identity keys trusted per holder (8.6, Succession). */

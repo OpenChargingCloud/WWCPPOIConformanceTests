@@ -30,7 +30,7 @@
  */
 
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import { CHARGY, CHARGY_DIR, OUT, OWN_CHARGY, OWN_CHARGY_DIR, ROOT, RUN, RUN_DIR, fail } from './lib/config.mjs';
 import { serialize, walk } from './lib/io.mjs';
@@ -209,7 +209,7 @@ for (const file of existsSync(OWN_CHARGY_DIR) ? walk(OWN_CHARGY_DIR) : []) {
 }
 
 for (const mirror of checkMirrors) {
-    const target = join(ROOT, mirror);
+    const target = resolve(ROOT, mirror);
     for (const name of Object.keys(outputs)) {
         const targetFile = join(target, name);
         if (!existsSync(targetFile) || !readFileSync(targetFile).equals(readFileSync(join(OUT, name)))) {
@@ -230,7 +230,7 @@ if (readOnly) {
 }
 
 for (const mirror of mirrors) {
-    const target = join(ROOT, mirror);
+    const target = resolve(ROOT, mirror);
     mkdirSync(target, { recursive: true });
     for (const name of Object.keys(outputs))
         cpSync(join(OUT, name), join(target, name));

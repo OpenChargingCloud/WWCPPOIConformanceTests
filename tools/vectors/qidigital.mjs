@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { AT, CONTEXT, RUN, SPEC, anchor, fail, without } from '../lib/config.mjs';
+import { AT, CONTEXT, CSHARP, RUN, SPEC, TYPESCRIPT, anchor, fail, without } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, canonical, effectiveTreeOf, hashOf, mth, parseRaw, skeletonOf } from '../lib/encoding.mjs';
 import { applyPatch, at, ids, jsonRun, quoted, readRun, vectorFile } from '../lib/io.mjs';
@@ -139,7 +139,7 @@ function qiDigitalVectors() {
     refuse('qid-calibration-unknown-property',   'verify', DCC,  'A property a calibration certificate does not have: unsigned, it would travel with a signed document.', "Unknown property 'x' of a digital calibration certificate!", { document: [ { op: 'add', path: '/x', value: 1 } ] });
     refuse('qid-calibration-context',            'verify', DCC,  'Another JSON-LD context, which names another kind or version of document.', 'The JSON-LD context of a digital calibration certificate must be', { document: [ { op: 'replace', path: '/@context', value: 'https://open.charging.cloud/contexts/wwcp/qiDigital/digitalCalibrationCertificate/v2' } ] });
     refuse('qid-calibration-timestamp',          'verify', DCC,  'The end of the calibration written with an offset, the same instant: a timestamp of a QI-Digital document is written as it is signed, in UTC with milliseconds.', 'must be written as yyyy-MM-ddTHH:mm:ss.fffZ!', { document: [ { op: 'replace', path: '/endPerformanceDate', value: '2026-11-05T20:43:46.678+02:00' } ] });
-    refuse('qid-type-examination-not-notified',  'verify', B,    'The EU-type examination certificate issued under the RED, for which QA does not notify the PTB: the body is checked before the signature, which no longer verifies.', "is not notified for the RED", { document: [ { op: 'replace', path: '/legislation', value: { name: 'RED', act: 'Directive 2014/53/EU' } } ] });
+    refuse('qid-type-examination-not-notified',  'verify', B,    'The EU-type examination certificate issued under the RED, for which QA does not notify the PTB: the body is checked before the signature, which no longer verifies.', "The conformity assessment body 'PTB' is not notified for the RED, the digital certificate of conformity 'DE-26-M-PTB-0108' is issued under!", { document: [ { op: 'replace', path: '/legislation', value: { name: 'RED', act: 'Directive 2014/53/EU' } } ] });
     refuse('qid-calibration-coverage-factor',    'verify', DCC,  'The error at Imax with a coverage factor and probability, but without the expanded uncertainty they are of.', 'is one of an expanded uncertainty', { document: [ { op: 'remove', path: `${imax}/quantities/1/expandedUncertainty` } ] });
     refuse('qid-calibration-location-lower-case', 'verify', DCC, 'The performance location written "customer", not as it is named: a name is read as it is written, without case only where it is compared.', "Invalid performance location 'customer'!", { document: [ { op: 'replace', path: '/performanceLocation', value: 'customer' } ] });
     refuse('qid-calibration-location-number',     'verify', DCC, 'The performance location written "1", the number Customer has in WWCP_POI3: a name is read by its name.', "Invalid performance location '1'!", { document: [ { op: 'replace', path: '/performanceLocation', value: '1' } ] });
@@ -183,12 +183,14 @@ function qiDigitalVectors() {
     const beyondInt64 = readRun(DCC).replaceAll('\r\n', '\n').replace('"coverageFactor": 2,', '"coverageFactor": 9223372036854775808,');
     if (!beyondInt64.includes('9223372036854775808') || beyondInt64.split('9223372036854775808').length !== 2)
         fail(`${DCC}: no coverage factor 2 to write beyond Int64`);
-    refuse('qid-calibration-number-beyond-int64', 'verify', DCC, 'The coverage factor of the error at Imin written as 2^63, one beyond the whole numbers WWCP_POI3 holds as one (Int64). Both refuse it, in words of their own.', undefined, { text: beyondInt64 });
+    refuse('qid-calibration-number-beyond-int64', 'verify', DCC, 'The coverage factor of the error at Imin written as 2^63, one beyond the whole numbers WWCP_POI3 holds as one (Int64). Both refuse it, in words of their own.', undefined, { text: beyondInt64 },
+           { reasons: { [CSHARP]:     "Object must implement IConvertible.",
+                        [TYPESCRIPT]: "The signature of the digital calibration certificate 'DCC-2026-0815' is invalid: Value was either too large or too small for an Int64." } });
 
     // ---- Refused: a text of no language, or one that is no text. Left out while reading, it would be no part of what is
     //      signed, and the signature would still verify - unsigned, it would travel with a signed document (D10, fixed).
 
-    refuse('qid-calibration-text-of-no-language', 'verify', DCC, 'The name of the measurement with a text in "xx", no language.', "'xx' is no language!", { document: [ { op: 'add', path: '/measurementResults/0/name/xx', value: 'Messfehler der Wirkenergie' } ] });
+    refuse('qid-calibration-text-of-no-language', 'verify', DCC, 'The name of the measurement with a text in "xx", no language.', "JSON property 'name' (name of a measurement) could not be parsed: 'xx' is no language!", { document: [ { op: 'add', path: '/measurementResults/0/name/xx', value: 'Messfehler der Wirkenergie' } ] });
     refuse('qid-calibration-text-not-a-text',     'verify', DCC, 'The name of the measurement with a number for its text in "de".', "the text in 'de' must be a text!", { document: [ { op: 'add', path: '/measurementResults/0/name/de', value: 5 } ] });
 
     // ---- The calibration certificate of a charging station, signed anew (csharp-review 23). The run holds the one of a
@@ -645,7 +647,7 @@ function qiDigitalVectors() {
 
     refuseBundle('qid-bundle-revoked-signing-key',
                  'A bundle whose DCC signing key was revoked under caller policy is refused.',
-                 'has been revoked!',
+                 `The signing key '${documents[DCC].signature.keyId}' of the calibration laboratory 'EM-LAB' has been revoked!`,
                  { ...fullProofControl, policy: { revokedKeyIds: [ documents[DCC].signature.keyId ] } },
                  fullProofControl);
 

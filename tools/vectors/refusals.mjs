@@ -16,7 +16,7 @@
  */
 
 import { createPublicKey, X509Certificate } from 'node:crypto';
-import { AT, CONTEXT, CONTEXTS, EV_TALER_DOC, RUN, SPEC, anchor, fail, without } from '../lib/config.mjs';
+import { AT, CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, RUN, SPEC, TYPESCRIPT, anchor, fail, without } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import { canonical, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { at, evTalerOfTheExample, ids, jsonRun, quoted, rawRun, readRun, vectorFile } from '../lib/io.mjs';
@@ -556,15 +556,19 @@ function refusalVectors() {
     const hexToB64 = (hex) => Buffer.from(hex, 'hex').toString('base64');
 
     // ---- Commits (5.1, 3.1): their @id is the digest of their content.
-    refuse({ id: 'commit-revision',           kind: 'commit', reason: "is not the one of its content", basis: `${SPEC}, 5.1`, description: 'The revision of the genesis commit changed: its @id is no longer the digest of its content.',            document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/revision', value: 1 } ]) });
-    refuse({ id: 'commit-id',                 kind: 'commit', reason: "is not the one of its content", basis: `${SPEC}, 5.1`, description: 'Another @id.',                                                                                           document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/@id', value: '0'.repeat(64) } ]) });
+    refuse({ id: 'commit-revision',           kind: 'commit', reason: `The commit identification '${commit0['@id']}' is not the one of its content`, basis: `${SPEC}, 5.1`, description: 'The revision of the genesis commit changed: its @id is no longer the digest of its content.',            document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/revision', value: 1 } ]) });
+    refuse({ id: 'commit-id',                 kind: 'commit', reason: `The commit identification '${'0'.repeat(64)}' is not the one of its content, '${commit0['@id']}'!`, basis: `${SPEC}, 5.1`, description: 'Another @id.',                                                                                           document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/@id', value: '0'.repeat(64) } ]) });
     refuse({ id: 'commit-id-uppercase',       kind: 'commit', reason: "Missing or invalid commit identification!", basis: `${SPEC}, 5.1`, description: 'The @id in uppercase hexadecimal digits: identifications are lowercase.',                                 document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/@id', value: commit0['@id'].toUpperCase() } ]) });
     refuse({ id: 'commit-etag-base64',        kind: 'commit', reason: "must be written in hex, not in 'base64'", basis: `${SPEC}, 3.1`, description: 'An ETag of a commit in base64: commits write ETags in hex, a reader refuses others.',                    document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/eTags/0', value: [ 'json', 'sha256', 'base64', hexToB64(commit0.eTags[0][3]) ] } ]) });
-    refuse({ id: 'commit-etag-uppercase',     kind: 'commit', basis: `${SPEC}, 3.1`, description: 'An ETag digest of a commit in uppercase hex.',                                                          document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/eTags/0/3', value: commit0.eTags[0][3].toUpperCase() } ]) });
+    refuse({ id: 'commit-etag-uppercase',     kind: 'commit',
+             reasons: { [CSHARP]:     'A sha256 digest requires 64 lowercase hexadecimal digits.',
+                        [TYPESCRIPT]: `'${commit0.eTags[0][3].toUpperCase()}' is no lowercase hexadecimal text!` }, basis: `${SPEC}, 3.1`, description: 'An ETag digest of a commit in uppercase hex.',                                                          document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/eTags/0/3', value: commit0.eTags[0][3].toUpperCase() } ]) });
     refuse({ id: 'commit-without-tree',       kind: 'commit', reason: "commit requires the json, cbor and effectiveTree ETags of its version", basis: `${SPEC}, 5.1, 8.3`, description: 'A commit without its effectiveTree ETag.',                                                      document: patched('published/QA-genesis.json', '/commit', [ { op: 'remove', path: '/eTags/2' } ]) });
     refuse({ id: 'commit-context',            kind: 'commit', reason: "must be 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/commit/v3'!", basis: `${SPEC}, 1.1`, description: 'Another JSON-LD context.',                                                                               document: patched('published/QA-genesis.json', '/commit', [ { op: 'add', path: '/@context', value: 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/commit/v2' } ]) });
-    refuse({ id: 'commit-etag-algorithm',     kind: 'commit', basis: `${SPEC}, 3.1`, description: 'An ETag of an algorithm POI does not know.',                                                            document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/eTags/0/1', value: 'sha1' } ]) });
-    refuse({ id: 'commit-network',            kind: 'commit', reason: "is not the one of its content", basis: `${SPEC}, 5.1`, description: 'Another roaming network.',                                                                               document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/roamingNetworkId', value: 'QB' } ]) });
+    refuse({ id: 'commit-etag-algorithm',     kind: 'commit',
+             reasons: { [CSHARP]:     'Unsupported ETag hash algorithm.',
+                        [TYPESCRIPT]: "Unknown ETag hash algorithm 'sha1'!" }, basis: `${SPEC}, 3.1`, description: 'An ETag of an algorithm POI does not know.',                                                            document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/eTags/0/1', value: 'sha1' } ]) });
+    refuse({ id: 'commit-network',            kind: 'commit', reason: `The commit identification '${commit0['@id']}' is not the one of its content`, basis: `${SPEC}, 5.1`, description: 'Another roaming network.',                                                                               document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/roamingNetworkId', value: 'QB' } ]) });
 
     // ---- Signatures of commits and checkpoints (5.4): read in one form only, its own properties, the signer a text, none
     //      of them empty, and embedded in a commit or checkpoint without a JSON-LD context (WWCP_POI b43ff1a, refused in the
@@ -639,10 +643,12 @@ function refusalVectors() {
              document: patched('proofs/QA-epoch-2-commits-to-head.json', `/${changing}`, changeSetPatch({ changes: withoutOldValues, metadata: { rebasedFrom: [ { '@id': contentId(rebasedOriginal), beforeETags: otherN.beforeETags, afterETags: otherN.afterETags } ] } }, undefined, commitU)) });
 
     // ---- Checkpoints (10.1): their @id is the digest of their content.
-    refuse({ id: 'checkpoint-sequence',       kind: 'checkpoint', reason: "is not the one of its content", basis: `${SPEC}, 10.1`, description: 'Another sequence.',                                                                            document: patched('published/QA-checkpoint-1.json', '', [ { op: 'replace', path: '/sequence', value: 2 } ]) });
-    refuse({ id: 'checkpoint-previous',       kind: 'checkpoint', reason: "is not the one of its content", basis: `${SPEC}, 10.1`, description: 'Another previous checkpoint.',                                                                 document: patched('published/QA-checkpoint-1.json', '', [ { op: 'replace', path: '/previousId', value: '0'.repeat(64) } ]) });
-    refuse({ id: 'checkpoint-commits-root',   kind: 'checkpoint', reason: "is not the one of its content", basis: `${SPEC}, 10.1`, description: 'Another root of its commits.',                                                                 document: patched('published/QA-checkpoint-1.json', '', [ { op: 'replace', path: '/commits/@merkleRoot', value: '0'.repeat(64) } ]) });
-    refuse({ id: 'checkpoint-epoch',          kind: 'checkpoint', basis: `${SPEC}, 10.1, 11`, description: 'A checkpoint of epoch 1 without "epoch": its @id is calculated with it (csharp-review 11).', document: patched('published/QA-checkpoint-1.json', '', [ { op: 'remove', path: '/epoch' } ]) });
+    refuse({ id: 'checkpoint-sequence',       kind: 'checkpoint', reason: `The checkpoint identification '${jsonRun('published/QA-checkpoint-1.json')['@id']}' is not the one of its content`, basis: `${SPEC}, 10.1`, description: 'Another sequence.',                                                                            document: patched('published/QA-checkpoint-1.json', '', [ { op: 'replace', path: '/sequence', value: 2 } ]) });
+    refuse({ id: 'checkpoint-previous',       kind: 'checkpoint', reason: `The checkpoint identification '${jsonRun('published/QA-checkpoint-1.json')['@id']}' is not the one of its content`, basis: `${SPEC}, 10.1`, description: 'Another previous checkpoint.',                                                                 document: patched('published/QA-checkpoint-1.json', '', [ { op: 'replace', path: '/previousId', value: '0'.repeat(64) } ]) });
+    refuse({ id: 'checkpoint-commits-root',   kind: 'checkpoint', reason: `The checkpoint identification '${jsonRun('published/QA-checkpoint-1.json')['@id']}' is not the one of its content`, basis: `${SPEC}, 10.1`, description: 'Another root of its commits.',                                                                 document: patched('published/QA-checkpoint-1.json', '', [ { op: 'replace', path: '/commits/@merkleRoot', value: '0'.repeat(64) } ]) });
+    refuse({ id: 'checkpoint-epoch',          kind: 'checkpoint',
+             reasons: { [CSHARP]:     "Missing or invalid 'epoch'!",
+                        [TYPESCRIPT]: `The epoch of the checkpoint '${jsonRun('published/QA-checkpoint-1.json')['@id']}' must be a whole number from 1 to 4294967295!` }, basis: `${SPEC}, 10.1, 11`, description: 'A checkpoint of epoch 1 without "epoch": its @id is calculated with it (csharp-review 11).', document: patched('published/QA-checkpoint-1.json', '', [ { op: 'remove', path: '/epoch' } ]) });
 
     // ---- Signatures of checkpoints (5.4, 10.2), as those of commits.
     if (typeof jsonRun('published/QA-checkpoint-1.json').signatures?.[0]?.signer !== 'string')
@@ -1277,7 +1283,7 @@ function refusalVectors() {
             `The notAfter of the key '${keyId}' must be a text!`,
             false, [ { op: 'replace', path: `${keyAt}/notAfter`, value: null } ]);
     written('version-key-cbor-not-deterministic', 'The signing key of DE*GEF for price statements and tariffs gives its COSE key with the label 1 (kty) in two bytes, 0x18 0x01, not in its shortest form: CBOR that is not deterministic, of the same key; the version keeps its eTags.',
-            'deterministic CBOR',
+            `Invalid deterministic CBOR: the key of the public key '${keyId}' is not written as the deterministic CBOR of its COSE key!`,
             true,  [ { op: 'replace', path: `${keyAt}/key`, value: notShort } ]);
 
     // ---- Versions: the content as its entities write it (2, Written forms): what a reader takes and writes otherwise
@@ -1482,7 +1488,9 @@ function refusalVectors() {
 
     // ---- Price statements (12.1): their signature covers what they say.
     refuse({ id: 'priceStatement-price',       kind: 'priceStatement', reason: "The signature of the price statement is invalid", basis: `${SPEC}, 12.1`, description: 'Another price, the signature not.',    document: patched('published/QA-checkpoint-4-priceStatements.json', '/0', [ { op: 'replace', path: '/priceStatus/prices/0/elements/0/priceComponents/0/price', value: 0.01 } ]), keysFrom: { file: 'published/QA-checkpoint-4-snapshot.json', pointer: '/roamingNetwork' } });
-    refuse({ id: 'priceStatement-sequence',    kind: 'priceStatement', basis: `${SPEC}, 12.1`, description: 'Another sequence.',                     document: patched('published/QA-checkpoint-4-priceStatements.json', '/0', [ { op: 'replace', path: '/sequence', value: 7 } ]), keysFrom: { file: 'published/QA-checkpoint-4-snapshot.json', pointer: '/roamingNetwork' } });
+    refuse({ id: 'priceStatement-sequence',    kind: 'priceStatement',
+             reasons: { [CSHARP]:     'A price statement names the digest of the one before it, unless it is the first one of its entity!',
+                        [TYPESCRIPT]: 'The price statement 7 must name the digest of the one before as its previous!' }, basis: `${SPEC}, 12.1`, description: 'Another sequence.',                     document: patched('published/QA-checkpoint-4-priceStatements.json', '/0', [ { op: 'replace', path: '/sequence', value: 7 } ]), keysFrom: { file: 'published/QA-checkpoint-4-snapshot.json', pointer: '/roamingNetwork' } });
     refuse({ id: 'priceStatement-entity',      kind: 'priceStatement', reason: "The signature of the price statement is invalid", basis: `${SPEC}, 12.1`, description: 'Another EVSE.',                         document: patched('published/QA-checkpoint-4-priceStatements.json', '/0', [ { op: 'replace', path: '/entityId', value: 'DE*GEF*E1*2' } ]), keysFrom: { file: 'published/QA-checkpoint-4-snapshot.json', pointer: '/roamingNetwork' } });
 
     // ---- A price status is read before the signature is looked at (12.1): a statement whose price status is none is no
@@ -1628,8 +1636,10 @@ function refusalVectors() {
 
     // ---- Trust anchors (8.6): the text of the QR code.
     const qr = readRun('published/QA-trustAnchor.txt').trim();
-    refuse({ id: 'trustAnchor-prefix',         kind: 'trustAnchor', basis: `${SPEC}, 8.6`, description: 'Another version of the QR code.',        text: qr.replace('WWCP/TA-2:', 'WWCP/TA-1:') });
-    refuse({ id: 'trustAnchor-truncated',      kind: 'trustAnchor', basis: `${SPEC}, 8.6`, description: 'The QR code without its last characters.', text: qr.slice(0, -3) });
+    refuse({ id: 'trustAnchor-prefix',         kind: 'trustAnchor',
+             reasons: { [CSHARP]:     'A trust anchor names the identity keys once: ?keys=…!',
+                        [TYPESCRIPT]: "A trust anchor is the text of its QR code, 'WWCP/TA-2:' and the Base45 of its CBOR, or its URL!" }, basis: `${SPEC}, 8.6`, description: 'Another version of the QR code.',        text: qr.replace('WWCP/TA-2:', 'WWCP/TA-1:') });
+    refuse({ id: 'trustAnchor-truncated',      kind: 'trustAnchor', reason: 'The QR code of a trust anchor is not Base45:', basis: `${SPEC}, 8.6`, description: 'The QR code without its last characters.', text: qr.slice(0, -3) });
     refuse({ id: 'trustAnchor-base45',         kind: 'trustAnchor', reason: "The QR code of a trust anchor is not Base45", basis: `${SPEC}, 8.6`, description: 'A character that is no Base45.',           text: qr.slice(0, 20) + 'a' + qr.slice(21) });
 
     return vectorFile(

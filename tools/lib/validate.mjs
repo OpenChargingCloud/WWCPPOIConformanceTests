@@ -56,7 +56,7 @@ const FILE_SCHEMAS = {
         lists: {
             stationProofs:      { min: 15, expected: [ 'accepted', 'refused' ] },
             keyStatementChains: { min: 25, expected: [ 'accepted', 'refused' ] },
-            offerProofs:        { min: 15, expected: [ 'accepted', 'refused' ] },
+            offerProofs:        { min: 15, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-history.json': {
@@ -82,22 +82,22 @@ const FILE_SCHEMAS = {
     'poi-histories.json': {
         lists: {
             histories:          { min: 1 },
-            replays:            { min: 1, expected: [ 'accepted', 'refused' ] },
-            anchoredSnapshots:  { min: 1, expected: [ 'accepted', 'refused' ] },
+            replays:            { min: 1, expected: [ 'accepted', 'refused' ], control: true },
+            anchoredSnapshots:  { min: 1, expected: [ 'accepted', 'refused' ], control: true },
             headSelections:     { min: 8, expected: [ 'accepted' ] },
         },
     },
     'poi-qidigital.json': {
         requiredStrings: [ 'run', 'at' ],
         lists: {
-            vectors:            { min: 1,  expected: [ 'accepted', 'refused' ] },
-            bundles:            { min: 12, expected: [ 'accepted', 'refused' ] },
+            vectors:            { min: 1,  expected: [ 'accepted', 'refused' ], control: true },
+            bundles:            { min: 12, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-verifier.json': {
         requiredStrings: [ 'run' ],
         lists: {
-            vectors:            { min: 50, expected: [ 'accepted', 'refused' ] },
+            vectors:            { min: 50, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-evtaler.json': {
@@ -113,28 +113,28 @@ const FILE_SCHEMAS = {
     },
     'poi-tariffs.json': {
         lists: {
-            vectors:            { min: 25, expected: [ 'accepted', 'refused' ] },
+            vectors:            { min: 25, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-status.json': {
         lists: {
-            statements:         { min: 14, expected: [ 'accepted', 'refused' ] },
-            pointInTime:        { min: 10, expected: [ 'accepted', 'refused' ] },
-            availability:       { min: 12, expected: [ 'accepted', 'refused' ] },
+            statements:         { min: 14, expected: [ 'accepted', 'refused' ], control: true },
+            pointInTime:        { min: 10, expected: [ 'accepted', 'refused' ], control: true },
+            availability:       { min: 12, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-discovery.json': {
         lists: {
-            trustLists:         { min: 18, expected: [ 'accepted', 'refused' ] },
-            reviews:            { min: 10, expected: [ 'accepted', 'refused' ] },
+            trustLists:         { min: 18, expected: [ 'accepted', 'refused' ], control: true },
+            reviews:            { min: 10, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-lifecycle.json': {
         lists: {
-            absenceProofs:      { min: 10, expected: [ 'accepted', 'refused' ] },
-            archiveSegments:    { min: 8,  expected: [ 'accepted', 'refused' ] },
-            evidenceRecords:    { min: 8,  expected: [ 'accepted', 'refused' ] },
-            epochRecoveries:    { min: 8,  expected: [ 'accepted', 'refused' ] },
+            absenceProofs:      { min: 10, expected: [ 'accepted', 'refused' ], control: true },
+            archiveSegments:    { min: 8,  expected: [ 'accepted', 'refused' ], control: true },
+            evidenceRecords:    { min: 8,  expected: [ 'accepted', 'refused' ], control: true },
+            epochRecoveries:    { min: 8,  expected: [ 'accepted', 'refused' ], control: true },
         },
     },
 };
@@ -145,6 +145,41 @@ function checkStringArray(value, allowed, where, field) {
     for (const item of value)
         if (typeof item !== 'string' || !allowed.has(item))
             fail(`${where}: '${field}' contains unknown value '${String(item)}'`);
+}
+
+/**
+ * A refusal names why it is refused: the `reason` both implementations give, or, where they word it otherwise, the
+ * `reasons` of each implementation it applies to, by its name - never both. Where its list checks a control (what the
+ * refusal changes given otherwise, taken), it gives it.
+ */
+function checkRefusal(item, spec, where) {
+
+    const nonEmpty = (value) => typeof value === 'string' && value.length > 0;
+
+    if (item.reason !== undefined && item.reasons !== undefined)
+        fail(`${where}: a refusal names its 'reason' or its 'reasons', not both`);
+
+    if (item.reasons !== undefined) {
+        if (item.reasons === null || typeof item.reasons !== 'object' || Array.isArray(item.reasons))
+            fail(`${where}: 'reasons' must be an object of the reasons of each implementation`);
+        for (const [ implementation, reason ] of Object.entries(item.reasons)) {
+            if (!KNOWN_IMPLEMENTATIONS.has(implementation))
+                fail(`${where}: 'reasons' names the unknown implementation '${implementation}'`);
+            if (!nonEmpty(reason))
+                fail(`${where}: the reason of '${implementation}' must be a nonempty text`);
+        }
+        for (const implementation of KNOWN_IMPLEMENTATIONS)
+            if (!(item.notApplicable ?? []).includes(implementation) && !(implementation in item.reasons))
+                fail(`${where}: 'reasons' names no reason of '${implementation}'`);
+        if (new Set(Object.values(item.reasons)).size === 1 && Object.keys(item.reasons).length > 1)
+            fail(`${where}: every implementation gives the same reason: name it as 'reason'`);
+    }
+    else if (!nonEmpty(item.reason))
+        fail(`${where}: a refusal names its 'reason' (or 'reasons'), as a nonempty text`);
+
+    if (spec.control === true && item.control === undefined)
+        fail(`${where}: a refusal of this list gives its 'control'`);
+
 }
 
 /**
@@ -187,6 +222,9 @@ export function validateOutputs(outputs) {
 
                 if (spec.expected !== undefined && !spec.expected.includes(item.expected))
                     fail(`${where}: expected must be one of ${spec.expected.join(', ')}, got '${String(item.expected)}'`);
+
+                if (item.expected === 'refused')
+                    checkRefusal(item, spec, where);
 
                 if (item.requires !== undefined)
                     checkStringArray(item.requires, KNOWN_CAPABILITIES, where, 'requires');

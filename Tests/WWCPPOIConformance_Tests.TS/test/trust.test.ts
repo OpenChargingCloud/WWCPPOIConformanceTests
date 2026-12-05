@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ChargingStationProof, etagToText, KeyStatement, parseJSON, parseJSONObject, POIPublicKey, TrustAnchor, verifyChargingStation, verifyChargingTariffOffers, type JSONObject, type VerifiedChargingTariffOffers } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { deviates, skipReason, trust } from './vectors.ts';
+import { deviates, expectRefusal, skipReason, trust } from './vectors.ts';
 
 
 describe('poi-trust.json: station proofs of the example network, against a trust anchor', () => {
@@ -38,8 +38,10 @@ describe('poi-trust.json: station proofs of the example network, against a trust
             // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.
             if ((vector.expected === 'accepted') !== deviates(vector))
                 verify();
-            else
+            else if (deviates(vector))
                 expect(verify).toThrow();
+            else
+                expectRefusal(verify, vector);
 
         });
     }
@@ -72,7 +74,7 @@ describe('poi-trust.json: the key statements of an operator one after the other,
             }
 
             if (vector.expected === 'refused') {
-                expect(verify).toThrow(vector.reason ?? '');
+                expectRefusal(verify, vector);
                 return;
             }
 
@@ -116,7 +118,7 @@ describe('poi-trust.json: charging tariff offer proofs of an EVSE, against a tru
             if (vector.expected === 'refused') {
                 expect(vector.control).toBeDefined();
                 verifyChargingTariffOffers(anchor, parseJSONObject(vector.control ?? '{}'), options);
-                expect(verify).toThrow(vector.reason ?? '');
+                expectRefusal(verify, vector);
                 return;
             }
 

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CONTEXT, SPEC, fail } from '../lib/config.mjs';
+import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, fail } from '../lib/config.mjs';
 import { sha256, utf8 } from '../lib/crypto.mjs';
 import { RAW, canonical, hashOf, mth } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
@@ -484,7 +484,7 @@ export function statusVectors() {
             expected: 'refused',
             basis:    BASIS_STMT,
             description,
-            reason,
+            ...(typeof reason === 'string' ? { reason } : { reasons: reason }),
             ...candidate,
             control,
         });
@@ -567,7 +567,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-embedded-reservation-context',
         'Refuses an embedded reservation object that carries @context.',
-        "must not carry '@context'",
+        "An embedded status reservation must not carry '@context'!",
         {
             statement: makeStatusStatement({
                 status:      'reserved',
@@ -601,7 +601,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-reservation-expires-after-valid-until',
         'Refuses a reservation whose expiresAt exceeds the statement validUntil.',
-        'must not be after validUntil',
+        'The reservation expiresAt must not be after validUntil!',
         {
             statement: makeStatusStatement({
                 status:      'reserved',
@@ -618,7 +618,8 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-evse-only-status-on-station',
         'Refuses EVSE-only status doorNotClosed on a ChargingStation status statement.',
-        'operational status',
+        { [CSHARP]:     'Missing or invalid operational status of the ChargingStation status statement!',
+          [TYPESCRIPT]: "Invalid operational status 'doorNotClosed' of the ChargingStation status statement!" },
         {
             statement: makeStatusStatement({
                 entityType: 'ChargingStation',
@@ -632,7 +633,8 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-valid-from-before-signed-at',
         'Refuses a status statement whose validFrom precedes signedAt.',
-        'before it was signed',
+        { [CSHARP]:     'A status statement is not valid before it was signed!',
+          [TYPESCRIPT]: 'A status statement is not valid from before it was signed!' },
         {
             statement: makeStatusStatement({
                 validFrom: '2026-10-17T17:59:00.000Z',
@@ -658,7 +660,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-price-only-key-usage',
         'Refuses a status statement signed with a CPO key restricted to priceStatements.',
-        'statusStatements',
+        `The signing key '${cpoPriceOnly.id}' of the charging station operator 'DE*GEF' may not sign 'statusStatements', only 'priceStatements'!`,
         {
             statement:   makeStatusStatement({ key: cpoPriceOnly }).text,
             signingKeys: [ cpoPriceOnly ],
@@ -747,7 +749,7 @@ export function statusVectors() {
             expected: 'refused',
             basis:    BASIS_PIT,
             description,
-            reason,
+            ...(typeof reason === 'string' ? { reason } : { reasons: reason }),
             ...candidate,
             control,
         });
@@ -832,7 +834,8 @@ export function statusVectors() {
     addPitRefused(
         'status-pit-refuse-split-view',
         'Refuses two distinct status statements sharing sequence 0 for the same EVSE (split view).',
-        'a split view',
+        { [CSHARP]:     "Two status statements of one sequence of 'EVSE:DEGEFE11': a split view!",
+          [TYPESCRIPT]: "Two status statements of one sequence of 'EVSE:DE*GEF*E1*1': a split view!" },
         {
             chain: [ pitS0, stEvseDoorOpen ],
         },
@@ -842,7 +845,7 @@ export function statusVectors() {
     addPitRefused(
         'status-pit-refuse-sequence-gap',
         'Refuses a status statement chain with a gap from sequence 0 to sequence 2.',
-        'does not follow',
+        "The status statement 2 of the EVSE 'DE*GEF*E1*1' does not follow",
         {
             chain: [ pitS0, pitS2 ],
         },
@@ -949,7 +952,7 @@ export function statusVectors() {
             expected: 'refused',
             basis:    BASIS_AVAIL,
             description,
-            reason,
+            ...(typeof reason === 'string' ? { reason } : { reasons: reason }),
             ...candidate,
             control,
         });
@@ -1196,7 +1199,7 @@ export function statusVectors() {
     addAvailRefused(
         'status-avail-refuse-insufficient-witness-quorum',
         'Refuses availability audit when policy requires 2 trusted witnesses on checkpoints but only 1 signed.',
-        'trusted witness',
+        `Checkpoint '${oneWitnessBundle.checkpoint['@id']}' is signed by 1 trusted witness(es), not 2!`,
         {
             checkpoints: [ oneWitnessBundle.checkpoint ],
             proofs:      oneWitnessBundle.proofs,
@@ -1223,7 +1226,8 @@ export function statusVectors() {
     addAvailRefused(
         'status-avail-refuse-statement-signed-after-checkpoint',
         'Refuses availability audit when a checkpoint created at 18:10 includes a status statement signed at 18:15.',
-        'was signed after',
+        { [CSHARP]:     `was signed after checkpoint '${earlyBundle.checkpoint['@id']}' was created!`,
+          [TYPESCRIPT]: 'The status statement was signed after the checkpoint naming it!' },
         {
             checkpoints: [ earlyBundle.checkpoint ],
             proofs:      earlyBundle.proofs,
@@ -1234,7 +1238,8 @@ export function statusVectors() {
     addAvailRefused(
         'status-avail-refuse-revoked-cpo-signing-key',
         'Refuses availability audit when the CPO status signing key was revoked at or before statement signedAt.',
-        'revoked',
+        { [CSHARP]:     'was revoked at 2026-10-17T18:00:00.0000000+00:00!',
+          [TYPESCRIPT]: 'was revoked when it signed!' },
         {
             policy: {
                 ...twoWitnessPolicy,

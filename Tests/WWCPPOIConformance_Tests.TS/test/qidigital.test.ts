@@ -22,7 +22,9 @@ import { DigitalCalibrationCertificate, DigitalCertificateOfConformity, DigitalD
          type JSONObject, type JSONValue, type QIDigitalBundlePolicy, type VerifiedQIDigitalBundle } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { deviates, patched, qiDigital, qiDigitalDocument, skipReason,
-         type QIDigitalBundleCase, type QIDigitalBundlePolicyCase, type QIDigitalCase, type QIDigitalVector } from './vectors.ts';
+         type QIDigitalBundleCase, type QIDigitalBundlePolicyCase, type QIDigitalCase, type QIDigitalVector,
+    expectRefusal,
+} from './vectors.ts';
 
 
 /** The roaming network of a case, which must read: it is no document under test. */
@@ -145,10 +147,7 @@ describe('poi-qidigital.json: the QI-Digital documents of example A14, checked a
             }
 
             // Refused for what the vector is about, where it names it.
-            if (vector.reason === undefined)
-                expect(() => { check(vector, vector); }).toThrow();
-            else
-                expect(() => { check(vector, vector); }).toThrow(vector.reason);
+            expectRefusal(() => { check(vector, vector); }, vector);
 
         });
 
@@ -249,10 +248,7 @@ describe('poi-qidigital.json: QI-Digital document bundles (14.10)', () => {
                 return;
             }
 
-            if (vector.reason === undefined)
-                expect(() => { checkBundle(vector); }).toThrow();
-            else
-                expect(() => { checkBundle(vector); }).toThrow(vector.reason);
+            expectRefusal(() => { checkBundle(vector); }, vector);
 
         });
 

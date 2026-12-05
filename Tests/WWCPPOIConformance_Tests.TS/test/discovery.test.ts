@@ -33,6 +33,7 @@ import {
 import {
     assertLoaded,
     deviates,
+    expectRefusal,
     discovery,
     skipReason,
     type DiscoveryReviewCase,
@@ -140,7 +141,7 @@ describe('poi-discovery.json: curator-signed trust and witness discovery lists a
                     expect(vector.control).toBeDefined();
                     if (vector.control !== undefined)
                         runTrustListCase(vector.control);
-                    expect(run).toThrow(vector.reason ?? '');
+                    expectRefusal(run, vector);
                     return;
                 }
 
@@ -167,7 +168,7 @@ describe('poi-discovery.json: curator-signed trust and witness discovery lists a
                     expect(vector.control).toBeDefined();
                     if (vector.control !== undefined)
                         runReviewCase(vector.control);
-                    expect(run).toThrow(vector.reason ?? '');
+                    expectRefusal(run, vector);
                     return;
                 }
 

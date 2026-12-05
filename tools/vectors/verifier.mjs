@@ -18,7 +18,7 @@
 import { createHash, createPrivateKey, createPublicKey, sign, verify, X509Certificate } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { CHARGY, CHARGY_DIR, CONTEXT, CONTEXTS, OWN_CHARGY, OWN_CHARGY_DIR, ROOT, SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
+import { CHARGY, CHARGY_DIR, CONTEXT, CONTEXTS, CSHARP, OWN_CHARGY, OWN_CHARGY_DIR, ROOT, SPEC, TYPESCRIPT, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { bigintOf, bytesOf, coseKeyOf, decodeCbor, ed25519, es256, fromBase45, inverse, ML_DSA_SPKI, modulo, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
@@ -1802,7 +1802,7 @@ function verifierVectors() {
     //      otherwise, which both take - and what changes from the control to the refusal, checked here: in the case
     //      ("changes", all of it), and where a document of the run is another one, in that document ("documentChanges",
     //      prefixes covering every difference, each one at least). Where both word the refusal alike, "reason" names it.
-    const REFUSAL_FIELDS = [ 'id', 'kind', 'basis', 'description', 'expected', 'control', 'reason', 'changes', 'documentChanges' ];
+    const REFUSAL_FIELDS = [ 'id', 'kind', 'basis', 'description', 'expected', 'control', 'reason', 'reasons', 'changes', 'documentChanges' ];
     const refuse = ({ control, changes, documentChanges, reason, ...vector }) => {
         const refused   = Object.fromEntries(Object.entries(vector).filter(([ key ]) => !REFUSAL_FIELDS.includes(key)));
         anchor(`what ${vector.id} changes`, JSON.stringify(differences(refused, control).sort()), JSON.stringify([ ...changes ].sort()));
@@ -1837,7 +1837,7 @@ function verifierVectors() {
         const meterCase = (file, request = {}) => ({ trust: bootstrapOf(SESSION, session.generatedAt), proof: ref(file, '/poiEvidence/chargingStationProof'),
                                                      request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der', ...request } });
         const refuseKey = (id, description, refused, control, reason, changes, documentChanges) =>
-            refuse({ id, kind: 'meterKey', basis: B, description, ...refused, control, reason, changes, documentChanges });
+            refuse({ id, kind: 'meterKey', basis: B, description, ...refused, control, ...(typeof reason === 'object' ? { reasons: reason } : { reason }), changes, documentChanges });
         const AMBIGUOUS = 'POISession/ambiguous-meter-keys.chargy', WRONG_METER = 'POISession/wrong-meter-proof.chargy';
         const SERIAL_OF_THE_EVSE = '/roamingNetwork/chargingStationOperators/0/chargingPools/0/chargingStations/@leaves/0/@entity/EVSEs/0/energyMeter/serialNumber';
         anchor('the serial number of the meter of DE*POI*E1*1 in its proof', chargyAt(SESSION, '/poiEvidence/chargingStationProof' + SERIAL_OF_THE_EVSE), SERIAL);
@@ -1855,7 +1855,9 @@ function verifierVectors() {
         refuseKey('meterKey-other-evse', 'The key of the meter of an EVSE the proof does not give.',
                   meterCase(SESSION, { evseId: OTHER_EVSE }), meterCase(SESSION), `The proof gives no charging station of the EVSE '${OTHER_EVSE}' completely!`, [ '/request/evseId' ]);
         refuseKey('meterKey-cose-key', 'The key of the meter, a SubjectPublicKeyInfo, read as a COSE key. Both refuse it as no COSE key, worded otherwise: WWCP_POI3 names the COSE key, WWCP_POI.TS its CBOR decoder.',
-                  meterCase(SESSION, { keyFormat: 'cose-key' }), meterCase(SESSION), undefined, [ '/request/keyFormat' ]);
+                  meterCase(SESSION, { keyFormat: 'cose-key' }), meterCase(SESSION),
+                  { [CSHARP]:     'The measurement COSE key is invalid: 90 unexpected trailing byte(s) after the CBOR data item!',
+                    [TYPESCRIPT]: '90 bytes follow the decoded item. (at byte 1)' }, [ '/request/keyFormat' ]);
 
         const mkv = at(MKV, '');
         const sessionTrust = bootstrapOf(SESSION, session.generatedAt);

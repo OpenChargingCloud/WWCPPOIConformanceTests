@@ -22,7 +22,7 @@ import {
     verifyChargingStation, verifyCheckpointPriceStatements, verifyPriceStatements, type JSONValue,
 } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { deviates, patched, refusals, runDocument, runText, skipReason, type RefusalVector } from './vectors.ts';
+import { deviates, expectRefusal, patched, refusals, runDocument, runText, skipReason, type RefusalVector } from './vectors.ts';
 
 
 /**
@@ -141,10 +141,7 @@ describe(`poi-refusals.json: what an implementation must refuse`, () => {
             }
 
             // Refused for what the vector is about, where it names it.
-            if (vector.reason === undefined)
-                expect(() => { check(vector, document); }).toThrow();
-            else
-                expect(() => { check(vector, document); }).toThrow(vector.reason);
+            expectRefusal(() => { check(vector, document); }, vector);
 
         });
 

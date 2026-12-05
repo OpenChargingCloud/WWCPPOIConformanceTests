@@ -73,7 +73,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             if (VectorFiles.Deviates(Vector))
                 Assert.That(taken, Is.EqualTo(!accepted), () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
             else
+            {
                 Assert.That(taken, Is.EqualTo(accepted),  () => $"{text("description")} ({text("basis")}): {(taken ? "taken" : error)}");
+                if (!accepted)
+                    VectorFiles.AssertReason(Vector, error);
+            }
 
             TestContext.Out.WriteLine(taken ? "Taken." : $"Refused: {error}");
 
@@ -145,8 +149,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                             Is.EqualTo(((JObject) Vector["holderOf"]!).Properties().OrderBy(property => property.Name, StringComparer.Ordinal).Select(property => $"{property.Name}: {property.Value.Value<String>()}")));
             }
 
-            else if (Vector["reason"]?.Value<String>() is String reason)
-                Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+            else
+                VectorFiles.AssertReason(Vector, error);
 
             TestContext.Out.WriteLine(taken ? "Taken." : $"Refused: {error}");
 
@@ -207,8 +211,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
                 Assert.That(taken, Is.False, () => $"{text("description")} ({text("basis")}): taken instead of refused");
 
-                if (Vector["reason"]?.Value<String>() is String reason)
-                    Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+                VectorFiles.AssertReason(Vector, error);
 
                 TestContext.Out.WriteLine($"Refused: {error}");
                 return;

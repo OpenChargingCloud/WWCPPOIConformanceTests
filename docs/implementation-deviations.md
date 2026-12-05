@@ -75,12 +75,12 @@ their private seeds, which WWCP_POI.TS verifies only - and agree on every one of
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability` ("Status statement '...' was signed after
 checkpoint '...' was created!"), WWCP_POI.TS in `StatusStatementProof.verify` ("The status statement was signed after the
-checkpoint naming it!"); its `reason` is what both say alike, "was signed after". Among them are the 13 replays of `poi-histories.json`
+checkpoint naming it!"), the words of each its `reasons` ([O6](#o6-reasons)). Among them are the 13 replays of `poi-histories.json`
 WWCP_POI.TS left to WWCP_POI before: the references a version holds, which it checks since `813e1d7`, and the changes of
 a group of an e-mobility provider and of a grid connection point, which it applies since `1946013`.
 
 Observations that are no deviation between the two, but worth knowing, follow at the end:
-[O1](#o1-internal-reader) to [O5](#o5-time-zones).
+[O1](#o1-internal-reader) to [O5](#o5-time-zones), and [O6](#o6-reasons), the refusals each words its own way.
 
 
 <a id="d1-lenient-json"></a>
@@ -909,9 +909,10 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   naming its second key as one of another holder; a signature exchanged and a content changed both refuse, each in
   its own words; one signed also by a key it does not name both take ([D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused));
 - the refusal of 346 changed documents: commits, checkpoints, versions, commit proofs, station proofs, price statements
-  and trust anchors, all but six in the words of the `reason` both name - `commit-etag-uppercase`,
-  `commit-etag-algorithm`, `checkpoint-epoch`, `priceStatement-sequence`, `trustAnchor-prefix` and
-  `trustAnchor-truncated` each implementation words its own way; among them the URLs of QA written as no version
+  and trust anchors, all but five in the words of the `reason` both name - `commit-etag-uppercase`,
+  `commit-etag-algorithm`, `checkpoint-epoch`, `priceStatement-sequence` and `trustAnchor-prefix` each implementation
+  words its own way, as their `reasons` name it, and of `trustAnchor-truncated` both say alike up to what their Base45
+  decoders say ([O6](#o6-reasons)); among them the URLs of QA written as no version
   holds them (19 vectors, read after its tree hash algorithms and before its operator) and the quorum of its operator
   not fitting its keys, of three holders and of AlphaOrg alone in revision 0 (5; WWCP_POI `c1b641b`), signatures of commits and checkpoints
   read in their one form only - their own
@@ -1193,6 +1194,52 @@ which names a parameter of a constructor; and what WWCP_POI.TS lists as agreed d
 WWCP_POI3 at `89d2e02` (identifications of the network given as numbers, messages of the CBOR and COSE libraries, a
 number with an exponent). (A change set of an e-mobility provider making two of its offers overlap,
 `NewProviderOfferOverlap`, is covered by `offer-of-a-provider-overlapping` in `poi-histories.json`.)
+
+<a id="o6-reasons"></a>
+### O6. Refusals each implementation words its own way
+
+Every refusal of the vectors names why it is refused (`validate.mjs` of the generator stops on one that does not), and
+both harnesses expect it in the message of the refusal as written, case and all - it was a part of the message, compared
+without case by some lists, or nothing, until 2026-12-05. Of the 693 refusals both run, 468 are refused by both in the
+same words, 223 in other words, and two are taken by WWCP_POI.TS, [D21](#d21-an-evidence-record-no-trusted-party-signed-is-taken)
+and [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken). Where both say the same, `reason` is the whole
+sentence; where they say otherwise, the part both say alike, if it says why; where nothing they share says why, each
+its own, `reasons` by the name of the implementation - 26 vectors. None of it is a deviation: both refuse, for the
+same cause. But a message is what an operator reads, and these are where the two could come closer:
+
+- **Another check comes first.** The five `*-commit-as-written` replays of `poi-histories.json`: WWCP_POI3 refuses what
+  the change set names ("A change set must not name the property 'note'!"), WWCP_POI.TS the identification of the
+  commit, which it calculates over the change set as given before it reads it ("The commit identification '…' is not
+  the one of its content").
+- **Messages of .NET or of a library, not of POI.** `commit-etag-uppercase` ("A sha256 digest requires 64 lowercase
+  hexadecimal digits. (Parameter 'encodedDigest')"; WWCP_POI.TS names the digest) and `commit-etag-algorithm`
+  ("Unsupported ETag hash algorithm. (Parameter 'algorithm')", without the algorithm; WWCP_POI.TS "Unknown ETag hash
+  algorithm 'sha1'!"); `qid-calibration-number-beyond-int64`, where WWCP_POI3 ends in "Object must implement
+  IConvertible." and WWCP_POI.TS calls the signature invalid with the words of .NET ("Value was either too large or too
+  small for an Int64."); `meterKey-cose-key`, where WWCP_POI.TS gives its CBOR decoder's "90 bytes follow the decoded
+  item. (at byte 1)" without naming the key; `status-avail-refuse-revoked-cpo-signing-key`, where WWCP_POI3 writes the
+  time of the revocation as .NET writes it, "2026-10-17T18:00:00.0000000+00:00", not as POI does.
+- **WWCP_POI3 says less, or something else.** `trustAnchor-prefix`: a QR code text of another version, `WWCP/TA-1:`, is
+  read as a URL, "A trust anchor names the identity keys once: ?keys=…!", where WWCP_POI.TS names the prefix it
+  expects. `checkpoint-epoch`: "Missing or invalid 'epoch'!", not of which checkpoint. `status-stmt-refuse-evse-only-status-on-station`:
+  "Missing or invalid operational status", not which. `status-pit-refuse-split-view`: the EVSE as
+  'EVSE:DEGEFE11', normalized, where WWCP_POI.TS writes 'EVSE:DE*GEF*E1*1' as the statements name it.
+  `priceStatement-sequence`: what a price statement names in general, where WWCP_POI.TS names the statement, 7.
+- **Worded otherwise, the same said.** `trust-no-valid-until` and `anchored-head-unreadable-attestation` (the time an
+  attestation must give), `anchored-head-attestation-not-an-object`, `key-removed`, `holder-joins-without-its-key` and
+  `holder-joins-one-without-its-key` (the proof of possession of an identity key entered anew), the archive segments
+  `lifecycle-archive-refused-redacted-with-changeset` and `-both-full-and-pruned-base`,
+  `lifecycle-evidence-refused-weak-sha256`, `status-stmt-refuse-valid-from-before-signed-at` ("not valid before" and
+  "not valid from before"), `status-avail-refuse-statement-signed-after-checkpoint`.
+
+Where the part both say alike is the reason, the rest differs so: WWCP_POI.TS adds why each attestation does not count
+to "Valid attestations of trusted keys of … holders attest the root … of the proof, not of 2!", in parentheses (the
+station proofs of `poi-trust.json`, `lifecycle-absence-refused-expired-attestation`), and puts the context before it
+("The snapshot is not anchored in the trust anchor of the roaming network 'rn1': …", "The change set of the commit '…'
+can not be applied: …"), as WWCP_POI3 does elsewhere ("Invalid reservation of the status statement: …", "Invalid
+signature: …"); the absence proofs of `poi-lifecycle.json` say the same of the array and the target, then each its own
+detail; `trust-too-long` names the times of the attestation in another order; `status-pit-refuse-sequence-gap` names
+"statement 0" or "the one before"; `trustAnchor-truncated` ends with what each Base45 decoder says.
 
 
 ## The findings of csharp-review and their vectors

@@ -76,8 +76,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
                 Assert.That(taken, Is.False, () => $"{Vector["description"]} ({Vector["basis"]}): taken instead of refused");
 
-                if (Vector["reason"]?.Value<String>() is String reason)
-                    Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+                VectorFiles.AssertReason(Vector, error);
 
                 return;
             }
@@ -116,8 +115,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
                 Assert.That(taken, Is.False, () => $"{Vector["description"]} ({Vector["basis"]}): taken instead of refused");
 
-                if (Vector["reason"]?.Value<String>() is String reason)
-                    Assert.That(error, Does.Contain(reason), $"{Vector["id"]}: refused, but not for what it is about");
+                VectorFiles.AssertReason(Vector, error);
 
                 return;
             }

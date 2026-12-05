@@ -18,7 +18,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { results, verifier, type VerifierCase, type VerifierVector } from './verifier.ts';
-import { deviates, skipReason } from './vectors.ts';
+import { deviates, expectRefusal, skipReason } from './vectors.ts';
 
 
 type CachedOutcome = { readonly ok: true } | { readonly ok: false, readonly error: unknown };
@@ -76,10 +76,7 @@ describe('poi-verifier.json: the verifier extensions of WWCP_POI.TS 0.2.0, of th
             }
 
             // Refused for what the vector is about, where it names it.
-            if (vector.reason === undefined)
-                expect(() => results(vector.kind, vector)).toThrow();
-            else
-                expect(() => results(vector.kind, vector)).toThrow(vector.reason);
+            expectRefusal(() => results(vector.kind, vector), vector);
 
         });
 

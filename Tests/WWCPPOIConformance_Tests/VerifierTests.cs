@@ -411,8 +411,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             }
 
             var refusal = Assert.Throws<VerifierRefusal>(() => Results(kind, Vector));
-            if (Vector["reason"]?.Value<String>() is String reason)
-                Assert.That(refusal!.Message, Does.Contain(reason));
+            VectorFiles.AssertReason(Vector, refusal!.Message);
 
         }
 

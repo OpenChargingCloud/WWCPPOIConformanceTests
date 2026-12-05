@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { History, isArray, parseJSON, selectCanonicalHead, TrustAnchor, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { replay, replayStep, type ReplayOptions } from './replay.ts';
-import { deviates, histories, historyDocument, skipReason, type AnchoredSnapshotCase, type ReplayStep } from './vectors.ts';
+import { deviates, expectRefusal, histories, historyDocument, skipReason, type AnchoredSnapshotCase, type ReplayStep } from './vectors.ts';
 
 
 const UNCHECKED = { unanchored: true, verifyCommit: () => undefined, verifyCheckpoint: () => undefined } as const;
@@ -128,10 +128,7 @@ describe('poi-histories.json: histories the generator signed, what they take and
             }
 
             // Refused for what the vector is about, where it names it.
-            if (vector.reason === undefined)
-                expect(() => replayStep(current, last, documentOf, options)).toThrow();
-            else
-                expect(() => replayStep(current, last, documentOf, options)).toThrow(vector.reason);
+            expectRefusal(() => replayStep(current, last, documentOf, options), vector);
 
         });
 
@@ -176,10 +173,7 @@ describe('poi-histories.json: snapshots of another server, a history started fro
             }
 
             // Refused for what the vector is about, where it names it.
-            if (vector.reason === undefined)
-                expect(() => start(vector)).toThrow();
-            else
-                expect(() => start(vector)).toThrow(vector.reason);
+            expectRefusal(() => start(vector), vector);
 
         });
 

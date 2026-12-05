@@ -23,7 +23,7 @@ import {
 } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { replay } from './replay.ts';
-import { history, runDocument, runText, skipReason } from './vectors.ts';
+import { expectRefusal, history, runDocument, runText, skipReason } from './vectors.ts';
 
 
 describe(`poi-history.json: what the C# examples published (${history.run})`, () => {
@@ -131,7 +131,7 @@ describe(`poi-history.json: what the C# examples published (${history.run})`, ()
                                         KeyStatement.verifyChain(statements, anchor.holders, { minConsensus: anchor.minConsensus, at: Date.parse(vector.at) });
 
                 if (vector.expected === 'refused') {
-                    expect(verify).toThrow(vector.reason ?? '');
+                    expectRefusal(verify, vector);
                     return;
                 }
 

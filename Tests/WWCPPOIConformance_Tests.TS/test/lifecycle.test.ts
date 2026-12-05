@@ -41,6 +41,7 @@ import {
 import {
     assertLoaded,
     deviates,
+    expectRefusal,
     lifecycle,
     skipReason,
     type LifecycleAbsenceCase,
@@ -245,7 +246,7 @@ describe('poi-lifecycle.json: absence proofs, GDPR archive redaction, PQ evidenc
                     expect(vector.control).toBeDefined();
                     if (vector.control !== undefined)
                         runner(vector.control);
-                    expect(exec).toThrow(new RegExp((vector.reason ?? '').replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'iu'));
+                    expectRefusal(exec, vector);
                     return;
                 }
 

@@ -135,7 +135,8 @@ words of the verdicts, counts:
 
 A `refused` vector has no `result`. Its `control` is the same check, of what the refusal is about given otherwise -
 the document the counterexample changes, the request or policy as the accepted case has it -, which both take first;
-`reason` is what both name, where they word it alike (WWCP_POI3 ends it with "!"). `changes` are the JSON pointers in
+`reason` is what both name, where they word it alike (WWCP_POI3 ends it with "!"), else `reasons` (see [Common
+fields](#common-fields)). `changes` are the JSON pointers in
 which the case differs from its control, all of them; where a document of the run is another one (a `file` or
 `pointer` among the changes), `documentChanges` are prefixes covering every pointer in which that document differs,
 each of one at least - the serial number of a meter and the attestations signed again over it, say. The generator
@@ -150,6 +151,12 @@ calculates both and stops where a vector claims otherwise, so a refusal cannot b
   The harness of a named implementation holds it to its deviation (the opposite outcome: taken where the vector refuses,
   refused where it takes, another result than its `result`), so that a fix turns it red; `deviation` links the analysis
   in `docs/implementation-deviations.md`.
+- `reason` / `reasons`: why a `refused` vector is refused, as the implementations word it - every refusal names one of
+  the two, never both (the generator refuses to write a vector without). `reason` is a text both give: a whole
+  sentence where both say the same, else the part both say alike. `reasons`, where they word it otherwise, gives the
+  text of each implementation by its name, `wwcp-poi3` and `wwcp-poi.ts`. A harness takes the text of its own
+  implementation from `reasons`, else `reason`, and expects it in the message of the refusal as written: ordinal, case
+  and all. The differences are listed in `docs/implementation-deviations.md`, O6.
 - `notApplicable`: implementations the vector does not apply to; their harness skips it.
 - `requires`: capabilities an implementation needs to run the vector, e.g. `signing` (the C# implementation signs,
   the TypeScript port only verifies). A harness skips a vector requiring a capability it lacks, and fails on a
@@ -181,7 +188,7 @@ A vector of `poi-refusals.json` names a `kind`, what is checked:
 
 `document` gives the document: `file`, `pointer`, and `patch`, a JSON patch (RFC 6902; `add`, `replace`, `remove`). A
 harness checks the unpatched document first, the control, so that a refusal is the patch's doing; of a
-`checkpointPriceStatements`, the checkpoint and its `priceStatements` as published. `reason`, where a vector gives it,
+`checkpointPriceStatements`, the checkpoint and its `priceStatements` as published. `reason` (or `reasons`)
 is a text the refusal names, as both implementations word it: a harness checks that it does, so that the vector is
 refused for what it is about.
 
@@ -206,7 +213,7 @@ first calculates of the frozen run and of RFC 6979, against what is written ther
   a history of WWCP_POI.TS - a harness ignoring it takes what such a replay refuses.
 - `expected`: `accepted` takes every step. `refused` takes every step but the last, which it refuses; and takes
   `control` in place of the last one, a document of the history refused but for what the replay is about, so that the
-  refusal is that document's doing. `reason`, where given, is a text the refusal names: as both implementations word
+  refusal is that document's doing. `reason` (or `reasons`) is a text the refusal names: as both implementations word
   it, or, of a replay one implementation does not apply to (`notApplicable`), as the one it applies to words it.
 - `anchoredSnapshots`: a server or client starting a history from another server (SPECIFICATION.md 10.5, Anchored).
   `document` names a snapshot among the documents of `history`: of the head (`snapshot: "head"`, `{commit,

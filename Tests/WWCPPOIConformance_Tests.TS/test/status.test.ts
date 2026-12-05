@@ -34,6 +34,7 @@ import {
 import {
     assertLoaded,
     deviates,
+    expectRefusal,
     skipReason,
     status,
     type StatusAvailabilityCase,
@@ -162,7 +163,7 @@ describe('poi-status.json: operational status statements, reservations and AFIR 
             if (vector.expected === 'refused') {
                 expect(vector.control).toBeDefined();
                 if (vector.control !== undefined) runStatementCase(vector.control);
-                expect(run).toThrow(vector.reason ?? '');
+                expectRefusal(run, vector);
                 return;
             }
             expect(run()).toEqual(vector.result);
@@ -179,7 +180,7 @@ describe('poi-status.json: operational status statements, reservations and AFIR 
             if (vector.expected === 'refused') {
                 expect(vector.control).toBeDefined();
                 if (vector.control !== undefined) runPointInTimeCase(vector.control);
-                expect(run).toThrow(vector.reason ?? '');
+                expectRefusal(run, vector);
                 return;
             }
             expect(run()).toEqual(vector.result);
@@ -196,7 +197,7 @@ describe('poi-status.json: operational status statements, reservations and AFIR 
             if (vector.expected === 'refused') {
                 expect(vector.control).toBeDefined();
                 if (vector.control !== undefined) runAvailabilityCase(vector.control);
-                expect(run).toThrow(vector.reason ?? '');
+                expectRefusal(run, vector);
                 return;
             }
             expect(run()).toEqual(vector.result);

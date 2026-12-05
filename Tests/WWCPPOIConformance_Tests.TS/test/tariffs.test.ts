@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { calculateChargingSessionCostFromJSON, parseJSON, writeAmount, writeDecimal, type ChargingSessionCost, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { deviates, skipReason, tariffs } from './vectors.ts';
+import { deviates, expectRefusal, skipReason, tariffs } from './vectors.ts';
 
 
 function normalizeCost(cost: ChargingSessionCost): JSONObject {
@@ -72,7 +72,7 @@ describe('poi-tariffs.json: deterministic session cost calculation (14.8, wwcp-p
             if (vector.expected === 'refused') {
                 expect(vector.control).toBeDefined();
                 calculateChargingSessionCostFromJSON(parseJSON(vector.control ?? '{}'));
-                expect(run).toThrow(vector.reason ?? '');
+                expectRefusal(run, vector);
                 return;
             }
 

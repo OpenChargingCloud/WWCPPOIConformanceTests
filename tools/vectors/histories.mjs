@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CONTEXT, CONTEXTS, EV_TALER_DOC, SPEC, anchor, fail, without } from '../lib/config.mjs';
+import { CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, SPEC, TYPESCRIPT, anchor, fail, without } from '../lib/config.mjs';
 import { ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { RAW, canonical, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, skeletonOf } from '../lib/encoding.mjs';
 import { evTalerOfTheExample, ids, quoted, vectorFile } from '../lib/io.mjs';
@@ -792,7 +792,9 @@ function signedHistories() {
                                                                         changes: [ update('EVSE', 'DE*GEF*E1*1', 'maxPower', 300000, maxPower) ] });
     parties.keep('commit-11-renewed', evseChange(gefRenewed));
     P.refused('key-removed', 'A change signed by the signing key its owner removed in the version before.', `${B('4.1')}; csharp-review 3`,
-              'commit-11-removed', evseChange(gefInfrastructure), 'commit-11-renewed', { reason: 'is no key of a party of' });
+              'commit-11-removed', evseChange(gefInfrastructure), 'commit-11-renewed',
+              { reasons: { [CSHARP]:     `Revision 11: Signature 0: the key '${gefInfrastructure.id}' is no key of a party of the roaming network 'rn1'!`,
+                           [TYPESCRIPT]: `Signature 0 is by the key '${gefInfrastructure.id}', which is no key of a party of this roaming network!` } });
 
     // ---- What a model rates limits what names it (4.1): no EVSE above the maxPower of the model of its charging station,
     //      no model lowered below one naming it, no energy meter signing with a method its model does not name.
@@ -1189,14 +1191,17 @@ function signedHistories() {
     // Each twice: its commit identified and signed over the change set as given, refused by both for what it names, in
     // the same words; and its commit identified and signed over it as written, which WWCP_POI3 took before `bc554b2` -
     // refused by both, WWCP_POI3 for what the change set names, WWCP_POI.TS for the identification of the commit, which
-    // it calculates over a change set it does not read as given: no `reason` both give. The roaming network as a number
-    // WWCP_POI3 refused so before as well.
+    // it calculates over the change set as given, before it reads it: no `reason` both give, each its own of `reasons`.
+    // The roaming network as a number WWCP_POI3 refused so before as well.
     const only = (id, document, description, given, reason, taken = true) => {
         const asGiven = naming('GraphDefined', { given, commitAsGiven: true });
         P.refused(id, `${description} Its commit is identified and signed over it as given.`, ONLY,
                   document, asGiven, asWritten, { reason: reason(asGiven.commit.changeSet['@id']) });
+        const written = naming('GraphDefined', { given });
         P.refused(`${id}-commit-as-written`, `${description} Its commit is identified and signed over it as it is written again${taken ? ', which WWCP_POI3 took before bc554b2' : ''}.`, ONLY,
-                  `${document}-commit-as-written`, naming('GraphDefined', { given }), asWritten);
+                  `${document}-commit-as-written`, written, asWritten,
+                  { reasons: { [CSHARP]:     reason(written.commit.changeSet['@id']),
+                               [TYPESCRIPT]: `The commit identification '${written.commit['@id']}' is not the one of its content` } });
     };
 
     only('change-set-unread-property', 'change-set-unread-property',
@@ -1344,15 +1349,21 @@ function signedHistories() {
     const holding   = (createdAt, description, changes, signers, more = {}) => own.prepare({ createdAt, description, changes, signers, ...more });
     const same      = () => ({ content: own.head.content });
 
+    // An identity key entered anew that does not sign: both say so, in other words.
+    const unsignedBy = (key, change) => ({ reasons: {
+        [CSHARP]:     `Change ${change}: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs a signature by the new identity key '${key.id}' of ${RNO}, as the proof that it holds it!`,
+        [TYPESCRIPT]: `The new identity key '${key.id}' did not sign the change set: no proof of possession!` } });
+    const byOneHolder = { reason: `Change 0: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs signatures by identity keys of 2 holders of ${RNO}!` };
+
     // Gamma joins Alpha and Beta: two of three decide, as before.
     const gammaJoins = (signers) => holding(minute(3), 'Gamma joins Alpha and Beta', keysAs([ ALPHA, BETA, GAMMA ], 2, minute(3)), signers);
 
     O.then('holder-joins-two', 'A third holder joins the two of the operator, two of three deciding as before: signed by the identity keys of the two and by the one entered anew, and by the signing keys of the two.', HOLDERS,
            'gamma-joins', gammaJoins([ alphaIdentity, betaIdentity, gammaIdentity, alphaParty, betaParty ]));
     O.refused('holder-joins-without-its-key', 'A third holder joins the two of the operator, signed by the identity keys and the signing keys of the two: not by the identity key entered anew.', HOLDERS,
-              'gamma-joins-unsigned', gammaJoins([ alphaIdentity, betaIdentity, alphaParty, betaParty ]), 'gamma-joins');
+              'gamma-joins-unsigned', gammaJoins([ alphaIdentity, betaIdentity, alphaParty, betaParty ]), 'gamma-joins', unsignedBy(gammaIdentity, 0));
     O.refused('holder-joins-by-one-holder', 'A third holder joins the two of the operator, signed by its identity key, by the one of Alpha and by the signing keys of the two: not by identity keys of the quorum of the version before.', HOLDERS,
-              'gamma-joins-by-alpha', gammaJoins([ alphaIdentity, gammaIdentity, alphaParty, betaParty ]), 'gamma-joins');
+              'gamma-joins-by-alpha', gammaJoins([ alphaIdentity, gammaIdentity, alphaParty, betaParty ]), 'gamma-joins', byOneHolder);
     O.refused('holder-joins-by-identity-keys-alone', 'A third holder joins the two of the operator, signed by the identity keys of the two and by the one entered anew alone: its key statement and the certificates of its signing keys are, as everything the operator owns, signed by signing keys of its quorum.', HOLDERS,
               'gamma-joins-by-identity-keys', gammaJoins([ alphaIdentity, betaIdentity, gammaIdentity ]), 'gamma-joins',
               { reason: `Change 1: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('keyStatement') needs signatures by signing keys of 2 holders of ${RNO}!` });
@@ -1367,7 +1378,7 @@ function signedHistories() {
     O.then('holder-leaves-quorum-first', 'One of the two holders of the operator leaves, the quorum removed first, then its keys changed: between the changes two holders have a quorum of one.', HOLDERS,
            'beta-leaves-quorum-first', betaLeaves([ quorumOf(1), ...alone ]));
     O.refused('holder-leaves-by-one-holder', 'One of the two holders of the operator leaves, signed by the identity key of the other and the signing keys of both: not by identity keys of the quorum of the version before, two.', HOLDERS,
-              'beta-leaves-by-alpha', betaLeaves([ ...alone, quorumOf(1) ], [ alphaIdentity, alphaParty, betaParty ]), 'beta-leaves');
+              'beta-leaves-by-alpha', betaLeaves([ ...alone, quorumOf(1) ], [ alphaIdentity, alphaParty, betaParty ]), 'beta-leaves', byOneHolder);
     O.refused('holder-leaves-quorum-kept', 'One of the two holders of the operator leaves, the quorum of two kept: the version after the change set has one holder.', HOLDERS,
               'beta-leaves-quorum-kept', betaLeaves(alone, undefined, same()), 'beta-leaves',
               { reason: `The minConsensus 2 of ${RNO} needs signing keys of as many holders, not of 1!` });
@@ -1392,7 +1403,7 @@ function signedHistories() {
     O.then('holder-joins-one-keys-first', 'A second holder joins the one of the operator, both deciding, the keys changed first, then the quorum: between the changes two holders have a quorum of one.', HOLDERS,
            'beta-joins-keys-first', betaJoins([ ...both, quorumOf(2) ]));
     O.refused('holder-joins-one-without-its-key', 'A second holder joins the one of the operator, signed by the identity key and the signing key of the one: not by the identity key entered anew.', HOLDERS,
-              'beta-joins-unsigned', betaJoins([ quorumOf(2), ...both ], [ alphaIdentity, alphaParty ]), 'beta-joins');
+              'beta-joins-unsigned', betaJoins([ quorumOf(2), ...both ], [ alphaIdentity, alphaParty ]), 'beta-joins', unsignedBy(betaIdentity, 1));
     O.refused('holder-joins-one-quorum-kept', 'A second holder joins the one of the operator, the quorum of one kept: not more than half of the two holders of the version after the change set.', HOLDERS,
               'beta-joins-quorum-kept', betaJoins(keysAs([ ALPHA, BETA ], 1, minute(4)), undefined, same()), 'beta-joins',
               { reason: `The minConsensus 1 of ${RNO} must be more than half of the 2 holders of its signing keys!` });
@@ -1547,41 +1558,44 @@ function signedHistories() {
      * A snapshot of the head or of a checkpoint another server gives, taken against a trust anchor at a point in time, or
      * refused; a refusal with its control, what it changes given otherwise, taken.
      */
-    const anchoredSnapshot = (id, snapshot, expected, description, basis, { document, trustAnchor = trustAnchorOf(), at = minute(15), control, reason }) => {
+    const anchoredSnapshot = (id, snapshot, expected, description, basis, { document, trustAnchor = trustAnchorOf(), at = minute(15), control, reason, reasons }) => {
         const vector = { id, description, basis, history: anchored.id, snapshot, commitAndCheckpointSignatures: 'unchecked', expected, document, trustAnchor, at };
         if (expected === 'refused') {
             vector.control = { document, trustAnchor, at, ...(control ?? fail(`${id}: a refusal without its control`)) };
             if (JSON.stringify(vector.control) === JSON.stringify({ document, trustAnchor, at }))
                 fail(`${id}: the control is what is refused`);
         }
-        anchoredSnapshots.push(reason === undefined ? vector : { ...vector, reason });
+        anchoredSnapshots.push({ ...vector, ...(reason === undefined ? {} : { reason }), ...(reasons === undefined ? {} : { reasons }) });
     };
 
     const anchoredBasis = B('8.5, Trust; 10.5, Anchored');
     const toTheHead     = { document: snapshots.head };
 
+    // Too few holders attest the root of the head, in the words both give.
+    const headAttested  = (holders) => `Valid attestations of trusted keys of ${holders} ${holders === 1 ? 'holder' : 'holders'} attest the root ${rootOf(anchoredHead).join(':')} of the proof, not of 2!`;
+
     anchoredSnapshot('anchored-head',                       'head', 'accepted', 'A snapshot of the head with attestations of its root in the role of the roaming network operator, by the signing keys of Alpha and Beta, each certified by the identity key of its holder the trust anchor names; within the validity of the attestations.', anchoredBasis,
                      { document: snapshots.head });
     anchoredSnapshot('anchored-head-unattested',            'head', 'refused',  'A snapshot of the head without attestations: the keys of the operator a version names are public and prove nothing.', anchoredBasis,
-                     { document: snapshots.unattested, control: toTheHead, reason: 'No attestation of the head' });
+                     { document: snapshots.unattested, control: toTheHead, reason: `No attestation of the head '${anchoredHead.commit['@id']}' of the roaming network 'rn1' is given!` });
     anchoredSnapshot('anchored-head-other-commit',          'head', 'refused',  'A snapshot of the head whose attestations name its root, but the commit and the revision of its parent.', anchoredBasis,
-                     { document: snapshots.otherCommit, control: toTheHead, reason: 'of 0 holders attest the root' });
+                     { document: snapshots.otherCommit, control: toTheHead, reason: headAttested(0) });
     anchoredSnapshot('anchored-head-other-root',            'head', 'refused',  'A snapshot of the head whose attestations name its commit, but the root of the version of its parent.', anchoredBasis,
-                     { document: snapshots.otherRoot, control: toTheHead, reason: 'of 0 holders attest the root' });
+                     { document: snapshots.otherRoot, control: toTheHead, reason: headAttested(0) });
     anchoredSnapshot('anchored-head-expired',               'head', 'refused',  'A minute after the attestations of the head ended (validUntil).', `${B('8.5, Validity')}; ${anchoredBasis}`,
-                     { document: snapshots.head, at: minute(26), control: { at: minute(15) }, reason: 'of 0 holders attest the root' });
+                     { document: snapshots.head, at: minute(26), control: { at: minute(15) }, reason: headAttested(0) });
     anchoredSnapshot('anchored-head-not-yet-valid',         'head', 'refused',  'A minute before the attestations of the head were signed.', `${B('8.5, Validity')}; ${anchoredBasis}`,
-                     { document: snapshots.head, at: minute(9), control: { at: minute(15) }, reason: 'of 0 holders attest the root' });
+                     { document: snapshots.head, at: minute(9), control: { at: minute(15) }, reason: headAttested(0) });
     anchoredSnapshot('anchored-head-key-ended',             'head', 'refused',  'The signing key of Beta ended (notAfter, 08:12) after it attested the head (08:10) and before the time checked, its attestation still valid; checked before it ended, the snapshot is taken.', `${B('8.5, Validity; 8.6')}; ${anchoredBasis}`,
-                     { document: snapshots.keyEnding, control: { at: minute(11) }, reason: 'of 1 holder attest the root' });
+                     { document: snapshots.keyEnding, control: { at: minute(11) }, reason: headAttested(1) });
     anchoredSnapshot('anchored-head-uncertified-key',       'head', 'refused',  'Beta attests the head with a signing key no certificate names, so no identity key the trust anchor names certifies it.', anchoredBasis,
-                     { document: snapshots.uncertified, control: toTheHead, reason: 'of 1 holder attest the root' });
+                     { document: snapshots.uncertified, control: toTheHead, reason: headAttested(1) });
     anchoredSnapshot('anchored-head-one-holder',            'head', 'refused',  'Attested by the two signing keys of Alpha: one holder, where the trust anchor and the key statement take two.', anchoredBasis,
-                     { document: snapshots.oneHolder, control: toTheHead, reason: 'of 1 holder attest the root' });
+                     { document: snapshots.oneHolder, control: toTheHead, reason: headAttested(1) });
     anchoredSnapshot('anchored-head-role',                  'head', 'refused',  'Beta attests the head in the role of a witness: the roaming network operator attests its versions.', anchoredBasis,
-                     { document: snapshots.witness, control: toTheHead, reason: 'of 1 holder attest the root' });
+                     { document: snapshots.witness, control: toTheHead, reason: headAttested(1) });
     anchoredSnapshot('anchored-head-subject',               'head', 'refused',  'Alpha attests the root of the head, Beta only the node of DE*GEF (a subject), which does not count for the head.', `${B('8.5, Subject')}; ${anchoredBasis}`,
-                     { document: snapshots.subject, control: toTheHead, reason: 'of 1 holder attest the root' });
+                     { document: snapshots.subject, control: toTheHead, reason: headAttested(1) });
     anchoredSnapshot('anchored-head-other-network',         'head', 'refused',  'A trust anchor of another roaming network.', anchoredBasis,
                      { document: snapshots.head, trustAnchor: trustAnchorOf('rn2'), control: { trustAnchor: trustAnchorOf() }, reason: "The trust anchor is one of the roaming network 'rn2'!" });
 
@@ -1589,9 +1603,13 @@ function signedHistories() {
     // though Alpha and Beta attest its head beside it.
     quoted(SPEC, 'a snapshot whose `attestations` is not an array of attestations that can all be read is refused', 'the reading of the attestations of a snapshot of 8.5');
     anchoredSnapshot('anchored-head-unreadable-attestation', 'head', 'refused', 'A snapshot of the head attested by Alpha and Beta, and with a third attestation without its signedAt: an attestation that can not be read refuses the snapshot, as it refuses a proof.', `${B('8.5')}; ${anchoredBasis}; csharp-review 22`,
-                     { document: snapshots.unreadable, control: toTheHead, reason: 'Invalid attestation' });
+                     { document: snapshots.unreadable, control: toTheHead,
+                       reasons: { [CSHARP]:     'Invalid attestation 2 of the snapshot: The signing timestamp must be written as yyyy-MM-ddTHH:mm:ss.fffZ!',
+                                  [TYPESCRIPT]: 'Invalid attestation of the snapshot: The signedAt of an attestation must be a text!' } });
     anchoredSnapshot('anchored-head-attestation-not-an-object', 'head', 'refused', 'A snapshot of the head attested by Alpha and Beta, and with a third attestation given as JSON text, not as an object.', `${B('8.5')}; ${anchoredBasis}; csharp-review 22`,
-                     { document: snapshots.attestationAsText, control: toTheHead, reason: 'Invalid attestation' });
+                     { document: snapshots.attestationAsText, control: toTheHead,
+                       reasons: { [CSHARP]:     'Invalid attestation 2 of the snapshot: it must be a JSON object!',
+                                  [TYPESCRIPT]: 'Invalid attestation of the snapshot: An attestation must be a JSON object!' } });
 
     const toTheCheckpoint = { document: snapshots.checkpoint };
 
