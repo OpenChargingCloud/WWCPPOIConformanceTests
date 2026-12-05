@@ -116,6 +116,13 @@ const FILE_SCHEMAS = {
             vectors:            { min: 25, expected: [ 'accepted', 'refused' ] },
         },
     },
+    'poi-status.json': {
+        lists: {
+            statements:         { min: 14, expected: [ 'accepted', 'refused' ] },
+            pointInTime:        { min: 10, expected: [ 'accepted', 'refused' ] },
+            availability:       { min: 12, expected: [ 'accepted', 'refused' ] },
+        },
+    },
 };
 
 function checkStringArray(value, allowed, where, field) {

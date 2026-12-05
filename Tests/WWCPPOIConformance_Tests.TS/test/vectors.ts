@@ -709,3 +709,82 @@ export interface TariffVector extends Applicability {
 }
 
 export const tariffs = load<{ vectors: TariffVector[] }>('poi-tariffs.json');
+
+
+// ---- poi-status.json --------------------------------------------------------------------------------------------
+
+export interface StatusStatementCase {
+    readonly roamingNetworkId:  string;
+    readonly operatorId:        string;
+    readonly statement:         string;
+    readonly signingKeys:       readonly string[];
+}
+
+export interface StatusStatementVector extends Applicability, StatusStatementCase {
+    readonly id:           string;
+    readonly description:  string;
+    readonly basis:        string;
+    readonly expected:     'accepted' | 'refused';
+    readonly reason?:      string;
+    readonly control?:     StatusStatementCase;
+    readonly result?:      JSONObject;
+}
+
+export interface StatusPointInTimeCase {
+    readonly trustAnchor:        string;
+    readonly stationProof:       string;
+    readonly evseId:             string;
+    readonly stationVerifiedAt:  string;
+    readonly at:                 string;
+    readonly statements:         string;
+}
+
+export interface StatusPointInTimeVector extends Applicability, StatusPointInTimeCase {
+    readonly id:           string;
+    readonly description:  string;
+    readonly basis:        string;
+    readonly expected:     'accepted' | 'refused';
+    readonly reason?:      string;
+    readonly control?:     StatusPointInTimeCase;
+    readonly result?:      readonly JSONObject[];
+}
+
+export interface StatusAvailabilityPolicyCase {
+    readonly minimumAvailabilityBasisPoints?:  number;
+    readonly requireCompleteCoverage?:         boolean;
+    readonly requireCheckpoints?:              boolean;
+    readonly requiredWitnesses?:               number;
+    readonly witnesses?:                       readonly { readonly id: string, readonly publicKey: string }[];
+    readonly revocations?:                     readonly { readonly keyId: string, readonly invalidFrom: string }[];
+}
+
+export interface StatusAvailabilityCase {
+    readonly trustAnchor:        string;
+    readonly stationProof:       string;
+    readonly evseId:             string;
+    readonly stationVerifiedAt:  string;
+    readonly entityType:         string;
+    readonly entityId:           string;
+    readonly windowStart:        string;
+    readonly windowEnd:          string;
+    readonly statements:         string;
+    readonly checkpoints?:       string;
+    readonly proofs?:            string;
+    readonly policy?:            StatusAvailabilityPolicyCase;
+}
+
+export interface StatusAvailabilityVector extends Applicability, StatusAvailabilityCase {
+    readonly id:           string;
+    readonly description:  string;
+    readonly basis:        string;
+    readonly expected:     'accepted' | 'refused';
+    readonly reason?:      string;
+    readonly control?:     StatusAvailabilityCase;
+    readonly result?:      JSONObject;
+}
+
+export const status = load<{
+    statements:   StatusStatementVector[];
+    pointInTime:  StatusPointInTimeVector[];
+    availability: StatusAvailabilityVector[];
+}>('poi-status.json');

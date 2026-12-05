@@ -53,7 +53,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             "poi-qidigital.json",
             "poi-verifier.json",
             "poi-evtaler.json",
-            "poi-tariffs.json"
+            "poi-tariffs.json",
+            "poi-status.json"
         ];
 
         private static String VendoredDirectory
