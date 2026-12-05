@@ -105,7 +105,8 @@ The TS harness imports WWCP_POI.TS from source, so the implementation's own depe
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
 Expected: C# 1363 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
-WWCP_POI.TS: a copy missing or drifted is red; eight are, until WWCP_POI.TS vendors `poi-discovery.json`, `poi-histories.json`, `poi-lifecycle.json`, `poi-qidigital.json`, `poi-refusals.json`, `poi-status.json`, `poi-trust.json` and `poi-verifier.json`), TS 1324 passed / 7 skipped (7 signing: WWCP_POI.TS verifies only).
+WWCP_POI.TS: a copy missing or drifted is red; eight are, until WWCP_POI.TS vendors `poi-discovery.json`, `poi-histories.json`, `poi-lifecycle.json`, `poi-qidigital.json`, `poi-refusals.json`, `poi-status.json`, `poi-trust.json` and `poi-verifier.json`), TS 1324 passed / 7 skipped (7 signing: WWCP_POI.TS verifies only; 2 red, D21 and D22, until the fix of
+WWCP_POI.TS is pinned).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.
 

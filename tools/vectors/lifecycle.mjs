@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { CSHARP, SPEC, TYPESCRIPT, deviation, without } from '../lib/config.mjs';
+import { CSHARP, SPEC, TYPESCRIPT, without } from '../lib/config.mjs';
 import { sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import {
     CHILD_PARENTS,
@@ -539,7 +539,6 @@ export function lifecycleVectors() {
             ...absentAncestorCase,
             childArray:  'nonExistentChildren',
             control:     absentAncestorCase,
-            ...deviation('absentAncestorUnknownArray'),
         },
         {
             id:          'lifecycle-absence-refused-expired-attestation',
@@ -1259,7 +1258,6 @@ export function lifecycleVectors() {
             ...witnessOnlyUnrequiredCase,
             witnesses:   [],
             control:     witnessOnlyUnrequiredCase,
-            ...deviation('evidenceWithoutSignature'),
         },
     ];
 
