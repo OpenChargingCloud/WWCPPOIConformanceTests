@@ -20,7 +20,7 @@ written down and pinned.
 
 ## Status
 
-Both harnesses are green against the pinned submodules (WWCP_POI `b40a6f0`, WWCP_POI.TS `7828156`, Hermod
+Both harnesses are green against the pinned submodules (WWCP_POI `eb61a55`, WWCP_POI.TS `7828156`, Hermod
 `6d6bf74b`, Styx `bcd4a589`):
 
 | | Vectors | Passed | Skipped |
@@ -98,6 +98,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | `Tests/WWCPPOIConformance_Tests.TS/` | The **TypeScript harness** (vitest): WWCP_POI.TS, imported from source, against every vector file. |
 | [`docs/implementation-deviations.md`](docs/implementation-deviations.md) | Where the two differ, why it matters, how to fix it; what both do alike; the findings of the C# review and the vectors holding them. |
 | [`docs/csharp-review.md`](docs/csharp-review.md) | The review WWCP_POI.TS made of the C# implementation while porting it, cited as *csharp-review N*: each finding, how it was established, and where it was fixed. |
+| [`docs/roadmap.md`](docs/roadmap.md) | Conformance tracking overview of the ecosystem roadmap ([`ROADMAP.md` of WWCP_POI](https://github.com/OpenChargingCloud/WWCP_POI/blob/master/ROADMAP.md)). |
 | `libs/` | Git submodules: the two implementations, and Hermod and Styx below the C# one. |
 
 ## Submodules
@@ -111,7 +112,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 
 Hermod and Styx are pinned at `6d6bf74b` and `bcd4a589`, their heads when they were raised last. The frozen run, of
 WWCP_POI `c94c762`, whose WWCP_POI3 is the one of `039303b` (`b1d4113` only takes two checks that could not
-fail out of `TryVerifyChain`, and the pinned `b40a6f0` changes no example since), was made with those the RoamingHubCLI pins together with
+fail out of `TryVerifyChain`, and the pinned `eb61a55` changes no example since), was made with those the RoamingHubCLI pins together with
 WWCP_POI (`233c482`, with WWCP_POI `039303b`: Hermod `c46c8045`, Styx `ff807a46`); WWCP_POI3 with the later ones takes
 and refuses every vector as before. WWCP_POI since
 `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`). Styx keeps custom data as
