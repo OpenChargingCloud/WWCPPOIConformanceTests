@@ -21,7 +21,7 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `8a977f1`, WWCP_POI.TS `c0c9e1e`, Hermod
-`6d6bf74b`, Styx `bcd4a589`); two vectors hold WWCP_POI.TS to a known deviation (D23, D24 of
+`11a33bab`, Styx `e1b3feee`); two vectors hold WWCP_POI.TS to a known deviation (D23, D24 of
 `docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each implementation
 words it. One copy test of the C# harness is red until WWCP_POI.TS vendors `poi-lifecycle.json` with its twelve
 new evidence records and epoch recoveries:
@@ -113,7 +113,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`libs/Hermod`](https://github.com/Vanaheimr/Hermod) | Below WWCP_POI3 |
 | [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON, deterministic CBOR, COSE - and its README, a source of vectors |
 
-Hermod and Styx are pinned at `6d6bf74b` and `bcd4a589`, their heads when they were raised last. The frozen run, of
+Hermod and Styx are pinned at `11a33bab` and `e1b3feee`, their heads when they were raised last. The frozen run, of
 WWCP_POI `c94c762`, whose WWCP_POI3 is the one of `039303b` (`b1d4113` only takes two checks that could not
 fail out of `TryVerifyChain`, and the pinned `f5b3dfd` changes no example since), was made with those the RoamingHubCLI pins together with
 WWCP_POI (`233c482`, with WWCP_POI `039303b`: Hermod `c46c8045`, Styx `ff807a46`); WWCP_POI3 with the later ones takes
