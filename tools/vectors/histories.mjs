@@ -1,0 +1,1673 @@
+/*
+ * Copyright (c) 2014-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * This file is part of WWCPPOIConformanceTests <https://github.com/OpenChargingCloud/WWCPPOIConformanceTests>
+ *
+ * Licensed under the Affero GPL license, Version 3.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.gnu.org/licenses/agpl.html
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { CONTEXT, CONTEXTS, EV_TALER_DOC, SPEC, anchor, fail, without } from '../lib/config.mjs';
+import { ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
+import { RAW, canonical, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, skeletonOf } from '../lib/encoding.mjs';
+import { evTalerOfTheExample, ids, quoted, vectorFile } from '../lib/io.mjs';
+import {
+    attestationSignatureInput, certificateSignatureInput, changeSetIdOf, changeSetSignatureInput,
+    checkpointAsSigned, checkpointIdOf, commitAsSigned, commitIdOf, commitLeafOf,
+    keyOf, keyStatementSignatureInput, roleSignatureInput, seedOf,
+} from '../lib/poi.mjs';
+
+
+// ---- Applying a change set to the content, as far as the histories below need it (4) -------------------------------
+//
+// What a change set leads to, so that its afterETags and the ETags of its commit can be calculated: the changes as given,
+// lastChange set as section 4 says, of the entity changed and of every entity embedding it, and of the roaming network.
+// Nothing is checked here: a change set the implementations refuse is made as whoever made it would make it.
+
+const PARTY_ARRAYS = {
+    ChargingStationOperator:           'chargingStationOperators',
+    EMobilityProvider:                 'eMobilityProviders',
+    GridOperator:                      'gridOperators',
+    ParkingOperator:                   'parkingOperators',
+    ChargingStationManufacturer:       'chargingStationManufacturers',
+    EnergyMeterManufacturer:           'energyMeterManufacturers',
+    TransparencySoftwareManufacturer:  'transparencySoftwareManufacturers',
+    ConformityAssessmentBody:          'conformityAssessmentBodies',
+};
+
+/** Entities of a party without timestamps, by the type of their party and the array of it holding them (4, Timestamps). */
+const PARTY_CHILDREN = {
+    ChargingStationModel:   [ 'ChargingStationManufacturer', 'chargingStationModels' ],
+    EnergyMeterModel:       [ 'EnergyMeterManufacturer',     'energyMeterModels' ],
+    ConformityCertificate:  [ 'ConformityAssessmentBody',    'certificates' ],
+    TransparencySoftware:   [ 'TransparencySoftwareManufacturer', 'transparencySoftware' ],
+    GridConnectionPoint:    [ 'GridOperator',                'gridConnectionPoints' ],
+};
+
+/**
+ * Entities a party embeds, by their type: the types of the parties embedding them, the array of a party holding them,
+ * whether they have timestamps (4, Timestamps: a parking product has none). The groups of e-mobility providers alone: a
+ * group of a charging station operator is not made here but an EVSE group.
+ */
+const EMBEDDED = {
+    ChargingTariffOffer:   [ [ 'ChargingStationOperator', 'EMobilityProvider' ], 'chargingTariffOffers',   true ],
+    ChargingStationGroup:  [ [ 'EMobilityProvider' ],                            'chargingStationGroups',  true ],
+    ChargingPoolGroup:     [ [ 'EMobilityProvider' ],                            'chargingPoolGroups',     true ],
+    ParkingGarage:         [ [ 'ParkingOperator' ],                              'parkingGarages',         true ],
+    ParkingSpace:          [ [ 'ParkingOperator', 'ChargingStationOperator' ],   'parkingSpaces',          true ],
+    ParkingSensor:         [ [ 'ParkingOperator' ],                              'parkingSensors',         true ],
+    ParkingSpaceGroup:     [ [ 'ParkingOperator' ],                              'parkingSpaceGroups',     true ],
+    ParkingProduct:        [ [ 'ParkingOperator' ],                              'parkingProducts',        false ],
+};
+
+/** A copy of JSON as this script holds it, its numbers as written. */
+const byId = (array, id) => (array ?? []).find(entity => entity['@id'] === id);
+
+/** Where a change finds its entity: the object holding the array of it, the array, the entity, what embeds it. */
+function placeOf(content, change) {
+
+    const { kind, entityType: type, entityId: id, parentEntityType: parentType, parentEntityId: parentId } = change;
+
+    if (type === 'RoamingNetwork')
+        return { entity: content, embedding: [], timestamps: true };
+
+    if (type === 'RoamingNetworkOperator')
+        return { entity: content.operator, embedding: [], timestamps: true };
+
+    if (PARTY_ARRAYS[type] !== undefined)
+        return { holder: content, property: PARTY_ARRAYS[type], entity: byId(content[PARTY_ARRAYS[type]], id), embedding: [], timestamps: true };
+
+    if (PARTY_CHILDREN[type] !== undefined) {
+        const [ partyType, property ] = PARTY_CHILDREN[type];
+        const party = parentId !== undefined ? byId(content[PARTY_ARRAYS[partyType]], parentId)
+                                             : (content[PARTY_ARRAYS[partyType]] ?? []).find(candidate => byId(candidate[property], id) !== undefined);
+        return { holder: party, property, entity: byId(party?.[property], id), embedding: [ party ], timestamps: false };
+    }
+
+    // An entity a party embeds: of the party an Add names as its parent, else of the one holding it.
+    if (EMBEDDED[type] !== undefined) {
+        const [ partyTypes, property, timestamps ] = EMBEDDED[type];
+        const party = kind === 'Add' ? (partyTypes.includes(parentType) ? byId(content[PARTY_ARRAYS[parentType]], parentId) : undefined)
+                                     : partyTypes.flatMap(partyType => content[PARTY_ARRAYS[partyType]] ?? []).find(candidate => byId(candidate[property], id) !== undefined);
+        return { holder: party ?? fail(`section 7: no party of the ${type} ${id}`), property, entity: byId(party[property], id), embedding: [ party ], timestamps };
+    }
+
+    // A group of an e-mobility provider while one has it, else of the charging station operator its identification names,
+    // as the type compares it: DE-XYZ*G names the group DE*XYZ*G (9.3).
+    const provider = type === 'EVSEGroup' ? (content.eMobilityProviders ?? []).find(candidate => kind === 'Add' ? parentType === 'EMobilityProvider' && candidate['@id'] === parentId
+                                                                                                                 : byId(candidate.EVSEGroups, id) !== undefined)
+                                          : undefined;
+    if (provider !== undefined)
+        return { holder: provider, property: 'EVSEGroups', entity: byId(provider.EVSEGroups, id), embedding: [ provider ], timestamps: true };
+
+    const named    = id.replace(/^([A-Z]{2})-/, '$1*');
+    const operator = (content.chargingStationOperators ?? []).filter(candidate => named.startsWith(candidate['@id'] + '*')).sort((left, right) => right['@id'].length - left['@id'].length)[0]
+                         ?? fail(`section 7: no charging station operator of the ${type} ${id}`);
+
+    if (type === 'EVSEGroup' || type === 'ChargingPool') {
+        const property = type === 'EVSEGroup' ? 'EVSEGroups' : 'chargingPools';
+        return { holder: operator, property, entity: byId(operator[property], named), embedding: [ operator ], timestamps: true };
+    }
+
+    const pools    = operator.chargingPools ?? [];
+    const stations = pools.flatMap(pool => (pool.chargingStations ?? []).map(station => ({ pool, station })));
+
+    if (type === 'ChargingStation') {
+        const pool = kind === 'Add' ? byId(pools, parentId) : stations.find(({ station }) => station['@id'] === id)?.pool;
+        return { holder: pool, property: 'chargingStations', entity: byId(pool?.chargingStations, id), embedding: [ pool, operator ], timestamps: true };
+    }
+
+    if (type === 'EVSE') {
+        const { pool, station } = (kind === 'Add' ? stations.find(({ station }) => station['@id'] === parentId) : stations.find(({ station }) => byId(station.EVSEs, id) !== undefined))
+                                      ?? fail(`section 7: no charging station of the EVSE ${id}`);
+        return { holder: station, property: 'EVSEs', entity: byId(station.EVSEs, id), embedding: [ station, pool, operator ], timestamps: true };
+    }
+
+    fail(`section 7: changes of a ${type} are not made here`);
+
+}
+
+/**
+ * The content a change set leads to. What it changes and adds is stamped with its createdAt, but no lastChange goes back:
+ * a change set created before the lastChange of the roaming network of the version it is applied to - one rebased onto a
+ * later head - is stamped with that lastChange (POI3-ISSUES.md S5; WWCP_POI `12e993a`), the created of what it adds
+ * without one too.
+ */
+function applied(before, changes, createdAt) {
+
+    const content = copyOf(before);
+    const stamp   = typeof before.lastChange === 'string' && before.lastChange > createdAt ? before.lastChange : createdAt;
+
+    for (const change of changes) {
+
+        const place = placeOf(content, change);
+
+        switch (change.kind) {
+
+            case 'Add': {
+                const entity = copyOf(change.newValue);
+                if (place.timestamps) {
+                    entity.created    ??= stamp;
+                    entity.lastChange   = stamp;
+                }
+                place.holder[place.property] = [ ...(place.holder[place.property] ?? []), entity ].sort((left, right) => left['@id'] < right['@id'] ? -1 : 1);
+                break;
+            }
+
+            case 'Remove':
+                place.holder[place.property] = place.holder[place.property].filter(entity => entity !== place.entity);
+                if (place.holder[place.property].length === 0)
+                    delete place.holder[place.property];
+                break;
+
+            case 'UpdateProperty':
+            case 'RemoveProperty':
+                if (change.kind === 'UpdateProperty')
+                    place.entity[change.propertyName] = copyOf(change.newValue);
+                else
+                    delete place.entity[change.propertyName];
+                if (place.timestamps)
+                    place.entity.lastChange = stamp;
+                break;
+
+            default:
+                fail(`section 7: ${change.kind} is not made here`);
+
+        }
+
+        for (const embedding of place.embedding)
+            embedding.lastChange = stamp;
+
+    }
+
+    content.lastChange = stamp;
+
+    return content;
+
+}
+
+/** The effective content of a version is its content only without templates and charging tariffs (8.1). */
+function checkEffective(content) {
+    const text = canonical(content);
+    for (const name of [ '"templateIds"', '"chargingTariffs"', '"chargingTariffIds"', 'Templates"' ])
+        if (text.includes(name))
+            fail(`section 7: the effective content of a version with ${name} is not calculated here`);
+    return content;
+}
+
+
+// ---- A history the generator makes, and the steps taking it -------------------------------------------------------
+
+/**
+ * A history of a roaming network from the genesis of its first epoch: its documents by name (JSON text), the steps that
+ * take them, its head. `prepare` makes a commit of the head, `take` takes one, `checkpoint` makes the next checkpoint of
+ * the head, `nextEpoch` starts the epoch its final checkpoint names.
+ */
+function generatedHistory(id, description, genesis, leader) {
+
+    const documents  = {};
+    const steps      = [];
+    const text       = (value) => canonical(value);
+
+    const signedInRole = (context, name, signed, signers, signedAt) =>
+        signers.map(({ key, role = 'roamingNetworkOperator', signer = leader.signer }) => {
+            const signature = { role, signer, signedAt, algorithm: key.algorithm, keyId: key.id };
+            return { ...signature, value: key.sign(roleSignatureInput(context, signature, name, signed)) };
+        });
+
+    const signCommit = (commit, signers, signedAt) =>
+        ({ ...commit, signatures: signedInRole(CONTEXTS.commitSignature, 'commit', commitAsSigned(commit), signers, signedAt) });
+
+    let epoch      = { number: 1, hash: 'sha256' };
+    let head;
+
+    const genesisCommit = (content, more = {}) => {
+        const commit = { roamingNetworkId: content['@id'], revision: 0, eTags: eTagsOf(checkEffective(content)), ...more };
+        return { '@id': commitIdOf(commit, epoch.hash), ...commit };
+    };
+
+    {
+        const commit = signCommit(genesisCommit(genesis), [ { key: leader.key } ], genesis.created);
+        documents.genesis = text({ commit, roamingNetwork: genesis });
+        steps.push({ op: 'fromSnapshot', document: 'genesis' });
+        head = { content: genesis, commit, versions: [ { commit, content: genesis } ], checkpoints: [] };
+    }
+
+    const history = {
+
+        id, description, documents,
+
+        get head()   { return head; },
+        get epoch()  { return epoch; },
+
+        /** The steps so far, and the given ones after them. */
+        steps: (...more) => [ ...steps.map(step => ({ ...step })), ...more ],
+
+        /** The step that checks the head as the generator calculated it. */
+        expectHead: () => ({ op: 'expectHead', epoch: epoch.number, revision: head.commit.revision, commitId: head.commit['@id'], eTags: head.commit.eTags.map(eTag => etagText(eTag, id)) }),
+
+        /** The content of the version of a revision of the epoch. */
+        contentAt: (revision) => (head.versions.find(version => version.commit.revision === revision) ?? fail(`${id}: no version of the revision ${revision}`)).content,
+
+        /**
+         * A commit of a change set made for the head, or for the content `before`: its changes, signed by the given keys,
+         * leading to what they lead to, or to `content` where given.
+         */
+        // `preconditions` as written; `given`, the change set as the commit gives it, of the one written - identified and
+        // signed as written, the change set and the commit, as WWCP_POI3 writes it again; `identifiedAsGiven`, the change
+        // set identified and signed as given instead, the commit still as written; `commitAsGiven`, the change set
+        // identified and signed as written, the commit identified and signed over it as given.
+        prepare: ({ createdAt, description: what, changes, signers, metadata, preconditions, given, identifiedAsGiven = false, commitAsGiven = false, content, before = head.content }) => {
+            const after      = checkEffective(content ?? applied(before, changes, createdAt));
+            const changeSet  = { roamingNetworkId: genesis['@id'], createdAt, description: { en: what }, ...(metadata === undefined ? {} : { metadata }), changes,
+                                 ...(preconditions === undefined ? {} : { preconditions }),
+                                 beforeETags: eTagsOf(before).slice(0, 2), afterETags: eTagsOf(after).slice(0, 2) };
+            const identified = identifiedAsGiven ? given(changeSet) : changeSet;
+            const changeSetId = changeSetIdOf(identified);
+            const signedAs   = { '@id': changeSetId, ...identified };
+            const signed     = { '@id': changeSetId, ...changeSet };
+            const commit     = { roamingNetworkId: genesis['@id'], revision: head.commit.revision + 1, eTags: eTagsOf(after), ...(epoch.number > 1 ? { epoch: epoch.number } : {}),
+                                 parentIds: [ head.commit['@id'] ],
+                                 changeSet: { ...signed, signatures: signers.map(key => ({ algorithm: key.algorithm, keyId: key.id, value: key.sign(changeSetSignatureInput(signedAs, { algorithm: key.algorithm, keyId: key.id })) })) } };
+            if (commitAsGiven) {
+                const ofGiven = { ...commit, changeSet: { ...given(without(commit.changeSet, '@id', 'signatures')), '@id': changeSetId, signatures: commit.changeSet.signatures } };
+                if (canonical(ofGiven.changeSet) === canonical(commit.changeSet))
+                    fail(`${id}: the change set '${what}' is given as written`);
+                return { commit: signCommit({ '@id': commitIdOf(ofGiven, epoch.hash), ...ofGiven }, [ { key: leader.key } ], createdAt), content: after };
+            }
+            const written    = signCommit({ '@id': commitIdOf(commit, epoch.hash), ...commit }, [ { key: leader.key } ], createdAt);
+            if (given === undefined)
+                return { commit: written, content: after };
+            const asGiven    = { ...given(without(written.changeSet, '@id', 'signatures')), '@id': written.changeSet['@id'], signatures: written.changeSet.signatures };
+            if (canonical(asGiven) === canonical(written.changeSet))
+                fail(`${id}: the change set '${what}' is given as written`);
+            return { commit: { ...written, changeSet: asGiven }, content: after };
+        },
+
+        /** A prepared commit signed anew, by the given signers ({ key, role, signer }): the same commit, other signatures. */
+        resign: (prepared, signers) =>
+            ({ ...prepared, commit: signCommit(without(prepared.commit, 'signatures'), signers, prepared.commit.changeSet.createdAt) }),
+
+        /** Keeps a document of the history under its name, e.g. a snapshot another server gives of it. */
+        keepDocument: (name, document) => {
+            const value = text(document);
+            if (documents[name] !== undefined && documents[name] !== value)
+                fail(`${id}: another document ${name} is there already`);
+            documents[name] = value;
+            return name;
+        },
+
+        /** Keeps a commit or a checkpoint of the history under its name, e.g. one to be refused or the control of one. */
+        keep: (name, prepared) => history.keepDocument(name, prepared.commit ?? prepared),
+
+        /** Takes a commit: its step follows, and it is the head. */
+        take: (name, prepared) => {
+            history.keep(name, prepared);
+            steps.push({ op: 'append', document: name });
+            head = { content: prepared.content, commit: prepared.commit, versions: [ ...head.versions, prepared ], checkpoints: head.checkpoints };
+            return prepared;
+        },
+
+        /**
+         * The next checkpoint of the head (10.1): its commits those since the commit of the one before, every one of the
+         * epoch for the first; the first of a later epoch names the final one of the epoch before (11.3).
+         */
+        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'] }) => {
+            const latest   = head.checkpoints.at(-1);
+            const all      = head.versions.map(version => version.commit);
+            const until    = all.findIndex(commit => commit['@id'] === commitId);
+            const from     = latest === undefined ? 0 : all.findIndex(commit => commit['@id'] === latest.commitId) + 1;
+            const commits  = latest !== undefined && from > until ? [ all[until] ] : all.slice(from, until + 1);
+            const commit   = all[until];
+            const content  = { roamingNetworkId: genesis['@id'], epoch: epoch.number, sequence: latest === undefined ? 0 : latest.sequence + 1,
+                               ...(latest === undefined ? {} : { previousId: latest['@id'] }), commitId, revision: commit.revision, eTags: commit.eTags,
+                               commits: { '@merkleRoot': mth(hashOf(epoch.hash), commits.map(commitLeafOf)).toString('hex'), '@size': commits.length },
+                               createdAt, ...(final ? { final: true, next } : {}),
+                               ...(latest === undefined && epoch.previous !== undefined ? { previous: epoch.previous } : {}) };
+            const identified = { '@id': checkpointIdOf(content, epoch.hash), ...content };
+            return { ...identified, signatures: signedInRole(CONTEXTS.checkpointSignature, 'checkpoint', checkpointAsSigned(identified), signers, createdAt) };
+        },
+
+        /** Takes a checkpoint. */
+        takeCheckpoint: (name, checkpoint) => {
+            history.keep(name, checkpoint);
+            steps.push({ op: 'takeCheckpoint', document: name });
+            head = { ...head, checkpoints: [ ...head.checkpoints, checkpoint ] };
+            return checkpoint;
+        },
+
+        /** Starts the epoch the final checkpoint names (11.3): its genesis has the version of that checkpoint, revision 0. */
+        nextEpoch: () => {
+            const final = head.checkpoints.at(-1);
+            if (final?.final !== true)
+                fail(`${id}: no final checkpoint to start the next epoch from`);
+            epoch = { number: final.next.epoch, hash: final.next.profiles.identificationHash, profiles: final.next.profiles,
+                      previous: { epoch: final.epoch, checkpointId: final['@id'], eTags: final.eTags } };
+            const commit = genesisCommit(head.content, { epoch: epoch.number, profiles: epoch.profiles });
+            anchor(`${id}: the ETags of the genesis of the epoch ${epoch.number}`, JSON.stringify(commit.eTags), JSON.stringify(final.eTags));
+            steps.push({ op: 'startNextEpoch', genesisCommitId: commit['@id'] });
+            head = { content: head.content, commit, versions: [ { commit, content: head.content } ], checkpoints: [] };
+            return commit;
+        },
+
+    };
+
+    return history;
+
+}
+
+
+// ---- The histories and what they take and refuse --------------------------------------------------------------------
+
+function signedHistories() {
+
+    const S = (text, what) => quoted(SPEC, text, what);
+
+    const inOrder    = (keys) => [ ...keys ].sort((left, right) => left.id < right.id ? -1 : 1).map(key => key.json);
+    const NOT_AFTER   = '2027-10-17T00:00:00.000Z';
+
+    // ---- The roaming network operator DE*RNO: the identity keys of Alpha and Beta of section 6, their signing keys for
+    //      the party (that of Alpha the attestation key of section 6), and for certificates and tariffs alone.
+    const alphaIdentity      = keyOf('Ed25519', S('303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f', 'the seed of the identity key of Alpha'), { holder: 'Alpha' });
+    const betaIdentity       = keyOf('Ed25519', S('707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f', 'the seed of the identity key of Beta'),  { holder: 'Beta' });
+    const rnoSigning         = (name, holder, usages, seed = seedOf(name)) => keyOf('Ed25519', seed, { notAfter: NOT_AFTER, holder, usages });
+    const alphaParty         = rnoSigning('Alpha, party',        'Alpha', [ 'party' ], S('202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f', 'the seed of the signing key of Alpha'));
+    const betaParty          = rnoSigning('Beta, party',         'Beta',  [ 'party' ]);
+
+    anchor('the identity key of Alpha', alphaIdentity.id, S('1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802', 'its @id'));
+    anchor('the signing key of Alpha',  alphaParty.id,    S('ea671729aa29c6140b5129b8d59e13fd9fbd4b96e37b3c5185fb11c3eeeac554', 'its @id'));
+
+    const T0 = '2026-10-18T08:00:00.000Z';
+
+    const certificateOf = (signing, certifier) => {
+        const fields = { roamingNetworkOperatorId: 'DE*RNO', signingKey: signing.json, signedAt: T0, algorithm: certifier.algorithm, keyId: certifier.id };
+        return { ...fields, value: certifier.sign(certificateSignatureInput(fields)) };
+    };
+
+    const rnoOf = (signingKeys) => {
+        const statement = { roamingNetworkId: 'rn1', roamingNetworkOperatorId: 'DE*RNO', identityKeys: inOrder([ alphaIdentity, betaIdentity ]), minConsensus: 2,
+                            signedAt: T0, validUntil: '2026-11-17T08:00:00.000Z' };
+        return {
+            '@id':                   'DE*RNO',
+            name:                    { en: 'Roaming Network Operator' },
+            minConsensus:            2,
+            keyStatement:            { ...statement, signatures: [ alphaIdentity, betaIdentity ].map(key => ({ algorithm: key.algorithm, keyId: key.id, value: key.sign(keyStatementSignatureInput(statement, { algorithm: key.algorithm, keyId: key.id })) })) },
+            signingKeyCertificates:  signingKeys.map(([ signing, certifier ]) => certificateOf(signing, certifier))
+                                                .sort((left, right) => left.signingKey['@id'] < right.signingKey['@id'] ? -1 : left.signingKey['@id'] > right.signingKey['@id'] ? 1 : left.keyId < right.keyId ? -1 : 1),
+            identityKeys:            inOrder([ alphaIdentity, betaIdentity ]),
+            created:                 T0,
+            lastChange:              T0,
+        };
+    };
+
+    const networkOf = (operator) => ({ '@context': CONTEXT + 'v1', '@id': 'rn1', name: { en: 'Example' }, operator, created: T0, lastChange: T0 });
+
+    const leader = { key: alphaParty, signer: 'DE*RNO' };
+
+    const histories = [];
+    const replays   = [];
+
+    /** A replay of a history: its steps, the last one taken or refused; a refused one with its control, taken in its place. */
+    const replay = (id, history, expected, description, basis, { steps, control, reason, ...more }) => {
+        if (expected === 'refused' && control === undefined)
+            fail(`${id}: a refusal without its control`);
+        replays.push({ id, description, basis, history: history.id, commitAndCheckpointSignatures: 'unchecked', expected, steps,
+                       ...(control === undefined ? {} : { control }), ...(reason === undefined ? {} : { reason }), ...more });
+    };
+
+    /** The replays of a history at its head: one taking it, one taking a document after it, one refusing a document after it. */
+    const replaysOf = (history) => ({
+        accepted:  (id, description, basis, more = {}) =>
+                       replay(id, history, 'accepted', description, basis, { steps: history.steps(history.expectHead()), ...more }),
+        then:      (id, description, basis, document, prepared, more = {}) =>
+                       replay(id, history, 'accepted', description, basis, { steps: history.steps({ op: 'append', document: history.keep(document, prepared) }, expectHeadOf(history, prepared)), ...more }),
+        refused:   (id, description, basis, document, prepared, control, { op = 'append', ...more } = {}) =>
+                       replay(id, history, 'refused', description, basis, { steps: history.steps({ op, document: history.keep(document, prepared) }), control, ...more }),
+    });
+
+    const expectHeadOf = (history, prepared) => ({ op: 'expectHead', epoch: history.epoch.number, revision: prepared.commit.revision, commitId: prepared.commit['@id'],
+                                                   eTags: prepared.commit.eTags.map(eTag => etagText(eTag, history.id)) });
+
+    const B = (section) => `${SPEC}, ${section}`;
+
+    // ---- Changes (4), each with the old value it finds where one is given.
+
+    const parentOf  = (parent) => parent === undefined ? {} : { parentEntityType: parent[0], parentEntityId: parent[1] };
+    const add       = (entityType, newValue, parent)                                  => ({ kind: 'Add',            entityType, entityId: newValue['@id'], ...parentOf(parent), newValue });
+    const update    = (entityType, entityId, propertyName, oldValue, newValue, parent) => ({ kind: 'UpdateProperty', entityType, entityId, ...parentOf(parent), propertyName, ...(oldValue === undefined ? {} : { oldValue }), newValue });
+    const unset     = (entityType, entityId, propertyName, oldValue, parent)           => ({ kind: 'RemoveProperty', entityType, entityId, ...parentOf(parent), propertyName, oldValue });
+    const remove    = (entityType, entityId, oldValue, parent)                         => ({ kind: 'Remove',         entityType, entityId, ...parentOf(parent), oldValue });
+
+    /** What a change finds in the head of a history: the entity, or its property (JSON null where it is absent). */
+    const found = (history, entityType, entityId, propertyName, parent) => {
+        const place = placeOf(history.head.content, { kind: 'UpdateProperty', entityType, entityId, ...parentOf(parent) });
+        const value = place.entity ?? fail(`${history.id}: no ${entityType} ${entityId} in the head`);
+        return copyOf(propertyName === undefined ? value : value[propertyName] ?? null);
+    };
+
+    /** An object without its properties given as undefined: what a variant leaves out. */
+    const defined = (object) => Object.fromEntries(Object.entries(object).filter(([ , value ]) => value !== undefined));
+
+    const minute = (n) => new Date(Date.parse(T0) + n * 60_000).toISOString();
+
+    const party = (id, name, identity, signing, more = {}) => ({ '@id': id, name, ...more, signingKeys: inOrder(signing), identityKeys: inOrder(identity) });
+
+
+    // =================================================================================================================
+    //  history-parties: the parties of rn1, what they add and who signs it (4, 4.1)
+    // =================================================================================================================
+
+    const alphaCertificates  = rnoSigning('Alpha, certificates', 'Alpha', [ 'certificates' ]);
+    const betaCertificates   = rnoSigning('Beta, certificates',  'Beta',  [ 'certificates' ]);
+    const alphaTariffs       = rnoSigning('Alpha, tariffs',      'Alpha', [ 'tariffs' ]);
+    const betaTariffs        = rnoSigning('Beta, tariffs',       'Beta',  [ 'tariffs' ]);
+
+    const parties = generatedHistory('history-parties',
+                                     'The roaming network rn1 of DE*RNO, the quorum of Alpha and Beta with signing keys for the party, for certificates and for tariffs alone; the parties it adds, among them a conformity assessment body and a grid operator without keys, and what they add.',
+                                     networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ], [ alphaCertificates, alphaIdentity ], [ betaCertificates, betaIdentity ],
+                                                       [ alphaTariffs, alphaIdentity ], [ betaTariffs, betaIdentity ] ])),
+                                     leader);
+    histories.push(parties);
+
+    const P = replaysOf(parties);
+
+    // The parties, each with its keys: a charging station operator and an e-mobility provider of the same prefix, two
+    // charging station manufacturers, an energy meter and a transparency software manufacturer, a conformity assessment
+    // body; and a conformity assessment body and a grid operator without keys.
+    const gefIdentity        = keyOf('Ed25519', seedOf('DE*GEF, identity'));
+    const gefInfrastructure  = keyOf('Ed25519', seedOf('DE*GEF, infrastructure'),    { notAfter: NOT_AFTER, usages: [ 'infrastructure' ] });
+    const gefExpiring        = keyOf('Ed25519', seedOf('DE*GEF, expiring'),          { notAfter: minute(7.5), usages: [ 'infrastructure' ] });
+    const gefParty           = keyOf('Ed25519', seedOf('DE*GEF, party'),             { notAfter: NOT_AFTER, usages: [ 'party' ] });
+    const gefRenewed         = keyOf('Ed25519', seedOf('DE*GEF, infrastructure 2'),  { notAfter: NOT_AFTER, usages: [ 'infrastructure' ] });
+    const empIdentity        = keyOf('Ed25519', seedOf('DE-GEF, identity'));
+    const empSigning         = keyOf('Ed25519', seedOf('DE-GEF, signing'),           { notAfter: NOT_AFTER });
+    const gdIdentity         = keyOf('Ed448',   seedOf('GraphDefined, identity', 57));
+    const gdModels           = keyOf('Ed448',   seedOf('GraphDefined, models', 57),  { notAfter: NOT_AFTER, usages: [ 'models' ] });
+    const wzIdentity         = keyOf('Ed25519', seedOf('Winzerla, identity'));
+    const wzModels           = keyOf('Ed25519', seedOf('Winzerla, models'),          { notAfter: NOT_AFTER, usages: [ 'models' ] });
+    const kdmIdentity        = keyOf('Ed25519', seedOf('KERNBERG, identity'));
+    const kdmModels          = keyOf('Ed25519', seedOf('KERNBERG, models'),          { notAfter: NOT_AFTER, usages: [ 'models' ] });
+    const ptbIdentity        = keyOf('ES256',   seedOf('PTB, identity'));
+    const ptbCertificates    = keyOf('ES256',   seedOf('PTB, certificates'),         { notAfter: NOT_AFTER, usages: [ 'certificates' ] });
+    const bsiIdentity        = keyOf('Ed25519', seedOf('BSI, identity'));
+    const bsiCertificates    = keyOf('Ed25519', seedOf('BSI, certificates'),         { notAfter: NOT_AFTER, usages: [ 'certificates' ] });
+    const occIdentity        = keyOf('Ed25519', seedOf('OpenChargingCloud, identity'));
+    const occSoftware        = keyOf('Ed25519', seedOf('OpenChargingCloud, software'), { notAfter: NOT_AFTER, usages: [ 'software' ] });
+
+    parties.take('commit-1', parties.prepare({
+        createdAt:    minute(1),
+        description:  'DE*GEF and DE-GEF, GraphDefined, Winzerla and KERNBERG, OpenChargingCloud, the PTB, and the BSI and DE*NET without keys',
+        changes:      [ add('ChargingStationOperator',     party('DE*GEF',       { en: 'GraphDefined Charging Solutions' }, [ gefIdentity ], [ gefInfrastructure, gefExpiring, gefParty ])),
+                        add('EMobilityProvider',           party('DE-GEF',       { en: 'GraphDefined Mobility' },           [ empIdentity ], [ empSigning ])),
+                        add('ChargingStationManufacturer', party('GraphDefined', { en: 'GraphDefined Charging Stations' },  [ gdIdentity ],  [ gdModels ])),
+                        add('ChargingStationManufacturer', party('Winzerla',     { en: 'Winzerla Ladetechnik' },            [ wzIdentity ],  [ wzModels ])),
+                        add('EnergyMeterManufacturer',     party('KERNBERG',     { en: 'Kernberg DC Metering' },            [ kdmIdentity ], [ kdmModels ])),
+                        add('ConformityAssessmentBody',    party('PTB',          { de: 'Physikalisch-Technische Bundesanstalt' }, [ ptbIdentity ], [ ptbCertificates ], { notifiedFor: [ 'MID' ] })),
+                        add('TransparencySoftwareManufacturer', party('OpenChargingCloud', { en: 'Open Charging Cloud' },    [ occIdentity ], [ occSoftware ])),
+                        add('ConformityAssessmentBody',    { '@id': 'BSI', name: { de: 'Bundesamt für Sicherheit in der Informationstechnik' }, notifiedFor: [ 'CRA' ] }),
+                        add('GridOperator',                { '@id': 'DE*NET', name: { de: 'Netze Jena' } }) ],
+        signers:      [ alphaParty, betaParty, gefIdentity, empIdentity, gdIdentity, wzIdentity, kdmIdentity, ptbIdentity, occIdentity ],
+    }));
+
+    P.accepted('parties-added', 'The roaming network operator adds ten parties, a conformity assessment body and a grid operator without keys among them, signed by two holders of its quorum and, proving their possession, by each new identity key.', B('4.1'));
+
+    // ---- The models of the manufacturers, each in the hardware revisions and firmware versions it has (csharp-review 16).
+    const commit2 = (release = {}) => parties.prepare({
+        createdAt:    minute(2),
+        description:  'The models of GraphDefined, Winzerla and KERNBERG, and Chargy 1.5.0 of OpenChargingCloud',
+        changes:      [ add('ChargingStationModel', { '@id': 'GD-DC300', name: { en: 'GraphDefined DC 300' }, hardwareRevisions: [ '1.0', '1.1' ], firmwareVersions: [ '2.4.0', '2.5.0' ], maxPower: 300000 }, [ 'ChargingStationManufacturer', 'GraphDefined' ]),
+                        add('ChargingStationModel', { '@id': 'W-AC11',   name: { en: 'Winzerla AC 11' },      hardwareRevisions: [ 'A' ],          firmwareVersions: [ '1.0' ],            maxPower: 11000 },  [ 'ChargingStationManufacturer', 'Winzerla' ]),
+                        add('ChargingStationModel', { '@id': 'W-AC22',   name: { en: 'Winzerla AC 22' },      hardwareRevisions: [ 'A' ],          firmwareVersions: [ '1.0' ],            maxPower: 22000 },  [ 'ChargingStationManufacturer', 'Winzerla' ]),
+                        add('EnergyMeterModel',     { '@id': 'KDM-500',  name: { en: 'Kernberg DC meter 500 A' }, hardwareRevisions: [ '2.1' ],   firmwareVersions: [ '3.2', '3.3' ],     maxCurrent: 500 },  [ 'EnergyMeterManufacturer', 'KERNBERG' ]),
+                        add('TransparencySoftware', { '@id': 'OpenChargingCloud:chargy-1.5.0', ...release, name: { en: 'Chargy Transparency Software' }, version: '1.5.0',
+                                                      openSourceLicenses: [ { '@id': 'AGPL-3.0', description: { en: 'GNU Affero General Public License version 3' }, URLs: [ 'https://www.gnu.org/licenses/agpl-3.0.html' ] } ] },
+                                                    [ 'TransparencySoftwareManufacturer', 'OpenChargingCloud' ]) ],
+        signers:      [ gdModels, wzModels, kdmModels, occSoftware ],
+    });
+
+    // A release is identified under its manufacturer, a certificate under the body issuing it: its owner's identification,
+    // a colon and a name of its own without one, the prefix compared without case (POI3-ISSUES.md S36). WWCP_POI3 refuses
+    // a change set holding one identified otherwise since `045e180`.
+    const S36B     = B('4.1, How releases and certificates are identified');
+    const notUnder = (kind, id, owner) => kind === 'release'
+                         ? `The transparency software release '${id}' of the manufacturer '${owner}' is not identified as one of it: by '${owner}:' and a name without a colon!`
+                         : `The certificate '${id}' of the conformity assessment body '${owner}' is not identified as one of it: by '${owner}:' and a name without a colon!`;
+    const commit2Taken = commit2();
+    parties.keep('commit-2', commit2Taken);
+    P.refused('release-not-under-its-manufacturer', 'OpenChargingCloud adds its release identified without it: chargy-1.5.0.', S36B,
+              'commit-2-release-alone', commit2({ '@id': 'chargy-1.5.0' }), 'commit-2',
+              { reason: notUnder('release', 'chargy-1.5.0', 'OpenChargingCloud') });
+    P.refused('release-under-another-manufacturer', 'OpenChargingCloud adds its release identified under GraphDefined: GraphDefined:chargy-1.5.0, which the meters, stations and certificates of GraphDefined would name.', S36B,
+              'commit-2-release-of-another', commit2({ '@id': 'GraphDefined:chargy-1.5.0' }), 'commit-2',
+              { reason: notUnder('release', 'GraphDefined:chargy-1.5.0', 'OpenChargingCloud') });
+    P.then('release-under-its-manufacturer-in-another-case', 'OpenChargingCloud adds its release identified under it in lowercase, openchargingcloud:chargy-1.5.0: the prefix is compared without case.', S36B,
+           'commit-2-release-lowercase', commit2({ '@id': 'openchargingcloud:chargy-1.5.0' }));
+    parties.take('commit-2', commit2Taken);
+
+    // ---- Certificates of the PTB: one of a model of charging stations, naming the meter it was issued with, one of a
+    //      model of energy meters, each for hardware revisions and firmware versions of its model (csharp-review 16, 17).
+    const certificateOfPTB = { '@id': 'PTB:2026-0042', legislation: 'MID', chargingStationManufacturerId: 'GraphDefined', chargingStationModel: 'GD-DC300', hardwareRevisions: [ '1.0' ], firmwareVersions: [ '2.5.0' ],
+                               energyMeters: [ { manufacturerId: 'KERNBERG', modelId: 'KDM-500', hardwareRevisions: [ '2.1' ], firmwareVersions: [ '3.2' ] } ],
+                               verifiedTransparencySoftwareIds: [ 'OpenChargingCloud:chargy-1.5.0' ], compatibleTransparencySoftwareIds: [], notBefore: minute(3), notAfter: '2036-10-18T08:03:00.000Z' };
+    const meterCertificate = { '@id': 'PTB:2026-0017', legislation: 'MID', energyMeterManufacturerId: 'KERNBERG', energyMeterModel: 'KDM-500', hardwareRevisions: [ '2.1' ], firmwareVersions: [ '3.2' ],
+                               verifiedTransparencySoftwareIds: [ 'OpenChargingCloud:chargy-1.5.0' ], compatibleTransparencySoftwareIds: [], notBefore: minute(3), notAfter: '2036-10-18T08:03:00.000Z' };
+
+    parties.take('commit-3', parties.prepare({
+        createdAt:    minute(3),
+        description:  'PTB:2026-0042 for the GD-DC300 with the KDM-500, PTB:2026-0017 for the KDM-500',
+        changes:      [ add('ConformityCertificate', certificateOfPTB, [ 'ConformityAssessmentBody', 'PTB' ]), add('ConformityCertificate', meterCertificate, [ 'ConformityAssessmentBody', 'PTB' ]) ],
+        signers:      [ ptbCertificates ],
+    }));
+
+    P.accepted('parties-models-and-certificates', 'The manufacturers add their models in the hardware revisions and firmware versions they have, the PTB a certificate of a model of charging stations naming the meter it was issued with, and one of a model of energy meters.', `${B('4.1')}; csharp-review 16, 17`);
+
+    // ---- A charging pool of DE*GEF: a station of the GD-DC300 naming its certificate, its meter its own; a station of
+    //      Winzerla; an EVSE group.
+    const meter   = (more = {}) => defined({ '@id': 'DE*GEF*M1*1', manufacturerId: 'KERNBERG', modelId: 'KDM-500', hardwareRevision: '2.1', firmwareVersion: '3.2', certificateIds: [ 'PTB:2026-0017' ], created: minute(4), lastChange: minute(4), ...more });
+    const station = (more = {}, meterMore = {}) => defined({ '@id': 'DE*GEF*S1', manufacturerId: 'GraphDefined', modelId: 'GD-DC300', hardwareRevision: '1.0', firmwareVersion: '2.5.0', certificateIds: [ 'PTB:2026-0042' ],
+                                                             EVSEs: [ { '@id': 'DE*GEF*E1*1', maxPower: 150000, energyMeter: meter(meterMore), created: minute(4), lastChange: minute(4) } ], created: minute(4), lastChange: minute(4), ...more });
+    const winzerla = { '@id': 'DE*GEF*S2', manufacturerId: 'Winzerla', modelId: 'W-AC22', hardwareRevision: 'A', firmwareVersion: '1.0',
+                       EVSEs: [ { '@id': 'DE*GEF*E2*1', maxPower: 22000, created: minute(4), lastChange: minute(4) } ], created: minute(4), lastChange: minute(4) };
+    const pool    = (stationMore, meterMore) => ({ '@id': 'DE*GEF*P1', name: { en: 'Jena Paradies' }, chargingStations: [ station(stationMore, meterMore), winzerla ] });
+    const poolOf  = (name, stationMore, meterMore) => parties.prepare({
+        createdAt:    minute(4),
+        description:  name,
+        changes:      [ add('ChargingPool', pool(stationMore, meterMore)), add('EVSEGroup', { '@id': 'DE*GEF*EG_HW', name: { en: 'Highway' }, EVSEIds: [ 'DE*GEF*E1*1' ] }) ],
+        signers:      [ gefInfrastructure ],
+    });
+
+    const commit4 = poolOf('Jena Paradies, a station of the GD-DC300 and one of Winzerla; the EVSE group Highway');
+    parties.keep('commit-4', commit4);
+
+    // What the version names, it holds (4.1): models, hardware revisions and firmware versions of the models, certificates
+    // of their kind and model. WWCP_POI.TS checks the references a version holds since `813e1d7`; it left them to WWCP_POI
+    // before.
+    P.refused('station-firmware-of-no-model', 'A charging station naming a firmware version its model does not have.', `${B('4.1')}; csharp-review 16`,
+              'commit-4-firmware', poolOf('A station of the GD-DC300 in the firmware 2.6.0', { firmwareVersion: '2.6.0' }), 'commit-4',
+              { reason: "is no firmware version of its model 'GD-DC300'" });
+    P.refused('station-revision-not-certified', 'A charging station of a hardware revision of its model the certificate it names does not cover.', `${B('4.1')}; csharp-review 16`,
+              'commit-4-revision', poolOf('A station of the GD-DC300 in the hardware revision 1.1', { hardwareRevision: '1.1' }), 'commit-4',
+              { reason: "does not cover its hardware revision '1.1'" });
+    P.refused('station-certificate-of-a-meter', 'A charging station naming the certificate of a model of energy meters.', `${B('4.1')}; csharp-review 17`,
+              'commit-4-station-certificate', poolOf('A station naming PTB:2026-0017', { certificateIds: [ 'PTB:2026-0017' ] }), 'commit-4',
+              { reason: 'not for a model of charging stations' });
+    P.refused('meter-certificate-of-a-station', 'An energy meter naming the certificate of a model of charging stations.', `${B('4.1')}; csharp-review 17`,
+              'commit-4-meter-certificate', poolOf('A meter naming PTB:2026-0042', {}, { certificateIds: [ 'PTB:2026-0042' ] }), 'commit-4',
+              { reason: 'not for a model of energy meters' });
+    P.refused('meter-not-of-the-certificate', 'An energy meter in a firmware version of its model, in a charging station whose certificate names its meters in another one.', `${B('4.1')}; csharp-review 17`,
+              'commit-4-meter-firmware', poolOf('A meter in the firmware 3.3', {}, { firmwareVersion: '3.3', certificateIds: undefined }), 'commit-4-meter-firmware-control',
+              { reason: "is none of the energy meters the certificate 'PTB:2026-0042' was issued with" });
+    parties.keep('commit-4-meter-firmware-control', poolOf('A meter in the firmware 3.2, naming no certificate', {}, { certificateIds: undefined }));
+
+    parties.take('commit-4', commit4);
+    P.accepted('parties-station-and-meter', 'A charging station names its model, hardware revision, firmware version and certificate, its energy meter those of its own.', `${B('4.1')}; csharp-review 16, 17`);
+
+    // ---- The roaming network operator states a certificate in place of a body without signing keys (csharp-review 13, 15).
+    const certificateOfBSI = (more = {}) => defined({ '@id': 'BSI:2026-0001', chargingStationManufacturerId: 'GraphDefined', chargingStationModel: 'GD-DC300', hardwareRevisions: [ '1.0' ], firmwareVersions: [ '2.5.0' ],
+                                                      verifiedTransparencySoftwareIds: [ 'OpenChargingCloud:chargy-1.5.0' ], compatibleTransparencySoftwareIds: [], notBefore: minute(5), notAfter: '2031-10-18T08:05:00.000Z',
+                                                      statedBy: 'roamingNetworkOperator', ...more });
+    const certificateBy = (signers, more) => parties.prepare({
+        createdAt:    minute(5),
+        description:  'BSI:2026-0001, stated by the roaming network operator in place of the BSI',
+        changes:      [ add('ConformityCertificate', certificateOfBSI(more), [ 'ConformityAssessmentBody', 'BSI' ]) ],
+        signers,
+    });
+
+    const commit5 = certificateBy([ alphaParty, betaParty ]);
+    parties.keep('commit-5', commit5);
+
+    P.then('certificates-of-two-bodies-numbered-alike', 'The roaming network operator adds the certificate BSI:2026-0042 of the BSI in its place, numbered as PTB:2026-0042 of the PTB: two bodies numbering their certificates alike both have them.', S36B,
+           'commit-5-numbered-alike', certificateBy([ alphaParty, betaParty ], { '@id': 'BSI:2026-0042' }));
+    P.then('rno-states-certificate-with-keys-for-certificates', 'The roaming network operator adds a certificate of a body without signing keys in its place, signed by two holders with signing keys certified for certificates alone.', `${B('4.1')}; csharp-review 13`,
+           'commit-5-certificates', certificateBy([ alphaCertificates, betaCertificates ]));
+    P.refused('rno-states-certificate-with-keys-for-tariffs', 'The roaming network operator adds a certificate of a body without signing keys in its place, signed by two holders with signing keys certified for tariffs alone: a key of the roaming network operator signs in place of a party what it may sign, or the party.', `${B('4.1')}; csharp-review 13`,
+              'commit-5-tariffs', certificateBy([ alphaTariffs, betaTariffs ]), 'commit-5', { reason: "Change 0: Add of the ConformityCertificate 'BSI:2026-0001' needs" });
+    P.refused('rno-states-certificate-one-holder', 'The roaming network operator adds a certificate of a body without signing keys in its place, signed by one holder of its quorum of two.', `${B('4.1')}; csharp-review 13`,
+              'commit-5-one-holder', certificateBy([ alphaParty ]), 'commit-5', { reason: "Change 0: Add of the ConformityCertificate 'BSI:2026-0001' needs" });
+    P.refused('rno-states-certificate-unsaid', 'The roaming network operator adds a certificate of a body without signing keys in its place, without saying so in its statedBy.', `${B('4.1, Who states a certificate')}; csharp-review 15`,
+              'commit-5-unsaid', certificateBy([ alphaParty, betaParty ], { statedBy: undefined }), 'commit-5',
+              { reason: "The certificate 'BSI:2026-0001' of the conformity assessment body 'BSI' without signing keys is stated by the roaming network operator in its place: its statedBy is 'roamingNetworkOperator'!" });
+
+    P.refused('rno-states-certificate-stated-by-the-body', 'The roaming network operator adds two certificates of a body without signing keys in its place, the second one naming the body in its statedBy: refused at that change, the second.', `${B('4.1, Who states a certificate')}; WWCP_POI.TS 2baa94b`,
+              'commit-5-stated-by-the-body', parties.prepare({
+                  createdAt:    minute(5),
+                  description:  'BSI:2026-0001, stated by the roaming network operator, and BSI:2026-0002, naming the BSI in its statedBy',
+                  changes:      [ add('ConformityCertificate', certificateOfBSI(),                                         [ 'ConformityAssessmentBody', 'BSI' ]),
+                                  add('ConformityCertificate', certificateOfBSI({ '@id': 'BSI:2026-0002', statedBy: 'BSI' }), [ 'ConformityAssessmentBody', 'BSI' ]) ],
+                  signers:      [ alphaParty, betaParty ],
+              }), 'commit-5',
+              { reason: "Change 1: The certificate 'BSI:2026-0002' is stated by its conformity assessment body, or by the roaming network operator in its place, 'roamingNetworkOperator', not by 'BSI'!" });
+
+    parties.take('commit-5', commit5);
+    P.accepted('rno-states-certificate', 'The roaming network operator adds a certificate of a body without signing keys in its place, signed by two holders with signing keys for the party, and says so in its statedBy.', `${B('4.1')}; csharp-review 13, 15`);
+
+    {
+        const byPTB = (more) => parties.prepare({ createdAt: minute(5.5), description: 'PTB:2026-0099', signers: [ ptbCertificates ],
+                                                  changes: [ add('ConformityCertificate', { ...meterCertificate, '@id': 'PTB:2026-0099', ...more }, [ 'ConformityAssessmentBody', 'PTB' ]) ] });
+        parties.keep('commit-6-ptb', byPTB({}));
+        P.refused('body-certificate-said-by-rno', 'A body with signing keys adds a certificate whose statedBy names the roaming network operator.', `${B('4.1, Who states a certificate')}; csharp-review 15`,
+                  'commit-6-ptb-stated', byPTB({ statedBy: 'roamingNetworkOperator' }), 'commit-6-ptb',
+                  { reason: "The certificate 'PTB:2026-0099' of the conformity assessment body 'PTB' is stated by the body itself, with its keys: it names no statedBy!" });
+        P.refused('certificate-not-under-its-body', 'The PTB adds a certificate identified without it: 2026-0099, its number.', S36B,
+                  'commit-6-ptb-number-alone', byPTB({ '@id': '2026-0099' }), 'commit-6-ptb',
+                  { reason: notUnder('certificate', '2026-0099', 'PTB') });
+        P.refused('certificate-under-another-body', 'The PTB adds a certificate identified under the BSI: BSI:2026-0099.', S36B,
+                  'commit-6-ptb-of-another', byPTB({ '@id': 'BSI:2026-0099' }), 'commit-6-ptb',
+                  { reason: notUnder('certificate', 'BSI:2026-0099', 'PTB') });
+        P.refused('certificate-name-with-a-colon', 'The PTB adds a certificate whose name has a colon: PTB:2026:0099.', S36B,
+                  'commit-6-ptb-two-colons', byPTB({ '@id': 'PTB:2026:0099' }), 'commit-6-ptb',
+                  { reason: notUnder('certificate', 'PTB:2026:0099', 'PTB') });
+        P.then('certificate-under-its-body-in-another-case', 'The PTB adds a certificate identified under it in lowercase, ptb:2026-0099: the prefix is compared without case.', S36B,
+               'commit-6-ptb-lowercase', byPTB({ '@id': 'ptb:2026-0099' }));
+    }
+
+    // ---- The BSI gets keys, by the roaming network operator recovering them; a certificate the roaming network operator
+    //      stated it changes only by stating it itself, removing its statedBy (csharp-review 15).
+    parties.take('commit-6', parties.prepare({
+        createdAt:    minute(6),
+        description:  'The keys of the BSI',
+        changes:      [ update('ConformityAssessmentBody', 'BSI', 'signingKeys',  null, inOrder([ bsiCertificates ])),
+                        update('ConformityAssessmentBody', 'BSI', 'identityKeys', null, inOrder([ bsiIdentity ])) ],
+        signers:      [ alphaIdentity, betaIdentity, bsiIdentity ],
+    }));
+
+    const byBSI = (changes, description) => parties.prepare({ createdAt: minute(7), description, changes, signers: [ bsiCertificates ] });
+    const commit7 = byBSI([ unset('ConformityCertificate', 'BSI:2026-0001', 'statedBy', 'roamingNetworkOperator', [ 'ConformityAssessmentBody', 'BSI' ]) ], 'The BSI states BSI:2026-0001 itself');
+    parties.keep('commit-7', commit7);
+
+    P.refused('body-changes-certificate-said-by-rno', 'A body that got its signing keys since changes a certificate the roaming network operator stated in its place, its statedBy kept.', `${B('4.1, Who states a certificate')}; csharp-review 15`,
+              'commit-7-kept', byBSI([ update('ConformityCertificate', 'BSI:2026-0001', 'notAfter', '2031-10-18T08:05:00.000Z', '2030-10-18T08:05:00.000Z', [ 'ConformityAssessmentBody', 'BSI' ]) ], 'The BSI shortens BSI:2026-0001'), 'commit-7',
+              { reason: "The certificate 'BSI:2026-0001' of the conformity assessment body 'BSI' is stated by the body itself, with its keys: it names no statedBy!" });
+
+    parties.take('commit-7', commit7);
+    P.accepted('body-states-certificate-itself', 'A body that got its signing keys since states a certificate the roaming network operator stated in its place itself, removing its statedBy.', `${B('4.1, Who states a certificate')}; csharp-review 15`);
+
+    // ---- An EVSE changes: the lastChange of everything embedding it changes with it (csharp-review 8); its old value is
+    //      compared as canonical JSON (csharp-review 12).
+    const maxPowerOf = ({ signer = gefInfrastructure, ...more } = {}) => parties.prepare({
+        createdAt:    minute(8),
+        description:  'DE*GEF*E1*1 at 300 kW',
+        changes:      [ update('EVSE', 'DE*GEF*E1*1', 'maxPower', 'oldValue' in more ? more.oldValue : 150000, 300000) ],
+        signers:      [ signer ],
+        ...without(more, 'oldValue'),
+    });
+
+    const commit8 = maxPowerOf();
+    parties.keep('commit-8', commit8);
+
+    {
+        // As section 4 said before WWCP_POI 8e6a1fa: the lastChange of the EVSE and of the roaming network alone.
+        const content = copyOf(commit8.content);
+        const gef     = byId(content.chargingStationOperators, 'DE*GEF');
+        const before  = byId(parties.head.content.chargingStationOperators, 'DE*GEF');
+        gef.lastChange = before.lastChange;
+        gef.chargingPools[0].lastChange = before.chargingPools[0].lastChange;
+        gef.chargingPools[0].chargingStations[0].lastChange = before.chargingPools[0].chargingStations[0].lastChange;
+        P.refused('lastChange-of-what-embeds-it', 'An EVSE changes, the change set leading to a version in which neither its charging station nor its charging pool nor its operator changed their lastChange, as section 4 said before WWCP_POI 8e6a1fa.', `${B('4, Timestamps')}; csharp-review 8`,
+                  'commit-8-lastChange', maxPowerOf({ content }), 'commit-8', { reason: 'The result does not match the change set' });
+    }
+
+    P.refused('old-value-other', 'A change whose old value is not the value it finds.', `${B('4, Old values')}; csharp-review 12`,
+              'commit-8-old-value', maxPowerOf({ oldValue: 22000 }), 'commit-8', { reason: "Change 0: the property 'maxPower' of the EVSE 'DE*GEF*E1*1' is no longer the expected old value" });
+    P.refused('old-value-decimal', 'A change whose old value is 150000.0 where it finds 150000: compared as canonical JSON, they are other values.', `${B('4, Old values')}; csharp-review 12`,
+              'commit-8-old-value-decimal', maxPowerOf({ oldValue: { [RAW]: '150000.0' } }), 'commit-8', { reason: "Change 0: the property 'maxPower' of the EVSE 'DE*GEF*E1*1' is no longer the expected old value" });
+    P.then('old-value-none', 'A change without old value, its change set not rebased: it compares nothing, the beforeETags pin the version.', `${B('4, Old values')}; csharp-review 12`,
+           'commit-8-without-old-value', maxPowerOf({ oldValue: undefined }));
+    P.refused('key-expired', 'A change signed by a signing key of its owner that expired before the createdAt of its change set.', `${B('4.1')}; csharp-review 3`,
+              'commit-8-expired', maxPowerOf({ signer: gefExpiring }), 'commit-8',
+              { reason: `Signature 0: the key '${gefExpiring.id}' of the ChargingStationOperator 'DE*GEF' is not valid at ${minute(8)}!` });
+    P.refused('key-expired-besides', 'A change signed by a signing key of its owner and, besides, by one of its owner that expired before the createdAt of its change set: every signature is by a key valid at its createdAt.',
+              `${B('4.1; 4.2')} (proposed for every change set, as 4.2 says of one waiting); csharp-review 3`,
+              'commit-8-expired-besides', maxPowerOf({ signers: [ gefInfrastructure, gefExpiring ] }), 'commit-8',
+              { reason: `Signature 1: the key '${gefExpiring.id}' of the ChargingStationOperator 'DE*GEF' is not valid at ${minute(8)}!` });
+    P.then('signature-of-another-party', 'A change signed by a signing key of its owner and, besides, by a signing key of another party: every signature is by a key of a party.', B('4.1'),
+           'commit-8-another-party', maxPowerOf({ signers: [ gefInfrastructure, kdmModels ] }));
+
+    // Rebased (4): prepared for the version before the BSI stated its certificate itself, and made again for the head,
+    // naming the change set it was prepared from; only its old values tell what a change set committed meanwhile changed.
+    // Created at 6.5, before the head of 7, it is stamped 7 (4, Timestamps; POI3-ISSUES.md S5, WWCP_POI `12e993a`).
+    {
+        const rebased = (what, changes) => {
+            const original = parties.prepare({ createdAt: minute(6.5), description: what, changes, signers: [], before: parties.contentAt(6) }).commit.changeSet;
+            const entry    = { '@id': original['@id'], beforeETags: original.beforeETags, afterETags: original.afterETags };
+            const again    = parties.prepare({ createdAt: minute(6.5), description: what, changes, signers: [ gefInfrastructure ], metadata: { rebasedFrom: [ entry ] } });
+            anchor(`the rebasedFrom of '${what}'`, changeSetIdOf({ ...without(again.commit.changeSet, 'metadata'), beforeETags: entry.beforeETags, afterETags: entry.afterETags }), entry['@id']);
+            return again;
+        };
+        const evse = { '@id': 'DE*GEF*E1*2', maxPower: 150000, created: minute(6.5), lastChange: minute(6.5) };
+        P.then('rebased-with-old-values', 'A change set prepared for the version before, made again for the head and naming the one it was prepared from: its change gives the old value it finds. Created before the lastChange of the head, it is stamped with that one: no lastChange goes back (S5).', `${B('4, Rebased; Timestamps')}; csharp-review 12`,
+               'commit-8-rebased', rebased('DE*GEF*E1*1 at 300 kW, rebased', [ update('EVSE', 'DE*GEF*E1*1', 'maxPower', 150000, 300000) ]));
+        P.refused('rebased-without-old-value', 'A change set prepared for the version before, made again for the head and naming the one it was prepared from: its change gives no old value, so a change committed meanwhile may have been overwritten. Created before the lastChange of the head, it is stamped with that one: no lastChange goes back (S5).', `${B('4, Rebased; Timestamps')}; csharp-review 12`,
+                  'commit-8-rebased-without-old-value', rebased('DE*GEF*E1*1 at 300 kW, rebased without its old value', [ update('EVSE', 'DE*GEF*E1*1', 'maxPower', undefined, 300000) ]), 'commit-8-rebased',
+                  { reason: 'which was rebased, has no old value' });
+        P.then('rebased-add', 'A change set prepared for the version before, made again for the head and naming the one it was prepared from: an Add gives no old value. Created before the lastChange of the head, it is stamped with that one: no lastChange goes back (S5).', `${B('4, Rebased; Timestamps')}; csharp-review 12`,
+               'commit-8-rebased-add', rebased('DE*GEF*E1*2, rebased', [ add('EVSE', evse, [ 'ChargingStation', 'DE*GEF*S1' ]) ]));
+    }
+
+    parties.take('commit-8', commit8);
+    P.accepted('lastChange-and-old-value', 'An EVSE changes, with its old value: its charging station, its charging pool and its operator change their lastChange with it.', `${B('4, Timestamps')}; csharp-review 8, 12`);
+
+    // ---- What another party names is not withdrawn while it names it, also not by the roaming network operator; both
+    //      change it in one change set both sign (csharp-review 18).
+    const leaving = (description, changes, signers) => parties.prepare({ createdAt: minute(9), description, changes, signers });
+    const station2Removed     = remove('ChargingStation', 'DE*GEF*S2', found(parties, 'ChargingStation', 'DE*GEF*S2'));
+    const winzerlaRemoved     = remove('ChargingStationManufacturer', 'Winzerla', found(parties, 'ChargingStationManufacturer', 'Winzerla'));
+    const modelRemoved        = (model) => remove('ChargingStationModel', model, found(parties, 'ChargingStationModel', model, undefined, [ 'ChargingStationManufacturer', 'Winzerla' ]), [ 'ChargingStationManufacturer', 'Winzerla' ]);
+
+    const commit9 = leaving('Winzerla leaves, with the station of DE*GEF of its model', [ station2Removed, winzerlaRemoved ], [ alphaParty, betaParty, gefInfrastructure ]);
+    parties.keep('commit-9', commit9);
+    parties.keep('commit-9-model-control', leaving('Winzerla withdraws the W-AC11', [ modelRemoved('W-AC11') ], [ wzModels ]));
+
+    P.refused('withdrawn-while-named-party', 'The roaming network operator removes a charging station manufacturer whose model a charging station of another party names.', `${B('4.1, What another party names')}; csharp-review 18`,
+              'commit-9-named', leaving('Winzerla leaves', [ winzerlaRemoved ], [ alphaParty, betaParty ]), 'commit-9',
+              { reason: "The manufacturer 'Winzerla' of the charging station 'DE*GEF*S2' is unknown in the roaming network: the change set withdraws it while it is still named" });
+    P.refused('withdrawn-while-named-model', 'A charging station manufacturer withdraws a model a charging station of another party names.', `${B('4.1, What another party names')}; csharp-review 18`,
+              'commit-9-model', leaving('Winzerla withdraws the W-AC22', [ modelRemoved('W-AC22') ], [ wzModels ]), 'commit-9-model-control',
+              { reason: "The model 'W-AC22' of the charging station 'DE*GEF*S2' is unknown at its manufacturer 'Winzerla': the change set withdraws it while it is still named" });
+
+    parties.take('commit-9', commit9);
+    P.accepted('withdrawn-with-what-names-it', 'The roaming network operator removes a charging station manufacturer together with the charging station of another party naming its model, in one change set both sign.', `${B('4.1, What another party names')}; csharp-review 18`);
+
+    // ---- DE*GEF renews its signing key for infrastructure: the key removed signs nothing more (csharp-review 3, in a
+    //      linear history; the merges of section 5.3 the TypeScript port does not take). Keys are given in their order (10).
+    const renewing = (keys) => parties.prepare({ createdAt: minute(10), description: 'DE*GEF renews its signing key for infrastructure', signers: [ gefParty ],
+                                                 changes: [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', found(parties, 'ChargingStationOperator', 'DE*GEF', 'signingKeys'), keys) ] });
+    const commit10 = renewing(inOrder([ gefRenewed, gefParty ]));
+    parties.keep('commit-10', commit10);
+
+    P.refused('new-value-keys-out-of-order', 'A change of the signing keys of a party giving them out of the order of their @ids, in which the content holds them.', `${B('2, Written forms; 4, New values')}; csharp-review 10`,
+              'commit-10-out-of-order', renewing(inOrder([ gefRenewed, gefParty ]).reverse()), 'commit-10', { reason: 'is not given as the content holds it' });
+
+    parties.take('commit-10', commit10);
+
+    const evseChange = (signer, maxPower = 250000) => parties.prepare({ createdAt: minute(11), description: `DE*GEF*E1*1 at ${maxPower / 1000} kW`, signers: [ signer ],
+                                                                        changes: [ update('EVSE', 'DE*GEF*E1*1', 'maxPower', 300000, maxPower) ] });
+    parties.keep('commit-11-renewed', evseChange(gefRenewed));
+    P.refused('key-removed', 'A change signed by the signing key its owner removed in the version before.', `${B('4.1')}; csharp-review 3`,
+              'commit-11-removed', evseChange(gefInfrastructure), 'commit-11-renewed', { reason: 'is no key of a party of' });
+
+    // ---- What a model rates limits what names it (4.1): no EVSE above the maxPower of the model of its charging station,
+    //      no model lowered below one naming it, no energy meter signing with a method its model does not name.
+    P.refused('evse-above-its-model', 'An EVSE raised above the maxPower of the model of its charging station.', `${B('4.1, What a model rates')}; csharp-review 19`,
+              'commit-11-above-model', evseChange(gefRenewed, 350000), 'commit-11-renewed',
+              { reason: "The maximum power of the EVSE 'DE*GEF*E1*1', 350 kW, is above the one of the model 'GD-DC300' of 'GraphDefined' of its charging station 'DE*GEF*S1', 300 kW!" });
+
+    const modelRated = (maxPower) => parties.prepare({ createdAt: minute(11), description: `The GD-DC300 at ${maxPower / 1000} kW`, signers: [ gdModels ],
+                                                       changes: [ update('ChargingStationModel', 'GD-DC300', 'maxPower', 300000, maxPower, [ 'ChargingStationManufacturer', 'GraphDefined' ]) ] });
+    parties.keep('commit-11-model', modelRated(350000));
+    P.refused('model-below-what-names-it', 'A charging station manufacturer lowering the maxPower of its model below an EVSE of a charging station of another party naming it.', `${B('4.1, What a model rates')}; csharp-review 19`,
+              'commit-11-model-lowered', modelRated(250000), 'commit-11-model',
+              { reason: "The maximum power of the EVSE 'DE*GEF*E1*1', 300 kW, is above the one of the model 'GD-DC300' of 'GraphDefined' of its charging station 'DE*GEF*S1', 250 kW!" });
+
+    const meterSigning = (signatureMethod) => parties.prepare({
+        createdAt:    minute(11),
+        description:  `The KDM-500 signs with OCMF; DE*GEF*E1*2 with a meter signing with ${signatureMethod}`,
+        changes:      [ update('EnergyMeterModel', 'KDM-500', 'signatureMethods', null, [ 'OCMF' ], [ 'EnergyMeterManufacturer', 'KERNBERG' ]),
+                        add('EVSE', { '@id': 'DE*GEF*E1*2', maxPower: 150000, energyMeter: meter({ '@id': 'DE*GEF*M1*2', signatureMethods: [ signatureMethod ], created: minute(11), lastChange: minute(11) }) },
+                            [ 'ChargingStation', 'DE*GEF*S1' ]) ],
+        signers:      [ kdmModels, gefRenewed ],
+    });
+    parties.keep('commit-11-meter', meterSigning('OCMF'));
+    P.refused('meter-signing-not-as-its-model', 'An energy meter signing with a signature method its model does not name, the model naming one.', `${B('4.1, What a model rates')}; csharp-review 19`,
+              'commit-11-meter-method', meterSigning('EDL40'), 'commit-11-meter',
+              { reason: "The energy meter 'DE*GEF*M1*2' signs with 'EDL40', no signature method of its model 'KDM-500' of 'KERNBERG'!" });
+
+    // ---- What a change set gives is what the content holds (csharp-review 10): an EVSE added with a JSON-LD context, or
+    //      with a timestamp not to the millisecond, is refused.
+    const evseAdded = (description, evse) => parties.prepare({ createdAt: minute(11), description, signers: [ gefRenewed ],
+                                                               changes: [ add('EVSE', { '@id': 'DE*GEF*E1*2', maxPower: 150000, ...evse }, [ 'ChargingStation', 'DE*GEF*S1' ]) ] });
+    parties.keep('commit-11-evse', evseAdded('DE*GEF*E1*2', {}));
+    parties.keep('commit-11-evse-created', evseAdded('DE*GEF*E1*2, created before', { created: '2026-10-18T08:10:30.000Z' }));
+
+    P.refused('new-value-context', 'An EVSE added naming a JSON-LD context: embedded, an object names none.', `${B('1.1; 4, New values')}; csharp-review 10`,
+              'commit-11-evse-context', evseAdded('DE*GEF*E1*2, with its context', { '@context': CONTEXT + 'evse/v1' }), 'commit-11-evse', { reason: 'is not given as the content holds it' });
+    P.refused('new-value-timestamp', 'An EVSE added with a timestamp not to the millisecond: the content holds it as yyyy-MM-ddTHH:mm:ss.fffZ.', `${B('2, Written forms; 4, New values')}; csharp-review 10`,
+              'commit-11-evse-timestamp', evseAdded('DE*GEF*E1*2, created before', { created: '2026-10-18T08:10:30Z' }), 'commit-11-evse-created', { reason: 'is not given as the content holds it' });
+
+    // ---- A change of a group is one of a provider's group while a provider has it, else one of the group of the operator its
+    //      identification names (csharp-review 9): DE-GEF adds a group of the identification of one of DE*GEF, written as
+    //      the content holds it, DE*GEF*EG_HW, renames it and removes it again; renamed after it removed it, the change is
+    //      one of the operator's group, which the provider does not own. WWCP_POI.TS applies a change of a provider's group
+    //      since `1946013`, none before.
+    const providerGroup = (description, ...changes) => parties.prepare({ createdAt: minute(12), description, changes, signers: [ empSigning ] });
+    const groupAdded    = add('EVSEGroup', { '@id': 'DE*GEF*EG_HW', name: { en: 'Highway' }, EVSEIds: [ 'DE*GEF*E1*1' ] }, [ 'EMobilityProvider', 'DE-GEF' ]);
+    const groupRenamed  = update('EVSEGroup', 'DE*GEF*EG_HW', 'name', { en: 'Highway' }, { en: 'Autobahn' });
+    const groupRemoved  = (name) => remove('EVSEGroup', 'DE*GEF*EG_HW', { ...groupAdded.newValue, name, created: minute(12), lastChange: minute(12) });
+
+    parties.keep('commit-12-provider', providerGroup('DE-GEF adds an EVSE group Highway, names it Autobahn and removes it', groupAdded, groupRenamed, groupRemoved({ en: 'Autobahn' })));
+    P.refused('owner-of-what-was-removed', 'An e-mobility provider adds an EVSE group of the identification of one of the charging station operator of its prefix, removes it and then renames it, in one change set it alone signs: once its group is removed, the change is one of the group of the operator, which the provider does not own.', `${B('4.1, Within a change set; 9.3')}; csharp-review 9`,
+              'commit-12-provider-removed', providerGroup('DE-GEF adds an EVSE group Highway, removes it and names it Autobahn', groupAdded, groupRemoved({ en: 'Highway' }), groupRenamed),
+              'commit-12-provider', { reason: "needs a signature by a signing key of the ChargingStationOperator 'DE*GEF'" });
+
+    // ---- The roaming network operator adds a grid connection point in place of a grid operator without keys
+    //      (csharp-review 13). WWCP_POI.TS applies a change of a grid connection point since `1946013`, none before.
+    const connection = (signers) => parties.prepare({ createdAt: minute(12), description: 'connection-1 of DE*NET, by the roaming network operator in its place', signers,
+                                                      changes: [ add('GridConnectionPoint', { '@id': 'connection-1' }, [ 'GridOperator', 'DE*NET' ]) ] });
+    P.then('rno-adds-grid-connection-point', 'The roaming network operator adds a grid connection point of a grid operator without keys in its place, signed by two holders with signing keys for the party.', `${B('4.1')}; csharp-review 13`,
+           'commit-12-connection', connection([ alphaParty, betaParty ]));
+    P.refused('rno-adds-grid-connection-point-with-keys-for-tariffs', 'The roaming network operator adds a grid connection point of a grid operator without keys in its place, signed by two holders with signing keys for tariffs alone.', `${B('4.1')}; csharp-review 13`,
+              'commit-12-connection-tariffs', connection([ alphaTariffs, betaTariffs ]), 'commit-12-connection',
+              { reason: "Change 0: Add of the GridConnectionPoint 'connection-1' needs" });
+
+    // ---- EV Taler (concepts/EVTaler.md, phase 1): DE*GEF adds a signing key for payments; its merchant, the evTaler of
+    //      the example of ChargingStationOperator.md, is signed by a key that may sign payments, not by one for the party,
+    //      nor by the roaming network operator, which signs in place of a party without signing keys only (SignerOf of
+    //      WWCP_POI3), not of DE*GEF; a charging pool naming the payment option EVTaler
+    //      needs it, checked after the last change of a change set, so that one change set adds both in either order and
+    //      removes the merchant only with the last pool naming EVTaler. Since WWCP_POI `76d3653` (decision D8, E1) a pool
+    //      naming EVTaler names the authentication mode SecureDynamicQRCode as well, checked after the last change of a
+    //      change set too: here on its display, in any order with the option, not removed while it names it.
+    const EV_TALER_BASIS = `${B('4.1')}; ${EV_TALER_DOC}`;
+    const QR_BASIS       = `${B('4.1')}; libs/WWCP_POI/docs/ChargingPool.md, Authentication modes`;
+    quoted('libs/WWCP_POI/docs/ChargingPool.md', 'a pool naming it, as it is at\nruntime, also names the [authentication mode](#authentication-modes) `SecureDynamicQRCode`, its own or of a template,\nchecked as well after the last change of a change set',
+           'that a pool naming EVTaler names SecureDynamicQRCode');
+    const QR_CODE        = { type: 'SecureDynamicQRCode', channels: [ 'Display' ] };
+    S('a change of the `evTaler` of a charging station operator, an element change within it as well, and of the\n`webPaymentURL`', 'that a change of the merchant is signed for payments');
+    S('so the RNO\nsigns in place of a party without signing keys', 'that the roaming network operator signs in place of a party without signing keys');
+    quoted(EV_TALER_DOC, 'checked\n  when the operator is made and after the last change of a change set, so that one change set may add both in either\n  order, and remove `evTaler` only with the last `EVTaler`.',
+           'when a pool naming EVTaler is checked for the merchant');
+
+    const merchant    = evTalerOfTheExample();
+    const gefPayments = keyOf('Ed25519', seedOf('DE*GEF, payments'), { notAfter: NOT_AFTER, usages: [ 'payments' ] });
+
+    parties.take('evtaler-key', parties.prepare({ createdAt: minute(13), description: 'DE*GEF adds a signing key for payments', signers: [ gefParty ],
+                                                changes: [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', found(parties, 'ChargingStationOperator', 'DE*GEF', 'signingKeys'), inOrder([ gefRenewed, gefParty, gefPayments ])) ] }));
+
+    const merchantAdded  = update('ChargingStationOperator', 'DE*GEF', 'evTaler', found(parties, 'ChargingStationOperator', 'DE*GEF', 'evTaler'), merchant);
+    const poolNamesIt    = update('ChargingPool', 'DE*GEF*P1', 'paymentOptions', found(parties, 'ChargingPool', 'DE*GEF*P1', 'paymentOptions'), [ 'EVTaler' ]);
+    const poolQR         = update('ChargingPool', 'DE*GEF*P1', 'authenticationModes', found(parties, 'ChargingPool', 'DE*GEF*P1', 'authenticationModes'), [ QR_CODE ]);
+    const paying         = (description, changes, signers) => parties.prepare({ createdAt: minute(14), description, changes, signers });
+
+    parties.keep('evtaler-merchant', paying('DE*GEF names its EV Taler merchant', [ merchantAdded ], [ gefPayments ]));
+    const forPayments = { reason: "needs a signature by a signing key of the ChargingStationOperator 'DE*GEF' that may sign 'payments'!" };
+    P.refused('evtaler-merchant-signed-for-party', 'A charging station operator names its EV Taler merchant, signed by its signing key for the party alone: a change of evTaler needs a key that may sign payments.', EV_TALER_BASIS,
+              'evtaler-merchant-party', paying('DE*GEF names its EV Taler merchant', [ merchantAdded ], [ gefParty ]), 'evtaler-merchant', forPayments);
+    P.refused('evtaler-merchant-signed-for-infrastructure', 'A charging station operator names its EV Taler merchant, signed by its signing key for infrastructure alone.', EV_TALER_BASIS,
+              'evtaler-merchant-infrastructure', paying('DE*GEF names its EV Taler merchant', [ merchantAdded ], [ gefRenewed ]), 'evtaler-merchant', forPayments);
+    P.refused('evtaler-merchant-signed-by-rno', 'The roaming network operator names the EV Taler merchant of a charging station operator with signing keys, signed by two holders with signing keys for the party: it signs in place of a party without signing keys only.', EV_TALER_BASIS,
+              'evtaler-merchant-rno', paying('DE*GEF names its EV Taler merchant, by the roaming network operator', [ merchantAdded ], [ alphaParty, betaParty ]), 'evtaler-merchant',
+              { reason: "needs a signature by a signing key of the ChargingStationOperator 'DE*GEF'!" });
+
+    parties.keep('evtaler-both', paying('DE*GEF names its EV Taler merchant, Jena Paradies the payment option EVTaler', [ merchantAdded, poolNamesIt, poolQR ], [ gefPayments, gefRenewed ]));
+    const noQR       = { reason: "The charging pool 'DE*GEF*P1' names the payment option 'EVTaler' without the authentication mode 'SecureDynamicQRCode': an EV Taler session names the one-time password its EVSE gives right then!" };
+    P.refused('evtaler-pool-without-qr-code', 'A charging station operator names its EV Taler merchant and a charging pool of it the payment option EVTaler, but not the authentication mode SecureDynamicQRCode.', QR_BASIS,
+              'evtaler-without-qr', paying('DE*GEF names its EV Taler merchant, Jena Paradies the payment option EVTaler', [ merchantAdded, poolNamesIt ], [ gefPayments, gefRenewed ]), 'evtaler-both', noQR);
+    P.then('evtaler-qr-code-first', 'One change set names the authentication mode SecureDynamicQRCode of a charging pool first, then the EV Taler merchant of its operator and the payment option EVTaler of the pool: checked after its last change.', QR_BASIS,
+           'evtaler-qr-first', paying('Jena Paradies names its secure dynamic QR code, DE*GEF its EV Taler merchant, Jena Paradies the payment option EVTaler', [ poolQR, merchantAdded, poolNamesIt ], [ gefRenewed, gefPayments ]));
+    const noMerchant = { reason: "The charging pool 'DE*GEF*P1' names the payment option 'EVTaler', but its operator 'DE*GEF' has no EV Taler merchant!" };
+    P.refused('evtaler-pool-without-merchant', 'A charging pool names the payment option EVTaler, its operator no EV Taler merchant.', EV_TALER_BASIS,
+              'evtaler-pool', paying('Jena Paradies names the payment option EVTaler', [ poolNamesIt, poolQR ], [ gefRenewed ]), 'evtaler-both', noMerchant);
+    P.then('evtaler-pool-before-merchant', 'One change set names the payment option EVTaler of a charging pool first, then the EV Taler merchant of its operator: checked after its last change.', EV_TALER_BASIS,
+           'evtaler-pool-first', paying('Jena Paradies names the payment option EVTaler, DE*GEF its EV Taler merchant', [ poolNamesIt, poolQR, merchantAdded ], [ gefRenewed, gefPayments ]));
+
+    parties.take('evtaler-both', paying('DE*GEF names its EV Taler merchant, Jena Paradies the payment option EVTaler', [ merchantAdded, poolNamesIt, poolQR ], [ gefPayments, gefRenewed ]));
+    P.accepted('evtaler-merchant-and-pool', 'A charging station operator names its EV Taler merchant, signed by its key for payments, and a charging pool of it the payment option EVTaler, in one change set.', EV_TALER_BASIS);
+
+    const merchantRemoved = unset('ChargingStationOperator', 'DE*GEF', 'evTaler', found(parties, 'ChargingStationOperator', 'DE*GEF', 'evTaler'));
+    const poolNamesNone   = unset('ChargingPool', 'DE*GEF*P1', 'paymentOptions', found(parties, 'ChargingPool', 'DE*GEF*P1', 'paymentOptions'));
+    const leavingTaler    = (description, changes, signers) => parties.prepare({ createdAt: minute(15), description, changes, signers });
+
+    const qrRemoved       = unset('ChargingPool', 'DE*GEF*P1', 'authenticationModes', found(parties, 'ChargingPool', 'DE*GEF*P1', 'authenticationModes'));
+    const qrOverBLE       = update('ChargingPool', 'DE*GEF*P1', 'authenticationModes', found(parties, 'ChargingPool', 'DE*GEF*P1', 'authenticationModes'), [ { ...QR_CODE, channels: [ 'BLE', 'Display' ] } ]);
+    parties.keep('evtaler-qr-over-ble', leavingTaler('Jena Paradies gives its secure dynamic QR code over BLE as well', [ qrOverBLE ], [ gefRenewed ]));
+    P.refused('evtaler-qr-code-removed-while-named', 'A charging pool naming the payment option EVTaler removes the authentication mode SecureDynamicQRCode.', QR_BASIS,
+              'evtaler-qr-removed', leavingTaler('Jena Paradies names no authentication mode', [ qrRemoved ], [ gefRenewed ]), 'evtaler-qr-over-ble', noQR);
+
+    parties.keep('evtaler-removed', leavingTaler('Jena Paradies names no payment option, DE*GEF no EV Taler merchant', [ poolNamesNone, merchantRemoved ], [ gefRenewed, gefPayments ]));
+    P.refused('evtaler-merchant-removed-while-named', 'A charging station operator removes its EV Taler merchant while a charging pool of it names the payment option EVTaler.', EV_TALER_BASIS,
+              'evtaler-removed-merchant', leavingTaler('DE*GEF names no EV Taler merchant', [ merchantRemoved ], [ gefPayments ]), 'evtaler-removed', noMerchant);
+    P.then('evtaler-removed-with-the-pool', 'One change set removes the EV Taler merchant of a charging station operator first, then the payment option EVTaler of its charging pool: checked after its last change.', EV_TALER_BASIS,
+           'evtaler-removed-merchant-first', leavingTaler('DE*GEF names no EV Taler merchant, Jena Paradies no payment option', [ merchantRemoved, poolNamesNone ], [ gefPayments, gefRenewed ]));
+
+    // ---- The entities a party embeds (4.1), as WWCP_POI3 applies them and WWCP_POI.TS since `1946013`: charging tariff
+    //      offers, signed by a key that may sign tariffs; the groups and offers of an e-mobility provider, its own; a grid
+    //      connection point handed on within a change set, the changes after it its new maintainer's (csharp-review 9);
+    //      the parking data of a parking operator and the parking spaces of a charging station operator, each its own.
+    S('| `tariffs` | charging tariffs, their templates and groups, charging tariff offers |', 'that a charging tariff offer is signed for tariffs');
+    S('| templates, groups and charging tariff offers | the party embedding them (the parent of an `Add`)', 'who owns the groups and offers a party embeds');
+    S('| parking garages, spaces, sensors and products | their parking operator (the parent of an `Add`) |', 'who owns parking data');
+    S('a grid connection point an earlier change handed\non by its new maintainer', 'who owns a grid connection point handed on within a change set');
+    S('| `maintainedBy` of a grid connection point | its grid operator, its maintainer, or an identity key of the RNO |', 'who changes the maintainer of a grid connection point');
+
+    const gefTariffs        = keyOf('Ed25519', seedOf('DE*GEF, tariffs'),         { notAfter: NOT_AFTER, usages: [ 'tariffs' ] });
+    const prkIdentity       = keyOf('Ed25519', seedOf('DE*PRK, identity'));
+    const prkInfrastructure = keyOf('Ed25519', seedOf('DE*PRK, infrastructure'),  { notAfter: NOT_AFTER, usages: [ 'infrastructure' ] });
+
+    parties.take('embedded-setup', parties.prepare({
+        createdAt:    minute(16),
+        description:  'DE*GEF adds a signing key for tariffs, an EVSE and the EVSE group Second of it; the parking operator DE*PRK; connection-1 of DE*NET, by the roaming network operator in its place',
+        changes:      [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', found(parties, 'ChargingStationOperator', 'DE*GEF', 'signingKeys'), inOrder([ gefRenewed, gefParty, gefPayments, gefTariffs ])),
+                        add('EVSE', { '@id': 'DE*GEF*E1*2', maxPower: 150000 }, [ 'ChargingStation', 'DE*GEF*S1' ]),
+                        add('EVSEGroup', { '@id': 'DE*GEF*EG_2', name: { en: 'Second' }, EVSEIds: [ 'DE*GEF*E1*2' ] }),
+                        add('ParkingOperator', party('DE*PRK', { de: 'Parken in Jena' }, [ prkIdentity ], [ prkInfrastructure ])),
+                        add('GridConnectionPoint', { '@id': 'connection-1' }, [ 'GridOperator', 'DE*NET' ]) ],
+        signers:      [ gefParty, gefRenewed, alphaParty, betaParty, prkIdentity ],
+    }));
+
+    // Charging tariff offers of a charging station operator: signed for tariffs, and no two covering one EVSE for the same
+    // sessions at the same times (9.4).
+    const offering      = (createdAt, description, changes, signers) => parties.prepare({ createdAt, description, changes, signers });
+    const highwayOffer  = add('ChargingTariffOffer', { '@id': 'gef-highway', name: { en: 'Highway, ten off' }, discount: { percent: 10 }, EVSEGroupIds: [ 'DE*GEF*EG_HW' ] },
+                              [ 'ChargingStationOperator', 'DE*GEF' ]);
+    const offerHighway  = () => offering(minute(17), 'DE*GEF offers ten off at the EVSE group Highway', [ highwayOffer ], [ gefTariffs ]);
+
+    parties.keep('offer-highway', offerHighway());
+    P.refused('offer-signed-for-infrastructure', 'A charging station operator adds a charging tariff offer, signed by its signing key for infrastructure alone: an offer needs a key that may sign tariffs.', B('4.1'),
+              'offer-highway-infrastructure', offering(minute(17), 'DE*GEF offers ten off at the EVSE group Highway', [ highwayOffer ], [ gefRenewed ]), 'offer-highway',
+              { reason: "needs a signature by a signing key of the ChargingStationOperator 'DE*GEF' that may sign 'tariffs'!" });
+
+    parties.take('offer-highway', offerHighway());
+    P.accepted('offer-added', 'A charging station operator adds a charging tariff offer at an EVSE group of its own, signed by its signing key for tariffs.', `${B('4.1; 9.4')}`);
+
+    const fiveOff = (EVSEGroupIds) => add('ChargingTariffOffer', { '@id': 'gef-five', name: { en: 'Five off' }, discount: { percent: 5 }, EVSEGroupIds }, [ 'ChargingStationOperator', 'DE*GEF' ]);
+    parties.keep('offer-second', offering(minute(18), 'DE*GEF offers five off at the EVSE group Second', [ fiveOff([ 'DE*GEF*EG_2' ]) ], [ gefTariffs ]));
+    P.refused('offer-overlapping', 'A charging station operator adds a charging tariff offer covering an EVSE another offer of it covers, for the same sessions at the same times.', B('9.4'),
+              'offer-five-at-highway', offering(minute(18), 'DE*GEF offers five off at the EVSE group Highway', [ fiveOff([ 'DE*GEF*EG_HW' ]) ], [ gefTariffs ]), 'offer-second',
+              { reason: "of the operator 'DE*GEF' overlap at the EVSE 'DE*GEF*E1*1'" });
+
+    // The groups and offers of an e-mobility provider: its own, not of the charging station operator of its prefix.
+    const ofTheProvider     = { reason: "needs a signature by a signing key of the EMobilityProvider 'DE-GEF'!" };
+    const favourites        = add('EVSEGroup', { '@id': 'DE*GEF*EG_FAV', name: { en: 'Favourites' }, EVSEIds: [ 'DE*GEF*E1*1' ] }, [ 'EMobilityProvider', 'DE-GEF' ]);
+    const favouritesOffer   = add('ChargingTariffOffer', { '@id': 'emp-favourites', name: { en: 'Favourites, five off' }, discount: { percent: 5 }, EVSEGroupIds: [ 'DE*GEF*EG_FAV' ] },
+                                  [ 'EMobilityProvider', 'DE-GEF' ]);
+    P.then('offer-of-a-provider', 'An e-mobility provider adds an EVSE group of its own and a charging tariff offer at it, signed by its signing key.', B('4.1; 9.3; 9.4'),
+           'offer-provider', offering(minute(18), 'DE-GEF adds its EVSE group Favourites and five off at it', [ favourites, favouritesOffer ], [ empSigning ]));
+    P.refused('offer-of-a-provider-signed-by-the-operator', 'The EVSE group and the charging tariff offer of an e-mobility provider, signed by the signing keys for infrastructure and tariffs of the charging station operator of its prefix: what a provider embeds is its own.', B('4.1; 9.3'),
+              'offer-provider-by-operator', offering(minute(18), 'DE-GEF adds its EVSE group Favourites and five off at it', [ favourites, favouritesOffer ], [ gefRenewed, gefTariffs ]), 'offer-provider',
+              ofTheProvider);
+
+    // Two offers of an e-mobility provider no more than two of an operator cover one EVSE for the same sessions at the
+    // same times (9.4; NewProviderOfferOverlap of WWCP_POI3, providerOverlaps of WWCP_POI.TS), in the words both give -
+    // but for which of the two offers each names first.
+    const favouritesTen     = add('ChargingTariffOffer', { '@id': 'emp-favourites-ten', name: { en: 'Favourites, ten off' }, discount: { percent: 10 }, EVSEGroupIds: [ 'DE*GEF*EG_FAV' ] },
+                                  [ 'EMobilityProvider', 'DE-GEF' ]);
+    P.refused('offer-of-a-provider-overlapping', 'An e-mobility provider adds an EVSE group of its own and two charging tariff offers at it, five and ten off, signed by its signing key: both cover its EVSE for the same sessions at the same times.', B('9.4'),
+              'offer-provider-overlapping', offering(minute(18), 'DE-GEF adds its EVSE group Favourites, five and ten off at it', [ favourites, favouritesOffer, favouritesTen ], [ empSigning ]), 'offer-provider',
+              { reason: "of the e-mobility provider 'DE-GEF' must not overlap: they cover the EVSE 'DE*GEF*E1*1' for the same sessions at the same times!" });
+
+    const providerGroups    = [ add('ChargingStationGroup', { '@id': 'DE*GEF*SG_FAV', name: { en: 'Favourite stations' }, chargingStationIds: [ 'DE*GEF*S1' ] }, [ 'EMobilityProvider', 'DE-GEF' ]),
+                                add('ChargingPoolGroup',    { '@id': 'DE*GEF*PG_FAV', name: { en: 'Favourite pools' },    chargingPoolIds:    [ 'DE*GEF*P1' ] }, [ 'EMobilityProvider', 'DE-GEF' ]) ];
+    P.then('groups-of-a-provider', 'An e-mobility provider adds a charging station group and a charging pool group of its own, signed by its signing key.', B('4.1; 9.3'),
+           'groups-provider', offering(minute(18), 'DE-GEF adds its groups Favourite stations and Favourite pools', providerGroups, [ empSigning ]));
+    P.refused('groups-of-a-provider-signed-by-the-operator', 'The charging station group and charging pool group of an e-mobility provider, signed by the signing key for infrastructure of the charging station operator of its prefix.', B('4.1; 9.3'),
+              'groups-provider-by-operator', offering(minute(18), 'DE-GEF adds its groups Favourite stations and Favourite pools', providerGroups, [ gefRenewed ]), 'groups-provider',
+              ofTheProvider);
+
+    // A grid connection point of a grid operator without keys, handed on to a charging station operator: by the roaming
+    // network operator in place of the grid operator; a change of it after the handing on, in the same change set, is
+    // the new maintainer's, one before it still the grid operator's (csharp-review 9, 13).
+    const handedOn  = update('GridConnectionPoint', 'connection-1', 'maintainedBy', found(parties, 'GridConnectionPoint', 'connection-1', 'maintainedBy'),
+                             { entityType: 'ChargingStationOperator', entityId: 'DE*GEF' });
+    const named     = update('GridConnectionPoint', 'connection-1', 'name', found(parties, 'GridConnectionPoint', 'connection-1', 'name'), { en: 'Jena Paradies' });
+    const pointed   = (description, changes, signers) => parties.prepare({ createdAt: minute(19), description, changes, signers });
+    const POINT_BASIS = `${B('4.1, Within a change set')}; csharp-review 9, 13`;
+
+    P.then('grid-connection-point-handed-on', 'The roaming network operator, in place of a grid operator without keys, hands a grid connection point on to a charging station operator, which names it in the same change set: the change after the handing on is the new maintainer\'s.', POINT_BASIS,
+           'point-handed-on', pointed('DE*NET hands connection-1 on to DE*GEF, which names it', [ handedOn, named ], [ alphaParty, betaParty, gefRenewed ]));
+    P.refused('grid-connection-point-handed-on-unsigned-by-its-maintainer', 'The roaming network operator hands a grid connection point of a grid operator without keys on to a charging station operator and names it, in one change set it alone signs: the name, changed after the handing on, is the new maintainer\'s.', POINT_BASIS,
+              'point-handed-on-by-rno', pointed('DE*NET hands connection-1 on to DE*GEF and names it', [ handedOn, named ], [ alphaParty, betaParty ]), 'point-handed-on',
+              { reason: "Change 1: UpdateProperty of the GridConnectionPoint 'connection-1' ('name') needs a signature by a signing key of the ChargingStationOperator 'DE*GEF'!" });
+    P.then('grid-connection-point-named-then-handed-on', 'The roaming network operator names a grid connection point of a grid operator without keys, then hands it on to a charging station operator, in one change set it alone signs: the change before the handing on is still the grid operator\'s.', POINT_BASIS,
+           'point-named-first', pointed('DE*NET names connection-1, then hands it on to DE*GEF', [ named, handedOn ], [ alphaParty, betaParty ]));
+
+    // Parking data: a parking operator's own, and a parking space of a charging station operator its own.
+    const parking   = (description, changes, signers) => parties.prepare({ createdAt: minute(20), description, changes, signers });
+    const garage    = [ add('ParkingGarage',  { '@id': 'garage-1', name: { de: 'Parkhaus Paradies' } }, [ 'ParkingOperator', 'DE*PRK' ]),
+                        add('ParkingSpace',   { '@id': 'space-1', parkingGarageId: 'garage-1' },         [ 'ParkingOperator', 'DE*PRK' ]),
+                        add('ParkingProduct', { '@id': 'P1', minDuration: 0 },                           [ 'ParkingOperator', 'DE*PRK' ]) ];
+    const gefSpace  = [ add('ParkingSpace', { '@id': 'gef-space-1' }, [ 'ChargingStationOperator', 'DE*GEF' ]) ];
+
+    P.then('parking-data-added', 'A parking operator adds a parking garage, a parking space in it and a parking product, signed by its signing key for infrastructure; the parking product has no timestamps.', B('4; 4.1'),
+           'parking-added', parking('DE*PRK adds the garage Parkhaus Paradies, a space in it and the product P1', garage, [ prkInfrastructure ]));
+    P.refused('parking-data-signed-by-another-party', 'The parking garage, space and product of a parking operator, signed by the signing key for infrastructure of a charging station operator.', B('4.1'),
+              'parking-added-by-gef', parking('DE*PRK adds the garage Parkhaus Paradies, a space in it and the product P1', garage, [ gefRenewed ]), 'parking-added',
+              { reason: "needs a signature by a signing key of the ParkingOperator 'DE*PRK'!" });
+    P.then('parking-space-of-an-operator', 'A charging station operator adds a parking space of its own, signed by its signing key for infrastructure.', B('4.1'),
+           'gef-space', parking('DE*GEF adds the parking space gef-space-1', gefSpace, [ gefRenewed ]));
+    P.refused('parking-space-of-an-operator-signed-by-a-parking-operator', 'The parking space of a charging station operator, signed by the signing key for infrastructure of a parking operator.', B('4.1'),
+              'gef-space-by-prk', parking('DE*GEF adds the parking space gef-space-1', gefSpace, [ prkInfrastructure ]), 'gef-space',
+              { reason: "needs a signature by a signing key of the ChargingStationOperator 'DE*GEF'!" });
+
+    // ---- The web payment page (WWCP_POI `848cc52`; ChargingStationOperator.md, Web payment page): whoever changes the
+    //      webPaymentURL of an operator, a pool or a station redirects payments, so a change of it is signed by a key
+    //      that may sign payments; adding a station with one, or a pool by one of its stations, by one key that may sign
+    //      infrastructure and payments both (POIKeyUsages.Of of WWCP_POI3, usagesOf of WWCP_POI.TS) - two keys naming one
+    //      each do not. The templates that may give one are not in these histories (their effective content).
+    S('and of the\n`webPaymentURL` of an operator, a pool, a station or their templates the usage `payments`.', 'that a change of the web payment page is signed for payments');
+    S('Adding a pool, a station or\ntheir templates with a `webPaymentURL`, a pool by one of its stations as well, needs a key that may sign both\n`infrastructure` and `payments`.', 'that adding one with a web payment page needs a key for infrastructure and payments');
+    quoted(EV_TALER_DOC, 'a change of it - of the operator, a pool, a station or their templates - is signed by a key that may sign `payments`,\nand adding a pool, a station or a template with one by a key that may sign both `infrastructure` and `payments`, a pool\nwith a station that has one as well.',
+           'who signs the web payment page');
+
+    const WEB_PAYMENT_BASIS = `${B('4.1')}; ${EV_TALER_DOC}, Web payment page`;
+    const gefBoth           = keyOf('Ed25519', seedOf('DE*GEF, infrastructure and payments'), { notAfter: NOT_AFTER, usages: [ 'infrastructure', 'payments' ] });
+    const PAGE              = 'https://pay.gef.example/';
+
+    parties.take('web-payment-key', parties.prepare({ createdAt: minute(21), description: 'DE*GEF adds a signing key for infrastructure and payments', signers: [ gefParty ],
+                                                     changes: [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', found(parties, 'ChargingStationOperator', 'DE*GEF', 'signingKeys'),
+                                                                       inOrder([ gefRenewed, gefParty, gefPayments, gefTariffs, gefBoth ])) ] }));
+
+    const paged      = (description, changes, signers) => parties.prepare({ createdAt: minute(22), description, changes, signers });
+    const pageOf     = (entityType, entityId, url) => update(entityType, entityId, 'webPaymentURL', found(parties, entityType, entityId, 'webPaymentURL'), url);
+    const pageNeeds  = (entityType, entityId, usages) =>
+        ({ reason: `UpdateProperty of the ${entityType} '${entityId}' ('webPaymentURL') needs a signature by a signing key of the ChargingStationOperator 'DE*GEF' that may sign ${usages}!` });
+    const addNeeds   = (entityType, entityId) =>
+        ({ reason: `Add of the ${entityType} '${entityId}' needs a signature by a signing key of the ChargingStationOperator 'DE*GEF' that may sign 'infrastructure' and 'payments'!` });
+
+    for (const [ entityType, entityId, what, url ] of [ [ 'ChargingStationOperator', 'DE*GEF',    'operator', PAGE ],
+                                                        [ 'ChargingPool',            'DE*GEF*P1', 'pool',     `${PAGE}jena-paradies` ],
+                                                        [ 'ChargingStation',         'DE*GEF*S1', 'station',  `${PAGE}jena-paradies/s1` ] ]) {
+        const named = `${entityType === 'ChargingStationOperator' ? 'DE*GEF names its' : `DE*GEF names, for ${entityId},`} web payment page`;
+        P.then(`web-payment-${what}-signed-for-payments`, `A charging station operator names the web payment page of ${what === 'operator' ? 'itself' : `its charging ${what}`}, signed by its signing key for payments.`, WEB_PAYMENT_BASIS,
+               `web-payment-${what}`, paged(named, [ pageOf(entityType, entityId, url) ], [ gefPayments ]));
+        for (const [ signer, key ] of [ [ 'infrastructure', gefRenewed ], ...(what === 'operator' ? [ [ 'party', gefParty ] ] : []) ])
+            P.refused(`web-payment-${what}-signed-for-${signer}`, `A charging station operator names the web payment page of ${what === 'operator' ? 'itself' : `its charging ${what}`}, signed by its signing key for ${signer} alone: whoever changes it redirects payments.`, WEB_PAYMENT_BASIS,
+                      `web-payment-${what}-${signer}`, paged(named, [ pageOf(entityType, entityId, url) ], [ key ]), `web-payment-${what}`, pageNeeds(entityType, entityId, "'payments'"));
+    }
+
+    // A station added with a web payment page, and a pool added without one, but with a station that has one; what they
+    // embed with its timestamps, as an Add gives them.
+    const stamped    = { created: minute(22), lastChange: minute(22) };
+    const stationS3  = (more = {}) => ({ '@id': 'DE*GEF*S3',
+                                         EVSEs: [ { '@id': 'DE*GEF*E3*1', maxPower: 22000, ...stamped } ], ...stamped, ...more });
+    const stationAdd = (more) => add('ChargingStation', stationS3(more), [ 'ChargingPool', 'DE*GEF*P1' ]);
+    const poolAdd    = (more) => add('ChargingPool', { '@id': 'DE*GEF*P2', name: { en: 'Jena Lobeda' }, chargingStations: [ { ...stationS3(more), '@id': 'DE*GEF*S4', EVSEs: [ { '@id': 'DE*GEF*E4*1', maxPower: 22000, ...stamped } ] } ] });
+    const withPage   = { webPaymentURL: `${PAGE}jena-paradies/s3` };
+
+    P.then('web-payment-station-added-with-it', 'A charging station operator adds a charging station naming its web payment page, signed by its signing key for infrastructure and payments.', WEB_PAYMENT_BASIS,
+           'web-payment-station-added', paged('DE*GEF adds the station DE*GEF*S3 with its web payment page', [ stationAdd(withPage) ], [ gefBoth ]));
+    P.refused('web-payment-station-added-with-it-signed-for-infrastructure', 'A charging station operator adds a charging station naming its web payment page, signed by its signing key for infrastructure alone.', WEB_PAYMENT_BASIS,
+              'web-payment-station-added-infrastructure', paged('DE*GEF adds the station DE*GEF*S3 with its web payment page', [ stationAdd(withPage) ], [ gefRenewed ]), 'web-payment-station-added',
+              addNeeds('ChargingStation', 'DE*GEF*S3'));
+    P.refused('web-payment-station-added-with-it-signed-by-two-keys', 'A charging station operator adds a charging station naming its web payment page, signed by its signing key for infrastructure and by its signing key for payments: one key has to name both.', WEB_PAYMENT_BASIS,
+              'web-payment-station-added-two-keys', paged('DE*GEF adds the station DE*GEF*S3 with its web payment page', [ stationAdd(withPage) ], [ gefRenewed, gefPayments ]), 'web-payment-station-added',
+              addNeeds('ChargingStation', 'DE*GEF*S3'));
+    P.then('web-payment-station-added-without-it', 'A charging station operator adds a charging station without a web payment page, signed by its signing key for infrastructure alone, as before.', WEB_PAYMENT_BASIS,
+           'web-payment-station-added-without', paged('DE*GEF adds the station DE*GEF*S3', [ stationAdd() ], [ gefRenewed ]));
+
+    P.then('web-payment-pool-added-by-its-station', 'A charging station operator adds a charging pool without a web payment page, but with a charging station naming one, signed by its signing key for infrastructure and payments.', WEB_PAYMENT_BASIS,
+           'web-payment-pool-added', paged('DE*GEF adds the pool DE*GEF*P2, its station DE*GEF*S4 with its web payment page', [ poolAdd(withPage) ], [ gefBoth ]));
+    P.refused('web-payment-pool-added-by-its-station-signed-for-infrastructure', 'A charging station operator adds a charging pool without a web payment page, but with a charging station naming one, signed by its signing key for infrastructure alone: a pool by one of its stations as well.', WEB_PAYMENT_BASIS,
+              'web-payment-pool-added-infrastructure', paged('DE*GEF adds the pool DE*GEF*P2, its station DE*GEF*S4 with its web payment page', [ poolAdd(withPage) ], [ gefRenewed ]), 'web-payment-pool-added',
+              addNeeds('ChargingPool', 'DE*GEF*P2'));
+
+    // ---- Required roles (POI3-ISSUES.md S24; WWCP_POI `12e993a`, RoamingNetworkCommitSignatureRoles.KeyMaySignIn, and
+    //      keyMaySignIn of WWCP_POI.TS): a history requiring commits to be signed in the role of the roaming network
+    //      operator counts a signature in it only by a signing key the version the commit leads to certifies for it - a
+    //      role is no more than what a signature says. Every commit of the history before is signed so; the next one, a
+    //      change of the name of DE*GEF, signed anew: by a key of DE*GEF naming DE*RNO as its signer, as a witness only,
+    //      or by both the key of DE*GEF and that of Alpha. The verifier checks no signature here, only who may sign in it.
+    S('A signature counts for a\nrequired role only by a key that may sign in it, as far as the version tells: in the role `roamingNetworkOperator` a\nsigning key certified for the RNO (8.6)','that a required role counts only by a key that may sign in it');
+    const ROLES      = { requiredSignatureRoles: [ 'roamingNetworkOperator' ] };
+    const ROLE_BASIS = `${B('5.4')}; POI3-ISSUES.md S24`;
+    const renaming   = parties.prepare({ createdAt: minute(23), description: 'DE*GEF renames itself', signers: [ gefParty ],
+                                         changes: [ update('ChargingStationOperator', 'DE*GEF', 'name', found(parties, 'ChargingStationOperator', 'DE*GEF', 'name'), { en: 'GraphDefined Charging' }) ] });
+
+    P.then('required-role-rno', 'With the role of the roaming network operator required, a commit signed in it by a signing key certified for the roaming network operator.', ROLE_BASIS,
+           'role-rno', renaming, ROLES);
+    P.refused('required-role-rno-by-a-key-of-a-party', 'With the role of the roaming network operator required, a commit signed in it, naming DE*RNO its signer, by a signing key of DE*GEF: no key the version certifies for the roaming network operator.', ROLE_BASIS,
+              'role-rno-by-gef', parties.resign(renaming, [ { key: gefParty } ]), 'role-rno',
+              { ...ROLES, reason: "is not signed in the role 'roamingNetworkOperator' by a key that may sign in it!" });
+    P.refused('required-role-missing', 'With the role of the roaming network operator required, a commit signed by the signing key of Alpha as a witness only.', ROLE_BASIS,
+              'role-witness', parties.resign(renaming, [ { key: alphaParty, role: 'witness' } ]), 'role-rno',
+              { ...ROLES, reason: "is not signed in the role 'roamingNetworkOperator'!" });
+    P.then('required-role-rno-besides-a-key-of-a-party', 'With the role of the roaming network operator required, a commit signed in it by a signing key of DE*GEF and by the signing key of Alpha: one key that may sign in it is enough.', ROLE_BASIS,
+           'role-rno-and-gef', parties.resign(renaming, [ { key: gefParty }, { key: alphaParty } ]), ROLES);
+
+    // ---- Where drivers ask for offers (EV Taler, phase 3; WWCP_POI `62390ca`, WWCP_POI.TS `a7e8775`): the EV Taler
+    //      merchant of DE*GEF named again with its offersURL, signed by its key for payments as every change of evTaler,
+    //      not by its key for infrastructure.
+    const OFFERS_URL = 'https://poi.gef.example/RNs/QA/';
+    const offersAt   = (signers) => parties.prepare({ createdAt: minute(24), description: 'DE*GEF names its EV Taler merchant, where drivers ask for offers', signers,
+                                                      changes: [ update('ChargingStationOperator', 'DE*GEF', 'evTaler', found(parties, 'ChargingStationOperator', 'DE*GEF', 'evTaler'), { ...merchant, offersURL: OFFERS_URL }) ] });
+    P.then('evtaler-merchant-offers-url', 'A charging station operator names its EV Taler merchant with the URL where drivers ask for offers, signed by its signing key for payments.', EV_TALER_BASIS,
+           'evtaler-offers', offersAt([ gefPayments ]));
+    P.refused('evtaler-merchant-offers-url-signed-for-infrastructure', 'A charging station operator names its EV Taler merchant with the URL where drivers ask for offers, signed by its signing key for infrastructure alone.', EV_TALER_BASIS,
+              'evtaler-offers-infrastructure', offersAt([ gefRenewed ]), 'evtaler-offers', forPayments);
+
+    // ---- Preconditions (4): the ETag an entity must still have, over the canonical JSON of its representation as the
+    //      roaming network embeds it, refused where it changed or where no entity has it; and a change set as WWCP_POI3
+    //      writes it again, it and its commit identified and signed so (RoamingNetworkPrecondition.TryParse,
+    //      ParseMandatoryText, RoamingNetworkCommit.TryParse; WWCP_POI.TS since `791219c`): the texts of a precondition
+    //      trimmed, none written where there are none, no metadata holding nothing. Each change set renames DE*GEF,
+    //      signed by its key for the party.
+    S('**Preconditions** (optional, written only when there are any, signed with the change set): the ETag an\nentity MUST still have for the change set to apply',
+      'what a precondition is');
+    S('The ETag of an\nentity is the one of its representation as the roaming network embeds it, with everything it embeds: over\nits canonical JSON (section 1)',
+      'over what the ETag of an entity is');
+    S('A change set whose preconditions\ndo not all hold in the version it is applied to MUST be refused', 'that a change set whose preconditions do not hold is refused');
+    const PRE_BASIS   = B('4');
+    const WRITTEN     = `${B('4')}; WWCP_POI3 RoamingNetworkPrecondition.TryParse and RoamingNetworkCommit.TryParse, as it writes a change set again; WWCP_POI.TS 791219c`;
+    const gefNow      = parties.head.content.chargingStationOperators.find(operator => operator['@id'] === 'DE*GEF') ?? fail('history-parties: no DE*GEF');
+    const gefETag     = [ 'json', 'sha256', 'hex', sha256(utf8(canonical(gefNow))) ];
+    const networkETag = eTagsOf(parties.head.content)[0];
+    const pre         = (entityType, entityId, eTag) => ({ entityType, entityId, eTag });
+    const naming      = (name, more = {}) => parties.prepare({ createdAt: minute(25), description: `DE*GEF names itself ${name}`, signers: [ gefParty ],
+                                                               changes: [ update('ChargingStationOperator', 'DE*GEF', 'name', found(parties, 'ChargingStationOperator', 'DE*GEF', 'name'), { en: name }) ], ...more });
+    const NOT_FIT     = 'The change set does not fit this version of the roaming network: ';
+
+    P.then('precondition-held', 'A change set naming the ETags DE*GEF and the roaming network rn1 still have as its preconditions, over the canonical JSON of each as rn1 embeds it.', PRE_BASIS,
+           'preconditions-held', naming('GraphDefined', { preconditions: [ pre('ChargingStationOperator', 'DE*GEF', gefETag), pre('RoamingNetwork', 'rn1', networkETag) ] }));
+    P.refused('precondition-changed', 'A change set naming as the ETag DE*GEF must still have the one of the roaming network rn1.', PRE_BASIS,
+              'precondition-changed', naming('GraphDefined', { preconditions: [ pre('ChargingStationOperator', 'DE*GEF', networkETag) ] }), 'preconditions-held',
+              { reason: `${NOT_FIT}Precondition 0: the ChargingStationOperator 'DE*GEF' changed, it no longer has the ETag ${networkETag.join(':')}!` });
+    P.refused('precondition-of-no-entity', 'A change set naming as its precondition the ETag of the charging station operator DE*XYZ, which rn1 does not have.', PRE_BASIS,
+              'precondition-no-entity', naming('GraphDefined', { preconditions: [ pre('ChargingStationOperator', 'DE*XYZ', gefETag) ] }), 'preconditions-held',
+              { reason: `${NOT_FIT}Precondition 0: the ChargingStationOperator 'DE*XYZ' does not exist!` });
+
+    const untrimmed = (changeSet) => ({ ...changeSet, preconditions: changeSet.preconditions.map(item => ({ ...item, entityId: ` ${item.entityId} ` })) });
+    P.then('precondition-untrimmed', 'A change set naming DE*GEF in its precondition with a space before and after it, it and its commit identified and signed as WWCP_POI3 writes it again: trimmed.', WRITTEN,
+           'precondition-untrimmed', naming('GraphDefined', { preconditions: [ pre('ChargingStationOperator', 'DE*GEF', gefETag) ], given: untrimmed }));
+    P.refused('precondition-untrimmed-identified-as-given', 'A change set naming DE*GEF in its precondition with a space before and after it, identified and signed as given, its commit as WWCP_POI3 writes it again: WWCP_POI3 identifies the change set as it writes it again, trimmed.', WRITTEN,
+              'precondition-as-given', naming('GraphDefined', { preconditions: [ pre('ChargingStationOperator', 'DE*GEF', gefETag) ], given: untrimmed, identifiedAsGiven: true }), 'precondition-untrimmed',
+              { reason: 'is not identified by its content' });
+    P.then('preconditions-none-given', 'A change set naming no precondition in an empty array, it and its commit identified and signed as WWCP_POI3 writes it again: without preconditions, written only when there are any.', WRITTEN,
+           'preconditions-empty', naming('GraphDefined', { given: (changeSet) => ({ ...changeSet, preconditions: [] }) }));
+    P.then('metadata-nothing-given', 'A change set with metadata holding nothing, it and its commit identified and signed as WWCP_POI3 writes it again: without metadata.', WRITTEN,
+           'metadata-empty', naming('GraphDefined', { given: (changeSet) => ({ ...changeSet, metadata: {} }) }));
+
+    // ---- A change set names only what it is written with, its createdAt and roaming network as it is written again
+    //      (WWCP_POI `bc554b2`, as WWCP_POI.TS since 0.4.0): what WWCP_POI3 would leave out or write otherwise as it
+    //      writes the change set again, so that the same identification and signatures would be of another text. Each
+    //      is identified and signed as written, without what it is given with, which WWCP_POI3 took before: refused
+    //      for what it names, not for its identification.
+    const ONLY      = `${B('4')}; WWCP_POI3 RoamingNetworkChangeSet.TryParse and RoamingNetworkPrecondition.TryParse, WWCP_POI bc554b2; WWCP_POI.TS 0.4.0`;
+    const held      = [ pre('ChargingStationOperator', 'DE*GEF', gefETag), pre('RoamingNetwork', 'rn1', networkETag) ];
+    const asWritten = parties.keep('change-set-as-written', naming('GraphDefined'));
+    const writtenAt = minute(25);
+    if (!writtenAt.endsWith(':00.000Z'))
+        fail('history-parties: the createdAt of the change sets naming DE*GEF is not of a whole minute');
+    const NOTE      = 'left out as it is written again';
+
+    // Each twice: its commit identified and signed over the change set as given, refused by both for what it names, in
+    // the same words; and its commit identified and signed over it as written, which WWCP_POI3 took before `bc554b2` -
+    // refused by both, WWCP_POI3 for what the change set names, WWCP_POI.TS for the identification of the commit, which
+    // it calculates over a change set it does not read as given: no `reason` both give. The roaming network as a number
+    // WWCP_POI3 refused so before as well.
+    const only = (id, document, description, given, reason, taken = true) => {
+        const asGiven = naming('GraphDefined', { given, commitAsGiven: true });
+        P.refused(id, `${description} Its commit is identified and signed over it as given.`, ONLY,
+                  document, asGiven, asWritten, { reason: reason(asGiven.commit.changeSet['@id']) });
+        P.refused(`${id}-commit-as-written`, `${description} Its commit is identified and signed over it as it is written again${taken ? ', which WWCP_POI3 took before bc554b2' : ''}.`, ONLY,
+                  `${document}-commit-as-written`, naming('GraphDefined', { given }), asWritten);
+    };
+
+    only('change-set-unread-property', 'change-set-unread-property',
+         'A change set naming a property a change set does not have, `note`, identified and signed without it: as it is written again it would be left out.',
+         (changeSet) => ({ ...changeSet, note: NOTE }),
+         () => "A change set must not name the property 'note'!");
+    only('change-unread-property', 'change-unread-property',
+         'A change set whose change names a property a change does not have, `note`, identified and signed without it.',
+         (changeSet) => ({ ...changeSet, changes: changeSet.changes.map(change => ({ ...change, note: NOTE })) }),
+         () => "Change 0 must not name the property 'note'!");
+    only('change-set-created-at-without-milliseconds', 'created-at-without-milliseconds',
+         'A change set whose createdAt is written without its milliseconds, identified and signed with them: as it is written again it would have them.',
+         (changeSet) => ({ ...changeSet, createdAt: writtenAt.replace('.000Z', 'Z') }),
+         (changeSetId) => `The createdAt of the change set '${changeSetId}' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '${writtenAt.replace('.000Z', 'Z')}'!`);
+    only('change-set-created-at-with-an-offset', 'created-at-with-an-offset',
+         'A change set whose createdAt is written with the offset +00:00 instead of Z, identified and signed with Z.',
+         (changeSet) => ({ ...changeSet, createdAt: writtenAt.replace('Z', '+00:00') }),
+         (changeSetId) => `The createdAt of the change set '${changeSetId}' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '${writtenAt.replace('Z', '+00:00')}'!`);
+    only('change-set-roaming-network-as-a-number', 'roaming-network-as-a-number',
+         'A change set naming its roaming network as the number 1, identified and signed naming rn1: a number would be written again as a text.',
+         (changeSet) => ({ ...changeSet, roamingNetworkId: 1 }),
+         (changeSetId) => `The roaming network of the change set '${changeSetId}' must be a text!`, false);
+
+    // A precondition is written again as the commit is identified: both refuse it reading the change set, and neither
+    // says more of it than which precondition it is.
+    P.refused('precondition-unread-property', 'A change set whose first precondition names a property a precondition does not have, `note`, identified and signed without it, its commit as it is written again.', ONLY,
+              'precondition-unread-property', naming('GraphDefined', { preconditions: held, given: (changeSet) => ({ ...changeSet, preconditions: changeSet.preconditions.map((item, index) => index === 0 ? { ...item, note: NOTE } : item) }) }), 'preconditions-held',
+              { reason: 'Invalid precondition 0!' });
+
+
+    // =================================================================================================================
+    //  history-operator: what is the roaming network's own - its urls - and who holds the keys of its operator (2, 4.1)
+    // =================================================================================================================
+
+    S('**Holders joining and leaving.** Who holds the keys of the RNO, and how many of the holders decide, changes as\neverything it owns',
+      'that the holders of the keys of the RNO change by a change set');
+    S('The rule above holds for every version, not between\nthe changes of one change set', 'that the quorum rule holds for every version, not between the changes of a change set');
+    S('signed by identity keys of `minConsensus` holders of the version it is\napplied to, and by every identity key it enters anew', 'who signs a change of the holders');
+
+    const gammaIdentity = keyOf('Ed25519', seedOf('Gamma, identity'), { holder: 'Gamma' });
+    const gammaParty    = rnoSigning('Gamma, party', 'Gamma', [ 'party' ]);
+    const ALPHA         = { identity: alphaIdentity, signing: alphaParty };
+    const BETA          = { identity: betaIdentity,  signing: betaParty  };
+    const GAMMA         = { identity: gammaIdentity, signing: gammaParty };
+
+    const own = generatedHistory('history-operator',
+                                 'The roaming network rn1 of DE*RNO, the quorum of Alpha and Beta, each with a signing key for the party: the URLs of its copies, and the holders of the keys of its operator, joining and leaving.',
+                                 networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+                                 leader);
+    histories.push(own);
+
+    const O          = replaysOf(own);
+    const OWN        = "the roaming network 'rn1'";
+    const RNO        = "the roaming network operator 'DE*RNO'";
+    const URLS_BASIS = `${B('2')}; WWCP_POI c1b641b`;
+    const HOLDERS    = `${B('4.1')}, Holders joining and leaving; WWCP_POI c1b641b`;
+    const urlOf      = (host, network = 'rn1') => `https://${host}/RNs/${network}`;
+    const A_URL      = urlOf('alpha.example');
+    const B_URL      = urlOf('beta.example');
+
+    // ---- The URLs of its copies (2): owned by the roaming network operator, its signing keys for the party, its quorum;
+    //      changed as a whole, read as a version reads them, given as the content holds them.
+    const naming_    = (createdAt, description, urls, { signers = [ alphaParty, betaParty ], oldValue = found(own, 'RoamingNetwork', 'rn1', 'urls'), ...more } = {}) =>
+                           own.prepare({ createdAt, description, signers,
+                                         changes: [ update('RoamingNetwork', 'rn1', 'urls', oldValue === null ? undefined : oldValue, urls) ], ...more });
+    const named1     = naming_(minute(1), 'rn1 names the URLs of its copies', [ A_URL, B_URL ]);
+
+    O.then('urls-named', 'A roaming network names the URLs of its two copies, signed by signing keys of both holders of its operator.', URLS_BASIS,
+           'urls-named', named1);
+    O.refused('urls-signed-by-one-holder', 'A roaming network names the URLs of its copies, signed by the signing key of one of the two holders of its operator.', URLS_BASIS,
+              'urls-by-one-holder', naming_(minute(1), 'rn1 names the URLs of its copies', [ A_URL, B_URL ], { signers: [ alphaParty ] }), 'urls-named',
+              { reason: `needs signatures by signing keys of 2 holders of ${RNO}!` });
+    O.then('urls-in-other-forms', 'A roaming network names the URLs of its copies at a port, under a path, at an IPv6 address and with its identification in another case: each is one of the roaming network.', URLS_BASIS,
+           'urls-other-forms', naming_(minute(1), 'rn1 names the URLs of its copies', [ 'https://alpha.example:8443/RNs/rn1', 'https://alpha.example/api/v1/RNs/rn1', 'https://[::1]/RNs/rn1', 'https://alpha.example/RNs/RN1' ]));
+
+    const urlsRefused = (id, document, description, urls, reason) =>
+        O.refused(id, description, URLS_BASIS, document, naming_(minute(1), 'rn1 names the URLs of its copies', urls, { content: own.head.content }), 'urls-named', { reason: `Change 0: ${reason}` });
+
+    urlsRefused('urls-none',              'urls-none',           'A roaming network names its URLs as an empty array: none are left out.',                                    [],
+                `The 'urls' of ${OWN} must name at least one URL, or be left out!`);
+    urlsRefused('urls-no-array',          'urls-no-array',       'A roaming network names its URLs as one text, not as an array.',                                             A_URL,
+                `The 'urls' of ${OWN} must be a JSON array of URLs!`);
+    urlsRefused('urls-seventeen',         'urls-seventeen',      'A roaming network names 17 URLs: at most 16.',                                                               Array.from({ length: 17 }, (_, index) => urlOf(`h${index}.example`)),
+                `The 'urls' of ${OWN} must name at most 16 URLs, not 17!`);
+    urlsRefused('urls-twice',             'urls-twice',          'A roaming network names a URL twice.',                                                                       [ A_URL, A_URL ],
+                `The 'urls' of ${OWN} must not name a URL twice!`);
+    urlsRefused('urls-too-long',          'urls-too-long',       'A roaming network names a URL of 513 characters: at most 512.',                                              [ `https://${'a'.repeat(40)}.example/${'p'.repeat(448)}/RNs/rn1` ],
+                `A URL of ${OWN} has 513 characters, more than 512!`);
+    urlsRefused('urls-http',              'urls-http',           'A roaming network names a URL of the scheme http.',                                                          [ 'http://alpha.example/RNs/rn1' ],
+                `The URL 'http://alpha.example/RNs/rn1' of ${OWN} is no https URL!`);
+    urlsRefused('urls-user-information',  'urls-user',           'A roaming network names a URL with user information.',                                                       [ 'https://user@alpha.example/RNs/rn1' ],
+                `The URL 'https://user@alpha.example/RNs/rn1' of ${OWN} must not name user information!`);
+    urlsRefused('urls-query',             'urls-query',          'A roaming network names a URL with a query.',                                                                [ `${A_URL}?x=1` ],
+                `The URL '${A_URL}?x=1' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`);
+    urlsRefused('urls-trailing-slash',    'urls-trailing-slash', 'A roaming network names a URL ending with a slash.',                                                         [ `${A_URL}/` ],
+                `The URL '${A_URL}/' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`);
+    urlsRefused('urls-of-no-network',     'urls-no-network',     'A roaming network names a URL without the path of a roaming network.',                                       [ 'https://alpha.example' ],
+                `The URL 'https://alpha.example' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`);
+    urlsRefused('urls-of-another-network', 'urls-other-network', 'A roaming network names a URL of another roaming network, rn2.',                                             [ urlOf('alpha.example', 'rn2') ],
+                `The URL '${urlOf('alpha.example', 'rn2')}' of ${OWN} is one of the roaming network 'rn2'!`);
+    urlsRefused('urls-untrimmed',         'urls-untrimmed',      'A roaming network names a URL with a space before and after it: not given as the content holds it, trimmed.', [ ` ${A_URL} ` ],
+                `the property 'urls' of ${OWN} is not given as the content holds it, '["${A_URL}"]'!`);
+    urlsRefused('urls-without-scheme',    'urls-without-scheme', 'A roaming network names a URL without its scheme: not given as the content holds it, with https.',           [ 'alpha.example/RNs/rn1' ],
+                `the property 'urls' of ${OWN} is not given as the content holds it, '["${A_URL}"]'!`);
+
+    own.take('urls-named', named1);
+
+    const element = (kind, elementId, more = {}) => ({ kind, entityType: 'RoamingNetwork', entityId: 'rn1', elementPath: [ { propertyName: 'urls', elementId } ], ...more });
+    const reordered = naming_(minute(2), 'rn1 names the copy of Beta first', [ B_URL, A_URL ]);
+
+    O.then('urls-in-another-order', 'A roaming network names the URLs of its copies in another order, the one it prefers first: their order is content.', URLS_BASIS,
+           'urls-reordered', reordered);
+    O.then('urls-removed', 'A roaming network names the URLs of its copies no longer.', URLS_BASIS,
+           'urls-removed', own.prepare({ createdAt: minute(2), description: 'rn1 names no URLs', signers: [ alphaParty, betaParty ],
+                                         changes: [ unset('RoamingNetwork', 'rn1', 'urls', found(own, 'RoamingNetwork', 'rn1', 'urls')) ] }));
+    O.refused('urls-another-old-value', 'A roaming network changes its URLs, expecting as their old value another one.', URLS_BASIS,
+              'urls-old-value', naming_(minute(2), 'rn1 names the copy of Beta first', [ B_URL, A_URL ], { oldValue: [ A_URL ], content: own.head.content }), 'urls-reordered',
+              { reason: `Change 0: the property 'urls' is no longer the expected old value, but '${JSON.stringify([ A_URL, B_URL ])}'!` });
+    for (const [ id, document, description, change ] of [
+             [ 'urls-element-added',   'urls-element-added',   'A roaming network adds one URL to those of its copies, as an element.',       element('AddElement',    urlOf('gamma.example'), { newValue: urlOf('gamma.example') }) ],
+             [ 'urls-element-removed', 'urls-element-removed', 'A roaming network removes one URL from those of its copies, as an element.', element('RemoveElement', A_URL) ] ])
+        O.refused(id, `${description} They are changed as a whole.`, URLS_BASIS,
+                  document, own.prepare({ createdAt: minute(2), description: 'rn1 changes one of its URLs', signers: [ alphaParty, betaParty ], changes: [ change ], content: own.head.content }), 'urls-reordered',
+                  { reason: `Change 0: the urls of ${OWN} are changed as a whole, not element by element!` });
+
+    // ---- Holders joining and leaving (4.1): the identity keys of the operator, their key statement, the certificates of
+    //      its signing keys and, where the quorum changes, its minConsensus - signed by identity keys of the quorum of the
+    //      version before and by every identity key entered anew, and, as everything the operator owns, by signing keys
+    //      of the quorum of the version before; the quorum fits the keys of the version after the change set, not
+    //      between its changes.
+    const STATEMENT_UNTIL = '2026-11-17T08:00:00.000Z';
+    const keysAs = (holders, minConsensus, signedAt, signedBy = holders.slice(0, minConsensus)) => {
+        const identityKeys = inOrder(holders.map(holder => holder.identity));
+        const statement    = { roamingNetworkId: 'rn1', roamingNetworkOperatorId: 'DE*RNO', identityKeys, minConsensus, signedAt, validUntil: STATEMENT_UNTIL };
+        const next         = {
+            identityKeys,
+            keyStatement:            { ...statement, signatures: signedBy.map(({ identity: key }) => ({ algorithm: key.algorithm, keyId: key.id, value: key.sign(keyStatementSignatureInput(statement, { algorithm: key.algorithm, keyId: key.id })) })) },
+            signingKeyCertificates:  holders.map(holder => certificateOf(holder.signing, holder.identity))
+                                            .sort((left, right) => left.signingKey['@id'] < right.signingKey['@id'] ? -1 : 1),
+        };
+        return [ 'identityKeys', 'keyStatement', 'signingKeyCertificates' ].map(name => update('RoamingNetworkOperator', 'DE*RNO', name, found(own, 'RoamingNetworkOperator', 'DE*RNO', name), next[name]));
+    };
+    const quorumOf  = (minConsensus) => minConsensus === 1 ? unset ('RoamingNetworkOperator', 'DE*RNO', 'minConsensus', found(own, 'RoamingNetworkOperator', 'DE*RNO', 'minConsensus'))
+                                                            : update('RoamingNetworkOperator', 'DE*RNO', 'minConsensus', found(own, 'RoamingNetworkOperator', 'DE*RNO', 'minConsensus') ?? undefined, minConsensus);
+    const holding   = (createdAt, description, changes, signers, more = {}) => own.prepare({ createdAt, description, changes, signers, ...more });
+    const same      = () => ({ content: own.head.content });
+
+    // Gamma joins Alpha and Beta: two of three decide, as before.
+    const gammaJoins = (signers) => holding(minute(3), 'Gamma joins Alpha and Beta', keysAs([ ALPHA, BETA, GAMMA ], 2, minute(3)), signers);
+
+    O.then('holder-joins-two', 'A third holder joins the two of the operator, two of three deciding as before: signed by the identity keys of the two and by the one entered anew, and by the signing keys of the two.', HOLDERS,
+           'gamma-joins', gammaJoins([ alphaIdentity, betaIdentity, gammaIdentity, alphaParty, betaParty ]));
+    O.refused('holder-joins-without-its-key', 'A third holder joins the two of the operator, signed by the identity keys and the signing keys of the two: not by the identity key entered anew.', HOLDERS,
+              'gamma-joins-unsigned', gammaJoins([ alphaIdentity, betaIdentity, alphaParty, betaParty ]), 'gamma-joins');
+    O.refused('holder-joins-by-one-holder', 'A third holder joins the two of the operator, signed by its identity key, by the one of Alpha and by the signing keys of the two: not by identity keys of the quorum of the version before.', HOLDERS,
+              'gamma-joins-by-alpha', gammaJoins([ alphaIdentity, gammaIdentity, alphaParty, betaParty ]), 'gamma-joins');
+    O.refused('holder-joins-by-identity-keys-alone', 'A third holder joins the two of the operator, signed by the identity keys of the two and by the one entered anew alone: its key statement and the certificates of its signing keys are, as everything the operator owns, signed by signing keys of its quorum.', HOLDERS,
+              'gamma-joins-by-identity-keys', gammaJoins([ alphaIdentity, betaIdentity, gammaIdentity ]), 'gamma-joins',
+              { reason: `Change 1: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('keyStatement') needs signatures by signing keys of 2 holders of ${RNO}!` });
+
+    // Beta leaves Alpha: one holder, the quorum of one written as none - its keys first, its quorum first.
+    const betaLeaves = (changes, signers = [ alphaIdentity, betaIdentity, alphaParty, betaParty ], more = {}) => holding(minute(3), 'Beta leaves Alpha', changes, signers, more);
+    const alone      = keysAs([ ALPHA ], 1, minute(3));
+    const left       = betaLeaves([ ...alone, quorumOf(1) ]);
+
+    O.then('holder-leaves-keys-first', 'One of the two holders of the operator leaves, its keys changed first, then the quorum removed: between the two changes one holder has a quorum of two.', HOLDERS,
+           'beta-leaves', left);
+    O.then('holder-leaves-quorum-first', 'One of the two holders of the operator leaves, the quorum removed first, then its keys changed: between the changes two holders have a quorum of one.', HOLDERS,
+           'beta-leaves-quorum-first', betaLeaves([ quorumOf(1), ...alone ]));
+    O.refused('holder-leaves-by-one-holder', 'One of the two holders of the operator leaves, signed by the identity key of the other and the signing keys of both: not by identity keys of the quorum of the version before, two.', HOLDERS,
+              'beta-leaves-by-alpha', betaLeaves([ ...alone, quorumOf(1) ], [ alphaIdentity, alphaParty, betaParty ]), 'beta-leaves');
+    O.refused('holder-leaves-quorum-kept', 'One of the two holders of the operator leaves, the quorum of two kept: the version after the change set has one holder.', HOLDERS,
+              'beta-leaves-quorum-kept', betaLeaves(alone, undefined, same()), 'beta-leaves',
+              { reason: `The minConsensus 2 of ${RNO} needs signing keys of as many holders, not of 1!` });
+    O.refused('quorum-removed-of-two-holders', 'The quorum of the operator is removed, its two holders kept: a quorum of one is not more than half of two.', HOLDERS,
+              'quorum-removed', betaLeaves([ quorumOf(1) ], undefined, same()), 'beta-leaves',
+              { reason: `The minConsensus 1 of ${RNO} must be more than half of the 2 holders of its signing keys!` });
+    O.refused('quorum-given-as-one', 'One of the two holders of the operator leaves, the quorum given as 1 instead of removed: a quorum of one is written as none.', HOLDERS,
+              'beta-leaves-quorum-one', betaLeaves([ ...alone, update('RoamingNetworkOperator', 'DE*RNO', 'minConsensus', 2, 1) ], undefined, same()), 'beta-leaves',
+              { reason: `Change 3: the property 'minConsensus' of ${RNO} is given as '1', which the content does not hold at all!` });
+    O.refused('quorum-above-its-holders', 'The quorum of the operator is given as 9, of its two holders.', HOLDERS,
+              'quorum-nine', betaLeaves([ update('RoamingNetworkOperator', 'DE*RNO', 'minConsensus', 2, 9) ], undefined, same()), 'beta-leaves',
+              { reason: `The minConsensus 9 of ${RNO} needs signing keys of as many holders, not of 2!` });
+
+    own.take('beta-leaves', left);
+
+    // Beta joins Alpha again: from one holder to two, both deciding - its quorum first, its keys first.
+    const betaJoins = (changes, signers = [ alphaIdentity, betaIdentity, alphaParty ], more = {}) => holding(minute(4), 'Beta joins Alpha', changes, signers, more);
+    const both      = keysAs([ ALPHA, BETA ], 2, minute(4));
+
+    O.then('holder-joins-one-quorum-first', 'A second holder joins the one of the operator, both deciding, the quorum changed first, then the keys: between the changes one holder has a quorum of two.', HOLDERS,
+           'beta-joins', betaJoins([ quorumOf(2), ...both ]));
+    O.then('holder-joins-one-keys-first', 'A second holder joins the one of the operator, both deciding, the keys changed first, then the quorum: between the changes two holders have a quorum of one.', HOLDERS,
+           'beta-joins-keys-first', betaJoins([ ...both, quorumOf(2) ]));
+    O.refused('holder-joins-one-without-its-key', 'A second holder joins the one of the operator, signed by the identity key and the signing key of the one: not by the identity key entered anew.', HOLDERS,
+              'beta-joins-unsigned', betaJoins([ quorumOf(2), ...both ], [ alphaIdentity, alphaParty ]), 'beta-joins');
+    O.refused('holder-joins-one-quorum-kept', 'A second holder joins the one of the operator, the quorum of one kept: not more than half of the two holders of the version after the change set.', HOLDERS,
+              'beta-joins-quorum-kept', betaJoins(keysAs([ ALPHA, BETA ], 1, minute(4)), undefined, same()), 'beta-joins',
+              { reason: `The minConsensus 1 of ${RNO} must be more than half of the 2 holders of its signing keys!` });
+    O.refused('quorum-of-two-of-one-holder', 'The quorum of the operator is given as 2, its one holder kept.', HOLDERS,
+              'quorum-two-of-one', betaJoins([ quorumOf(2) ], [ alphaIdentity, alphaParty ], same()), 'beta-joins',
+              { reason: `The minConsensus 2 of ${RNO} needs signing keys of as many holders, not of 1!` });
+
+
+    // =================================================================================================================
+    //  history-epochs: three epochs, the signatures of the first checkpoint of each (11.3)
+    // =================================================================================================================
+
+    const alphaES256  = keyOf('ES256', seedOf('Alpha, ES256'),    { notAfter: NOT_AFTER, holder: 'Alpha', usages: [ 'party' ] });
+    const betaEd448   = keyOf('Ed448', seedOf('Beta, Ed448', 57), { notAfter: NOT_AFTER, holder: 'Beta',  usages: [ 'party' ] });
+
+    const epochs = generatedHistory('history-epochs',
+                                    'The roaming network rn1 of DE*RNO through three epochs: the first of every algorithm, the second of ES256 and Ed25519 identified with SHA-512, the third of Ed25519 alone identified with SHA-384. Alpha signs checkpoints with an Ed25519 and an ES256 key, Beta with an Ed448 key.',
+                                    networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ], [ alphaES256, alphaIdentity ], [ betaEd448, betaIdentity ] ])),
+                                    leader);
+    histories.push(epochs);
+
+    const profiles = (identificationHash, signatureAlgorithms) => ({ canonicalization: S('styx-canonical-json-v1', 'the canonicalization of the profiles'), identificationHash,
+                                                                      commit: CONTEXTS.commit, checkpoint: CONTEXTS.checkpoint, priceStatement: CONTEXTS.priceStatement, signatureAlgorithms });
+    const by = (...keys) => keys.map(key => ({ key }));
+
+    const renamed = (name, at) => epochs.prepare({ createdAt: at, description: `rn1: ${name.en}`, signers: [ alphaParty, betaParty ],
+                                                   changes: [ update('RoamingNetwork', 'rn1', 'name', found(epochs, 'RoamingNetwork', 'rn1', 'name'), name) ] });
+
+    epochs.take('epoch-1-commit-1', renamed({ en: 'Example of three epochs' }, minute(1)));
+    epochs.takeCheckpoint('epoch-1-checkpoint-0', epochs.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaEd448), final: true, next: { epoch: 2, profiles: profiles('sha512', [ 'ES256', 'Ed25519' ]) } }));
+    epochs.nextEpoch();
+    epochs.takeCheckpoint('epoch-2-checkpoint-0', epochs.checkpoint({ createdAt: minute(3), signers: by(alphaParty, alphaES256), final: true, next: { epoch: 3, profiles: profiles('sha384', [ 'Ed25519' ]) } }));
+    const genesis3 = epochs.nextEpoch();
+
+    const E = replaysOf(epochs);
+
+    // The commit of a snapshot is signed in algorithms of its epoch, as every commit taken later, anchored or not (WWCP_POI
+    // b43ff1a): a snapshot of the genesis of the third epoch, of Ed25519 alone, its commit signed with Ed448, which the
+    // first epoch took. Its signatures are no part of what identifies it, so that only the algorithm is refused.
+    const snapshotOfGenesis3 = (name, key) => {
+        const fields    = { role: 'roamingNetworkOperator', signer: leader.signer, signedAt: minute(3), algorithm: key.algorithm, keyId: key.id };
+        const signature = { ...fields, value: key.sign(roleSignatureInput(CONTEXTS.commitSignature, fields, 'commit', commitAsSigned(genesis3))) };
+        return epochs.keepDocument(name, { commit: { ...genesis3, signatures: [ signature ] }, roamingNetwork: epochs.head.content, epoch: { epoch: epochs.epoch.number, profiles: epochs.epoch.profiles } });
+    };
+    if (epochs.epoch.number !== 3 || epochs.epoch.profiles.signatureAlgorithms.join() !== 'Ed25519')
+        fail('history-epochs: the third epoch is not one of Ed25519 alone');
+
+    replay('epoch-snapshot-commit-algorithm-of-another-epoch', epochs, 'refused', 'A history started from a snapshot of the genesis of the third epoch, of Ed25519 alone, its commit signed with Ed448, which the first epoch took: the commit of a snapshot is signed in algorithms of its epoch, as every commit taken later. Signed with Ed25519, it is taken.', `${B('11.1')}; ${B('10.5')}`,
+           { steps: [ { op: 'fromSnapshot', document: snapshotOfGenesis3('epoch-3-snapshot-Ed448', betaEd448) } ], control: snapshotOfGenesis3('epoch-3-snapshot', alphaParty),
+             reason: `The signature algorithm 'Ed448' of a signature of the commit '${genesis3['@id']}' is not one of the epoch 3, Ed25519!` });
+
+    // The first checkpoint of the third epoch: signed with the algorithms of either epoch, never with another one, though the
+    // first epoch took it (csharp-review 14).
+    const firstOfEpoch3 = epochs.checkpoint({ createdAt: minute(4), signers: by(alphaParty, alphaES256) });
+    replay('epoch-first-checkpoint-algorithms-of-either', epochs, 'accepted', 'The first checkpoint of the third epoch, signed with ES256, an algorithm of the second epoch only, and Ed25519.', `${B('11.3')}; csharp-review 14`,
+           { steps: epochs.steps({ op: 'takeCheckpoint', document: epochs.keep('epoch-3-checkpoint-0', firstOfEpoch3) }) });
+    E.refused('epoch-first-checkpoint-algorithm-of-neither', 'The first checkpoint of the third epoch, signed with Ed448, which neither the second nor the third epoch accepts, though the first one did.', `${B('11.3')}; csharp-review 14`,
+              'epoch-3-checkpoint-0-Ed448', epochs.checkpoint({ createdAt: minute(4), signers: by(alphaParty, betaEd448) }), 'epoch-3-checkpoint-0',
+              { op: 'takeCheckpoint', reason: "is neither one of the epoch 3, Ed25519, nor of the epoch 2, ES256, Ed25519" });
+
+    epochs.takeCheckpoint('epoch-3-checkpoint-0', firstOfEpoch3);
+    epochs.take('epoch-3-commit-1', renamed({ en: 'Example of the third epoch' }, minute(5)));
+
+    epochs.keep('epoch-3-checkpoint-1', epochs.checkpoint({ createdAt: minute(6), signers: by(alphaParty) }));
+    E.refused('epoch-later-checkpoint-algorithm-of-before', 'A later checkpoint of the third epoch, signed with ES256, an algorithm of the second epoch only: every checkpoint but the first is signed with the algorithms of its own epoch.', `${B('11.3')}; csharp-review 14`,
+              'epoch-3-checkpoint-1-ES256', epochs.checkpoint({ createdAt: minute(6), signers: by(alphaES256) }), 'epoch-3-checkpoint-1',
+              { op: 'takeCheckpoint', reason: "is not one of the epoch 3, Ed25519" });
+
+    epochs.takeCheckpoint('epoch-3-checkpoint-1', epochs.checkpoint({ createdAt: minute(6), signers: by(alphaParty) }));
+    E.accepted('epochs', 'Three epochs, each started from the final checkpoint of the one before, the third with a commit and two checkpoints.', `${B('11')}; csharp-review 14`);
+
+
+    // =================================================================================================================
+    //  history-anchored: what a server or client takes of another server, only anchored in the trust anchor (8.5, 10.5)
+    // =================================================================================================================
+
+    quoted(SPEC, '- **Anchored:** a server or client takes a history of another server, from a checkpoint or from a snapshot of the head,', 'the anchored start of 10.5');
+
+    // Alpha holds a second signing key for the party, Beta one ending at 08:12, after it attested and signed; a signing key
+    // of "Beta" no certificate names.
+    const alphaSecond   = rnoSigning('Alpha, party 2', 'Alpha', [ 'party' ]);
+    const betaEnding    = keyOf('Ed25519', seedOf('Beta, party, ending'), { notAfter: minute(12), holder: 'Beta', usages: [ 'party' ] });
+    const uncertified   = rnoSigning('Beta, uncertified', 'Beta', [ 'party' ]);
+
+    const anchored = generatedHistory('history-anchored',
+                                      'The roaming network rn1 of DE*RNO, the quorum of Alpha and Beta, Alpha with a second signing key for the party, Beta with one ending at 08:12: DE*GEF added, its head attested and checkpointed, as another server gives them to whoever starts from it.',
+                                      networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ], [ alphaSecond, alphaIdentity ], [ betaEnding, betaIdentity ] ])),
+                                      leader);
+    histories.push(anchored);
+
+    anchored.take('commit-1', anchored.prepare({
+        createdAt:    minute(1),
+        description:  'DE*GEF',
+        changes:      [ add('ChargingStationOperator', party('DE*GEF', { en: 'GraphDefined Charging Solutions' }, [ gefIdentity ], [ gefInfrastructure ])) ],
+        signers:      [ alphaParty, betaParty, gefIdentity ],
+    }));
+
+    const anchoredHead  = anchored.head;
+    const rootOf        = (version) => version.commit.eTags.find(eTag => eTag[0] === 'effectiveTree');
+    const parentVersion = anchoredHead.versions[0];
+
+    /** An attestation of the head (8.5), signed by the given key at 08:10, valid for 15 minutes: of its commit and root, by DE*RNO. */
+    const attestationBy = (key, { commit = anchoredHead.commit, eTag = rootOf(anchoredHead), role = 'roamingNetworkOperator', subject } = {}) => {
+        const fields = { roamingNetworkId: 'rn1', commitId: commit['@id'], revision: commit.revision, eTag, role, signer: 'DE*RNO', signedAt: minute(10), validUntil: minute(25),
+                         ...(subject === undefined ? {} : { subject }), algorithm: key.algorithm, keyId: key.id };
+        return { ...fields, value: key.sign(attestationSignatureInput(fields)) };
+    };
+
+    // The node of DE*GEF in the tree of the head, as a subject attests it (8.5, Subject).
+    const gefNode = mth(hashOf('sha256'), [ utf8(canonical(skeletonOf(byId(anchoredHead.content.chargingStationOperators, 'DE*GEF'), 'charging station operator', hashOf('sha256')))) ]).toString('hex');
+
+    /** A snapshot of the head (8.5): the version, its commit, and the attestations given. */
+    const headSnapshot = (name, attestations) =>
+        anchored.keepDocument(name, { commit: anchoredHead.commit, roamingNetwork: anchoredHead.content, ...(attestations === undefined ? {} : { attestations }) });
+
+    /** A snapshot of the checkpoint of the head (10.5), signed by the given signers at 08:02. */
+    const checkpointBy       = (...signers) => anchored.checkpoint({ createdAt: minute(2), signers });
+    const checkpointSnapshot = (name, checkpoint) => anchored.keepDocument(name, { commit: anchoredHead.commit, roamingNetwork: anchoredHead.content, checkpoint });
+
+    const checkpoint0  = checkpointBy({ key: alphaParty }, { key: betaParty });
+
+    const snapshots = {
+        head:                    headSnapshot('snapshot-of-the-head',                   [ attestationBy(alphaParty), attestationBy(betaParty) ]),
+        unattested:              headSnapshot('snapshot-of-the-head-unattested'),
+        otherCommit:             headSnapshot('snapshot-of-the-head-other-commit',      [ attestationBy(alphaParty, { commit: parentVersion.commit }), attestationBy(betaParty, { commit: parentVersion.commit }) ]),
+        otherRoot:               headSnapshot('snapshot-of-the-head-other-root',        [ attestationBy(alphaParty, { eTag: rootOf(parentVersion) }), attestationBy(betaParty, { eTag: rootOf(parentVersion) }) ]),
+        keyEnding:               headSnapshot('snapshot-of-the-head-key-ending',        [ attestationBy(alphaParty), attestationBy(betaEnding) ]),
+        uncertified:             headSnapshot('snapshot-of-the-head-uncertified-key',   [ attestationBy(alphaParty), attestationBy(uncertified) ]),
+        oneHolder:               headSnapshot('snapshot-of-the-head-one-holder',        [ attestationBy(alphaParty), attestationBy(alphaSecond) ]),
+        witness:                 headSnapshot('snapshot-of-the-head-witness',           [ attestationBy(alphaParty), attestationBy(betaParty, { role: 'witness' }) ]),
+        subject:                 headSnapshot('snapshot-of-the-head-subject',           [ attestationBy(alphaParty), attestationBy(betaParty, { subject: { entityType: 'ChargingStationOperator', entityId: 'DE*GEF', digest: gefNode } }) ]),
+        unreadable:              headSnapshot('snapshot-of-the-head-unreadable-attestation', [ attestationBy(alphaParty), attestationBy(betaParty), without(attestationBy(alphaSecond), 'signedAt') ]),
+        attestationAsText:       headSnapshot('snapshot-of-the-head-attestation-as-text',    [ attestationBy(alphaParty), attestationBy(betaParty), canonical(attestationBy(alphaSecond)) ]),
+        checkpoint:              checkpointSnapshot('snapshot-of-checkpoint-0',                  checkpoint0),
+        checkpointWitnessed:     checkpointSnapshot('snapshot-of-checkpoint-0-witnessed',        checkpointBy({ key: alphaParty, role: 'witness' }, { key: betaParty, role: 'witness' })),
+        checkpointUncertified:   checkpointSnapshot('snapshot-of-checkpoint-0-uncertified-key',  checkpointBy({ key: alphaParty }, { key: uncertified })),
+        checkpointOneHolder:     checkpointSnapshot('snapshot-of-checkpoint-0-one-holder',       checkpointBy({ key: alphaParty }, { key: alphaSecond })),
+        checkpointKeyEnding:     checkpointSnapshot('snapshot-of-checkpoint-0-key-ending',       checkpointBy({ key: alphaParty }, { key: betaEnding })),
+    };
+
+    anchored.takeCheckpoint('checkpoint-0', checkpoint0);
+    replay('anchored-history', anchored, 'accepted', 'DE*GEF added to rn1, and the checkpoint of the head: the history the snapshots of anchoredSnapshots are of, taken as its server takes it.', B('4.1; 10.1'),
+           { steps: anchored.steps(anchored.expectHead()) });
+
+    /** A trust anchor of the quorum of Alpha and Beta (8.6), of rn1 or another roaming network. */
+    const trustAnchorOf = (networkId = 'rn1') => canonical({ '@id': networkId, '@context': CONTEXT + 'trustAnchor/v2', urls: [ `https://hub.example/poi/RNs/${networkId}`, `https://mirror.example/poi/RNs/${networkId}` ],
+                                                             keys: [ alphaIdentity.id, betaIdentity.id ], minConsensus: 2, name: { en: 'Example' } });
+
+    const anchoredSnapshots = [];
+
+    /**
+     * A snapshot of the head or of a checkpoint another server gives, taken against a trust anchor at a point in time, or
+     * refused; a refusal with its control, what it changes given otherwise, taken.
+     */
+    const anchoredSnapshot = (id, snapshot, expected, description, basis, { document, trustAnchor = trustAnchorOf(), at = minute(15), control, reason }) => {
+        const vector = { id, description, basis, history: anchored.id, snapshot, commitAndCheckpointSignatures: 'unchecked', expected, document, trustAnchor, at };
+        if (expected === 'refused') {
+            vector.control = { document, trustAnchor, at, ...(control ?? fail(`${id}: a refusal without its control`)) };
+            if (JSON.stringify(vector.control) === JSON.stringify({ document, trustAnchor, at }))
+                fail(`${id}: the control is what is refused`);
+        }
+        anchoredSnapshots.push(reason === undefined ? vector : { ...vector, reason });
+    };
+
+    const anchoredBasis = B('8.5, Trust; 10.5, Anchored');
+    const toTheHead     = { document: snapshots.head };
+
+    anchoredSnapshot('anchored-head',                       'head', 'accepted', 'A snapshot of the head with attestations of its root in the role of the roaming network operator, by the signing keys of Alpha and Beta, each certified by the identity key of its holder the trust anchor names; within the validity of the attestations.', anchoredBasis,
+                     { document: snapshots.head });
+    anchoredSnapshot('anchored-head-unattested',            'head', 'refused',  'A snapshot of the head without attestations: the keys of the operator a version names are public and prove nothing.', anchoredBasis,
+                     { document: snapshots.unattested, control: toTheHead, reason: 'No attestation of the head' });
+    anchoredSnapshot('anchored-head-other-commit',          'head', 'refused',  'A snapshot of the head whose attestations name its root, but the commit and the revision of its parent.', anchoredBasis,
+                     { document: snapshots.otherCommit, control: toTheHead, reason: 'of 0 holders attest the root' });
+    anchoredSnapshot('anchored-head-other-root',            'head', 'refused',  'A snapshot of the head whose attestations name its commit, but the root of the version of its parent.', anchoredBasis,
+                     { document: snapshots.otherRoot, control: toTheHead, reason: 'of 0 holders attest the root' });
+    anchoredSnapshot('anchored-head-expired',               'head', 'refused',  'A minute after the attestations of the head ended (validUntil).', `${B('8.5, Validity')}; ${anchoredBasis}`,
+                     { document: snapshots.head, at: minute(26), control: { at: minute(15) }, reason: 'of 0 holders attest the root' });
+    anchoredSnapshot('anchored-head-not-yet-valid',         'head', 'refused',  'A minute before the attestations of the head were signed.', `${B('8.5, Validity')}; ${anchoredBasis}`,
+                     { document: snapshots.head, at: minute(9), control: { at: minute(15) }, reason: 'of 0 holders attest the root' });
+    anchoredSnapshot('anchored-head-key-ended',             'head', 'refused',  'The signing key of Beta ended (notAfter, 08:12) after it attested the head (08:10) and before the time checked, its attestation still valid; checked before it ended, the snapshot is taken.', `${B('8.5, Validity; 8.6')}; ${anchoredBasis}`,
+                     { document: snapshots.keyEnding, control: { at: minute(11) }, reason: 'of 1 holder attest the root' });
+    anchoredSnapshot('anchored-head-uncertified-key',       'head', 'refused',  'Beta attests the head with a signing key no certificate names, so no identity key the trust anchor names certifies it.', anchoredBasis,
+                     { document: snapshots.uncertified, control: toTheHead, reason: 'of 1 holder attest the root' });
+    anchoredSnapshot('anchored-head-one-holder',            'head', 'refused',  'Attested by the two signing keys of Alpha: one holder, where the trust anchor and the key statement take two.', anchoredBasis,
+                     { document: snapshots.oneHolder, control: toTheHead, reason: 'of 1 holder attest the root' });
+    anchoredSnapshot('anchored-head-role',                  'head', 'refused',  'Beta attests the head in the role of a witness: the roaming network operator attests its versions.', anchoredBasis,
+                     { document: snapshots.witness, control: toTheHead, reason: 'of 1 holder attest the root' });
+    anchoredSnapshot('anchored-head-subject',               'head', 'refused',  'Alpha attests the root of the head, Beta only the node of DE*GEF (a subject), which does not count for the head.', `${B('8.5, Subject')}; ${anchoredBasis}`,
+                     { document: snapshots.subject, control: toTheHead, reason: 'of 1 holder attest the root' });
+    anchoredSnapshot('anchored-head-other-network',         'head', 'refused',  'A trust anchor of another roaming network.', anchoredBasis,
+                     { document: snapshots.head, trustAnchor: trustAnchorOf('rn2'), control: { trustAnchor: trustAnchorOf() }, reason: "The trust anchor is one of the roaming network 'rn2'!" });
+
+    // The attestations of a snapshot are read as those of a proof (csharp-review 22): one that can not be read refuses it,
+    // though Alpha and Beta attest its head beside it.
+    quoted(SPEC, 'a snapshot whose `attestations` is not an array of attestations that can all be read is refused', 'the reading of the attestations of a snapshot of 8.5');
+    anchoredSnapshot('anchored-head-unreadable-attestation', 'head', 'refused', 'A snapshot of the head attested by Alpha and Beta, and with a third attestation without its signedAt: an attestation that can not be read refuses the snapshot, as it refuses a proof.', `${B('8.5')}; ${anchoredBasis}; csharp-review 22`,
+                     { document: snapshots.unreadable, control: toTheHead, reason: 'Invalid attestation' });
+    anchoredSnapshot('anchored-head-attestation-not-an-object', 'head', 'refused', 'A snapshot of the head attested by Alpha and Beta, and with a third attestation given as JSON text, not as an object.', `${B('8.5')}; ${anchoredBasis}; csharp-review 22`,
+                     { document: snapshots.attestationAsText, control: toTheHead, reason: 'Invalid attestation' });
+
+    const toTheCheckpoint = { document: snapshots.checkpoint };
+
+    anchoredSnapshot('anchored-checkpoint',                 'checkpoint', 'accepted', 'A snapshot of the checkpoint of the head, signed in the role of the roaming network operator by the signing keys of Alpha and Beta, each certified by the identity key of its holder the trust anchor names.', anchoredBasis,
+                     { document: snapshots.checkpoint });
+    anchoredSnapshot('anchored-checkpoint-role',            'checkpoint', 'refused',  'A snapshot of the checkpoint of the head, Alpha and Beta signing it as witnesses only.', `${B('10.2')}; ${anchoredBasis}`,
+                     { document: snapshots.checkpointWitnessed, control: toTheCheckpoint, reason: 'of 0 holders sign the checkpoint' });
+    anchoredSnapshot('anchored-checkpoint-uncertified-key', 'checkpoint', 'refused',  'Beta signs the checkpoint with a signing key no certificate names.', anchoredBasis,
+                     { document: snapshots.checkpointUncertified, control: toTheCheckpoint, reason: 'of 1 holder sign the checkpoint' });
+    anchoredSnapshot('anchored-checkpoint-one-holder',      'checkpoint', 'refused',  'The checkpoint signed by the two signing keys of Alpha: one holder, where the trust anchor and the key statement take two.', anchoredBasis,
+                     { document: snapshots.checkpointOneHolder, control: toTheCheckpoint, reason: 'of 1 holder sign the checkpoint' });
+    anchoredSnapshot('anchored-checkpoint-key-ended',       'checkpoint', 'refused',  'The signing key of Beta ended (notAfter, 08:12) after it signed the checkpoint (08:02) and before the time checked; checked before it ended, the snapshot is taken.', `${B('8.6')}; ${anchoredBasis}`,
+                     { document: snapshots.checkpointKeyEnding, control: { at: minute(11) }, reason: 'of 1 holder sign the checkpoint' });
+    anchoredSnapshot('anchored-checkpoint-other-network',   'checkpoint', 'refused',  'A trust anchor of another roaming network.', anchoredBasis,
+                     { document: snapshots.checkpoint, trustAnchor: trustAnchorOf('rn2'), control: { trustAnchor: trustAnchorOf() }, reason: "The trust anchor is one of the roaming network 'rn2'!" });
+
+    // The signatures of a checkpoint that do not verify, or are not of a role the trust anchor requires, are left out and
+    // refuse nothing (S39, WWCP_POI 399b7c8): nobody blocks a checkpoint by adding a signature. A key signing it twice in
+    // one role, also at another time, counts once, and so does its holder (5.4, 10.2; WWCP_POI f7b8643).
+    quoted(SPEC, 'left out and refuses nothing: so nobody blocks a checkpoint by adding a signature', 'what a server takes of the signatures of a checkpoint, S39');
+    quoted(SPEC, 'a quorum counting each holder once', 'a signature twice of one key, 5.4');
+
+    const signatureOf0 = (key, { signedAt = minute(2), role = 'roamingNetworkOperator', signer = leader.signer } = {}) => {
+        const fields = { role, signer, signedAt, algorithm: key.algorithm, keyId: key.id };
+        return { ...fields, value: key.sign(roleSignatureInput(CONTEXTS.checkpointSignature, fields, 'checkpoint', checkpointAsSigned(checkpoint0))) };
+    };
+    const signedOnly = (...signatures) => ({ ...without(checkpoint0, 'signatures'), signatures });
+
+    anchor('the signatures of checkpoint-0 as signatureOf0 makes them', canonical([ signatureOf0(alphaParty), signatureOf0(betaParty) ]), canonical(checkpoint0.signatures));
+
+    const notItsOwn = { ...signatureOf0(alphaSecond), value: signatureOf0(alphaParty).value };
+    if (verifiesWith(alphaSecond.algorithm, alphaSecond.json.key, roleSignatureInput(CONTEXTS.checkpointSignature, notItsOwn, 'checkpoint', checkpointAsSigned(checkpoint0)), notItsOwn.value) === true)
+        fail('history-anchored: the signature of the second signing key of Alpha that is not its own verifies');
+
+    const witnessElsewhere = keyOf('Ed25519', seedOf('A witness another server trusts'));
+    const besides = {
+        invalid:       checkpointSnapshot('snapshot-of-checkpoint-0-invalid-signature-besides', signedOnly(signatureOf0(alphaParty), signatureOf0(betaParty), notItsOwn)),
+        witness:       checkpointSnapshot('snapshot-of-checkpoint-0-witness-besides',           signedOnly(signatureOf0(alphaParty), signatureOf0(betaParty), signatureOf0(witnessElsewhere, { role: 'witness', signer: 'witness.example' }))),
+        twice:         checkpointSnapshot('snapshot-of-checkpoint-0-one-key-twice',             signedOnly(signatureOf0(alphaParty), signatureOf0(alphaParty, { signedAt: minute(3) }))),
+        twiceBesides:  checkpointSnapshot('snapshot-of-checkpoint-0-one-key-twice-besides',     signedOnly(signatureOf0(alphaParty), signatureOf0(alphaParty, { signedAt: minute(3) }), signatureOf0(betaParty))),
+    };
+    const S39_BASIS = `${B('10.2')}; ${anchoredBasis}`;
+
+    anchoredSnapshot('anchored-checkpoint-invalid-signature-besides', 'checkpoint', 'accepted', 'A snapshot of the checkpoint of the head signed by Alpha and Beta in the role of the roaming network operator, and by the second signing key of Alpha with a value that is not its signature: a signature that does not verify is left out and refuses nothing (S39).', S39_BASIS,
+                     { document: besides.invalid });
+    anchoredSnapshot('anchored-checkpoint-witness-besides',           'checkpoint', 'accepted', 'A snapshot of the checkpoint of the head signed by Alpha and Beta in the role of the roaming network operator, and by a witness with a key the trust anchor does not know: a witness one server trusts and another one does not keeps no checkpoint from the other one (S39).', S39_BASIS,
+                     { document: besides.witness });
+    anchoredSnapshot('anchored-checkpoint-one-key-twice',             'checkpoint', 'refused',  'The checkpoint signed by the signing key of Alpha twice, at 08:02 and 08:03: a key signing twice in one role counts once, its holder once, where the trust anchor and the key statement take two.', `${B('5.4; 10.2')}; ${anchoredBasis}`,
+                     { document: besides.twice, control: toTheCheckpoint, reason: 'of 1 holder sign the checkpoint' });
+    anchoredSnapshot('anchored-checkpoint-one-key-twice-besides',     'checkpoint', 'accepted', 'The checkpoint signed by the signing key of Alpha twice, at 08:02 and 08:03, and by Beta: the second signature of a key in its role adds nothing, and refuses nothing.', `${B('5.4; 10.2')}; ${anchoredBasis}`,
+                     { document: besides.twiceBesides });
+
+    // Every document a replay names is one of its history, and the control of a refusal another than the one refused.
+    for (const vector of replays) {
+        const documents = histories.find(history => history.id === vector.history).documents;
+        for (const name of [ ...vector.steps.map(step => step.document).filter(Boolean), ...(vector.control === undefined ? [] : [ vector.control ]) ])
+            if (documents[name] === undefined)
+                fail(`${vector.id}: no document ${name} in ${vector.history}`);
+        if (vector.control !== undefined && documents[vector.control] === documents[vector.steps.at(-1).document])
+            fail(`${vector.id}: the refused document is its control`);
+    }
+
+    for (const vector of anchoredSnapshots)
+        for (const name of [ vector.document, ...(vector.control === undefined ? [] : [ vector.control.document ]) ])
+            if (anchored.documents[name] === undefined)
+                fail(`${vector.id}: no document ${name} in ${vector.history}`);
+
+
+    return vectorFile(
+        'WWCP POI 3 SPECIFICATION.md, sections 4, 5, 8.5, 10 and 11 (libs/WWCP_POI/SPECIFICATION.md)',
+        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about. Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise.',
+        { histories:          ids(histories.map(history => ({ id: history.id, description: history.description, documents: history.documents })), 'histories'),
+          replays:            ids(replays, 'replays'),
+          anchoredSnapshots:  ids(anchoredSnapshots, 'anchoredSnapshots') });
+
+}
+
+
+export { signedHistories };

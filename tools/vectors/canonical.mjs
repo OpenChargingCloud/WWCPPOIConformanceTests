@@ -1,0 +1,146 @@
+/*
+ * Copyright (c) 2014-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * This file is part of WWCPPOIConformanceTests <https://github.com/OpenChargingCloud/WWCPPOIConformanceTests>
+ *
+ * Licensed under the Affero GPL license, Version 3.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.gnu.org/licenses/agpl.html
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { SPEC, STYX_README, STYX_TESTS, anchor, fail } from '../lib/config.mjs';
+import { cborOf, parseRaw } from '../lib/encoding.mjs';
+import { ids, quoted, source, vectorFile } from '../lib/io.mjs';
+
+
+// =====================================================================================================================
+//  1. Canonical JSON and deterministic CBOR (Styx), and what POI refuses to read (section 1)
+// =====================================================================================================================
+
+function canonicalVectors() {
+
+    // Styx/Illias/JSON/README.md, section 4: JSON input, canonical JSON, deterministic CBOR as written there.
+    const table = [
+        [ '{ "b" : 1, "a" : [ 1.0, 1, 1.50, 100, -2, 0.10 ], "aa" : "x", "c" : null, "d" : true }', '{"a":[1.0,1,1.50,100,-2,0.10],"aa":"x","b":1,"c":null,"d":true}', 'a5 6161 86 c482200a 01 c482211896 1864 21 c482210a 6162 01 6163 f6 6164 f5 626161 6178', 'Properties sorted, whitespace removed, decimals keep their scale; in CBOR, keys sorted by their encodings and decimals as decimal fractions.' ],
+        [ '{"aa":1,"b":2,"a":3,"é":4}',                                                             '{"a":3,"aa":1,"b":2,"é":4}',                                       'a4 6161 03 6162 02 626161 01 62c3a9 04',                                                        'Ordinal order of the names in JSON, bytewise order of their encodings in CBOR.' ],
+        [ '{"o":{},"a":[],"s":""}',                                                                 '{"a":[],"o":{},"s":""}',                                           'a3 6161 80 616f a0 6173 60',                                                                   'Empty containers and strings.' ],
+        [ '[22000.0, -1.5, 0.000, 79228162514264337593543950335]',                                  '[22000.0,-1.5,0.000,79228162514264337593543950335]',               '84 c482201a00035b60 c482202e c4822200 c24cffffffffffffffffffffffff',                           'Decimal fractions, and the largest mantissa of a decimal as a bignum.' ],
+        [ '[18446744073709551615, -9223372036854775809]',                                           '[18446744073709551615,-9223372036854775809]',                      '82 1bffffffffffffffff 3b8000000000000000',                                                     'Integers beyond 64 bit signed, as major types 0 and 1.' ],
+        [ '[1.0, 1, 1.50, 0.000, -0.0, 100, 1e-7, 1.5e2, 1E-2]',                                    '[1.0,1,1.50,0.000,0.0,100,0.0000001,150,0.01]',                    undefined,                                                                                      'Exponents written out, a negative zero loses its sign.' ],
+        [ '["1.10 kWh", "2026-10-12T12:00:00Z"]',                                                   '["1.10 kWh","2026-10-12T12:00:00Z"]',                              '82 68312e3130206b5768 74323032362d31302d31325431323a30303a30305a',                            'Strings stay strings: no reading, no point in time.' ],
+        [ '{"b":1,"a":2,"B":3,"é":4,"aa":5,"😀":6,"｡":7}',                                          '{"B":3,"a":2,"aa":5,"b":1,"é":4,"\\uD83D\\uDE00":6,"｡":7}',         undefined,                                                                                      'UTF-16 code unit order: U+1F600 (D83D DE00) before U+FF61, and written as its escaped surrogate pair.' ],
+    ];
+
+    const vectors = table.map(([ input, canonicalJSON, cbor, description ], index) => ({
+        id:           `styx-4-${String(index + 1).padStart(2, '0')}`,
+        description,
+        source:       `${STYX_README}, section 4`,
+        input:        quoted(STYX_README, input, 'the JSON input of a vector'),
+        expected:     {
+            canonical:  quoted(STYX_README, canonicalJSON, 'the canonical JSON of a vector'),
+            ...(cbor === undefined ? {} : { cborHex: quoted(STYX_README, cbor, 'the CBOR of a vector').replaceAll(' ', '') }),
+        },
+    }));
+
+    // The deterministic CBOR this script writes for the cbor ETags of section 7, against the vectors of Styx giving it.
+    for (const [ input, , cbor ] of table.filter(([ , , cbor ]) => cbor !== undefined))
+        anchor(`the deterministic CBOR of ${input}`, cborOf(parseRaw(input)).toString('hex'), cbor.replaceAll(' ', ''));
+
+    // The escaping table of Styx (section 2.3), one code point per vector, given in the input as a JSON escape so that
+    // this file stays readable; the expected canonical JSON is the string as Styx writes it.
+    const escaped  = [ [ 0x22, '\\"' ], [ 0x5C, '\\\\' ], [ 0x08, '\\b' ], [ 0x0C, '\\f' ], [ 0x0A, '\\n' ], [ 0x0D, '\\r' ], [ 0x09, '\\t' ],
+                       ...[ 0x01, 0x1F, 0x7F, 0x85, 0xA0, 0x378, 0x2028, 0x2029, 0x1680, 0x2000, 0x200A, 0x202F, 0x205F, 0x3000, 0xE000, 0xFDD0, 0xFEFF, 0xFFFE ].map(code => [ code, undefined ]),
+                       [ 0x10000, '\\uD800\\uDC00' ], [ 0x1F600, '\\uD83D\\uDE00' ], [ 0x10FFFF, '\\uDBFF\\uDFFF' ] ];
+    const verbatim = [ 0x20, 0x27, 0x2B, 0x2F, 0x3C, 0x3E, 0x26, 0x60, 0x7E, 0xAD, 0xE9, 0x300, 0x600, 0x200B, 0x200D, 0x2066, 0x20AC, 0xFFF9, 0xFF61, 0xFFFD ];
+
+    const hex4     = (code) => code.toString(16).toUpperCase().padStart(4, '0');
+    const asInput  = (code) => code > 0xFFFF
+                                   ? '"' + [ ...String.fromCodePoint(code) ].flatMap(c => [ c.charCodeAt(0), c.charCodeAt(1) ]).map(unit => '\\u' + hex4(unit)).join('') + '"'
+                                   : `"\\u${hex4(code)}"`;
+
+    for (const [ code, expected ] of escaped) {
+        const written = expected ?? `\\u${hex4(code)}`;
+        if (expected === undefined)
+            quoted(STYX_TESTS, `Esc("${hex4(code)}")`, `that U+${hex4(code)} is escaped`);
+        vectors.push({
+            id:           `styx-escape-${hex4(code)}`,
+            description:  `U+${hex4(code)} is escaped${code === 0x378 ? ' (unassigned in the Unicode version of the runtime: see section 5 of the Styx README)' : ''}.`,
+            source:       `${STYX_README}, section 2.3; ${STYX_TESTS}`,
+            input:        asInput(code),
+            expected:     { canonical: `"${written}"` },
+        });
+    }
+
+    for (const code of verbatim) {
+        quoted(STYX_TESTS, `0x${code.toString(16).toUpperCase()}`, `that U+${hex4(code)} is written as it is`);
+        vectors.push({
+            id:           `styx-verbatim-${hex4(code)}`,
+            description:  `U+${hex4(code)} is written as it is, in UTF-8.`,
+            source:       `${STYX_README}, section 2.3; ${STYX_TESTS}`,
+            input:        asInput(code),
+            expected:     { canonical: `"${String.fromCodePoint(code)}"` },
+        });
+    }
+
+    vectors.push({
+        id:           'styx-lone-surrogate',
+        description:  'An unpaired surrogate is written as U+FFFD.',
+        source:       `${STYX_README}, section 2.3`,
+        input:        '"\\uD800x"',
+        expected:     { canonical: '"�x"' },
+    });
+    quoted(STYX_README, 'A string MUST NOT contain an unpaired surrogate; Styx writes U+FFFD instead', 'what it writes for an unpaired surrogate');
+
+    // What a reader MUST refuse (SPECIFICATION.md section 1, Styx section 1), and what RFC 8259 does not call JSON at all.
+    const refuse = [
+        [ 'decimal-scale',         '1e-30',                                   'decimalOutOfRange', 'More than 28 decimal places: a decimal can not hold it as written.' ],
+        [ 'decimal-scale-2',       '1.0000000000000000000000000000000001',    'decimalOutOfRange', 'More than 28 decimal places.' ],
+        [ 'decimal-mantissa',      '7922816251426433759354395033.6',          'decimalOutOfRange', 'A mantissa above 96 bits.' ],
+        [ 'duplicate-property',    '{"a":1,"a":2}',                           'duplicateProperty', 'An object names a property twice.' ],
+        [ 'duplicate-nested',      '{"x":{"b":true,"b":true}}',               'duplicateProperty', 'A nested object names a property twice, the same value both times.' ],
+        [ 'trailing-comma-array',  '[1,]',                                    'syntax',            'RFC 8259: no trailing comma in an array.' ],
+        [ 'trailing-comma-object', '{"a":1,}',                                'syntax',            'RFC 8259: no trailing comma in an object.' ],
+        [ 'comment',               '{"a":1/* a comment */}',                  'syntax',            'RFC 8259: JSON has no comments.' ],
+        [ 'single-quotes',         "{'a':1}",                                 'syntax',            'RFC 8259: strings are written in double quotes.' ],
+        [ 'unquoted-name',         '{a:1}',                                   'syntax',            'RFC 8259: names are strings.' ],
+        [ 'nan',                   '[NaN]',                                   'syntax',            'RFC 8259: NaN is no number.' ],
+        [ 'infinity',              '[Infinity]',                              'syntax',            'RFC 8259: Infinity is no number.' ],
+        [ 'leading-zero',          '[01]',                                    'syntax',            'RFC 8259: no leading zeros.' ],
+        [ 'leading-plus',          '[+1]',                                    'syntax',            'RFC 8259: no leading plus.' ],
+        [ 'bare-fraction',         '[.5]',                                    'syntax',            'RFC 8259: a fraction needs an integer part.' ],
+        [ 'trailing-dot',          '[1.]',                                    'syntax',            'RFC 8259: a fraction needs digits.' ],
+        [ 'hex-number',            '[0x10]',                                  'syntax',            'RFC 8259: no hexadecimal numbers.' ],
+        [ 'invalid-escape',        '["\\x41"]',                               'syntax',            'RFC 8259: \\x is no escape.' ],
+        [ 'raw-control-character', '["a\tb"]',                                'syntax',            'RFC 8259: a control character in a string must be escaped.' ],
+        [ 'second-value',          '{"a":1} {"b":2}',                         'syntax',            'Two JSON texts are not one: what follows the first value must not be dropped silently.' ],
+        [ 'unclosed',              '{"a":[1,2}',                              'syntax',            'Not closed.' ],
+        [ 'empty',                 '',                                        'syntax',            'No JSON text at all.' ],
+    ];
+
+    quoted(SPEC, 'MUST be refused, not rounded; so MUST an object that names a property twice.', 'that decimals and duplicates are refused');
+    quoted(SPEC, 'without quotes, `01` and `0x10`, a raw control character in a string, and a second value after the first.', 'that what RFC 8259 does not call JSON is refused');
+
+    const invalidInputs = refuse.map(([ id, input, expectedError, description ]) => ({
+        id:            `refuse-${id}`,
+        description,
+        source:        expectedError === 'syntax' ? 'RFC 8259; ' + `${STYX_README}, section 1` : `${SPEC}, section 1; ${STYX_README}, section 1`,
+        input,
+        expectedError,
+    }));
+
+    return vectorFile(
+        'Styx canonical JSON and deterministic CBOR (libs/Styx/Styx/Illias/JSON/README.md); WWCP POI 3 SPECIFICATION.md section 1',
+        'JSON text read as POI reads what it hashes (decimals as decimals, strings as strings), written as canonical JSON and as deterministic CBOR; and JSON text a reader must refuse.',
+        { vectors: ids(vectors, 'canonical'), invalidInputs: ids(invalidInputs, 'canonical (invalid)') });
+
+}
+
+
+export { canonicalVectors };
