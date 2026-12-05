@@ -2,7 +2,7 @@
 
 What running both implementations against the golden vectors of this repository found: where the C# implementation
 (WWCP_POI3, `libs/WWCP_POI` at `8a977f1`, Hermod `6d6bf74b`, Styx `bcd4a589`) and the TypeScript port (WWCP_POI.TS,
-`libs/WWCP_POI.TS` at `26cfe7d`) take or calculate different things.
+`libs/WWCP_POI.TS` at `c0c9e1e`) take or calculate different things.
 
 Each deviation is
 
@@ -69,8 +69,15 @@ key it does not name, which SPECIFICATION.md 8.6 passes over since WWCP_POI `521
 `a48513a`. D20, found by WWCP_POI.TS probing who states a certificate against WWCP_POI3, was WWCP_POI.TS's too, and is
 fixed in `2baa94b`, its vectors made after it. D21 and D22, found by reading the new verifiers of WWCP_POI.TS against
 those of WWCP_POI3 (WWCP_POI `e8bf3c2`, WWCP_POI.TS `b9419c2`), were WWCP_POI.TS's and are fixed in `8eb3170`, in
-WWCP_POI3's words. Both
-implementations run every one of the 1326 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
+WWCP_POI3's words. The same reading found seven more of WWCP_POI.TS, in `verifyCheckpointEvidenceRecord` and
+`verifyEpochRecovery`, fixed in `c0c9e1e` before their ten vectors were made, so that none was a deviation pinned here:
+a signature that does not verify passed over, not thrown on, as 14.13 says; one signed before the record was created
+not counted; the operator trusted as at the `signedAt` of each signature, not at `createdAt`; revocations of signing
+and identity keys; a renewal's `previousRecordDigest` in its own hash algorithm, as 14.13 says; a holder's signature
+counted also where the operator's quorum is not required, and none without a target operator; and a witness of an
+epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
+`lifecycle-recovery-refused-witness-signed-outside-window`). Both
+implementations run every one of the 1336 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the

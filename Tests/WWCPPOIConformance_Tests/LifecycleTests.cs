@@ -319,13 +319,23 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 }
             }
 
+            var revocations = (Case["revocations"] as JArray)?.
+                                  OfType<JObject>().
+                                  Select(r => new KeyRevocation(r["keyId"]!.Value<String>()!,
+                                                                DateTimeOffset.Parse(r["invalidFrom"]!.Value<String>()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal))).
+                                  ToArray();
+
             var policy = new CheckpointEvidencePolicy(
                              RequireOperatorQuorum: Case["requireOperatorQuorum"]?.Value<Boolean>() ?? true,
                              Witnesses:             witnesses,
-                             RequiredWitnesses:     Case["requiredWitnesses"]?.Value<UInt32>() ?? 0U
+                             RequiredWitnesses:     Case["requiredWitnesses"]?.Value<UInt32>() ?? 0U,
+                             Revocations:           revocations
                          );
 
-            if (!record.TryVerify(trustCtx, opObj, checkpoints, policy, out var verified, out Error, prevRecord) || verified is null)
+            // The operator makes the trust context in any case; the verifier is given it as its target unless the vector says not.
+            var targetOperator = Case["targetOperator"]?.Value<Boolean>() == false ? null : opObj;
+
+            if (!record.TryVerify(trustCtx, targetOperator, checkpoints, policy, out var verified, out Error, prevRecord) || verified is null)
                 return false;
 
             Actual = new JObject(

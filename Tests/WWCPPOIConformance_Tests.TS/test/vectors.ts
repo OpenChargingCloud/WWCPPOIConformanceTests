@@ -937,6 +937,10 @@ export interface LifecycleEvidenceCase {
     readonly requiredWitnesses?:     number;
     readonly requireOperatorQuorum?: boolean;
     readonly at?:                    string;
+    /** Keys the verifier was told are compromised from `invalidFrom` on. */
+    readonly revocations?:           readonly { readonly keyId: string; readonly invalidFrom: string }[];
+    /** false: the verifier is given no target operator (the operator still makes the trust context). */
+    readonly targetOperator?:        false;
 }
 
 export interface LifecycleEvidenceVector extends Applicability, LifecycleEvidenceCase {

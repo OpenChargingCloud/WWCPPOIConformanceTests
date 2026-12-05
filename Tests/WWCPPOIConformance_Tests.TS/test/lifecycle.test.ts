@@ -148,12 +148,14 @@ function runEvidenceCase(c: LifecycleEvidenceCase): JSONObject {
     }));
 
     const verified = verifyCheckpointEvidenceRecord(trustCtx, record, checkpoints, {
-        operator: opJson,
+        // The operator makes the trust context in any case; the verifier is given it as its target unless the vector says not.
+        ...(c.targetOperator === false ? {} : { operator: opJson }),
         ...(c.previousRecord === undefined ? {} : { previousRecord: parseJSON(c.previousRecord) }),
         policy: {
             requireOperatorQuorum: c.requireOperatorQuorum ?? true,
             witnesses,
             requiredWitnesses:     c.requiredWitnesses ?? 0,
+            ...(c.revocations === undefined ? {} : { revocations: c.revocations.map(r => ({ keyId: r.keyId, invalidFrom: r.invalidFrom })) }),
             ...(c.at === undefined ? {} : { at: c.at }),
         },
     });

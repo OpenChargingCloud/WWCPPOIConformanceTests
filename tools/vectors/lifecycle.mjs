@@ -988,7 +988,7 @@ export function lifecycleVectors() {
     ];
 
 
-    // ---- 3. evidenceRecords (10 vectors) ----------------------------------------------------------------------------
+    // ---- 3. evidenceRecords (20 vectors) ----------------------------------------------------------------------------
 
     const buildEvidenceRecord = ({
         sourceEpoch  = 1,
@@ -1032,20 +1032,23 @@ export function lifecycleVectors() {
             },
             createdAt,
         };
+        // A signer may sign at another time than createdAt (signedAt), or give the value its key gave another record
+        // (forged): well formed, and not a signature of this one.
         const signatures = signers.map(s => {
+            const signedAt   = s.signedAt ?? createdAt;
             const sigPayload = {
                 '@context':     EVIDENCE_SIGNATURE_CONTEXT,
                 role:           s.role,
                 ...(s.signer !== undefined ? { signer: s.signer } : {}),
-                signedAt:       createdAt,
+                signedAt,
                 algorithm:      s.key.algorithm,
                 keyId:          s.key.id,
-                evidenceRecord: unsigned,
+                evidenceRecord: s.forged ? { ...unsigned, sequence: unsigned.sequence + 100 } : unsigned,
             };
             return {
                 role:      s.role,
                 ...(s.signer !== undefined ? { signer: s.signer } : {}),
-                signedAt:  createdAt,
+                signedAt,
                 algorithm: s.key.algorithm,
                 keyId:     s.key.id,
                 value:     s.key.sign(canonical(sigPayload)),
@@ -1087,6 +1090,28 @@ export function lifecycleVectors() {
             { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: alphaSig },
             { role: 'witness',                signer: 'WITNESS-1', key: wit1 },
         ],
+    });
+
+    const rnoSigner     = (key, more = {}) => ({ role: 'roamingNetworkOperator', signer: 'DE*RNO',    key, ...more });
+    const witness1      = (more = {})      => ({ role: 'witness',                signer: 'WITNESS-1', key: wit1, ...more });
+    // Signed after the key statement of DE*RNO (T0), though created before it: the trust is the one at signedAt.
+    const erCreatedBeforeKeyStatement = buildEvidenceRecord({
+        createdAt: '2026-10-20T11:59:00.000Z',
+        signers:   [ rnoSigner(alphaSig, { signedAt: '2026-10-20T12:12:00.000Z' }), rnoSigner(betaSig, { signedAt: '2026-10-20T12:12:00.000Z' }),
+                     witness1({ signedAt: '2026-10-20T12:12:00.000Z' }) ],
+    });
+    const erForgedWitness2 = buildEvidenceRecord({
+        signers: [ rnoSigner(alphaSig), rnoSigner(betaSig), witness1(), { role: 'witness', signer: 'WITNESS-2', key: wit2, forged: true } ],
+    });
+    const erForgedBeta       = buildEvidenceRecord({ signers: [ rnoSigner(alphaSig), rnoSigner(betaSig, { forged: true }), witness1() ] });
+    const erWitnessEarly     = buildEvidenceRecord({ signers: [ rnoSigner(alphaSig), rnoSigner(betaSig), witness1({ signedAt: '2026-10-20T12:11:00.000Z' }) ] });
+    const erAlphaAlone       = buildEvidenceRecord({ signatureAlgorithms: [ 'Ed25519' ], signers: [ rnoSigner(alphaSig) ] });
+    // A renewal of a sha384 record in sha512: its previousRecordDigest in the hash algorithm of the renewal (14.13).
+    const erSha512OfSha384   = buildEvidenceRecord({
+        targetEpoch:          3,
+        sequence:             1,
+        previousRecordDigest: sha512(utf8(canonical(erSha384.unsigned))),
+        createdAt:            '2026-10-20T12:14:00.000Z',
     });
 
     const baseEvidenceCase = {
@@ -1259,10 +1284,125 @@ export function lifecycleVectors() {
             witnesses:   [],
             control:     witnessOnlyUnrequiredCase,
         },
+        {
+            id:          'lifecycle-evidence-invalid-witness-signature-passed-over',
+            description: 'Verifies a checkpointEvidenceRecord/v1 carrying, besides the 2-of-2 RNO quorum and WITNESS-1, a signature of the trusted WITNESS-2 that does not verify: it is passed over without spoiling what holds.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'accepted',
+            ...baseEvidenceCase,
+            record:      canonical(erForgedWitness2.full),
+            witnesses:   [ { witness: 'WITNESS-1', key: canonical(wit1.json) }, { witness: 'WITNESS-2', key: canonical(wit2.json) } ],
+            result: {
+                recordDigest:          erForgedWitness2.digest,
+                sequence:              0,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:          'lifecycle-evidence-refused-invalid-rno-signature-passed-over',
+            description: 'Refuses a checkpointEvidenceRecord/v1 whose RNO signature of Beta does not verify: passed over, not thrown on, it leaves 1 of 2 required RNO holders.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record carries 1 RNO holder signature(s), requiring 2!',
+            ...baseEvidenceCase,
+            record:      canonical(erForgedBeta.full),
+            control:     baseEvidenceCase,
+        },
+        {
+            id:          'lifecycle-evidence-refused-witness-signed-before-created',
+            description: 'Refuses a checkpointEvidenceRecord/v1 whose only witness signature was signed before the record was created: it does not count.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record is witnessed by 0 trusted witness(es), requiring 1!',
+            ...baseEvidenceCase,
+            record:      canonical(erWitnessEarly.full),
+            control:     baseEvidenceCase,
+        },
+        {
+            id:          'lifecycle-evidence-operator-trusted-at-signed-at',
+            description: 'Verifies a checkpointEvidenceRecord/v1 created before the key statement of DE*RNO and signed after it: the operator is trusted as at the signedAt of each signature, not at createdAt.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'accepted',
+            ...baseEvidenceCase,
+            record:      canonical(erCreatedBeforeKeyStatement.full),
+            result: {
+                recordDigest:          erCreatedBeforeKeyStatement.digest,
+                sequence:              0,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:          'lifecycle-evidence-refused-revoked-signing-key',
+            description: 'Refuses a checkpointEvidenceRecord/v1 whose RNO signature of Beta is by a signing key the verifier was told is revoked before it signed: 1 of 2 required RNO holders.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record carries 1 RNO holder signature(s), requiring 2!',
+            ...baseEvidenceCase,
+            revocations: [ { keyId: betaSig.id, invalidFrom: T0_EVAL } ],
+            control:     baseEvidenceCase,
+        },
+        {
+            id:          'lifecycle-evidence-refused-revoked-identity-key',
+            description: 'Refuses a checkpointEvidenceRecord/v1 whose RNO signature of Beta is by a signing key certified by an identity key the verifier was told is revoked before it signed: 1 of 2 required RNO holders.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record carries 1 RNO holder signature(s), requiring 2!',
+            ...baseEvidenceCase,
+            revocations: [ { keyId: betaId.id, invalidFrom: T0_EVAL } ],
+            control:     baseEvidenceCase,
+        },
+        {
+            id:             'lifecycle-evidence-renewal-sha384-to-sha512',
+            description:    'Verifies a sha512 renewal of a sha384 evidence record: its previousRecordDigest is the sha512 digest of the previous record, in the hash algorithm of the renewal.',
+            basis:          BASIS_EVIDENCE,
+            expected:       'accepted',
+            ...baseEvidenceCase,
+            record:         canonical(erSha512OfSha384.full),
+            previousRecord: canonical(erSha384.full),
+            result: {
+                recordDigest:          erSha512OfSha384.digest,
+                sequence:              1,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:                    'lifecycle-evidence-holder-unrequired-counts',
+            description:           'Verifies a checkpointEvidenceRecord/v1 signed by the RNO holder Alpha alone, neither the operator\'s quorum nor a witness required: a valid holder signature counts also where none is required.',
+            basis:                 BASIS_EVIDENCE,
+            expected:              'accepted',
+            ...baseEvidenceCase,
+            record:                canonical(erAlphaAlone.full),
+            requireOperatorQuorum: false,
+            witnesses:             [],
+            requiredWitnesses:     0,
+            result: {
+                recordDigest:          erAlphaAlone.digest,
+                sequence:              0,
+                signedByHoldersCount:  1,
+                witnessedBy:           [],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:             'lifecycle-evidence-refused-quorum-without-operator',
+            description:    'Refuses a checkpointEvidenceRecord/v1 requiring the operator\'s quorum where the verifier is given no target operator: no RNO signature counts.',
+            basis:          BASIS_EVIDENCE,
+            expected:       'refused',
+            reason:         'Checkpoint evidence record carries 0 RNO holder signature(s), requiring 2!',
+            ...baseEvidenceCase,
+            targetOperator: false,
+            control:        baseEvidenceCase,
+        },
     ];
 
 
-    // ---- 4. epochRecoveries (10 vectors) ----------------------------------------------------------------------------
+    // ---- 4. epochRecoveries (11 vectors) ----------------------------------------------------------------------------
     // Scenario: Beta loses its HSM identity key; surviving holder Alpha + new holder Gamma + 2 independent witnesses
     // (PTB Metrology & ADAC Consumer) recover from witnessed checkpoint cp0 (at net1) into epoch 2 (sha512).
 
@@ -1358,12 +1498,12 @@ export function lifecycleVectors() {
             witness:   ws.witness,
             algorithm: ws.key.algorithm,
             keyId:     ws.key.id,
-            signedAt:  recSignedAt,
+            signedAt:  ws.signedAt ?? recSignedAt,
             value:     ws.key.sign(canonical({
                 ...unsigned,
                 role:      'witness',
                 witness:   ws.witness,
-                signedAt:  recSignedAt,
+                signedAt:  ws.signedAt ?? recSignedAt,
                 algorithm: ws.key.algorithm,
                 keyId:     ws.key.id,
             })),
@@ -1382,6 +1522,11 @@ export function lifecycleVectors() {
 
     const recValid       = buildRecoveryDoc({});
     const recZeroHolders = buildRecoveryDoc({ survivingSigners: [] });
+    // WITNESS-2 signs a minute before the recovery is signed: outside [signedAt, validUntil], its signature does not count.
+    const recWitnessEarly = buildRecoveryDoc({ witnessSigners: [
+        { witness: 'WITNESS-1', key: wit1 },
+        { witness: 'WITNESS-2', key: wit2, signedAt: '2026-10-20T12:14:00.000Z' },
+    ] });
 
     // Tampered recovery version altering EVSE infrastructure
     const recNetTampered = copyOf(recNetPreserved);
@@ -1545,6 +1690,17 @@ export function lifecycleVectors() {
             reason:      'Epoch recovery ceremony is not valid at the evaluation timestamp',
             ...baseRecoveryCase,
             at:          '2026-11-01T00:00:00.000Z',
+            control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-witness-signed-outside-window',
+            description: 'Refuses epochRecovery/v1 whose signature of WITNESS-2 was signed before the recovery itself: outside [signedAt, validUntil] it does not count, leaving 1 of 2 required witness organizations.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reasons:     { [CSHARP]:     'Epoch recovery is signed by 1 trusted witness organization(s), requiring 2!',
+                           [TYPESCRIPT]: 'Epoch recovery carries 1 trusted witness organization(s), requiring 2!' },
+            ...baseRecoveryCase,
+            recovery:    canonical(recWitnessEarly.full),
             control:     baseRecoveryCase,
         },
     ];
