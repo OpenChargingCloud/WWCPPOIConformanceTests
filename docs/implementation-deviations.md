@@ -45,6 +45,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D20](#d20-stated-by) | ✅ A certificate naming anybody in its `statedBy` is taken - another body, the roaming network operator in another case, a number -, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone: **fixed** in WWCP_POI.TS `2baa94b` | WWCP_POI.TS | `version-certificate-stated-by-another`, `-in-another-case`, `-no-text`, `rno-states-certificate-stated-by-the-body` | medium (interop) | new |
 | [D21](#d21-an-evidence-record-no-trusted-party-signed-is-taken) | ✅ An evidence record that no trusted party signed is taken, where neither the operator's quorum nor a witness is required: WWCP_POI3 refuses it: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-evidence-refused-no-trusted-signature` | medium | new |
 | [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) | ✅ Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` | low | new |
+| [D23](#d23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over) | An RNO signature of an evidence record whose `signer` is not the operator is passed over, which 14.13 does not ask: WWCP_POI3 counts it | WWCP_POI.TS | `lifecycle-evidence-rno-signature-naming-another-signer` | low | new |
+| [D24](#d24-a-renewal-of-another-source-epoch-is-refused) | A renewal evidence record of another `sourceEpoch` than the record it renews is refused, which 14.13 does not ask: WWCP_POI3 takes it | WWCP_POI.TS | `lifecycle-evidence-renewal-of-another-source-epoch` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -76,9 +78,10 @@ not counted; the operator trusted as at the `signedAt` of each signature, not at
 and identity keys; a renewal's `previousRecordDigest` in its own hash algorithm, as 14.13 says; a holder's signature
 counted also where the operator's quorum is not required, and none without a target operator; and a witness of an
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
-`lifecycle-recovery-refused-witness-signed-outside-window`). Both
-implementations run every one of the 1336 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
-their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them (see
+`lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS keeps,
+stricter than 14.13, are WWCP_POI.TS's and open. Both
+implementations run every one of the 1338 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
+their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them but the two of D23 and D24 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability` ("Status statement '...' was signed after
@@ -884,6 +887,50 @@ the path is still checked below an absent ancestor it does not say in words.
 ancestor ("Unknown child array '…' on kind '…'!", as it words it where the ancestor is present) and the target child
 array, in WWCP_POI3's words. SPECIFICATION.md 14.12 says so since WWCP_POI `8a977f1`: below an ancestor proven
 absent, every further `stepArray` and the target `childArray` are checked all the same, else the proof MUST be refused.
+
+
+<a id="d23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over"></a>
+## D23. An RNO signature of an evidence record naming another signer is passed over
+
+**Vector:** `lifecycle-evidence-rno-signature-naming-another-signer` of `poi-lifecycle.json`: the record of
+`lifecycle-evidence-sha512-quorum-witnessed`, Beta's signature in the role `roamingNetworkOperator` naming `DE*OTHER`
+as its `signer`, signed so. WWCP_POI3 counts it, 2 of 2 RNO holders; WWCP_POI.TS passes it over and refuses the
+record, "Checkpoint evidence record carries 1 RNO holder signature(s), requiring 2!".
+
+**Where:** `verifyCheckpointEvidenceRecord` of WWCP_POI.TS skips an RNO signature whose `signer` is given and is not
+the `@id` of the target operator. `CheckpointEvidenceRecord.TryVerify` of WWCP_POI3 does not look at the `signer` of
+an RNO signature: the key is one of a holder of the operator, certified at `signedAt`, or it is not.
+
+**Why it matters:** low. The `signer` is signed with the rest, and the key is the operator's either way; the record
+says something of itself that is not so. SPECIFICATION.md 14.13 gives the `signer` as optional (`"signer"?`) and binds
+it to nothing, so the vector takes WWCP_POI3's reading. Should 14.13 bind it to the operator instead, WWCP_POI3
+changes and the vector turns into a refusal.
+
+**To fix** in WWCP_POI.TS, or the sentence in 14.13 and then in WWCP_POI3.
+
+
+<a id="d24-a-renewal-of-another-source-epoch-is-refused"></a>
+## D24. A renewal of another source epoch is refused
+
+**Vector:** `lifecycle-evidence-renewal-of-another-source-epoch` of `poi-lifecycle.json`: a sequence 1 renewal of
+`sourceEpoch` 1 and `targetEpoch` 3, chaining from a record of `sourceEpoch` 2 and `targetEpoch` 2, every other condition
+of a renewal met. WWCP_POI3 takes it; WWCP_POI.TS refuses it, "Renewal evidence record does not validly chain from
+previous evidence record!".
+
+**Where:** `verifyCheckpointEvidenceRecord` of WWCP_POI.TS requires `prev.sourceEpoch == sourceEpoch` of a renewal.
+`CheckpointEvidenceRecord.TryVerify` of WWCP_POI3 requires what SPECIFICATION.md 14.13 lists: the roaming network,
+`sequence == prev.sequence + 1`, the `previousRecordDigest`, `createdAt ≥ prev.createdAt` and
+`targetEpoch ≥ prev.targetEpoch`.
+
+**Why it matters:** low. A renewal re-timestamps an earlier record, so that the same source epoch is what one would
+expect; 14.13 does not ask for it, and the vector takes it as written. Should 14.13 ask for it, WWCP_POI3 changes and
+the vector turns into a refusal.
+
+**To fix** in WWCP_POI.TS, or the sentence in 14.13 and then in WWCP_POI3.
+
+A third difference of the same reading has no vector: WWCP_POI.TS passes over a signature signed after the time of
+evaluation only where it is given one (`policy.at`, or a `TrustContext`), and with a bare `TrustAnchor` counts it.
+WWCP_POI3 always evaluates at a time, now by default; a vector of it would hang on the clock.
 
 
 ## What both do alike

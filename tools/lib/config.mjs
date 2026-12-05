@@ -61,6 +61,8 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
+    evidenceSignerNamed:         { implementations: [ TYPESCRIPT ], anchor: 'd23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over' },
+    renewalSourceEpoch:          { implementations: [ TYPESCRIPT ], anchor: 'd24-a-renewal-of-another-source-epoch-is-refused' },
 };
 
 export function fail(message) {

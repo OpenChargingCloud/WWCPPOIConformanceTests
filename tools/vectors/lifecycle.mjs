@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { CSHARP, SPEC, TYPESCRIPT, without } from '../lib/config.mjs';
+import { CSHARP, SPEC, TYPESCRIPT, deviation, without } from '../lib/config.mjs';
 import { sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import {
     CHILD_PARENTS,
@@ -988,7 +988,7 @@ export function lifecycleVectors() {
     ];
 
 
-    // ---- 3. evidenceRecords (20 vectors) ----------------------------------------------------------------------------
+    // ---- 3. evidenceRecords (22 vectors) ----------------------------------------------------------------------------
 
     const buildEvidenceRecord = ({
         sourceEpoch  = 1,
@@ -1111,6 +1111,17 @@ export function lifecycleVectors() {
         targetEpoch:          3,
         sequence:             1,
         previousRecordDigest: sha512(utf8(canonical(erSha384.unsigned))),
+        createdAt:            '2026-10-20T12:14:00.000Z',
+    });
+
+    // D23: Beta signs as RNO holder, its signature naming another signer than DE*RNO.
+    const erBetaOtherSigner = buildEvidenceRecord({ signers: [ rnoSigner(alphaSig), rnoSigner(betaSig, { signer: 'DE*OTHER' }), witness1() ] });
+    // D24: a renewal of sourceEpoch 1 of a record of sourceEpoch 2 (both targeting epoch 2 or later).
+    const erSource2          = buildEvidenceRecord({ sourceEpoch: 2, targetEpoch: 2 });
+    const erRenewalOfSource2 = buildEvidenceRecord({
+        targetEpoch:          3,
+        sequence:             1,
+        previousRecordDigest: erSource2.digest,
         createdAt:            '2026-10-20T12:14:00.000Z',
     });
 
@@ -1398,6 +1409,39 @@ export function lifecycleVectors() {
             ...baseEvidenceCase,
             targetOperator: false,
             control:        baseEvidenceCase,
+        },
+        {
+            id:          'lifecycle-evidence-rno-signature-naming-another-signer',
+            description: 'Verifies a checkpointEvidenceRecord/v1 whose RNO signature of Beta names "DE*OTHER" as its signer: 14.13 makes signer optional and binds it to nothing, so the signature of a holder of DE*RNO counts as such.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'accepted',
+            ...deviation('evidenceSignerNamed'),
+            ...baseEvidenceCase,
+            record:      canonical(erBetaOtherSigner.full),
+            result: {
+                recordDigest:          erBetaOtherSigner.digest,
+                sequence:              0,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:             'lifecycle-evidence-renewal-of-another-source-epoch',
+            description:    'Verifies a sequence 1 renewal of sourceEpoch 1 chaining from a record of sourceEpoch 2: 14.13 asks of a renewal the previousRecordDigest, sequence, createdAt and targetEpoch, not the same sourceEpoch.',
+            basis:          BASIS_EVIDENCE,
+            expected:       'accepted',
+            ...deviation('renewalSourceEpoch'),
+            ...baseEvidenceCase,
+            record:         canonical(erRenewalOfSource2.full),
+            previousRecord: canonical(erSource2.full),
+            result: {
+                recordDigest:          erRenewalOfSource2.digest,
+                sequence:              1,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
         },
     ];
 
