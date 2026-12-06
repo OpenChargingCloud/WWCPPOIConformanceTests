@@ -1469,7 +1469,6 @@ export function lifecycleVectors() {
         priceStatement:      PRICE_STATEMENT_CONTEXT,
         signatureAlgorithms: [ 'ES256', 'Ed25519' ],
     };
-    const newEpochJson = { epoch: 2, profiles: ep2Profiles };
 
     const recNetPreserved = {
         ...copyOf(net1),
@@ -1477,12 +1476,12 @@ export function lifecycleVectors() {
     };
     const recPreservedETags = eTagsOf(recNetPreserved);
 
-    const makeEpoch2Genesis = (eTags, epochNum = 2) => {
+    const makeEpoch2Genesis = (eTags, epochNum = 2, profiles = ep2Profiles) => {
         const unsigned = {
             '@context':       COMMIT_CONTEXT,
             roamingNetworkId: 'rn-life',
             epoch:            epochNum,
-            profiles:         ep2Profiles,
+            profiles,
             revision:         0,
             eTags,
         };
@@ -1490,8 +1489,9 @@ export function lifecycleVectors() {
     };
 
     const buildRecoveryDoc = ({
-        newEpoch = newEpochJson,
-        recoveryGenesis = makeEpoch2Genesis(recPreservedETags),
+        profiles = ep2Profiles,
+        newEpoch = { epoch: 2, profiles },
+        recoveryGenesis = makeEpoch2Genesis(recPreservedETags, 2, profiles),
         survivingSigners = [ alphaId ],
         witnessSigners   = [
             { witness: 'WITNESS-1', key: wit1 },
@@ -1554,6 +1554,25 @@ export function lifecycleVectors() {
     const recWitnessEarly = buildRecoveryDoc({ witnessSigners: [
         { witness: 'WITNESS-1', key: wit1 },
         { witness: 'WITNESS-2', key: wit2, signedAt: '2026-10-20T12:14:00.000Z' },
+    ] });
+
+    // The algorithms of the new epoch (14.14, invariant 4; WWCP_POI de772bf): Alpha and WITNESS-1 and -2 sign with
+    // Ed25519, WITNESS-3 with ES256. Its genesis has the profiles of the new epoch, as a recovery requires.
+    quoted(SPEC, 'whose key `oldIdentityKeys` names or of a trusted witness signing within `signedAt` … `validUntil`, MUST use an', 'that a signature of an epoch recovery that counts uses an algorithm of the new epoch, 14.14');
+    quoted(SPEC, 'empty; 11.1). A verifier MUST refuse the recovery otherwise, as it refuses an invalid signature of such a', 'that a recovery is refused for it, 14.14');
+    const onlyES256      = { ...ep2Profiles, signatureAlgorithms: [ 'ES256' ] };
+    const onlyEd25519    = { ...ep2Profiles, signatureAlgorithms: [ 'Ed25519' ] };
+    const anyAlgorithm   = { ...ep2Profiles, signatureAlgorithms: [] };
+    const witnessES256   = [ { witness: 'WITNESS-1', key: wit1 }, { witness: 'WITNESS-3', key: wit3 } ];
+    const recHolderNotPermitted  = buildRecoveryDoc({ profiles: onlyES256 });
+    const recWitnessNotPermitted = buildRecoveryDoc({ profiles: onlyEd25519, witnessSigners: witnessES256 });
+    const recWitnessES256        = buildRecoveryDoc({ witnessSigners: witnessES256 });
+    const recAnyAlgorithm        = buildRecoveryDoc({ profiles: anyAlgorithm, witnessSigners: witnessES256 });
+    // WITNESS-3 signs a minute before the recovery is signed: its signature does not count, nor is its algorithm asked for.
+    const recUncountedES256      = buildRecoveryDoc({ profiles: onlyEd25519, witnessSigners: [
+        { witness: 'WITNESS-1', key: wit1 },
+        { witness: 'WITNESS-2', key: wit2 },
+        { witness: 'WITNESS-3', key: wit3, signedAt: '2026-10-20T12:14:00.000Z' },
     ] });
 
     // Tampered recovery version altering EVSE infrastructure
@@ -1730,6 +1749,80 @@ export function lifecycleVectors() {
             ...baseRecoveryCase,
             recovery:    canonical(recWitnessEarly.full),
             control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-witness-algorithm-of-new-epoch',
+            description: 'Verifies epochRecovery/v1 signed by WITNESS-1 with Ed25519 and WITNESS-3 with ES256, both of which its new epoch accepts.',
+            basis:       BASIS_RECOVERY,
+            expected:    'accepted',
+            ...baseRecoveryCase,
+            recovery:    canonical(recWitnessES256.full),
+            result: {
+                recoveryDigest:             recWitnessES256.digest,
+                oldPolicyId:                policyIdOf(trustAnchorJson),
+                newPolicyId:                policyIdOf(newAnchorEmbedded),
+                newEpoch:                   2,
+                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+                signedBySurvivingHolderIds: [ oldHolder0Index ],
+                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-3' ],
+                contentPreserved:           true,
+            },
+        },
+        {
+            id:          'lifecycle-recovery-refused-holder-algorithm-not-of-new-epoch',
+            description: 'Refuses epochRecovery/v1 whose new epoch accepts ES256 alone, its surviving holder Alpha signing with Ed25519: a signature that counts must use an algorithm of the new epoch, else the recovery is refused, not the signature passed over.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      "Surviving holder signature algorithm 'Ed25519' is not permitted by newEpoch!",
+            ...baseRecoveryCase,
+            recovery:    canonical(recHolderNotPermitted.full),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-witness-algorithm-not-of-new-epoch',
+            description: 'Refuses epochRecovery/v1 whose new epoch accepts Ed25519 alone, WITNESS-3 signing with ES256 within signedAt and validUntil: a signature that counts must use an algorithm of the new epoch.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      "Recovery witness signature algorithm 'ES256' is not permitted by newEpoch!",
+            ...baseRecoveryCase,
+            recovery:    canonical(recWitnessNotPermitted.full),
+            control:     { ...baseRecoveryCase, recovery: canonical(recWitnessES256.full) },
+        },
+        {
+            id:          'lifecycle-recovery-uncounted-signature-algorithm-not-of-new-epoch',
+            description: 'Verifies epochRecovery/v1 whose new epoch accepts Ed25519 alone, WITNESS-3 signing with ES256 a minute before the recovery was signed: a signature that does not count is not asked for its algorithm.',
+            basis:       BASIS_RECOVERY,
+            expected:    'accepted',
+            ...baseRecoveryCase,
+            recovery:    canonical(recUncountedES256.full),
+            result: {
+                recoveryDigest:             recUncountedES256.digest,
+                oldPolicyId:                policyIdOf(trustAnchorJson),
+                newPolicyId:                policyIdOf(newAnchorEmbedded),
+                newEpoch:                   2,
+                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+                signedBySurvivingHolderIds: [ oldHolder0Index ],
+                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
+                contentPreserved:           true,
+            },
+        },
+        {
+            id:          'lifecycle-recovery-new-epoch-of-empty-signature-algorithms',
+            description: 'Verifies epochRecovery/v1 whose new epoch names its signatureAlgorithms empty, signed with Ed25519 and ES256: every algorithm the verifier implements is accepted (11.1).',
+            basis:       BASIS_RECOVERY,
+            expected:    'accepted',
+            ...baseRecoveryCase,
+            recovery:    canonical(recAnyAlgorithm.full),
+            result: {
+                recoveryDigest:             recAnyAlgorithm.digest,
+                oldPolicyId:                policyIdOf(trustAnchorJson),
+                newPolicyId:                policyIdOf(newAnchorEmbedded),
+                newEpoch:                   2,
+                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+                signedBySurvivingHolderIds: [ oldHolder0Index ],
+                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-3' ],
+                contentPreserved:           true,
+            },
         },
     ];
 

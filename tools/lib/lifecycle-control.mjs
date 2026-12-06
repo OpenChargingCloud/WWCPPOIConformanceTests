@@ -290,6 +290,10 @@ export function epochRecoveryControl(vector) {
 
     const content = without(recovery, 'survivingHolderSignatures', 'witnessSignatures');
 
+    // A signature that counts uses an algorithm of the new epoch, any it verifies where it names none (14.14, invariant 4).
+    const newEpochAlgorithms = recovery.newEpoch.profiles?.signatureAlgorithms ?? [];
+    const permitted          = (algorithm) => newEpochAlgorithms.length === 0 || newEpochAlgorithms.includes(algorithm);
+
     // 3. The surviving holders of the old trust anchor
     const holderIndexOf = new Map();
     holdersOf(oldAnchor).forEach((keys, index) => keys.forEach(id => holderIndexOf.set(id, index)));
@@ -301,6 +305,8 @@ export function epochRecoveryControl(vector) {
             continue;
         if (!validAt(oldKey, time(recovery.signedAt)))
             refuse(`Surviving holder identity key '${oldKey['@id']}' was not valid at signedAt!`);
+        if (!permitted(signature.algorithm))
+            refuse(`Surviving holder signature algorithm '${signature.algorithm}' is not permitted by newEpoch!`);
         if (!verifies(signature.algorithm, oldKey, canonical({ ...content, algorithm: signature.algorithm, keyId: signature.keyId, role: 'survivingHolder' }), signature.value))
             refuse('Invalid surviving holder signature on epoch recovery!');
         survivingHolders.add(holderIndexOf.get(signature.keyId));
@@ -322,6 +328,8 @@ export function epochRecoveryControl(vector) {
             continue;
         if (!validAt(trusted.key, signedAt) || !maySign(trusted.key, 'party'))
             refuse(`Recovery witness key '${trusted.key['@id']}' is not valid or authorized for 'party'!`);
+        if (!permitted(signature.algorithm))
+            refuse(`Recovery witness signature algorithm '${signature.algorithm}' is not permitted by newEpoch!`);
         const input = canonical({ ...content, algorithm: signature.algorithm, keyId: signature.keyId, role: 'witness', signedAt: signature.signedAt, witness: signature.witness });
         if (!verifies(signature.algorithm, trusted.key, input, signature.value))
             refuse('Invalid witness signature on epoch recovery!');
