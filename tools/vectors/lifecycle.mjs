@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { CSHARP, SPEC, TYPESCRIPT, deviation, without } from '../lib/config.mjs';
+import { CSHARP, SPEC, TYPESCRIPT, without } from '../lib/config.mjs';
 import { sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import {
     CHILD_PARENTS,
@@ -1401,7 +1401,6 @@ export function lifecycleVectors() {
             description: 'Verifies a checkpointEvidenceRecord/v1 whose RNO signature of Beta names "DE*OTHER" as its signer: 14.13 makes signer optional and binds it to nothing, so the signature of a holder of DE*RNO counts as such.',
             basis:       BASIS_EVIDENCE,
             expected:    'accepted',
-            ...deviation('evidenceSignerNamed'),
             ...baseEvidenceCase,
             record:      canonical(erBetaOtherSigner.full),
             result: {
@@ -1417,7 +1416,6 @@ export function lifecycleVectors() {
             description:    'Verifies a sequence 1 renewal of sourceEpoch 1 chaining from a record of sourceEpoch 2: 14.13 asks of a renewal the previousRecordDigest, sequence, createdAt and targetEpoch, not the same sourceEpoch.',
             basis:          BASIS_EVIDENCE,
             expected:       'accepted',
-            ...deviation('renewalSourceEpoch'),
             ...baseEvidenceCase,
             record:         canonical(erRenewalOfSource2.full),
             previousRecord: canonical(erSource2.full),

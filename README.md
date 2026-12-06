@@ -21,8 +21,8 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `572ce9d`, WWCP_POI.TS `27bea0a`, Hermod
-`11a33bab`, Styx `e1b3feee`); two vectors hold WWCP_POI.TS to a known deviation (D23, D24 of
-`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each implementation
+`11a33bab`, Styx `e1b3feee`); no vector holds an implementation to a known deviation (the last two, D23 and D24 of
+`docs/implementation-deviations.md`, fixed in WWCP_POI.TS), and every refusal is refused for the reason it names, as each implementation
 words it. One copy test of the C# harness is red until WWCP_POI.TS vendors `poi-histories.json` with its new
 head selection of 5.4:
 
