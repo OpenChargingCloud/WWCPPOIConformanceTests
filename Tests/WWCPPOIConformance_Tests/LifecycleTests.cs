@@ -404,9 +404,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 oldKeys.Add(pubKey);
             }
 
-            DateTimeOffset? at = Case["at"]?.Value<String>() is String atStr
-                                     ? DateTimeOffset.Parse(atStr, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)
-                                     : null;
+            // The time the recovery is verified at, which a verifier must give (14.14, invariant 1)
+            var at = DateTimeOffset.Parse(Case["at"]!.Value<String>()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
 
             var policy = new EpochRecoveryPolicy(
                              Witnesses:                 witnesses,
@@ -431,8 +430,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 new JProperty("newEpoch",                   verified.Recovery.NewEpoch.Number),
                 new JProperty("anchorWitnesses",            new JArray(verified.AnchorWitnessedBy)),
                 new JProperty("signedBySurvivingHolderIds", new JArray(verified.SignedBySurvivingHolderIndices)),
-                new JProperty("signedByWitnesses",          new JArray(verified.SignedByWitnesses)),
-                new JProperty("contentPreserved",           verified.ContentPreserved)
+                new JProperty("signedByWitnesses",          new JArray(verified.SignedByWitnesses))
             );
             return true;
 

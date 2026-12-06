@@ -2012,6 +2012,9 @@ function verifierVectors() {
         refuseRequest('meterKey-cert-anchor-critical-policies', 'The meter certificate alone, issued by a caller-trusted root that marks its certificatePolicies critical.', 'leafOnly',
                       { trustedCertificates: [ chains.trusted.rootCriticalPolicies ] }, { trustedCertificates: [ chains.trusted.root ] },
                       `${ANCHOR} marks the extension '2.5.29.32' critical, which a verifier does not evaluate`, [ '/request/trustedCertificates/0' ]);
+        refuseRequest('meterKey-cert-anchor-repeated-extension', 'The meter certificate alone, issued by a caller-trusted root naming its keyUsage twice: refused before the root is read (WWCP_POI d6252bb).', 'leafOnly',
+                      { trustedCertificates: [ chains.trusted.rootRepeatedExtension ] }, { trustedCertificates: [ chains.trusted.root ] },
+                      "A caller-trusted CA certificate repeats the extension '2.5.29.15'", [ '/request/trustedCertificates/0' ]);
         refuseRequest('meterKey-cert-anchor-path-length', 'A chain of the meter certificate and an intermediate CA, issued by a caller-trusted root of pathLenConstraint 0.', 'intermediate',
                       { trustedCertificates: [ chains.trusted.rootPathLength0 ] }, { trustedCertificates: [ chains.trusted.rootPathLength1 ] },
                       `${ANCHOR} allows 0 intermediate CA certificates below it, but 1 follow`, [ '/request/trustedCertificates/0' ]);

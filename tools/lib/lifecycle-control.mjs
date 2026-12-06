@@ -278,7 +278,7 @@ export function epochRecoveryControl(vector) {
     const checkpoint = JSON.parse(vector.anchorCheckpoint);
     const witnesses  = (vector.witnesses ?? []).map(w => ({ witness: w.witness, key: JSON.parse(w.key), organization: w.organization }));
     const oldKeys    = (vector.oldIdentityKeys ?? []).map(text => JSON.parse(text));
-    const at         = vector.at === undefined ? undefined : time(vector.at);
+    const at         = time(vector.at ?? fail(`${vector.id}: an epoch recovery is verified at a time the verifier gives (14.14, invariant 1)`));
     const refuse     = (message) => { throw new Error(message); };
 
     const requiredSurvivingHolders  = vector.requiredSurvivingHolders  ?? 1;
@@ -322,7 +322,7 @@ export function epochRecoveryControl(vector) {
         refuse('Zero surviving holders require explicit AllowZeroSurvivingHolders policy override!');
     if (requiredAnchorWitnesses < 1 || requiredRecoveryWitnesses < 1)
         refuse('Epoch recovery requires at least 1 anchor witness and 1 recovery witness!');
-    if (at !== undefined && !(time(recovery.signedAt) <= at && at <= time(recovery.validUntil)))
+    if (!(time(recovery.signedAt) <= at && at <= time(recovery.validUntil)))
         refuse('Epoch recovery ceremony is not valid at the evaluation timestamp!');
 
     // 1. The anchor checkpoint, and the witness organizations that signed it
@@ -384,7 +384,6 @@ export function epochRecoveryControl(vector) {
     if (genesisHolders.size < (recovery.newAnchor.minConsensus ?? 1))
         refuse(`Recovery genesis carries roamingNetworkOperator signatures of ${genesisHolders.size} holder(s) of newAnchor, requiring ${recovery.newAnchor.minConsensus ?? 1}!`);
 
-    const contentPreserved = true;
     const content          = without(recovery, 'survivingHolderSignatures', 'witnessSignatures');
 
     // 3. The surviving holders of the old trust anchor
@@ -441,7 +440,6 @@ export function epochRecoveryControl(vector) {
         anchorWitnesses:            [ ...anchorWitnesses ].sort(ordinal),
         signedBySurvivingHolderIds: [ ...survivingHolders ].sort((a, b) => a - b),
         signedByWitnesses:          [ ...recoveryWitnesses ].sort(ordinal),
-        contentPreserved,
     };
 
 }

@@ -127,9 +127,12 @@ function buildCertificateChains({ baseSessionProof, reattestAt, evseMeterOf, gen
         mlDsa65:                     [ leaf(MLDSA_ROOT, mlDsaKey), mlDsaRoot ],
     };
 
+    // Made last, so that the serial numbers of the certificates above stay as they were (WWCP_POI d6252bb)
+    const rootRepeatedExtension = ca(ROOT, rootKey, rootKey.spki, { extra: [ EXTENSIONS.keyUsage(KEY_USAGE.CA) ] });
+
     return {
         generatedAt,
-        trusted: { root, rootPathLength0, rootPathLength1, rootCriticalPolicies },
+        trusted: { root, rootPathLength0, rootPathLength1, rootCriticalPolicies, rootRepeatedExtension },
         proofs:  Object.fromEntries(Object.entries(chains).map(([ name, certificateChain ]) => [ name, reattestAt(baseSessionProof, proof => {
             evseMeterOf(proof).publicKeys = [ { '@id': meterKey['@id'], key: meterKey.key, certificateChain } ];
         }).proof ])),

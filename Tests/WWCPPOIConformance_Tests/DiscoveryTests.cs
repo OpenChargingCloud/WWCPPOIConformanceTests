@@ -146,9 +146,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             if (!TrustList.TryParse(listText, out var list, out Error))
                 return false;
 
-            DateTimeOffset? at = Case["at"]?.Value<String>() is String atText
-                                     ? DateTimeOffset.Parse(atText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-                                     : null;
+            // The time the list is verified at, which a verifier must give (13.4)
+            var at = DateTimeOffset.Parse(Case["at"]!.Value<String>()!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
 
             TrustListChainState? previous = null;
             if (Case["previous"] is JObject prevObj)

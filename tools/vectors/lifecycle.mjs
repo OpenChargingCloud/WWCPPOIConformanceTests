@@ -1782,7 +1782,6 @@ export function lifecycleVectors() {
                 anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
                 signedBySurvivingHolderIds: [ oldHolder0Index ],
                 signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
-                contentPreserved:           true,
             },
         },
         {
@@ -1802,7 +1801,6 @@ export function lifecycleVectors() {
                 anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
                 signedBySurvivingHolderIds: [],
                 signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
-                contentPreserved:           true,
             },
         },
         {
@@ -1931,7 +1929,6 @@ export function lifecycleVectors() {
                 anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
                 signedBySurvivingHolderIds: [ oldHolder0Index ],
                 signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-3' ],
-                contentPreserved:           true,
             },
         },
         {
@@ -1970,7 +1967,6 @@ export function lifecycleVectors() {
                 anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
                 signedBySurvivingHolderIds: [ oldHolder0Index ],
                 signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
-                contentPreserved:           true,
             },
         },
         {
@@ -1988,7 +1984,6 @@ export function lifecycleVectors() {
                 anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
                 signedBySurvivingHolderIds: [ oldHolder0Index ],
                 signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-3' ],
-                contentPreserved:           true,
             },
         },
         {
@@ -2006,7 +2001,6 @@ export function lifecycleVectors() {
                 anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
                 signedBySurvivingHolderIds: [ oldHolder0Index ],
                 signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-3' ],
-                contentPreserved:           true,
             },
         },
         {

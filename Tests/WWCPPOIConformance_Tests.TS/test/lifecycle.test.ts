@@ -202,7 +202,6 @@ function runRecoveryCase(c: LifecycleRecoveryCase): JSONObject {
         anchorWitnesses:            [ ...verified.anchorWitnesses ],
         signedBySurvivingHolderIds: [ ...verified.signedBySurvivingHolderIds ],
         signedByWitnesses:          [ ...verified.signedByWitnesses ],
-        contentPreserved:           verified.contentPreserved,
     };
 }
 

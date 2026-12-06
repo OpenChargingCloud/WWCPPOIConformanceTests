@@ -150,7 +150,8 @@ export function trustListControl(vector) {
     if (signed.size < requiredConsensus)
         refuse(`Trust list is signed by ${signed.size} trusted curator holder(s), requiring ${requiredConsensus}!`);
 
-    if (vector.at !== undefined && !(time(list.signedAt) <= time(vector.at) && time(vector.at) <= time(list.validUntil)))
+    const at = time(vector.at ?? fail(`${vector.id}: a trust list is verified at a time the verifier gives (13.4)`));
+    if (!(time(list.signedAt) <= at && at <= time(list.validUntil)))
         refuse('Trust list is not valid at the evaluation timestamp!');
 
     const listDigest = sha256(utf8(canonical(content)));
