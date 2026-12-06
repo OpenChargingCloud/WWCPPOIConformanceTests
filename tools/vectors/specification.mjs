@@ -20,7 +20,7 @@ import { SPEC, anchor, fail } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, ed25519Verify, fromBase45, sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import { canonical, cborOf, eTagsOf, effectiveTreeOf, etagText, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
-import { trustAnchorOfQRCode } from '../lib/poi.mjs';
+import { changeSetIdOf, changeSetSignatureInput, commitIdOf, commitSignatureInput, trustAnchorOfQRCode } from '../lib/poi.mjs';
 
 
 // =====================================================================================================================
@@ -150,6 +150,31 @@ function specificationVectors() {
     // The signature of Beta on the key statement of the quorum: the same input with its own keyId (8.6).
     const betaInput = signed[3][2].replace('"keyId":"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802","minConsensus"', '"keyId":"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f","minConsensus"');
     signed.push([ 'the key statement of a quorum, by Beta (4.1, 8.6)', keys.beta, betaInput, 'IAYgeNI2NS/atdxYZW8ty/1IjBUTTqmkjE0tgW3fjs+3xDbaIhZrsHLWVV9y7MyMrD2K8zKpJ2w1P0DNzjo1Dw==' ]);
+
+    // A commit signature naming the signatures of its change set (commitSignature/v2, 5.4): a change set signed by alpha,
+    // beta and gamma, the leader signing over those of alpha and gamma. Its change set and commit identified, the
+    // signatures of alpha and gamma it holds made of their seeds, and its input calculated as the generator signs a
+    // commit, the same whether the commit holds the signature of beta or not.
+    {
+        const input        = S('{"@context":"https://open.charging.cloud/contexts/wwcp/roamingNetwork/commitSignature/v2","algorithm":"Ed25519","changeSetSignatures":["alpha","gamma"],"commit":{"@context":"https://open.charging.cloud/contexts/wwcp/roamingNetwork/commit/v3","@id":"80556c12545e408a7e3ae2dc1e67fd678775d8fc92458d9b6a5b5c20de005476","changeSet":{"@id":"c4ec27782f88544d59e3a778cd3fd165b0cef76eaf868132aebe1c426c1367f1","afterETags":[["json","sha256","hex","e1dd51bdced17d4e18f61fa384ba3a80b1c50348a51d1bda5726ce391cd59dda"],["cbor","sha256","hex","860d40352dbd5e159c29632854d0f3b728fc9519105b64f9eb564defe1ed2838"]],"beforeETags":[["json","sha256","hex","5592afaf5dfcceebc17c8a29f4493e061406f648b76a6fee8b6fe15d553c7108"],["cbor","sha256","hex","567697f19947efa4679a0e401e1e7c5f528ffb7ca0d3d7928d3b2ed02abef52d"]],"changes":[{"entityId":"rn1","entityType":"RoamingNetwork","kind":"UpdateProperty","newValue":"https://rno.example/data","oldValue":null,"propertyName":"dataSource"}],"createdAt":"2026-10-12T12:30:00.000Z","roamingNetworkId":"rn1","signatures":[{"algorithm":"Ed25519","keyId":"alpha","value":"QkFJ/W4Yy4JK0/mQupdWfXkcpCHUtFOu/yA8sVxyrh0D8UlZZGnV/7j8/Xc82OkT+N/hThojdwU9c0zHBvgjBw=="},{"algorithm":"Ed25519","keyId":"gamma","value":"55NArhj/en7gWw91ZOxGjzMvu+FqIDf4ch7qluaFGcMO/v2ZdwjISGUIlX69wEzNwSoovu3ChfwVU9bs7HHDCQ=="}]},"eTags":[["json","sha256","hex","e1dd51bdced17d4e18f61fa384ba3a80b1c50348a51d1bda5726ce391cd59dda"],["cbor","sha256","hex","860d40352dbd5e159c29632854d0f3b728fc9519105b64f9eb564defe1ed2838"],["effectiveTree","sha256","hex","7c1904731924aa204a337b38bc0c3bbd5ed19fe063b7ea997bcbaeb6ed8bdb07"]],"parentIds":["498e076a90b8d71254c017a80d164442abaa99b4d11d4deb9b8c86576917c29a"],"revision":1,"roamingNetworkId":"rn1"},"keyId":"leader","role":"leader","signedAt":"2026-10-12T13:00:00.000Z","signer":"leader.example.org"}', 'the signature input of a commit signature naming the signatures of its change set');
+        const commit       = JSON.parse(input).commit;
+        const changeSet    = commit.changeSet;
+        anchor('the identification of the change set of the commit signature naming its signatures', changeSetIdOf(changeSet), S('c4ec27782f88544d59e3a778cd3fd165b0cef76eaf868132aebe1c426c1367f1', 'the identification of that change set'));
+        anchor('the identification of the commit of the commit signature naming its signatures', commitIdOf(commit, 'sha256'), S('80556c12545e408a7e3ae2dc1e67fd678775d8fc92458d9b6a5b5c20de005476', 'the identification of that commit'));
+        anchor('the parent of the commit of the commit signature naming its signatures', commit.parentIds[0], genesisId);
+        const csKeys       = Object.fromEntries([ [ 'alpha', '606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f' ],
+                                                  [ 'beta',  '707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f' ],
+                                                  [ 'gamma', '808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f' ] ]
+                                 .map(([ keyId, seed ]) => [ keyId, ed25519(S(seed, `the seed of the key ${keyId} signing the change set`)) ]));
+        const signedBy     = (keyId) => ({ algorithm: 'Ed25519', keyId, value: csKeys[keyId].sign(changeSetSignatureInput(changeSet, { algorithm: 'Ed25519', keyId })) });
+        for (const signature of changeSet.signatures)
+            anchor(`the signature of the change set by ${signature.keyId}`, signedBy(signature.keyId).value, signature.value);
+        const fields       = { role: 'leader', signer: 'leader.example.org', signedAt: S('2026-10-12T13:00:00.000Z', 'when the leader signed'), algorithm: 'Ed25519', keyId: 'leader', changeSetSignatures: [ 'alpha', 'gamma' ] };
+        const holdingBeta  = { ...commit, changeSet: { ...changeSet, signatures: [ 'alpha', 'beta', 'gamma' ].map(signedBy) } };
+        anchor('the signature input of the commit signature naming alpha and gamma, of the commit holding them',      commitSignatureInput(fields, commit),      input);
+        anchor('the signature input of the commit signature naming alpha and gamma, of the commit holding beta too', commitSignatureInput(fields, holdingBeta), input);
+        signed.push([ 'a leader signature naming the signatures of alpha and gamma of the change set of its commit (5.4)', keys.leader, input, 'HbXICPFSojEsAljuUhBFu/ap1DMjdt02m91TBpBaW1lScuIcdlWVDIfyqNIbAcbdsDg8zD/fuwYPVnkMiuDrCA==' ]);
+    }
 
     /** A key as POI writes it: its COSE key in Base64 and its @id, the RFC 9679 thumbprint; and its raw bytes. */
     const publicKeyOf = (raw) => ({ coseKey: coseKeyOf(raw), keyId: sha256(Buffer.from(coseKeyOf(raw), 'base64')), rawPublicKey: raw });

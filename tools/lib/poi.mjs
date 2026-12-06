@@ -189,6 +189,22 @@ const roleSignatureInput = (context, signature, name, signed) => canonical({ '@c
 /** A commit as its signatures sign it: with its @context, its @id and the signatures of its change set (5.4). */
 const commitAsSigned = (commit) => ({ ...without(commit, 'signatures'), '@context': CONTEXTS.commit, ...(commit.changeSet === undefined ? {} : { changeSet: without(commit.changeSet, '@context') }) });
 
+/**
+ * A commit as a signature naming the signatures of its change set signs it (commitSignature/v2, 5.4): with exactly the
+ * signatures of its change set named, in the order named, whichever others it holds.
+ */
+const commitAsSignedNaming = (commit, keyIds) => commitAsSigned({ ...commit, changeSet: { ...commit.changeSet, signatures: keyIds.map(keyId =>
+    commit.changeSet.signatures.find(signature => signature.keyId === keyId) ?? fail(`the commit ${commit['@id']} holds no signature of its change set by ${keyId}`)) } });
+
+/** The signature input of a commit signature (5.4): commitSignature/v2 where it names `changeSetSignatures`, else v1. */
+const commitSignatureInput = (signature, commit) => signature.changeSetSignatures === undefined
+    ? roleSignatureInput(CONTEXTS.commitSignature,   signature, 'commit', commitAsSigned(commit))
+    : roleSignatureInput(CONTEXTS.commitSignatureV2, signature, 'commit', commitAsSignedNaming(commit, signature.changeSetSignatures));
+
+/** The signatures of a change set in the order a server holds them (5.4): the first one first, the others by keyId (ordinal). */
+const inChangeSetSignatureOrder = (signatures) => signatures.length === 0 ? [] :
+    [ signatures[0], ...signatures.slice(1).sort((left, right) => left.keyId < right.keyId ? -1 : left.keyId > right.keyId ? 1 : 0) ];
+
 /** A checkpoint as its signatures sign it: with its @context and @id (10.2). */
 const checkpointAsSigned = (checkpoint) => ({ ...without(checkpoint, 'signatures'), '@context': CONTEXTS.checkpoint });
 
@@ -398,6 +414,7 @@ export {
     IDENTIFICATION_LENGTHS, identificationHashOf, digestHex,
     changeSetIdOf, commitIdOf, checkpointIdOf, commitLeafOf,
     changeSetSignatureInput, roleSignatureInput, commitAsSigned, checkpointAsSigned,
+    commitAsSignedNaming, commitSignatureInput, inChangeSetSignatureOrder,
     keyStatementSignatureInput, certificateSignatureInput, attestationSignatureInput,
     runDocuments, anchorTheRun, seedOf, keyOf,
 };

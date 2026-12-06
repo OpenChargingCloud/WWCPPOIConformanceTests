@@ -47,6 +47,7 @@ export const CONTEXTS = {
     changeSet:            CONTEXT + 'changeSet/v3',
     commit:               CONTEXT + 'commit/v3',
     commitSignature:      CONTEXT + 'commitSignature/v1',
+    commitSignatureV2:    CONTEXT + 'commitSignature/v2',
     checkpoint:           CONTEXT + 'checkpoint/v1',
     checkpointSignature:  CONTEXT + 'checkpointSignature/v1',
     keyStatement:         CONTEXT + 'keyStatement/v3',

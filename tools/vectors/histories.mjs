@@ -22,7 +22,7 @@ import { headSelectionControl } from '../lib/head-selection-control.mjs';
 import { evTalerOfTheExample, ids, quoted, vectorFile } from '../lib/io.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, changeSetIdOf, changeSetSignatureInput,
-    checkpointAsSigned, checkpointIdOf, commitAsSigned, commitIdOf, commitLeafOf,
+    checkpointAsSigned, checkpointIdOf, commitAsSigned, commitIdOf, commitLeafOf, commitSignatureInput,
     keyOf, keyStatementSignatureInput, roleSignatureInput, seedOf,
 } from '../lib/poi.mjs';
 
@@ -224,8 +224,13 @@ function generatedHistory(id, description, genesis, leader) {
             return { ...signature, value: key.sign(roleSignatureInput(context, signature, name, signed)) };
         });
 
+    // A signer naming `changeSetSignatures` (the keys of the signatures of the change set it covers, in that order) signs
+    // under commitSignature/v2, every other one under commitSignature/v1 (5.4).
     const signCommit = (commit, signers, signedAt) =>
-        ({ ...commit, signatures: signedInRole(CONTEXTS.commitSignature, 'commit', commitAsSigned(commit), signers, signedAt) });
+        ({ ...commit, signatures: signers.map(({ key, role = 'roamingNetworkOperator', signer = leader.signer, changeSetSignatures }) => {
+            const signature = { role, signer, signedAt, algorithm: key.algorithm, keyId: key.id, ...(changeSetSignatures === undefined ? {} : { changeSetSignatures }) };
+            return { ...signature, value: key.sign(commitSignatureInput(signature, commit)) };
+        }) });
 
     let epoch      = { number: 1, hash: 'sha256' };
     let head;
@@ -1414,6 +1419,108 @@ function signedHistories() {
 
 
     // =================================================================================================================
+    //  history-cosigning: commit signatures naming the signatures of the change set they cover (5.4, commitSignature/v2)
+    // =================================================================================================================
+
+    S('A commit signature names the signatures of the change set it covers, `changeSetSignatures`: their `keyId`s, in the',
+      'that a commit signature names the signatures of the change set it covers, 5.4');
+    S('signature counts only when the signatures it names meet the requirements of the change set (section 4), checked by',
+      'that a commit signature counts only when the signatures it names suffice, 5.4');
+    S('that are no array of texts, name an empty `keyId` or one twice, or belong',
+      'what a reader refuses of the changeSetSignatures of a signature, 5.4');
+    S('valid signatures of its change set, one of each key, the first, ordered as below, so that commits taken from several',
+      'that a server holding a commit takes further signatures of its change set, 5.4');
+    S('and a server adds none to a commit holding such a signature.', 'that a commit holding a signature naming none takes no further signatures of its change set, 5.4');
+
+    // DE*RNO of three holders, two of whom decide: Alpha, Beta and Gamma, each with its signing key for the party.
+    const trio       = [ ALPHA, BETA, GAMMA ];
+    const trioKeys   = inOrder(trio.map(holder => holder.identity));
+    const trioState  = { roamingNetworkId: 'rn1', roamingNetworkOperatorId: 'DE*RNO', identityKeys: trioKeys, minConsensus: 2, signedAt: T0, validUntil: STATEMENT_UNTIL };
+    const trioRno    = {
+        '@id':                   'DE*RNO',
+        name:                    { en: 'Roaming Network Operator' },
+        minConsensus:            2,
+        keyStatement:            { ...trioState, signatures: trio.map(({ identity: key }) => ({ algorithm: key.algorithm, keyId: key.id, value: key.sign(keyStatementSignatureInput(trioState, { algorithm: key.algorithm, keyId: key.id })) })) },
+        signingKeyCertificates:  trio.map(holder => certificateOf(holder.signing, holder.identity)).sort((left, right) => left.signingKey['@id'] < right.signingKey['@id'] ? -1 : 1),
+        identityKeys:            trioKeys,
+        created:                 T0,
+        lastChange:              T0,
+    };
+
+    const cos = generatedHistory('history-cosigning',
+                                 'The roaming network rn1 of DE*RNO, the quorum of Alpha, Beta and Gamma, two of whom decide, each with a signing key for the party: its URLs named by a change set the signing keys of two or three of them sign, its commit signed over the signatures of the change set it names (commitSignature/v2).',
+                                 networkOf(trioRno),
+                                 leader);
+    histories.push(cos);
+
+    const C         = replaysOf(cos);
+    const COSIGNING = `${B('5.4')}; WWCP_POI bbe1c59`;
+
+    /** The change set naming the URLs of rn1, signed by the given signing keys in their order, its commit as the leader signs it. */
+    const namingBy  = (signers) => cos.prepare({ createdAt: minute(1), description: 'rn1 names the URLs of its copies', signers,
+                                                 changes: [ update('RoamingNetwork', 'rn1', 'urls', undefined, [ A_URL, B_URL ]) ] });
+    /** A signer of the commit naming the signatures of the change set by the given keys, in that order. */
+    const namingCS  = (key, ...named) => ({ key, changeSetSignatures: named.map(signing => signing.id) });
+    const by3       = namingBy([ alphaParty, betaParty, gammaParty ]);
+    const by2       = namingBy([ alphaParty, betaParty ]);
+    const byAG      = namingBy([ alphaParty, gammaParty ]);
+    const twoOf3    = cos.resign(by3, [ namingCS(alphaParty, alphaParty, gammaParty) ]);
+    // Where the signatures a commit signature names do not suffice, both say so in these words, and why in their own.
+    const notSuffice = `The signature of the commit '${by3.commit['@id']}' by roamingNetworkOperator DE*RNO with '${alphaParty.id}' at ${minute(1)} covers signatures of its change set that do not suffice: `;
+
+    if (by3.commit['@id'] !== by2.commit['@id'] || by2.commit['@id'] !== byAG.commit['@id'])
+        fail('history-cosigning: one change set signed by other keys is identified anew');
+
+    C.then('cosigning-names-two-of-three', 'A change set signed by the signing keys of the three holders of the operator, two of whom decide; its commit signed over the signatures of Alpha and Gamma alone, which suffice.', COSIGNING,
+           'cosigning-two-of-three', twoOf3);
+    C.then('cosigning-names-three-in-another-order', 'A change set signed by the signing keys of the three holders of the operator; its commit signed over all three, named in another order than the change set holds them: the signature covers them in the order it names.', COSIGNING,
+           'cosigning-three-reordered', cos.resign(by3, [ namingCS(alphaParty, gammaParty, alphaParty, betaParty) ]));
+    C.then('cosigning-names-and-unnamed', 'A change set signed by the signing keys of the three holders of the operator; its commit signed by Alpha over the signatures of Alpha and Beta, and by Beta under commitSignature/v1, over every one.', COSIGNING,
+           'cosigning-named-and-unnamed', cos.resign(by3, [ namingCS(alphaParty, alphaParty, betaParty), { key: betaParty } ]));
+    C.refused('cosigning-names-one-of-three', 'A change set signed by the signing keys of the three holders of the operator, two of whom decide; its commit signed over the signature of Alpha alone, which does not suffice: the signature does not count, and the commit is refused.', COSIGNING,
+              'cosigning-one-of-three', cos.resign(by3, [ namingCS(alphaParty, alphaParty) ]), 'cosigning-two-of-three',
+              { reason: `${notSuffice}Change 0: UpdateProperty of the RoamingNetwork 'rn1' ('urls') needs signatures by signing keys of 2 holders of ${RNO}!` });
+    C.refused('cosigning-names-none', 'A change set signed by the signing keys of the three holders of the operator; its commit signed naming none of them, an empty array: no signature of the change set suffices.', COSIGNING,
+              'cosigning-none', cos.resign(by3, [ namingCS(alphaParty) ]), 'cosigning-two-of-three',
+              { reason: notSuffice });
+    // The signature is a valid one, made where the commit held the signatures of Alpha and Gamma.
+    C.refused('cosigning-names-one-not-held', 'A change set signed by the signing keys of Alpha and Beta; its commit signed over the signatures of Alpha and Gamma, as another server holds it, of which this commit holds the one of Alpha alone.', COSIGNING,
+              'cosigning-not-held', { commit: { ...by2.commit, signatures: cos.resign(byAG, [ namingCS(alphaParty, alphaParty, gammaParty) ]).commit.signatures } }, 'cosigning-two-held',
+              { reason: `The signature of the commit '${by2.commit['@id']}' by '${alphaParty.id}' covers a signature of its change set by '${gammaParty.id}', which the commit does not hold here!` });
+    cos.keep('cosigning-two-held', cos.resign(by2, [ namingCS(alphaParty, alphaParty, betaParty) ]));
+
+    // What a reader refuses of the changeSetSignatures of a signature (5.4): the commit of the two of three, its signature
+    // naming them otherwise; a signature of a checkpoint naming them at all.
+    const withNamed = (changeSetSignatures) => ({ commit: { ...twoOf3.commit, signatures: [ { ...twoOf3.commit.signatures[0], changeSetSignatures } ] } });
+    for (const [ id, description, changeSetSignatures, reason ] of [
+             [ 'cosigning-named-as-a-text',   'its changeSetSignatures one text, not an array',                 alphaParty.id,                     'must be a JSON array of texts!' ],
+             [ 'cosigning-named-as-a-number', 'its changeSetSignatures naming a number among the keys',        [ alphaParty.id, 7 ],              'must be a JSON array of texts!' ],
+             [ 'cosigning-named-empty-key',   'its changeSetSignatures naming an empty key',                   [ alphaParty.id, '' ],             'must not name an empty key!' ],
+             [ 'cosigning-named-twice',       'its changeSetSignatures naming the key of Alpha twice',         [ alphaParty.id, alphaParty.id ],  `must not name the key '${alphaParty.id}' twice!` ] ])
+        C.refused(id, `The commit of a change set signed by the three holders of the operator, ${description}.`, COSIGNING,
+                  id, withNamed(changeSetSignatures), 'cosigning-two-of-three', { reason: `The changeSetSignatures of a signature of a commit ${reason}` });
+
+    const cosCheckpoint = cos.checkpoint({ createdAt: minute(1), signers: [ { key: alphaParty } ] });
+    C.refused('cosigning-checkpoint-names-them', 'A checkpoint of the genesis, its signature naming changeSetSignatures, which no signature of a checkpoint names.', COSIGNING,
+              'cosigning-checkpoint-naming', { ...cosCheckpoint, signatures: [ { ...cosCheckpoint.signatures[0], changeSetSignatures: [ alphaParty.id ] } ] },
+              cos.keep('cosigning-checkpoint', cosCheckpoint),
+              { op: 'takeCheckpoint', reason: "A signature of a checkpoint must not name the property 'changeSetSignatures'!" });
+
+    // A commit holding a signature naming none of the signatures of its change set (commitSignature/v1) takes no further
+    // ones: the same commit as another server holds it, signed by Alpha and Gamma, is refused. Whether a server takes them
+    // of a commit whose commit signatures all name theirs depends on whether it holds the version the change set applies
+    // to, which 5.4 leaves to it (WWCP_POI3 keeps none for the head of a snapshot): no vector of it. WWCP_POI.TS keeps a
+    // history to verify, the head followed by the next commit only: it takes no commit a second time.
+    const atOneV1    = cos.keep('cosigning-at-one-server-v1',    cos.resign(by2,  [ { key: alphaParty } ]));
+    const atAnother  = cos.keep('cosigning-at-another-server',   cos.resign(byAG, [ namingCS(betaParty, alphaParty, gammaParty) ]));
+    const atOneAgain = cos.keep('cosigning-at-one-server-again', cos.resign(by2,  [ namingCS(betaParty, alphaParty, betaParty) ]));
+
+    replay('cosigning-v1-takes-no-more', cos, 'refused', 'The commit of a change set signed by Alpha and Beta, its signature naming none of them (commitSignature/v1), then the same commit as another server holds it, signed by Alpha and Gamma: a commit holding a signature over every signature of its change set unnamed takes no further one.', COSIGNING,
+           { steps: cos.steps({ op: 'append', document: atOneV1 }, { op: 'append', document: atAnother }), control: atOneAgain,
+             reason: `The commit '${by2.commit['@id']}' holds a signature covering every signature of its change set unnamed (commitSignature/v1), so it takes no further ones!`, notApplicable: [ TYPESCRIPT ] });
+
+
+    // =================================================================================================================
     //  history-epochs: three epochs, the signatures of the first checkpoint of each (11.3)
     // =================================================================================================================
 
@@ -1795,9 +1902,10 @@ function signedHistories() {
     });
 
     // Commit 1 with the signatures of its change set in another order, its RNO commit signatures as they were: the @id of
-    // a commit is not of the signatures of its change set, a commit signature is, in their order (5.4). Two servers that
-    // gathered the same signatures in another order refused each other's commit signatures (WWCP_POI 2702c2a, 572ce9d).
-    quoted(SPEC, 'As a commit signature covers the signatures of the change set in', 'that a commit signature covers the signatures of the change set in their order, 5.4');
+    // a commit is not of the signatures of its change set, a commit signature naming none (commitSignature/v1) is, in
+    // their order (5.4). Two servers that gathered the same signatures in another order refused each other's commit
+    // signatures (WWCP_POI 2702c2a, 572ce9d).
+    quoted(SPEC, 'not naming them (`commitSignature/v1`) covers every signature of the change set in the order the commit holds them,', 'that a commit signature naming none covers the signatures of the change set in their order, 5.4');
     const csSignatures = qhCommit1RnoSigned.commit.changeSet.signatures;
     if (csSignatures.length < 3)
         fail('history-quorum-head: commit 1 has fewer than three signatures of its change set');
