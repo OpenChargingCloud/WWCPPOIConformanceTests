@@ -74,7 +74,11 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   sessions as ChargyWebApp made it, every signature deterministic (the meter ES256 of a seed of its own, RFC 6979),
   each case anchored on its fixture first; GENERATED and drift guarded like the vector files, not frozen. A vector names
   them with `documents: "chargy"` next to `file` and `pointer`. The aim: such documents are made here, the apps
-  (ChargyWebApp too) vendor them, instead of freezing what each app makes.
+  (ChargyWebApp too) vendor them, instead of freezing what each app makes. `meter-certificate-chains.json`
+  (`tools/vectors/certificate-chains.mjs`, X.509 of `tools/lib/x509.mjs`): the certificate chains of the meter key by
+  the rules of 14.1, every certificate verified by `node:crypto` once made; Ed25519, ECDSA (a nonce of an HMAC of key
+  and hash) and RSA (PKCS #1, PSS of a salt of the hash) sign deterministically, ML-DSA-65 hedged, so a signature of
+  the same TBSCertificate the file already holds is taken again, as `keyOf` does for histories.
 - **EV Taler** (`poi-evtaler.json`, its section 10): sections 5 to 9 and open point 3 of `concepts/EVTaler.md` of
   WWCP_POI, no part of SPECIFICATION.md - `vectors` (gross rates of the simple profile, step rounded up, session half
   away from zero; calculated with fractions of integers and anchored on the frozen run), plus `payURIs`, `steps`,
@@ -114,9 +118,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1417 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 1443 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red),
-TS 1376 passed / 9 skipped (8 signing: WWCP_POI.TS verifies only; 1 not applicable: a commit taken a second time).
+TS 1400 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
+further change set signatures of the head of a snapshot, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.
 

@@ -56,6 +56,7 @@ export interface VerifierRequest {
     readonly signatureMethod?:          string;
     readonly trustedCertificates?:      readonly string[];
     readonly requireCertificateChain?:  boolean;
+    readonly acceptedCertificateAlgorithms?: readonly string[];
     readonly measurementTimes?:         readonly string[];
     readonly chargingStarted?:          string;
     readonly startDocumentSHA256?:      string;
@@ -186,6 +187,7 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
                 ...(request.signatureMethod         === undefined ? {} : { signatureMethod: request.signatureMethod }),
                 ...(request.trustedCertificates     === undefined ? {} : { trustedCertificates: request.trustedCertificates }),
                 ...(request.requireCertificateChain === undefined ? {} : { requireCertificateChain: request.requireCertificateChain }),
+                ...(request.acceptedCertificateAlgorithms === undefined ? {} : { acceptedCertificateAlgorithms: request.acceptedCertificateAlgorithms }),
             });
             return {
                 evseId:            binding.evseId,
@@ -217,6 +219,7 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
                 ...(request.signatureMethod         === undefined ? {} : { signatureMethod: request.signatureMethod }),
                 ...(request.trustedCertificates     === undefined ? {} : { trustedCertificates: request.trustedCertificates }),
                 ...(request.requireCertificateChain === undefined ? {} : { requireCertificateChain: request.requireCertificateChain }),
+                ...(request.acceptedCertificateAlgorithms === undefined ? {} : { acceptedCertificateAlgorithms: request.acceptedCertificateAlgorithms }),
             }, policyOf(check.policy));
             return { bindings:      result.bindings.map(binding => ({ meterId: binding.meterId, keyId: binding.key.id, association: binding.evidence.association })),
                      publications:  result.versions.map(version => version.publication),

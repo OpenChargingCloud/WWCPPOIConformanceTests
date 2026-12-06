@@ -167,6 +167,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                         throw new VerifierRefusal($"Unsupported measurement-key source '{request["meterSource"]?.Value<String>()}'!");
                     var trustedCerts = request["trustedCertificates"] is JArray tcArray ? tcArray.Select(item => item.Value<String>()!).ToArray() : null;
                     var requireChain = request["requireCertificateChain"]?.Value<Boolean>() ?? false;
+                    var acceptedAlgs = request["acceptedCertificateAlgorithms"] is JArray acArray ? acArray.Select(item => item.Value<String>()!).ToArray() : null;
                     var binding = Ok(VerifiedMeterKeyBinding.TryVerify(CurrentTrustOf(Check["trust"]),
                                                                        proof,
                                                                        Given(request["evseId"], "EVSE"),
@@ -180,7 +181,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                                                        MeterSource:             meterSource,
                                                                        SignatureMethod:         request["signatureMethod"]?.Value<String>(),
                                                                        TrustedCertificates:     trustedCerts,
-                                                                       RequireCertificateChain: requireChain), b, error);
+                                                                       RequireCertificateChain: requireChain,
+                                                                       AcceptedCertificateAlgorithms: acceptedAlgs), b, error);
                     return new JObject(new JProperty("evseId",             binding.EVSEId),
                                        new JProperty("chargingStationId",  binding.ChargingStationId),
                                        new JProperty("meterSource",        binding.MeterSource.ToText()),
@@ -205,6 +207,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                         throw new VerifierRefusal($"Unsupported measurement-key source '{request["meterSource"]?.Value<String>()}'!");
                     var trustedCerts = request["trustedCertificates"] is JArray tcArray ? tcArray.Select(item => item.Value<String>()!).ToArray() : null;
                     var requireChain = request["requireCertificateChain"]?.Value<Boolean>() ?? false;
+                    var acceptedAlgs = request["acceptedCertificateAlgorithms"] is JArray acArray ? acArray.Select(item => item.Value<String>()!).ToArray() : null;
                     var result   = Ok(evidence.TryVerify(TrustOf(Check["trust"]),
                                                          Given(request["evseId"], "EVSE"),
                                                          Given(request["meterSerialNumber"], "serial number"),
@@ -218,7 +221,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                                          MeterSource:             meterSource,
                                                          SignatureMethod:         request["signatureMethod"]?.Value<String>(),
                                                          TrustedCertificates:     trustedCerts,
-                                                         RequireCertificateChain: requireChain), r, error);
+                                                         RequireCertificateChain: requireChain,
+                                                         AcceptedCertificateAlgorithms: acceptedAlgs), r, error);
                     return new JObject(new JProperty("bindings",         new JArray(result.Bindings.Select(binding => new JObject(new JProperty("meterId",     binding.MeterId),
                                                                                                                                   new JProperty("keyId",       binding.Key.Id),
                                                                                                                                   new JProperty("association", binding.Evidence.Association))))),

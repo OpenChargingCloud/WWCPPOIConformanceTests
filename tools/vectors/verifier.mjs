@@ -22,6 +22,7 @@ import { CHARGY, CHARGY_DIR, CONTEXT, CONTEXTS, CSHARP, OWN_CHARGY, OWN_CHARGY_D
 import { bigintOf, bytesOf, coseKeyOf, decodeCbor, ed25519, es256, fromBase45, inverse, ML_DSA_SPKI, modulo, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
+import { buildCertificateChains } from './certificate-chains.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, checkpointAsSigned, checkpointIdOf,
     commitAsSigned, commitIdOf, commitLeafOf, identificationHashOf, keyStatementSignatureInput, roleSignatureInput, seedOf, trustAnchorOfQRCode,
@@ -780,7 +781,9 @@ function ownPriceSessions() {
 
     // Generalized meter-key binding and historical meter evidence (SPECIFICATION.md, sections 8.8 point 1, 14.1 and 14.2):
     // deterministic multi-curve, Ed25519, ML-DSA-65, X.509 certificateChain, CA root and station-level signer fixtures.
-    documents[`${SET}/meter-key-vectors.json`] = buildMeterKeyVectors(original);
+    const { meterKeys, certificateChains } = buildMeterKeyVectors(original);
+    documents[`${SET}/meter-key-vectors.json`]         = meterKeys;
+    documents[`${SET}/meter-certificate-chains.json`]  = certificateChains;
 
     return documents;
 
@@ -1186,7 +1189,7 @@ function buildMeterKeyVectors(archivedOriginal) {
         } ],
     };
 
-    return {
+    const meterKeys = {
         generatedAt: sessionProv.generatedAt,
         expected: {
             p256CoseId:             p256CoseEntry['@id'],
@@ -1222,6 +1225,9 @@ function buildMeterKeyVectors(archivedOriginal) {
         histStationMeterEvidence,
     };
 
+    // 6. The certificate chains of the key of the meter of the session by the rules of 14.1 (WWCP_POI bab34e7)
+    return { meterKeys, certificateChains: buildCertificateChains({ baseSessionProof, reattestAt, evseMeterOf, generatedAt: sessionProv.generatedAt }) };
+
 }
 
 /** The profile of gross rates of a session started through an e-mobility provider (WWCP_POI `b414296`). */
@@ -1248,6 +1254,7 @@ const OWN_SAYS = {
     'consent-tampered-customer.chargy': 'Customer ephemeral consent signature tampered after signing: rejected',
     'consent-tampered-counter.chargy':  'CPO consent countersignature tampered after signing: rejected',
     'consent-vectors.json':          'Customer consent policies, EMSP-countersigned roaming offer receipt, and malformed consent receipt counterexamples (section 14.9)',
+    'meter-certificate-chains.json': 'X.509 certificate chains of the P-256 key of the meter of the session by the rules of section 14.1: at most 4 certificates, each once, v3, one signature algorithm, no extension twice or critical unevaluated, pathLenConstraint, no end-entity CA, anyExtendedKeyUsage, SHA-2/EdDSA/ML-DSA signatures by accepted keys (Ed25519, P-256, P-384, RSA-2048, RSA-1024, ML-DSA-65)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
 
@@ -1937,6 +1944,84 @@ function verifierVectors() {
                   mkvCase('/certChainProof'),
                   'The certificate 1 of a measurement public key is not validly issued by the CA certificate 2',
                   [ '/proof/pointer' ], [ EVSE_METER_PATH + '/publicKeys/0/certificateChain', '/commitId', '/attestations' ]);
+    }
+
+    // ---- The certificate chain of the key of a meter by the rules of 14.1 (WWCP_POI bab34e7): of the P-256 key of the
+    //      meter of the session, each chain in a station proof attested again (chargy/POIPrices/meter-certificate-chains.json).
+    //      The structure of a certificate is refused as invalid-key, its signature algorithm as untrusted-certificate.
+    {
+        const SESSION   = 'POISession/completed-session-with-evse-proof.chargy';
+        const session   = provenance('POISession');
+        const CHAINS    = 'POIPrices/meter-certificate-chains.json';
+        const chains    = at(CHAINS, '');
+        const B         = basis('Meter-key association', 'VerifiedMeterKeyBinding.cs');
+        const CHAIN_OF  = '/roamingNetwork/chargingStationOperators/0/chargingPools/0/chargingStations/@leaves/0/@entity/EVSEs/0/energyMeter/publicKeys/0/certificateChain';
+        const chainCase = (name, request = {}) => ({ trust: bootstrapOf(SESSION, session.generatedAt), proof: ref(CHAINS, `/proofs/${name}`),
+                                                     request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der', ...request } });
+        const key       = at(CHAINS, '/proofs/valid' + CHAIN_OF.replace(/\/certificateChain$/, ''));
+        anchor('the key of the meter of the certificate chains, the key of the meter of the session', key['@id'], session.meterKeyId);
+        const chained   = (id, description, name, request = {}, certificateTrust = 'chain-verified') => accept({
+            id, kind: 'meterKey', basis: B, description, ...chainCase(name, request),
+            result: { evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                      signatureMethods: [ 'OCMF' ], signatureMethod: null, certificateTrust,
+                      keyId: key['@id'], keyIdScheme: 'sha256-spki', canonicalKeyId: coseThumbprintOfSPKI(key.key), algorithm: 'ECDSA-secp256r1',
+                      encodings: [ 'COSE_Key', 'CBOR', 'base64' ], association: 'current-snapshot' } });
+        const refuseChain = (id, description, name, control, reason) =>
+            refuse({ id, kind: 'meterKey', basis: B, description, ...chainCase(name), control: chainCase(control), reason,
+                     changes: [ '/proof/pointer' ], documentChanges: [ CHAIN_OF, '/commitId', '/attestations' ] });
+        const refuseRequest = (id, description, name, request, controlRequest, reason, changes) =>
+            refuse({ id, kind: 'meterKey', basis: B, description, ...chainCase(name, request), control: chainCase(name, controlRequest), reason, changes });
+        const CERTIFICATE = (n) => `The certificate ${n} of the measurement public key`;
+        const ANCHOR      = 'The caller-trusted CA certificate issuing the measurement certificate chain';
+
+        chained('meterKey-cert-four-certificates', 'A certificateChain of 4 certificates, the most it may hold: the meter certificate, two intermediate CAs and the root.', 'fourCertificates');
+        chained('meterKey-cert-self-issued-not-counted', 'A root of pathLenConstraint 0 above a self-issued intermediate CA (of the name of the root, a key of its own): a self-issued certificate is no intermediate to count (RFC 5280 6.1.4).', 'selfIssued');
+        chained('meterKey-cert-critical-eku-any', 'A meter certificate whose critical extendedKeyUsage holds anyExtendedKeyUsage besides clientAuth.', 'criticalEKUWithAny');
+        chained('meterKey-cert-non-critical-eku', 'A meter certificate whose extendedKeyUsage, not critical, holds clientAuth alone: a non-critical extendedKeyUsage is not evaluated.', 'nonCriticalEKU');
+        chained('meterKey-cert-rsassa-pss-sha256', 'A meter certificate signed by an RSA-2048 CA with RSASSA-PSS of SHA-256 and MGF1 of SHA-256.', 'rsaPSSSHA256');
+        chained('meterKey-cert-ml-dsa-65-ca', 'A meter certificate signed by an ML-DSA-65 CA, of the algorithms accepted by default.', 'mlDsa65');
+        chained('meterKey-cert-anchored-path-length', 'A chain of the meter certificate and an intermediate CA, issued by a caller-trusted root of pathLenConstraint 1.', 'intermediate',
+                { trustedCertificates: [ chains.trusted.rootPathLength1 ] }, 'ca-anchored');
+
+        refuseChain('meterKey-cert-five-certificates', 'A certificateChain of 5 certificates, one more than it may hold.', 'fiveCertificates', 'fourCertificates',
+                    'The certificateChain of a measurement public key must not hold more than 4 certificates');
+        refuseChain('meterKey-cert-duplicate', 'A certificateChain giving its root twice.', 'duplicate', 'valid',
+                    `${CERTIFICATE(3)} appears more than once in its certificateChain`);
+        refuseChain('meterKey-cert-version-1', 'A meter certificate of X.509 version 1, without extensions.', 'version1', 'valid',
+                    `${CERTIFICATE(1)} must be an X.509 v3 certificate`);
+        refuseChain('meterKey-cert-signature-algorithm-mismatch', 'A meter certificate signed with Ed25519 whose TBSCertificate names ecdsa-with-SHA256.', 'signatureAlgorithmMismatch', 'valid',
+                    `${CERTIFICATE(1)} names another signature algorithm inside its TBSCertificate than outside`);
+        refuseChain('meterKey-cert-repeated-extension', 'A meter certificate naming its keyUsage twice.', 'repeatedExtension', 'valid',
+                    `${CERTIFICATE(1)} repeats the extension '2.5.29.15'`);
+        refuseChain('meterKey-cert-leaf-critical-policies', 'A meter certificate marking its certificatePolicies critical.', 'leafCriticalPolicies', 'leafPolicies',
+                    `${CERTIFICATE(1)} marks the extension '2.5.29.32' critical, which a verifier does not evaluate`);
+        refuseChain('meterKey-cert-ca-critical-policies', 'A root CA of the chain marking its certificatePolicies critical.', 'caCriticalPolicies', 'caPolicies',
+                    `${CERTIFICATE(2)} marks the extension '2.5.29.32' critical, which a verifier does not evaluate`);
+        refuseChain('meterKey-cert-path-length', 'A root of pathLenConstraint 0 above an intermediate CA that is not self-issued.', 'pathLength0', 'pathLength1',
+                    `${CERTIFICATE(3)} allows 0 intermediate CA certificates below it, but 1 follow`);
+        refuseChain('meterKey-cert-leaf-ca', 'A meter certificate of basicConstraints cA = true.', 'leafCA', 'valid',
+                    'The end-entity measurement certificate must not be a CA certificate');
+        refuseChain('meterKey-cert-critical-eku-without-any', 'A meter certificate whose critical extendedKeyUsage holds clientAuth alone, no anyExtendedKeyUsage.', 'criticalEKUWithoutAny', 'criticalEKUWithAny',
+                    'The critical extendedKeyUsage of the end-entity measurement certificate must allow anyExtendedKeyUsage');
+        refuseChain('meterKey-cert-ecdsa-sha1', 'A meter certificate signed by a P-256 CA with ecdsa-with-SHA1.', 'ecdsaSHA1', 'ecdsaSHA256',
+                    `${CERTIFICATE(1)} is signed with the signature algorithm '1.2.840.10045.4.1', which is not permitted`);
+        refuseChain('meterKey-cert-rsassa-pss-sha1', 'A meter certificate signed by an RSA-2048 CA with RSASSA-PSS of empty parameters: of SHA-1 and MGF1 of SHA-1.', 'rsaPSSDefaults', 'rsaPSSSHA256',
+                    `${CERTIFICATE(1)} is signed with RSASSA-PSS of a hash other than SHA-256, SHA-384 or SHA-512`);
+        refuseChain('meterKey-cert-rsa-1024', 'A meter certificate signed with sha256WithRSAEncryption by an RSA key of 1024 bits.', 'rsa1024', 'rsaPKCS1',
+                    `${CERTIFICATE(1)} is signed by an RSA key of 1024 bits, fewer than 2048`);
+
+        refuseRequest('meterKey-cert-anchor-critical-policies', 'The meter certificate alone, issued by a caller-trusted root that marks its certificatePolicies critical.', 'leafOnly',
+                      { trustedCertificates: [ chains.trusted.rootCriticalPolicies ] }, { trustedCertificates: [ chains.trusted.root ] },
+                      `${ANCHOR} marks the extension '2.5.29.32' critical, which a verifier does not evaluate`, [ '/request/trustedCertificates/0' ]);
+        refuseRequest('meterKey-cert-anchor-path-length', 'A chain of the meter certificate and an intermediate CA, issued by a caller-trusted root of pathLenConstraint 0.', 'intermediate',
+                      { trustedCertificates: [ chains.trusted.rootPathLength0 ] }, { trustedCertificates: [ chains.trusted.rootPathLength1 ] },
+                      `${ANCHOR} allows 0 intermediate CA certificates below it, but 1 follow`, [ '/request/trustedCertificates/0' ]);
+        refuseRequest('meterKey-cert-unaccepted-p384', 'A meter certificate signed by a P-384 CA, the verifier accepting P-256 keys alone for certificates.', 'p384',
+                      { acceptedCertificateAlgorithms: [ 'ECDSA-secp256r1' ] }, { acceptedCertificateAlgorithms: [ 'ECDSA-secp384r1' ] },
+                      `${CERTIFICATE(1)} is signed by a key of the algorithm 'ECDSA-secp384r1', which the verifier does not accept`, [ '/request/acceptedCertificateAlgorithms/0' ]);
+        refuseRequest('meterKey-cert-unaccepted-ml-dsa-65', 'A meter certificate signed by an ML-DSA-65 CA, the verifier accepting Ed25519 keys alone for certificates.', 'mlDsa65',
+                      { acceptedCertificateAlgorithms: [ 'EdDSA-Ed25519' ] }, {},
+                      `${CERTIFICATE(1)} is signed by a key of the algorithm 'ML-DSA-65', which the verifier does not accept`, [ '/request/acceptedCertificateAlgorithms' ]);
     }
 
     // ---- Historical meter evidence: the counterexamples of POIHistory against archived-session.chargy, a publication or

@@ -1514,7 +1514,7 @@ function signedHistories() {
     // A commit holding a signature naming none of the signatures of its change set (commitSignature/v1) takes no further
     // ones: the same commit as another server holds it, signed by Alpha and Gamma, is refused. Whether a server takes them
     // of a commit whose commit signatures all name theirs depends on whether it holds the version the change set applies
-    // to, which 5.4 leaves to it (WWCP_POI3 keeps none for the head of a snapshot): no vector of it. WWCP_POI.TS keeps a
+    // to: one holding none, as for the head of a snapshot, refuses them in the words of 5.4 (below). WWCP_POI.TS keeps a
     // history to verify, the head followed by the next commit only: it takes no commit a second time.
     const atOneV1    = cos.keep('cosigning-at-one-server-v1',    cos.resign(by2,  [ { key: alphaParty } ]));
     const atAnother  = cos.keep('cosigning-at-another-server',   cos.resign(byAG, [ namingCS(betaParty, alphaParty, gammaParty) ]));
@@ -1523,6 +1523,28 @@ function signedHistories() {
     replay('cosigning-v1-takes-no-more', cos, 'refused', 'The commit of a change set signed by Alpha and Beta, its signature naming none of them (commitSignature/v1), then the same commit as another server holds it, signed by Alpha and Gamma: a commit holding a signature over every signature of its change set unnamed takes no further one.', COSIGNING,
            { steps: cos.steps({ op: 'append', document: atOneV1 }, { op: 'append', document: atAnother }), control: atOneAgain,
              reason: `The commit '${by2.commit['@id']}' holds a signature covering every signature of its change set unnamed (commitSignature/v1), so it takes no further ones!`, notApplicable: [ TYPESCRIPT ] });
+
+    // A server not holding the version the change set applies to, as one started from a snapshot of the head, can not
+    // check signatures of that change set (5.4, WWCP_POI f6332a9): it takes no further ones, also not with the commit taken
+    // again, and a signature of the commit only naming every signature of the change set it holds. The snapshot: the
+    // commit of the change set Alpha and Beta sign, Alpha's signature naming both.
+    S('takes only signatures naming every signature of the change set it holds, refusing others as `The version the change',
+      'that a server not holding the version a change set applies to takes only signatures naming every one of it, 5.4');
+    S('its change set!`, and takes no further signatures of that change set, which it can not check either, also not with',
+      'that a server not holding the version a change set applies to takes no further signatures of it, 5.4');
+    const NOT_HELD       = `The version the change set of the commit '${by2.commit['@id']}' applies to is not held here, so `;
+    const atOneNamed     = cos.resign(by2, [ namingCS(alphaParty, alphaParty, betaParty) ]);
+    const snapshotAtOne  = cos.keepDocument('cosigning-snapshot-at-one-server', { commit: atOneNamed.commit, roamingNetwork: atOneNamed.content });
+    const fromSnapshot   = (...more) => [ { op: 'fromSnapshot', document: snapshotAtOne }, ...more ];
+    const SNAPSHOT_HEAD  = `${COSIGNING}; WWCP_POI f6332a9`;
+
+    replay('cosigning-snapshot-takes-no-further-change-set-signatures', cos, 'refused', 'A history started from a snapshot of the commit of a change set signed by Alpha and Beta, then the same commit as another server holds it, signed by Alpha and Gamma: holding no version the change set applies to, it can not check the signature of Gamma, and takes none. The same commit as held is taken.', SNAPSHOT_HEAD,
+           { steps: fromSnapshot({ op: 'append', document: atAnother }), control: cos.keep('cosigning-at-one-server-named', atOneNamed),
+             reason: `${NOT_HELD}it takes no further signatures of its change set!`, notApplicable: [ TYPESCRIPT ] });
+    replay('cosigning-snapshot-commit-signature-naming-not-every', cos, 'refused', 'A history started from a snapshot of the commit of a change set signed by Alpha and Beta, then the same commit signed besides by Gamma over the signature of Alpha alone: holding no version the change set applies to, it takes a signature of the commit only naming every signature of the change set it holds. Signed by Gamma over both, the commit is taken.', SNAPSHOT_HEAD,
+           { steps: fromSnapshot({ op: 'append', document: cos.keep('cosigning-at-one-server-gamma-naming-one', cos.resign(by2, [ namingCS(alphaParty, alphaParty, betaParty), namingCS(gammaParty, alphaParty) ])) }),
+             control: cos.keep('cosigning-at-one-server-gamma-naming-both', cos.resign(by2, [ namingCS(alphaParty, alphaParty, betaParty), namingCS(gammaParty, alphaParty, betaParty) ])),
+             reason: `${NOT_HELD}a signature of the commit must name every signature of its change set!`, notApplicable: [ TYPESCRIPT ] });
 
 
     // =================================================================================================================
