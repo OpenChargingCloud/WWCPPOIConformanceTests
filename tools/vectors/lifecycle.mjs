@@ -939,8 +939,7 @@ export function lifecycleVectors() {
             description: 'Refuses archived commit carrying both redacted metadata and an unredacted changeSet.',
             basis:       BASIS_ARCHIVE,
             expected:    'refused',
-            reasons:     { [CSHARP]:     `Redacted commit '${c1RedactedStub['@id']}' must omit changeSet and signatures!`,
-                           [TYPESCRIPT]: "A redacted archived commit must not name the property 'changeSet'!" },
+            reason:      `Redacted commit '${c1RedactedStub['@id']}' must omit changeSet and signatures!`,
             segment:     canonical({
                 ...preRedactedSegment,
                 commits: [
@@ -975,8 +974,7 @@ export function lifecycleVectors() {
             description: 'Refuses archiveSegment/v1 base carrying both roamingNetwork and prunedRoamingNetwork simultaneously.',
             basis:       BASIS_ARCHIVE,
             expected:    'refused',
-            reasons:     { [CSHARP]:     'Archive segment base must carry either roamingNetwork or prunedRoamingNetwork!',
-                           [TYPESCRIPT]: "Archive segment base must carry either 'roamingNetwork' or 'prunedRoamingNetwork', not both or neither!" },
+            reason:      'Archive segment base must carry either roamingNetwork or prunedRoamingNetwork!',
             segment:     canonical({
                 ...preRedactedSegment,
                 base: {

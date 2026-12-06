@@ -804,8 +804,7 @@ function signedHistories() {
     parties.keep('commit-11-renewed', evseChange(gefRenewed));
     P.refused('key-removed', 'A change signed by the signing key its owner removed in the version before.', `${B('4.1')}; csharp-review 3`,
               'commit-11-removed', evseChange(gefInfrastructure), 'commit-11-renewed',
-              { reasons: { [CSHARP]:     `Revision 11: Signature 0: the key '${gefInfrastructure.id}' is no key of a party of the roaming network 'rn1'!`,
-                           [TYPESCRIPT]: `Signature 0 is by the key '${gefInfrastructure.id}', which is no key of a party of this roaming network!` } });
+              { reason: `Signature 0: the key '${gefInfrastructure.id}' is no key of a party of the roaming network 'rn1'!` });
 
     // ---- What a model rates limits what names it (4.1): no EVSE above the maxPower of the model of its charging station,
     //      no model lowered below one naming it, no energy meter signing with a method its model does not name.
@@ -1360,10 +1359,9 @@ function signedHistories() {
     const holding   = (createdAt, description, changes, signers, more = {}) => own.prepare({ createdAt, description, changes, signers, ...more });
     const same      = () => ({ content: own.head.content });
 
-    // An identity key entered anew that does not sign: both say so, in other words.
-    const unsignedBy = (key, change) => ({ reasons: {
-        [CSHARP]:     `Change ${change}: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs a signature by the new identity key '${key.id}' of ${RNO}, as the proof that it holds it!`,
-        [TYPESCRIPT]: `The new identity key '${key.id}' did not sign the change set: no proof of possession!` } });
+    // An identity key entered anew that does not sign.
+    const unsignedBy = (key, change) => ({
+        reason: `Change ${change}: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs a signature by the new identity key '${key.id}' of ${RNO}, as the proof that it holds it!` });
     const byOneHolder = { reason: `Change 0: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs signatures by identity keys of 2 holders of ${RNO}!` };
 
     // Gamma joins Alpha and Beta: two of three decide, as before.
@@ -1753,12 +1751,10 @@ function signedHistories() {
     quoted(SPEC, 'a snapshot whose `attestations` is not an array of attestations that can all be read is refused', 'the reading of the attestations of a snapshot of 8.5');
     anchoredSnapshot('anchored-head-unreadable-attestation', 'head', 'refused', 'A snapshot of the head attested by Alpha and Beta, and with a third attestation without its signedAt: an attestation that can not be read refuses the snapshot, as it refuses a proof.', `${B('8.5')}; ${anchoredBasis}; csharp-review 22`,
                      { document: snapshots.unreadable, control: toTheHead,
-                       reasons: { [CSHARP]:     'Invalid attestation 2 of the snapshot: The signing timestamp must be written as yyyy-MM-ddTHH:mm:ss.fffZ!',
-                                  [TYPESCRIPT]: 'Invalid attestation of the snapshot: The signedAt of an attestation must be a text!' } });
+                       reason: 'Invalid attestation 2 of the snapshot: The signing timestamp must be written as yyyy-MM-ddTHH:mm:ss.fffZ!' });
     anchoredSnapshot('anchored-head-attestation-not-an-object', 'head', 'refused', 'A snapshot of the head attested by Alpha and Beta, and with a third attestation given as JSON text, not as an object.', `${B('8.5')}; ${anchoredBasis}; csharp-review 22`,
                      { document: snapshots.attestationAsText, control: toTheHead,
-                       reasons: { [CSHARP]:     'Invalid attestation 2 of the snapshot: it must be a JSON object!',
-                                  [TYPESCRIPT]: 'Invalid attestation of the snapshot: An attestation must be a JSON object!' } });
+                       reason: 'Invalid attestation 2 of the snapshot: it must be a JSON object!' });
 
     const toTheCheckpoint = { document: snapshots.checkpoint };
 

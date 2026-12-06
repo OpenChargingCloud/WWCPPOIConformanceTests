@@ -618,8 +618,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-evse-only-status-on-station',
         'Refuses EVSE-only status doorNotClosed on a ChargingStation status statement.',
-        { [CSHARP]:     'Missing or invalid operational status of the ChargingStation status statement!',
-          [TYPESCRIPT]: "Invalid operational status 'doorNotClosed' of the ChargingStation status statement!" },
+        'Missing or invalid operational status of the ChargingStation status statement!',
         {
             statement: makeStatusStatement({
                 entityType: 'ChargingStation',
@@ -633,8 +632,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-valid-from-before-signed-at',
         'Refuses a status statement whose validFrom precedes signedAt.',
-        { [CSHARP]:     'A status statement is not valid before it was signed!',
-          [TYPESCRIPT]: 'A status statement is not valid from before it was signed!' },
+        'A status statement is not valid before it was signed!',
         {
             statement: makeStatusStatement({
                 validFrom: '2026-10-17T17:59:00.000Z',
@@ -834,8 +832,7 @@ export function statusVectors() {
     addPitRefused(
         'status-pit-refuse-split-view',
         'Refuses two distinct status statements sharing sequence 0 for the same EVSE (split view).',
-        { [CSHARP]:     "Two status statements of one sequence of 'EVSE:DEGEFE11': a split view!",
-          [TYPESCRIPT]: "Two status statements of one sequence of 'EVSE:DE*GEF*E1*1': a split view!" },
+        "Two status statements of one sequence of 'EVSE:DEGEFE11': a split view!",
         {
             chain: [ pitS0, stEvseDoorOpen ],
         },
@@ -1220,14 +1217,11 @@ export function statusVectors() {
         !(Date.parse(adminDown0.json.signedAt) <= Date.parse(earlyBundle.checkpoint.createdAt)))
         fail('status-avail-refuse-statement-signed-after-checkpoint: only the second statement must be signed after the checkpoint');
 
-    // Both refuse it, in other words: WWCP_POI3 "Status statement '<digest>' was signed after checkpoint '<id>' was
-    // created!" (VerifiedStatusAvailability), WWCP_POI.TS "The status statement was signed after the checkpoint naming
-    // it!" (StatusStatementProof.verify).
+    // Both refuse it as "Status statement '<digest>' was signed after checkpoint '<id>' was created!".
     addAvailRefused(
         'status-avail-refuse-statement-signed-after-checkpoint',
         'Refuses availability audit when a checkpoint created at 18:10 includes a status statement signed at 18:15.',
-        { [CSHARP]:     `was signed after checkpoint '${earlyBundle.checkpoint['@id']}' was created!`,
-          [TYPESCRIPT]: 'The status statement was signed after the checkpoint naming it!' },
+        `was signed after checkpoint '${earlyBundle.checkpoint['@id']}' was created!`,
         {
             checkpoints: [ earlyBundle.checkpoint ],
             proofs:      earlyBundle.proofs,
@@ -1238,8 +1232,7 @@ export function statusVectors() {
     addAvailRefused(
         'status-avail-refuse-revoked-cpo-signing-key',
         'Refuses availability audit when the CPO status signing key was revoked at or before statement signedAt.',
-        { [CSHARP]:     'was revoked at 2026-10-17T18:00:00.0000000+00:00!',
-          [TYPESCRIPT]: 'was revoked when it signed!' },
+        'was revoked at 2026-10-17T18:00:00.0000000+00:00!',
         {
             policy: {
                 ...twoWitnessPolicy,

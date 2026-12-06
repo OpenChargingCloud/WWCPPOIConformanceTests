@@ -4801,7 +4801,7 @@
       "id": "meterKey-cose-key",
       "kind": "meterKey",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.1; libs/WWCP_POI.TS/README.md, Meter-key association; WWCP_POI3/Verifier/VerifiedMeterKeyBinding.cs",
-      "description": "The key of the meter, a SubjectPublicKeyInfo, read as a COSE key. Both refuse it as no COSE key, worded otherwise: WWCP_POI3 names the COSE key, WWCP_POI.TS its CBOR decoder.",
+      "description": "The key of the meter, a SubjectPublicKeyInfo, read as a COSE key: no COSE key, 90 bytes following the first item of CBOR.",
       "trust": {
         "anchor": {
           "file": "POISession/completed-session-with-evse-proof.chargy",
@@ -4822,10 +4822,6 @@
         "evseId": "DE*POI*E1*1",
         "meterSerialNumber": "CHARGY-POI-METER-001",
         "keyFormat": "cose-key"
-      },
-      "reasons": {
-        "wwcp-poi3": "The measurement COSE key is invalid: 90 unexpected trailing byte(s) after the CBOR data item!",
-        "wwcp-poi.ts": "90 bytes follow the decoded item. (at byte 1)"
       },
       "control": {
         "trust": {
@@ -4850,6 +4846,7 @@
           "keyFormat": "spki-der"
         }
       },
+      "reason": "The measurement COSE key is invalid: 90 unexpected trailing byte(s) after the CBOR data item!",
       "changes": [
         "/request/keyFormat"
       ]

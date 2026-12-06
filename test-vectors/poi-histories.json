@@ -2073,10 +2073,7 @@
         }
       ],
       "control": "commit-11-renewed",
-      "reasons": {
-        "wwcp-poi3": "Revision 11: Signature 0: the key '27f1f00d788c61088c1ad1a70b2f5200c09cd79dac2ba34911333cff88532561' is no key of a party of the roaming network 'rn1'!",
-        "wwcp-poi.ts": "Signature 0 is by the key '27f1f00d788c61088c1ad1a70b2f5200c09cd79dac2ba34911333cff88532561', which is no key of a party of this roaming network!"
-      }
+      "reason": "Signature 0: the key '27f1f00d788c61088c1ad1a70b2f5200c09cd79dac2ba34911333cff88532561' is no key of a party of the roaming network 'rn1'!"
     },
     {
       "id": "evse-above-its-model",
@@ -8149,10 +8146,7 @@
         }
       ],
       "control": "gamma-joins",
-      "reasons": {
-        "wwcp-poi3": "Change 0: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs a signature by the new identity key '2b4e778069ee315c032188733cd66be6aca36b41a5ea2fcc97c0735a9a61e40a' of the roaming network operator 'DE*RNO', as the proof that it holds it!",
-        "wwcp-poi.ts": "The new identity key '2b4e778069ee315c032188733cd66be6aca36b41a5ea2fcc97c0735a9a61e40a' did not sign the change set: no proof of possession!"
-      }
+      "reason": "Change 0: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs a signature by the new identity key '2b4e778069ee315c032188733cd66be6aca36b41a5ea2fcc97c0735a9a61e40a' of the roaming network operator 'DE*RNO', as the proof that it holds it!"
     },
     {
       "id": "holder-joins-by-one-holder",
@@ -8488,10 +8482,7 @@
         }
       ],
       "control": "beta-joins",
-      "reasons": {
-        "wwcp-poi3": "Change 1: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs a signature by the new identity key 'a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f' of the roaming network operator 'DE*RNO', as the proof that it holds it!",
-        "wwcp-poi.ts": "The new identity key 'a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f' did not sign the change set: no proof of possession!"
-      }
+      "reason": "Change 1: UpdateProperty of the RoamingNetworkOperator 'DE*RNO' ('identityKeys') needs a signature by the new identity key 'a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f' of the roaming network operator 'DE*RNO', as the proof that it holds it!"
     },
     {
       "id": "holder-joins-one-quorum-kept",
@@ -9369,10 +9360,7 @@
         "trustAnchor": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"@id\":\"rn1\",\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"]}",
         "at": "2026-10-18T08:15:00.000Z"
       },
-      "reasons": {
-        "wwcp-poi3": "Invalid attestation 2 of the snapshot: The signing timestamp must be written as yyyy-MM-ddTHH:mm:ss.fffZ!",
-        "wwcp-poi.ts": "Invalid attestation of the snapshot: The signedAt of an attestation must be a text!"
-      }
+      "reason": "Invalid attestation 2 of the snapshot: The signing timestamp must be written as yyyy-MM-ddTHH:mm:ss.fffZ!"
     },
     {
       "id": "anchored-head-attestation-not-an-object",
@@ -9390,10 +9378,7 @@
         "trustAnchor": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"@id\":\"rn1\",\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"]}",
         "at": "2026-10-18T08:15:00.000Z"
       },
-      "reasons": {
-        "wwcp-poi3": "Invalid attestation 2 of the snapshot: it must be a JSON object!",
-        "wwcp-poi.ts": "Invalid attestation of the snapshot: An attestation must be a JSON object!"
-      }
+      "reason": "Invalid attestation 2 of the snapshot: it must be a JSON object!"
     },
     {
       "id": "anchored-checkpoint",

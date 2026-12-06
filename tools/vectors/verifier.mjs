@@ -1861,10 +1861,9 @@ function verifierVectors() {
                   meterCase(SESSION, { meterId: 'DE*POI*M2' }), meterCase(SESSION, { meterId: 'DE*POI*M1' }), NO_MATCH, [ '/request/meterId' ]);
         refuseKey('meterKey-other-evse', 'The key of the meter of an EVSE the proof does not give.',
                   meterCase(SESSION, { evseId: OTHER_EVSE }), meterCase(SESSION), `The proof gives no charging station of the EVSE '${OTHER_EVSE}' completely!`, [ '/request/evseId' ]);
-        refuseKey('meterKey-cose-key', 'The key of the meter, a SubjectPublicKeyInfo, read as a COSE key. Both refuse it as no COSE key, worded otherwise: WWCP_POI3 names the COSE key, WWCP_POI.TS its CBOR decoder.',
+        refuseKey('meterKey-cose-key', 'The key of the meter, a SubjectPublicKeyInfo, read as a COSE key: no COSE key, 90 bytes following the first item of CBOR.',
                   meterCase(SESSION, { keyFormat: 'cose-key' }), meterCase(SESSION),
-                  { [CSHARP]:     'The measurement COSE key is invalid: 90 unexpected trailing byte(s) after the CBOR data item!',
-                    [TYPESCRIPT]: '90 bytes follow the decoded item. (at byte 1)' }, [ '/request/keyFormat' ]);
+                  'The measurement COSE key is invalid: 90 unexpected trailing byte(s) after the CBOR data item!', [ '/request/keyFormat' ]);
 
         const mkv = at(MKV, '');
         const sessionTrust = bootstrapOf(SESSION, session.generatedAt);
