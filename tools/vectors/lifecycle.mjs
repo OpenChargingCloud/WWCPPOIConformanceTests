@@ -33,7 +33,7 @@ import {
 } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { epochRecoveryControl, evidenceRecordControl } from '../lib/lifecycle-control.mjs';
-import { changeSetIdOf, checkAgainstControl, commitIdOf, keyOf, policyIdOf, seedOf } from '../lib/poi.mjs';
+import { changeSetIdOf, checkAgainstControl, commitIdOf, commitSignatureInput, keyOf, policyIdOf, seedOf } from '../lib/poi.mjs';
 
 
 // =====================================================================================================================
@@ -185,6 +185,22 @@ export function lifecycleVectors() {
         identityKeys:           orderedRnoIds.map(embeddedKey),
         keyStatement:           rnoKs,
         signingKeyCertificates: orderedRnoCerts,
+    };
+
+    // The post-quantum keys of evidence records (14.13): the signing keys of Alpha (ML-DSA-65) and Beta (ML-DSA-87),
+    // certified by their identity keys besides the classical ones, and two witnesses. A verifier counts signatures of
+    // ML-DSA-65 and ML-DSA-87 unless told otherwise.
+    quoted(SPEC, 'also one of the verifier\'s `acceptedAlgorithms`, by default `ML-DSA-65` and `ML-DSA-87`, for the RNO quorum and for', 'the algorithms a verifier of an evidence record accepts by default, 14.13');
+    quoted(SPEC, 'declares the signature algorithms accepted on this record, and MUST name at least one post-quantum algorithm', 'that an evidence record names a post-quantum algorithm, 14.13');
+    const alphaPq = keyOf('ML-DSA-65', seedOf('lifecycle-alpha-pq'), { holder: 'Alpha', usages: [ 'party' ], notAfter: KEY_END });
+    const betaPq  = keyOf('ML-DSA-87', seedOf('lifecycle-beta-pq'),  { holder: 'Beta',  usages: [ 'party' ], notAfter: KEY_END });
+    const witPq1  = keyOf('ML-DSA-65', seedOf('lifecycle-wit-pq-1'), { notAfter: KEY_END });
+    const witPq2  = keyOf('ML-DSA-87', seedOf('lifecycle-wit-pq-2'), { notAfter: KEY_END });
+
+    const evidenceOperatorJson = {
+        ...operatorJson,
+        signingKeyCertificates: [ ...orderedRnoCerts, signSigningKeyCert('DE*RNO', alphaPq, T0, alphaId), signSigningKeyCert('DE*RNO', betaPq, T0, betaId) ]
+                                    .sort((a, b) => ordinal(a.signingKey['@id'], b.signingKey['@id'])),
     };
 
     const trustAnchorJson = {
@@ -974,7 +990,7 @@ export function lifecycleVectors() {
     ];
 
 
-    // ---- 3. evidenceRecords (22 vectors) ----------------------------------------------------------------------------
+    // ---- 3. evidenceRecords (28 vectors) ----------------------------------------------------------------------------
 
     const buildEvidenceRecord = ({
         sourceEpoch  = 1,
@@ -982,13 +998,13 @@ export function lifecycleVectors() {
         sequence     = 0,
         previousRecordDigest,
         hashAlgorithm = 'sha512',
-        signatureAlgorithms = [ 'ES256', 'Ed25519' ],
+        signatureAlgorithms = [ 'ML-DSA-65', 'ML-DSA-87' ],
         checkpoints = [ cp0Json, cp1Json ],
         createdAt = '2026-10-20T12:12:00.000Z',
         signers = [
-            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: alphaSig },
-            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: betaSig },
-            { role: 'witness',                signer: 'WITNESS-1', key: wit1 },
+            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: alphaPq },
+            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: betaPq },
+            { role: 'witness',                signer: 'WITNESS-1', key: witPq1 },
         ],
     }) => {
         const digestHexFn = hashAlgorithm === 'sha384' ? sha384 : sha512;
@@ -1058,10 +1074,10 @@ export function lifecycleVectors() {
         createdAt:            '2026-10-20T12:14:00.000Z',
     });
     const erWitnessOnly = buildEvidenceRecord({
-        signatureAlgorithms: [ 'Ed25519' ],
+        signatureAlgorithms: [ 'ML-DSA-65', 'ML-DSA-87' ],
         signers: [
-            { role: 'witness', signer: 'WITNESS-1', key: wit1 },
-            { role: 'witness', signer: 'WITNESS-2', key: wit2 },
+            { role: 'witness', signer: 'WITNESS-1', key: witPq1 },
+            { role: 'witness', signer: 'WITNESS-2', key: witPq2 },
         ],
     });
     const erBadPrev = buildEvidenceRecord({
@@ -1071,27 +1087,27 @@ export function lifecycleVectors() {
         createdAt:            '2026-10-20T12:14:00.000Z',
     });
     const erOneHolderOnly = buildEvidenceRecord({
-        signatureAlgorithms: [ 'Ed25519' ],
+        signatureAlgorithms: [ 'ML-DSA-65' ],
         signers: [
-            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: alphaSig },
-            { role: 'witness',                signer: 'WITNESS-1', key: wit1 },
+            { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: alphaPq },
+            { role: 'witness',                signer: 'WITNESS-1', key: witPq1 },
         ],
     });
 
     const rnoSigner     = (key, more = {}) => ({ role: 'roamingNetworkOperator', signer: 'DE*RNO',    key, ...more });
-    const witness1      = (more = {})      => ({ role: 'witness',                signer: 'WITNESS-1', key: wit1, ...more });
+    const witness1      = (more = {})      => ({ role: 'witness',                signer: 'WITNESS-1', key: witPq1, ...more });
     // Signed after the key statement of DE*RNO (T0), though created before it: the trust is the one at signedAt.
     const erCreatedBeforeKeyStatement = buildEvidenceRecord({
         createdAt: '2026-10-20T11:59:00.000Z',
-        signers:   [ rnoSigner(alphaSig, { signedAt: '2026-10-20T12:12:00.000Z' }), rnoSigner(betaSig, { signedAt: '2026-10-20T12:12:00.000Z' }),
+        signers:   [ rnoSigner(alphaPq, { signedAt: '2026-10-20T12:12:00.000Z' }), rnoSigner(betaPq, { signedAt: '2026-10-20T12:12:00.000Z' }),
                      witness1({ signedAt: '2026-10-20T12:12:00.000Z' }) ],
     });
     const erForgedWitness2 = buildEvidenceRecord({
-        signers: [ rnoSigner(alphaSig), rnoSigner(betaSig), witness1(), { role: 'witness', signer: 'WITNESS-2', key: wit2, forged: true } ],
+        signers: [ rnoSigner(alphaPq), rnoSigner(betaPq), witness1(), { role: 'witness', signer: 'WITNESS-2', key: witPq2, forged: true } ],
     });
-    const erForgedBeta       = buildEvidenceRecord({ signers: [ rnoSigner(alphaSig), rnoSigner(betaSig, { forged: true }), witness1() ] });
-    const erWitnessEarly     = buildEvidenceRecord({ signers: [ rnoSigner(alphaSig), rnoSigner(betaSig), witness1({ signedAt: '2026-10-20T12:11:00.000Z' }) ] });
-    const erAlphaAlone       = buildEvidenceRecord({ signatureAlgorithms: [ 'Ed25519' ], signers: [ rnoSigner(alphaSig) ] });
+    const erForgedBeta       = buildEvidenceRecord({ signers: [ rnoSigner(alphaPq), rnoSigner(betaPq, { forged: true }), witness1() ] });
+    const erWitnessEarly     = buildEvidenceRecord({ signers: [ rnoSigner(alphaPq), rnoSigner(betaPq), witness1({ signedAt: '2026-10-20T12:11:00.000Z' }) ] });
+    const erAlphaAlone       = buildEvidenceRecord({ signatureAlgorithms: [ 'ML-DSA-65' ], signers: [ rnoSigner(alphaPq) ] });
     // A renewal of a sha384 record in sha512: its previousRecordDigest in the hash algorithm of the renewal (14.13).
     const erSha512OfSha384   = buildEvidenceRecord({
         targetEpoch:          3,
@@ -1101,7 +1117,7 @@ export function lifecycleVectors() {
     });
 
     // D23: Beta signs as RNO holder, its signature naming another signer than DE*RNO.
-    const erBetaOtherSigner = buildEvidenceRecord({ signers: [ rnoSigner(alphaSig), rnoSigner(betaSig, { signer: 'DE*OTHER' }), witness1() ] });
+    const erBetaOtherSigner = buildEvidenceRecord({ signers: [ rnoSigner(alphaPq), rnoSigner(betaPq, { signer: 'DE*OTHER' }), witness1() ] });
     // D24: a renewal of sourceEpoch 1 of a record of sourceEpoch 2 (both targeting epoch 2 or later).
     const erSource2          = buildEvidenceRecord({ sourceEpoch: 2, targetEpoch: 2 });
     const erRenewalOfSource2 = buildEvidenceRecord({
@@ -1111,15 +1127,40 @@ export function lifecycleVectors() {
         createdAt:            '2026-10-20T12:14:00.000Z',
     });
 
+    // Which algorithms count (14.13): the record names them, the verifier accepts them, ML-DSA-65 and ML-DSA-87 unless
+    // told otherwise. Records signed by the classical signing keys of Alpha (Ed25519) and Beta (ES256) and WITNESS-1 of
+    // Ed25519, naming a post-quantum algorithm or not, and records signed in both.
+    const classicalSigners       = [ rnoSigner(alphaSig), rnoSigner(betaSig), witness1({ key: wit1 }) ];
+    const erClassicalOnly        = buildEvidenceRecord({ signatureAlgorithms: [ 'ES256', 'Ed25519' ],                          signers: classicalSigners });
+    const erClassicalNamingPq    = buildEvidenceRecord({ signatureAlgorithms: [ 'ES256', 'Ed25519', 'ML-DSA-65' ],             signers: classicalSigners });
+    const erClassicalNamingDsa44 = buildEvidenceRecord({ signatureAlgorithms: [ 'ES256', 'Ed25519', 'ML-DSA-44' ],             signers: classicalSigners });
+    const erHybrid               = buildEvidenceRecord({ signatureAlgorithms: [ 'ES256', 'Ed25519', 'ML-DSA-65', 'ML-DSA-87' ],
+                                                         signers: [ rnoSigner(alphaPq), rnoSigner(betaPq), rnoSigner(alphaSig), rnoSigner(betaSig), witness1() ] });
+    const erClassicalWitness     = buildEvidenceRecord({ signatureAlgorithms: [ 'Ed25519', 'ML-DSA-65', 'ML-DSA-87' ],
+                                                         signers: [ rnoSigner(alphaPq), rnoSigner(betaPq), witness1({ key: wit1 }) ] });
+
     const baseEvidenceCase = {
         trustAnchor:           trustAnchorText,
-        operator:              canonical(operatorJson),
+        operator:              canonical(evidenceOperatorJson),
         record:                canonical(er0.full),
         checkpoints:           [ canonical(cp0Json), canonical(cp1Json) ],
-        witnesses:             [ { witness: 'WITNESS-1', key: canonical(wit1.json) } ],
+        witnesses:             [ { witness: 'WITNESS-1', key: canonical(witPq1.json) } ],
         requiredWitnesses:     1,
         requireOperatorQuorum: true,
         at:                    '2026-10-20T12:20:00.000Z',
+    };
+
+    // A verifier accepting ES256 and Ed25519 explicitly, as it MAY (14.13), WITNESS-1 trusted with its key of Ed25519.
+    const classicalCase = {
+        ...baseEvidenceCase,
+        record:             canonical(erClassicalNamingPq.full),
+        witnesses:          [ { witness: 'WITNESS-1', key: canonical(wit1.json) } ],
+        acceptedAlgorithms: [ 'ES256', 'Ed25519' ],
+    };
+    const classicalWitnessCase = {
+        ...baseEvidenceCase,
+        record:    canonical(erClassicalWitness.full),
+        witnesses: [ { witness: 'WITNESS-1', key: canonical(wit1.json) } ],
     };
 
     // Signed by WITNESS-1 and WITNESS-2 alone, neither the operator nor any witness required: one trusted witness of
@@ -1128,14 +1169,14 @@ export function lifecycleVectors() {
         ...baseEvidenceCase,
         record:                canonical(erWitnessOnly.full),
         requireOperatorQuorum: false,
-        witnesses:             [ { witness: 'WITNESS-1', key: canonical(wit1.json) } ],
+        witnesses:             [ { witness: 'WITNESS-1', key: canonical(witPq1.json) } ],
         requiredWitnesses:     0,
     };
 
     const evidenceRecords = [
         {
             id:          'lifecycle-evidence-sha512-quorum-witnessed',
-            description: 'Verifies a sha512 checkpointEvidenceRecord/v1 signed by 2-of-2 RNO holders (Ed25519 + ES256) and WITNESS-1.',
+            description: 'Verifies a sha512 checkpointEvidenceRecord/v1 signed by 2-of-2 RNO holders (ML-DSA-65 + ML-DSA-87) and WITNESS-1.',
             basis:       BASIS_EVIDENCE,
             expected:    'accepted',
             ...baseEvidenceCase,
@@ -1187,8 +1228,8 @@ export function lifecycleVectors() {
             record:                canonical(erWitnessOnly.full),
             requireOperatorQuorum: false,
             witnesses: [
-                { witness: 'WITNESS-1', key: canonical(wit1.json) },
-                { witness: 'WITNESS-2', key: canonical(wit2.json) },
+                { witness: 'WITNESS-1', key: canonical(witPq1.json) },
+                { witness: 'WITNESS-2', key: canonical(witPq2.json) },
             ],
             requiredWitnesses: 2,
             result: {
@@ -1288,7 +1329,7 @@ export function lifecycleVectors() {
             expected:    'accepted',
             ...baseEvidenceCase,
             record:      canonical(erForgedWitness2.full),
-            witnesses:   [ { witness: 'WITNESS-1', key: canonical(wit1.json) }, { witness: 'WITNESS-2', key: canonical(wit2.json) } ],
+            witnesses:   [ { witness: 'WITNESS-1', key: canonical(witPq1.json) }, { witness: 'WITNESS-2', key: canonical(witPq2.json) } ],
             result: {
                 recordDigest:          erForgedWitness2.digest,
                 sequence:              0,
@@ -1339,7 +1380,7 @@ export function lifecycleVectors() {
             expected:    'refused',
             reason:      'Checkpoint evidence record carries 1 RNO holder signature(s), requiring 2!',
             ...baseEvidenceCase,
-            revocations: [ { keyId: betaSig.id, invalidFrom: T0_EVAL } ],
+            revocations: [ { keyId: betaPq.id, invalidFrom: T0_EVAL } ],
             control:     baseEvidenceCase,
         },
         {
@@ -1427,39 +1468,110 @@ export function lifecycleVectors() {
                 verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
             },
         },
+        {
+            id:          'lifecycle-evidence-classical-algorithms-accepted-explicitly',
+            description: 'Verifies a checkpointEvidenceRecord/v1 naming ES256, Ed25519 and ML-DSA-65, signed by Alpha (Ed25519), Beta (ES256) and WITNESS-1 (Ed25519) alone, where the verifier accepts ES256 and Ed25519 explicitly: the record then proves no more than they do.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'accepted',
+            ...classicalCase,
+            result: {
+                recordDigest:          erClassicalNamingPq.digest,
+                sequence:              0,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:          'lifecycle-evidence-refused-classical-signature-algorithms-only',
+            description: 'Refuses a checkpointEvidenceRecord/v1 whose signatureAlgorithms name ES256 and Ed25519 alone, even where the verifier accepts them: a record names a post-quantum algorithm.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record signatureAlgorithms must name a post-quantum algorithm (ML-DSA-44, ML-DSA-44-Ed25519, ML-DSA-65, ML-DSA-87)!',
+            ...classicalCase,
+            record:      canonical(erClassicalOnly.full),
+            control:     classicalCase,
+        },
+        {
+            id:          'lifecycle-evidence-refused-classical-signatures-by-default',
+            description: 'Refuses a checkpointEvidenceRecord/v1 naming ES256, Ed25519 and ML-DSA-65, signed in ES256 and Ed25519 alone, where the verifier accepts its default, ML-DSA-65 and ML-DSA-87: the classical signatures are passed over, leaving 0 of 2 required RNO holders.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record carries 0 RNO holder signature(s), requiring 2!',
+            ...without(classicalCase, 'acceptedAlgorithms'),
+            control:     classicalCase,
+        },
+        {
+            id:          'lifecycle-evidence-refused-names-no-accepted-algorithm',
+            description: 'Refuses a checkpointEvidenceRecord/v1 naming ES256, Ed25519 and ML-DSA-44, none of which the verifier accepts by default: a post-quantum algorithm named is not yet one the verifier counts.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record accepts none of the signature algorithms of the verifier (ML-DSA-65, ML-DSA-87)!',
+            ...without(classicalCase, 'acceptedAlgorithms'),
+            record:      canonical(erClassicalNamingDsa44.full),
+            control:     { ...classicalCase, record: canonical(erClassicalNamingDsa44.full) },
+        },
+        {
+            id:          'lifecycle-evidence-hybrid-classical-signatures-passed-over',
+            description: 'Verifies a hybrid checkpointEvidenceRecord/v1 signed by Alpha and Beta both in ML-DSA and classically, under the default algorithms of the verifier: the classical signatures stand on the record and are passed over, each holder counted once.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'accepted',
+            ...baseEvidenceCase,
+            record:      canonical(erHybrid.full),
+            result: {
+                recordDigest:          erHybrid.digest,
+                sequence:              0,
+                signedByHoldersCount:  2,
+                witnessedBy:           [ 'WITNESS-1' ],
+                verifiedCheckpointIds: [ cp0Json['@id'], cp1Json['@id'] ],
+            },
+        },
+        {
+            id:          'lifecycle-evidence-refused-witness-of-unaccepted-algorithm',
+            description: 'Refuses a checkpointEvidenceRecord/v1 signed by Alpha and Beta in ML-DSA and by WITNESS-1 in Ed25519, which the record names and the verifier does not accept: for witnesses alike, the signature is passed over, leaving 0 of 1 required witnesses.',
+            basis:       BASIS_EVIDENCE,
+            expected:    'refused',
+            reason:      'Checkpoint evidence record is witnessed by 0 trusted witness(es), requiring 1!',
+            ...classicalWitnessCase,
+            control:     { ...classicalWitnessCase, acceptedAlgorithms: [ 'Ed25519', 'ML-DSA-65', 'ML-DSA-87' ] },
+        },
     ];
 
 
-    // ---- 4. epochRecoveries (11 vectors) ----------------------------------------------------------------------------
+    // ---- 4. epochRecoveries (28 vectors) ----------------------------------------------------------------------------
     // Scenario: Beta loses its HSM identity key; surviving holder Alpha + new holder Gamma + 2 independent witnesses
     // (PTB Metrology & ADAC Consumer) recover from witnessed checkpoint cp0 (at net1) into epoch 2 (sha512).
 
-    const newOrderedIds = [ alphaId, gammaId ].sort((a, b) => ordinal(a.id, b.id));
     const recSignedAt   = '2026-10-20T12:15:00.000Z';
     const recValidUntil = '2026-10-27T12:15:00.000Z';
 
-    const newRnoKs    = signKeyStatement('rn-life', 'DE*RNO', newOrderedIds, 2, recSignedAt, T0_EXP, [ alphaId, gammaId ]);
-    const newRnoCertA = signSigningKeyCert('DE*RNO', alphaSig, recSignedAt, alphaId);
-    const newRnoCertG = signSigningKeyCert('DE*RNO', gammaSig, recSignedAt, gammaId);
-    const newRnoCerts = [ newRnoCertA, newRnoCertG ].sort((a, b) => ordinal(a.signingKey['@id'], b.signingKey['@id']));
-
-    const newOperatorJson = {
-        '@id':                  'DE*RNO',
-        name:                   { en: 'Lifecycle Operator' },
-        created:                T_CREATED,
-        lastChange:             recSignedAt,
-        minConsensus:           2,
-        identityKeys:           newOrderedIds.map(embeddedKey),
-        keyStatement:           newRnoKs,
-        signingKeyCertificates: newRnoCerts,
+    /**
+     * The operator of the new epoch (14.14, invariant 1): its identity keys, the holders of newAnchor, its key statement
+     * signed by those of ksSigners, its signing keys certified by the identity keys given; newAnchor, and the version of
+     * the recovery genesis, the anchor version with this operator.
+     */
+    const newOperatorOf = ({ identityKeys, ksSigners = identityKeys, certified, minConsensus = 2 }) => {
+        const ordered  = [ ...identityKeys ].sort((a, b) => ordinal(a.id, b.id));
+        const operator = {
+            '@id':                  'DE*RNO',
+            name:                   { en: 'Lifecycle Operator' },
+            created:                T_CREATED,
+            lastChange:             recSignedAt,
+            minConsensus,
+            identityKeys:           ordered.map(embeddedKey),
+            keyStatement:           signKeyStatement('rn-life', 'DE*RNO', ordered, minConsensus, recSignedAt, T0_EXP, ksSigners),
+            signingKeyCertificates: certified.map(([ signingKey, identityKey ]) => signSigningKeyCert('DE*RNO', signingKey, recSignedAt, identityKey))
+                                             .sort((a, b) => ordinal(a.signingKey['@id'], b.signingKey['@id'])),
+        };
+        const anchor  = { '@id': 'rn-life', urls: [ 'https://poi.example.org/RNs/rn-life' ], keys: ordered.map(k => k.id), minConsensus };
+        const network = { ...copyOf(net1), operator };
+        return { operator, anchor, network, eTags: eTagsOf(network) };
     };
 
-    const newAnchorEmbedded = {
-        '@id':        'rn-life',
-        urls:         [ 'https://poi.example.org/RNs/rn-life' ],
-        keys:         newOrderedIds.map(k => k.id),
-        minConsensus: 2,
-    };
+    // Alpha survives, Gamma is new: their identity keys and signing keys of section 14, all of Ed25519.
+    const newOfAlphaGamma   = newOperatorOf({ identityKeys: [ alphaId, gammaId ], certified: [ [ alphaSig, alphaId ], [ gammaSig, gammaId ] ] });
+    const newOperatorJson   = newOfAlphaGamma.operator;
+    const newAnchorEmbedded = newOfAlphaGamma.anchor;
 
     const ep2Profiles = {
         canonicalization:    'styx-canonical-json-v1',
@@ -1470,11 +1582,8 @@ export function lifecycleVectors() {
         signatureAlgorithms: [ 'ES256', 'Ed25519' ],
     };
 
-    const recNetPreserved = {
-        ...copyOf(net1),
-        operator: newOperatorJson,
-    };
-    const recPreservedETags = eTagsOf(recNetPreserved);
+    const recNetPreserved   = newOfAlphaGamma.network;
+    const recPreservedETags = newOfAlphaGamma.eTags;
 
     // Identified over the profiles given, or over `identifiedAs`, the profiles as WWCP_POI3 writes them.
     const makeEpoch2Genesis = (eTags, epochNum = 2, profiles = ep2Profiles, identifiedAs = profiles) => {
@@ -1489,16 +1598,27 @@ export function lifecycleVectors() {
         return { '@id': sha512(utf8(canonical({ ...unsigned, profiles: identifiedAs }))), ...unsigned };
     };
 
+    // The recovery genesis carries the quorum of newAnchor (14.14, invariant 3): signed by the given signing keys as
+    // roamingNetworkOperator of DE*RNO, over the genesis as WWCP_POI3 writes it (with its profiles writtenAs); a forged
+    // signature signs another commit.
     const buildRecoveryDoc = ({
         profiles = ep2Profiles,
         newEpoch = { epoch: 2, profiles },
-        recoveryGenesis = makeEpoch2Genesis(recPreservedETags, 2, profiles),
+        newOf = newOfAlphaGamma,
+        recoveryGenesis = makeEpoch2Genesis(newOf.eTags, 2, profiles),
+        writtenAs = recoveryGenesis.profiles,
+        genesisSigners = [ { key: alphaSig }, { key: gammaSig } ],
         survivingSigners = [ alphaId ],
         witnessSigners   = [
             { witness: 'WITNESS-1', key: wit1 },
             { witness: 'WITNESS-2', key: wit2 },
         ],
     }) => {
+        const asWritten = { ...recoveryGenesis, profiles: writtenAs };
+        const genesisSignatures = genesisSigners.map(({ key, forged = false }) => {
+            const signature = { role: 'roamingNetworkOperator', signer: 'DE*RNO', signedAt: recSignedAt, algorithm: key.algorithm, keyId: key.id };
+            return { ...signature, value: key.sign(commitSignatureInput(signature, forged ? { ...asWritten, revision: 1 } : asWritten)) };
+        });
         const unsigned = {
             '@context':       EPOCH_RECOVERY_CONTEXT,
             roamingNetworkId: 'rn-life',
@@ -1511,9 +1631,9 @@ export function lifecycleVectors() {
                 revision:     cp0Json.revision,
                 eTags:        cp0Json.eTags,
             },
-            newAnchor:       newAnchorEmbedded,
-            recoveryGenesis,
-            newOperator:     newOperatorJson,
+            newAnchor:       newOf.anchor,
+            recoveryGenesis: { ...recoveryGenesis, ...(genesisSignatures.length > 0 ? { signatures: genesisSignatures } : {}) },
+            newOperator:     newOf.operator,
             reason:          'Emergency recovery after catastrophic loss of Beta HSM identity key',
             signedAt:        recSignedAt,
             validUntil:      recValidUntil,
@@ -1565,7 +1685,45 @@ export function lifecycleVectors() {
     const onlyEd25519    = { ...ep2Profiles, signatureAlgorithms: [ 'Ed25519' ] };
     const anyAlgorithm   = { ...ep2Profiles, signatureAlgorithms: [] };
     const witnessES256   = [ { witness: 'WITNESS-1', key: wit1 }, { witness: 'WITNESS-3', key: wit3 } ];
-    const recHolderNotPermitted  = buildRecoveryDoc({ profiles: onlyES256 });
+    // Alpha and Gamma holding identity and signing keys of ES256 in the new epoch, Alpha's old identity key of Ed25519.
+    const alphaIdES  = keyOf('ES256', seedOf('lifecycle-alpha-id-es256'),  { holder: 'Alpha', notAfter: KEY_END });
+    const gammaIdES  = keyOf('ES256', seedOf('lifecycle-gamma-id-es256'),  { holder: 'Gamma', notAfter: KEY_END });
+    const alphaSigES = keyOf('ES256', seedOf('lifecycle-alpha-sig-es256'), { holder: 'Alpha', usages: [ 'party' ], notAfter: KEY_END });
+    const gammaSigES = keyOf('ES256', seedOf('lifecycle-gamma-sig-es256'), { holder: 'Gamma', usages: [ 'party' ], notAfter: KEY_END });
+    const newOfES256 = newOperatorOf({ identityKeys: [ alphaIdES, gammaIdES ], certified: [ [ alphaSigES, alphaIdES ], [ gammaSigES, gammaIdES ] ] });
+    const recHolderNotPermitted = buildRecoveryDoc({ profiles: onlyES256,   newOf: newOfES256, genesisSigners: [ { key: alphaSigES }, { key: gammaSigES } ] });
+    const recHolderPermitted    = buildRecoveryDoc({ profiles: ep2Profiles, newOf: newOfES256, genesisSigners: [ { key: alphaSigES }, { key: gammaSigES } ] });
+
+    // The new operator signs its key statement and certificates in algorithms of the new epoch (14.14, invariant 1):
+    // Alpha and Gamma of Ed25519 in a new epoch of ES256 alone; a third holder, Delta, whose identity key of ES256
+    // certifies its signing key, in a new epoch of Ed25519 alone, the key statement signed by Alpha and Gamma.
+    quoted(SPEC, 'Every signature of its `keyStatement` and of its `signingKeyCertificates` MUST be made in an algorithm `newEpoch`', 'that the new operator signs in algorithms of the new epoch, 14.14');
+    const deltaIdES    = keyOf('ES256', seedOf('lifecycle-delta-id-es256'),  { holder: 'Delta', notAfter: KEY_END });
+    const deltaSigES   = keyOf('ES256', seedOf('lifecycle-delta-sig-es256'), { holder: 'Delta', usages: [ 'party' ], notAfter: KEY_END });
+    const newWithDelta = newOperatorOf({ identityKeys: [ alphaId, gammaId, deltaIdES ], ksSigners: [ alphaId, gammaId ],
+                                         certified: [ [ alphaSig, alphaId ], [ gammaSig, gammaId ], [ deltaSigES, deltaIdES ] ] });
+    const recKeyStatementNotPermitted = buildRecoveryDoc({ profiles: onlyES256 });
+    const recCertificateNotPermitted  = buildRecoveryDoc({ profiles: onlyEd25519, newOf: newWithDelta });
+    const recWithDelta                = buildRecoveryDoc({ newOf: newWithDelta });
+
+    // The anchor checkpoint carries the quorum of the old operator (14.14, invariant 2): cp0 as it is, signed by Alpha
+    // and Beta and WITNESS-1 and -2, by Alpha and the witnesses, by the witnesses alone. The same checkpoint: its
+    // signatures are no part of what identifies it.
+    quoted(SPEC, 'back. Witnesses alone cannot make an anchor.', 'that witnesses alone make no anchor, 14.14');
+    const anchorSignedBy = (...keys) => canonical({ ...cp0Json, signatures: cp0Json.signatures.filter(signature => signature.role === 'witness' || keys.some(key => key.id === signature.keyId)) });
+
+    // The recovery genesis carries the quorum of newAnchor, every roamingNetworkOperator signature of it valid, in an
+    // algorithm of the new epoch (14.14, invariant 3): signed by Alpha alone, by nobody, Gamma's signature forged, Beta's
+    // besides, whose signing key the new operator does not certify; Gamma signing with a key of ES256, its identity key
+    // of Ed25519 certifying it, in a new epoch of Ed25519 alone.
+    quoted(SPEC, 'not such a one; signatures of it in other roles are judged where the commit is taken (5.4).', 'that every roamingNetworkOperator signature of the recovery genesis counts, 14.14');
+    const recGenesisAlpha      = buildRecoveryDoc({ genesisSigners: [ { key: alphaSig } ] });
+    const recGenesisUnsigned   = buildRecoveryDoc({ genesisSigners: [] });
+    const recGenesisForged     = buildRecoveryDoc({ genesisSigners: [ { key: alphaSig }, { key: gammaSig, forged: true } ] });
+    const recGenesisBeta       = buildRecoveryDoc({ genesisSigners: [ { key: alphaSig }, { key: gammaSig }, { key: betaSig } ] });
+    const newWithGammaES256    = newOperatorOf({ identityKeys: [ alphaId, gammaId ], certified: [ [ alphaSig, alphaId ], [ gammaSigES, gammaId ] ] });
+    const recGenesisES256      = buildRecoveryDoc({ profiles: onlyEd25519, newOf: newWithGammaES256, genesisSigners: [ { key: alphaSig }, { key: gammaSigES } ] });
+    const recGenesisES256Ok    = buildRecoveryDoc({                        newOf: newWithGammaES256, genesisSigners: [ { key: alphaSig }, { key: gammaSigES } ] });
     const recWitnessNotPermitted = buildRecoveryDoc({ profiles: onlyEd25519, witnessSigners: witnessES256 });
     const recWitnessES256        = buildRecoveryDoc({ witnessSigners: witnessES256 });
     const recAnyAlgorithm        = buildRecoveryDoc({ profiles: anyAlgorithm, witnessSigners: witnessES256 });
@@ -1581,7 +1739,7 @@ export function lifecycleVectors() {
     // with the list, [] - identified over the profiles as given, without it, the identification is not the one of its content.
     const withoutAlgorithms        = without(ep2Profiles, 'signatureAlgorithms');
     const recWithoutAlgorithms     = buildRecoveryDoc({ profiles: withoutAlgorithms, witnessSigners: witnessES256,
-                                                        recoveryGenesis: makeEpoch2Genesis(recPreservedETags, 2, withoutAlgorithms, anyAlgorithm) });
+                                                        recoveryGenesis: makeEpoch2Genesis(recPreservedETags, 2, withoutAlgorithms, anyAlgorithm), writtenAs: anyAlgorithm });
     const recIdentifiedAsGiven     = buildRecoveryDoc({ profiles: withoutAlgorithms, witnessSigners: witnessES256 });
     if (recIdentifiedAsGiven.unsigned.recoveryGenesis['@id'] === recWithoutAlgorithms.unsigned.recoveryGenesis['@id'])
         fail('lifecycle: the genesis of a new epoch without signature algorithms is identified alike, with them as [] or without');
@@ -1651,21 +1809,22 @@ export function lifecycleVectors() {
             },
         },
         {
-            id:              'lifecycle-recovery-lightweight-without-versions',
-            description:     'Verifies epochRecovery/v1 header, witness quorums and surviving holder signature without full network versions (contentPreserved: false).',
-            basis:           BASIS_RECOVERY,
-            expected:        'accepted',
-            ...without(without(baseRecoveryCase, 'anchorVersion'), 'recoveryVersion'),
-            result: {
-                recoveryDigest:             recValid.digest,
-                oldPolicyId:                policyIdOf(trustAnchorJson),
-                newPolicyId:                policyIdOf(newAnchorEmbedded),
-                newEpoch:                   2,
-                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
-                signedBySurvivingHolderIds: [ oldHolder0Index ],
-                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
-                contentPreserved:           false,
-            },
+            id:          'lifecycle-recovery-refused-without-versions',
+            description: 'Refuses epochRecovery/v1 verified without the anchor and recovery versions: both are required, as only they show the infrastructure preserved and name the operators whose quorums sign the anchor checkpoint and the recovery genesis.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      'Epoch recovery requires both anchorVersion and recoveryVersion!',
+            ...without(baseRecoveryCase, 'anchorVersion', 'recoveryVersion'),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-without-recovery-version',
+            description: 'Refuses epochRecovery/v1 verified with the anchor version alone: both versions are required.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      'Epoch recovery requires both anchorVersion and recoveryVersion!',
+            ...without(baseRecoveryCase, 'recoveryVersion'),
+            control:     baseRecoveryCase,
         },
         {
             id:                       'lifecycle-recovery-refused-zero-surviving-without-override',
@@ -1780,14 +1939,15 @@ export function lifecycleVectors() {
             },
         },
         {
-            id:          'lifecycle-recovery-refused-holder-algorithm-not-of-new-epoch',
-            description: 'Refuses epochRecovery/v1 whose new epoch accepts ES256 alone, its surviving holder Alpha signing with Ed25519: a signature that counts must use an algorithm of the new epoch, else the recovery is refused, not the signature passed over.',
-            basis:       BASIS_RECOVERY,
-            expected:    'refused',
-            reason:      "Surviving holder signature algorithm 'Ed25519' is not permitted by newEpoch!",
+            id:              'lifecycle-recovery-refused-holder-algorithm-not-of-new-epoch',
+            description:     'Refuses epochRecovery/v1 whose new epoch accepts ES256 alone, Alpha and Gamma holding keys of ES256 in it, its surviving holder Alpha signing with its old identity key of Ed25519: a signature that counts must use an algorithm of the new epoch, else the recovery is refused, not the signature passed over.',
+            basis:           BASIS_RECOVERY,
+            expected:        'refused',
+            reason:          "Surviving holder signature algorithm 'Ed25519' is not permitted by newEpoch!",
             ...baseRecoveryCase,
-            recovery:    canonical(recHolderNotPermitted.full),
-            control:     baseRecoveryCase,
+            recovery:        canonical(recHolderNotPermitted.full),
+            recoveryVersion: canonical(newOfES256.network),
+            control:         { ...baseRecoveryCase, recovery: canonical(recHolderPermitted.full), recoveryVersion: canonical(newOfES256.network) },
         },
         {
             id:          'lifecycle-recovery-refused-witness-algorithm-not-of-new-epoch',
@@ -1862,6 +2022,98 @@ export function lifecycleVectors() {
             ...baseRecoveryCase,
             recovery:    canonical(recIdentifiedAsGiven.full),
             control:     { ...baseRecoveryCase, recovery: canonical(recWithoutAlgorithms.full) },
+        },
+        {
+            id:          'lifecycle-recovery-refused-new-operator-key-statement-algorithm-not-of-new-epoch',
+            description: 'Refuses epochRecovery/v1 whose new epoch accepts ES256 alone, the key statement of its new operator signed by Alpha and Gamma with Ed25519: the new operator is the operator of the recovery genesis, and signs in algorithms of the new epoch.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      "Epoch recovery newOperator keyStatement signature algorithm 'Ed25519' is not permitted by newEpoch!",
+            ...baseRecoveryCase,
+            recovery:    canonical(recKeyStatementNotPermitted.full),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:              'lifecycle-recovery-refused-new-operator-certificate-algorithm-not-of-new-epoch',
+            description:     'Refuses epochRecovery/v1 whose new epoch accepts Ed25519 alone, its new operator holding a third holder, Delta, whose identity key of ES256 certifies its signing key, though Delta signs neither the key statement nor the genesis.',
+            basis:           BASIS_RECOVERY,
+            expected:        'refused',
+            reason:          `Epoch recovery newOperator certificate of the signing key '${deltaSigES.id}' algorithm 'ES256' is not permitted by newEpoch!`,
+            ...baseRecoveryCase,
+            recovery:        canonical(recCertificateNotPermitted.full),
+            recoveryVersion: canonical(newWithDelta.network),
+            control:         { ...baseRecoveryCase, recovery: canonical(recWithDelta.full), recoveryVersion: canonical(newWithDelta.network) },
+        },
+        {
+            id:               'lifecycle-recovery-refused-anchor-witnessed-only',
+            description:      'Refuses epochRecovery/v1 whose anchor checkpoint carries the signatures of WITNESS-1 and WITNESS-2 alone: the operator carried the anchor before the loss, witnesses alone cannot make one.',
+            basis:            BASIS_RECOVERY,
+            expected:         'refused',
+            reason:           'Anchor checkpoint carries roamingNetworkOperator signatures of 0 holder(s) of the pre-loss trust anchor, requiring 2!',
+            ...baseRecoveryCase,
+            anchorCheckpoint: anchorSignedBy(),
+            control:          baseRecoveryCase,
+        },
+        {
+            id:               'lifecycle-recovery-refused-anchor-one-holder',
+            description:      'Refuses epochRecovery/v1 whose anchor checkpoint carries the signatures of Alpha and of WITNESS-1 and WITNESS-2: 1 of 2 holders of the pre-loss trust anchor.',
+            basis:            BASIS_RECOVERY,
+            expected:         'refused',
+            reason:           'Anchor checkpoint carries roamingNetworkOperator signatures of 1 holder(s) of the pre-loss trust anchor, requiring 2!',
+            ...baseRecoveryCase,
+            anchorCheckpoint: anchorSignedBy(alphaSig),
+            control:          baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-genesis-one-holder',
+            description: 'Refuses epochRecovery/v1 whose recovery genesis carries the signature of Alpha alone: its holders confirm the content the new epoch starts with, 1 of 2 holders of newAnchor.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      'Recovery genesis carries roamingNetworkOperator signatures of 1 holder(s) of newAnchor, requiring 2!',
+            ...baseRecoveryCase,
+            recovery:    canonical(recGenesisAlpha.full),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-genesis-unsigned',
+            description: 'Refuses epochRecovery/v1 whose recovery genesis carries no signature: the holders of newAnchor confirm the content the new epoch starts with, not only their keys.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      'Recovery genesis carries roamingNetworkOperator signatures of 0 holder(s) of newAnchor, requiring 2!',
+            ...baseRecoveryCase,
+            recovery:    canonical(recGenesisUnsigned.full),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-genesis-signature-not-verifying',
+            description: 'Refuses epochRecovery/v1 whose recovery genesis carries a signature of Gamma that does not verify: every roamingNetworkOperator signature of it must be valid.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      `Invalid roamingNetworkOperator signature of the recovery genesis by '${gammaSig.id}': it does not verify!`,
+            ...baseRecoveryCase,
+            recovery:    canonical(recGenesisForged.full),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:          'lifecycle-recovery-refused-genesis-signature-uncertified',
+            description: 'Refuses epochRecovery/v1 whose recovery genesis carries, besides the signatures of Alpha and Gamma, one by the signing key of Beta, which the new operator does not certify: the quorum holds, and still every roamingNetworkOperator signature must be valid.',
+            basis:       BASIS_RECOVERY,
+            expected:    'refused',
+            reason:      `Invalid roamingNetworkOperator signature of the recovery genesis by '${betaSig.id}': its key '${betaSig.id}' is not certified by the operator!`,
+            ...baseRecoveryCase,
+            recovery:    canonical(recGenesisBeta.full),
+            control:     baseRecoveryCase,
+        },
+        {
+            id:              'lifecycle-recovery-refused-genesis-signature-algorithm-not-of-new-epoch',
+            description:     'Refuses epochRecovery/v1 whose new epoch accepts Ed25519 alone, its recovery genesis signed by Gamma with a signing key of ES256, which its identity key of Ed25519 certifies: the genesis is signed in algorithms of the new epoch.',
+            basis:           BASIS_RECOVERY,
+            expected:        'refused',
+            reason:          `Invalid roamingNetworkOperator signature of the recovery genesis by '${gammaSigES.id}': its algorithm 'ES256' is not permitted by newEpoch!`,
+            ...baseRecoveryCase,
+            recovery:        canonical(recGenesisES256.full),
+            recoveryVersion: canonical(newWithGammaES256.network),
+            control:         { ...baseRecoveryCase, recovery: canonical(recGenesisES256Ok.full), recoveryVersion: canonical(newWithGammaES256.network) },
         },
     ];
 

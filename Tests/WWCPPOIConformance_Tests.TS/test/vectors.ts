@@ -941,6 +941,8 @@ export interface LifecycleEvidenceCase {
     readonly revocations?:           readonly { readonly keyId: string; readonly invalidFrom: string }[];
     /** false: the verifier is given no target operator (the operator still makes the trust context). */
     readonly targetOperator?:        false;
+    /** The algorithms the verifier counts signatures of, its default (ML-DSA-65, ML-DSA-87) unless given (14.13). */
+    readonly acceptedAlgorithms?:    readonly string[];
 }
 
 export interface LifecycleEvidenceVector extends Applicability, LifecycleEvidenceCase {

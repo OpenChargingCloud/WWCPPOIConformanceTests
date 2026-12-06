@@ -329,7 +329,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                              RequireOperatorQuorum: Case["requireOperatorQuorum"]?.Value<Boolean>() ?? true,
                              Witnesses:             witnesses,
                              RequiredWitnesses:     Case["requiredWitnesses"]?.Value<UInt32>() ?? 0U,
-                             Revocations:           revocations
+                             Revocations:           revocations,
+                             // The algorithms the verifier counts signatures of, its default unless the vector names them (14.13).
+                             AcceptedAlgorithms:    (Case["acceptedAlgorithms"] as JArray)?.Select(algorithm => algorithm.Value<String>()!).ToArray()
                          );
 
             // The operator makes the trust context in any case; the verifier is given it as its target unless the vector says not.

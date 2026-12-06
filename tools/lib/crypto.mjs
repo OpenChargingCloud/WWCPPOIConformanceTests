@@ -129,6 +129,31 @@ function es256Of(d) {
 const es256 = (seedHex) => es256Of(modulo(bigintOf(Buffer.from(seedHex, 'hex')), P256.n - 1n) + 1n);
 
 
+// ---- ML-DSA (FIPS 204) of a 32 byte seed: node:crypto signs hedged, so no two signatures of it are alike -------------
+
+/** The COSE algorithm, the last byte of the OID 2.16.840.1.101.3.4.3.x and the length of the public key of each parameter set. */
+const ML_DSA = {
+    'ML-DSA-44': { cose: -48, oid: 0x11, length: 1312 },
+    'ML-DSA-65': { cose: -49, oid: 0x12, length: 1952 },
+    'ML-DSA-87': { cose: -50, oid: 0x13, length: 2592 },
+};
+
+/**
+ * An ML-DSA private key of a 32 byte seed (PKCS #8 of RFC 9881, the seed alone), its COSE key (AKP: {1: 7, 3: alg,
+ * -1: pub}, as WWCP_POI3 writes it) and signatures of node:crypto, pure ML-DSA with the empty context, hedged.
+ */
+function mlDsa(algorithm, seedHex) {
+    const { cose, oid, length } = ML_DSA[algorithm] ?? fail(`no ML-DSA parameter set ${algorithm}`);
+    const key  = createPrivateKey({ key: Buffer.concat([ Buffer.from(`3034020100300b06096086480165030403${oid.toString(16)}04228020`, 'hex'), Buffer.from(seedHex, 'hex') ]), format: 'der', type: 'pkcs8' });
+    const raw  = createPublicKey(key).export({ format: 'der', type: 'spki' }).subarray(-length);
+    const head = Buffer.from([ 0xa3, 0x01, 0x07, 0x03, 0x38, -1 - cose, 0x20, 0x59, length >> 8, length & 0xff ]);
+    return {
+        coseKey:    Buffer.concat([ head, raw ]).toString('base64'),
+        sign:       (text) => sign(null, utf8(text), key).toString('base64'),
+    };
+}
+
+
 // ---- Verifying with a COSE key (RFC 9052): EC2 of P-256, P-384 and P-521, OKP of Ed25519 and Ed448, AKP of ML-DSA ----
 
 /**
@@ -208,7 +233,7 @@ function decodeCbor(bytes) {
 export {
     sha256, sha512, utf8,
     ed25519, coseKeyOf, ed25519Verify, ed448,
-    P256, modulo, bytesOf, bigintOf, inverse, p256Add, p256Times, rfc6979, es256Of, es256,
+    P256, modulo, bytesOf, bigintOf, inverse, p256Add, p256Times, rfc6979, es256Of, es256, ML_DSA, mlDsa,
     ML_DSA_SPKI, nodeKeyOf, verifiesWith,
     BASE45, fromBase45, decodeCbor,
 };

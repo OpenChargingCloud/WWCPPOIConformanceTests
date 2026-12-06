@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { CONTEXT, CONTEXTS, fail, without } from './config.mjs';
 import { sha256, utf8, verifiesWith } from './crypto.mjs';
 import { canonical, eTagsOf, hashOf, mth, parseRaw } from './encoding.mjs';
-import { certificateSignatureInput, chainControlOf, checkpointAsSigned, checkpointIdOf, digestHex, policyIdOf, roleSignatureInput } from './poi.mjs';
+import { certificateSignatureInput, chainControlOf, checkpointAsSigned, checkpointIdOf, commitSignatureInput, digestHex, policyIdOf, roleSignatureInput } from './poi.mjs';
 
 
 // =====================================================================================================================
@@ -41,6 +41,10 @@ const time      = (text) => Date.parse(text);
 const digestOf  = (algorithm, text) => createHash(algorithm).update(utf8(text)).digest('hex');
 const ordinal   = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const holdersOf = (anchor) => anchor.keys.map(holder => Array.isArray(holder) ? holder : [ holder ]);
+
+/** The post-quantum algorithms an evidence record names one of, and those a verifier accepts by default (14.13). */
+const POST_QUANTUM_ALGORITHMS    = [ 'ML-DSA-44', 'ML-DSA-44-Ed25519', 'ML-DSA-65', 'ML-DSA-87' ];
+const DEFAULT_ACCEPTED_ALGORITHMS = [ 'ML-DSA-65', 'ML-DSA-87' ];
 
 /** Whether a key of POI (4.1) is valid at a time and may sign for a usage: without usages, for every one. */
 const validAt   = (key, t) => (key.notBefore === undefined || time(key.notBefore) <= t) && (key.notAfter === undefined || t <= time(key.notAfter));
@@ -84,6 +88,57 @@ function operatorTrustAt(anchor, operator, t, isRevoked) {
 }
 
 
+/**
+ * The holders of a trust anchor whose roamingNetworkOperator signatures among the given ones count (14.14, invariants 2
+ * and 3; OperatorHoldersSigning of WWCP_POI3): by a signing key the operator certifies for an identity key the anchor
+ * names, valid at its signedAt, for signing as a party, verifying, each holder once. Strict where the algorithms allowed
+ * are given: then every one of them must count, and the first that does not refuses the recovery.
+ */
+function operatorHoldersSigning(operator, anchor, signatures, inputOf, allowed, refuse) {
+
+    const holderIndexOf = new Map();
+    holdersOf(anchor).forEach((keys, index) => keys.forEach(id => holderIndexOf.set(id, index)));
+
+    const holders = new Set();
+
+    for (const signature of signatures ?? []) {
+
+        if (signature.role !== 'roamingNetworkOperator')
+            continue;
+
+        const certificate = operator?.signingKeyCertificates?.find(c => c.signingKey['@id'] === signature.keyId);
+        const identityKey = certificate === undefined ? undefined : operator.identityKeys.find(key => key['@id'] === certificate.keyId);
+        const signingKey  = certificate?.signingKey;
+        let   why;
+
+        if (certificate === undefined)
+            why = `its key '${signature.keyId}' is not certified by the operator`;
+        else if (identityKey === undefined)
+            why = `The identity key '${certificate.keyId}' that certified the signing key '${signingKey['@id']}' is not given!`;
+        else if (!holderIndexOf.has(certificate.keyId))
+            why = `The signing key '${signingKey['@id']}' is certified by the identity key '${certificate.keyId}', which is not trusted!`;
+        else if ((identityKey.holder ?? '') !== (signingKey.holder ?? '') || !validAt(identityKey, time(certificate.signedAt)) ||
+                 !verifies(certificate.algorithm, identityKey, certificateSignatureInput(certificate), certificate.value))
+            why = allowed === undefined ? 'its certificate does not hold' : fail(`control: a certificate of the signing key ${signingKey['@id']} that does not hold, whose words this control does not know`);
+        else if (!maySign(signingKey, 'party') || !validAt(signingKey, time(signature.signedAt)))
+            why = `its key '${signature.keyId}' is not valid at its signedAt or not for signing as a party`;
+        else if (allowed !== undefined && !allowed(signature.algorithm))
+            why = `its algorithm '${signature.algorithm}' is not permitted by newEpoch`;
+        else if (!verifies(signature.algorithm, signingKey, inputOf(signature), signature.value))
+            why = 'it does not verify';
+        else
+            holders.add(holderIndexOf.get(certificate.keyId));
+
+        if (why !== undefined && allowed !== undefined)
+            refuse(`Invalid roamingNetworkOperator signature of the recovery genesis by '${signature.keyId}': ${why}!`);
+
+    }
+
+    return holders;
+
+}
+
+
 /** A checkpoint evidence record of 14.13 verified: its result, or an Error in the words of WWCP_POI3. */
 export function evidenceRecordControl(vector) {
 
@@ -102,6 +157,8 @@ export function evidenceRecordControl(vector) {
         refuse('Checkpoint evidence record hashAlgorithm must be sha384 or sha512!');
     if ((record.sequence === 0) !== (record.previousRecordDigest === undefined))
         refuse('Initial evidence record (sequence 0) omits previousRecordDigest; renewals (sequence >= 1) require it!');
+    if (!record.signatureAlgorithms.some(algorithm => POST_QUANTUM_ALGORITHMS.includes(algorithm)))
+        refuse(`Checkpoint evidence record signatureAlgorithms must name a post-quantum algorithm (${POST_QUANTUM_ALGORITHMS.join(', ')})!`);
     if (record.archiveTree['@size'] !== record.checkpoints.length)
         refuse('Invalid archiveTree in checkpoint evidence record!');
     if (mth(hashOf(record.hashAlgorithm), record.checkpoints.map(entry => utf8(canonical(entry)))).toString('hex') !== record.archiveTree['@merkleRoot'])
@@ -114,6 +171,11 @@ export function evidenceRecordControl(vector) {
         refuse('Checkpoint evidence record belongs to a different roaming network!');
     if (time(record.createdAt) > at)
         refuse('Checkpoint evidence record createdAt is in the future!');
+
+    // Which algorithms count is the verifier's choice: of its acceptedAlgorithms, ML-DSA-65 and ML-DSA-87 unless given.
+    const acceptedAlgorithms = vector.acceptedAlgorithms ?? DEFAULT_ACCEPTED_ALGORITHMS;
+    if (!record.signatureAlgorithms.some(algorithm => acceptedAlgorithms.includes(algorithm)))
+        refuse(`Checkpoint evidence record accepts none of the signature algorithms of the verifier (${[ ...acceptedAlgorithms ].sort(ordinal).join(', ')})!`);
 
     const content = without(record, 'signatures');
 
@@ -145,7 +207,7 @@ export function evidenceRecordControl(vector) {
             refuse(`Checkpoint '${id}' fullCheckpointDigest mismatch in checkpoint evidence record!`);
     }
 
-    // Which signatures count: of an algorithm of the record, signed between createdAt and the time of evaluation, by a
+    // Which signatures count: of an algorithm of the record the verifier accepts, signed between createdAt and the time of evaluation, by a
     // key not revoked then; an RNO holder's by a signing key the operator certified then, a witness's by its trusted key.
     const holders       = new Set();
     const witnessedBy   = new Set();
@@ -155,7 +217,7 @@ export function evidenceRecordControl(vector) {
     for (const signature of record.signatures) {
 
         const signedAt = time(signature.signedAt);
-        if (!record.signatureAlgorithms.includes(signature.algorithm) || signedAt < time(record.createdAt) || signedAt > at || revoked(signature.keyId, signedAt))
+        if (!record.signatureAlgorithms.includes(signature.algorithm) || !acceptedAlgorithms.includes(signature.algorithm) || signedAt < time(record.createdAt) || signedAt > at || revoked(signature.keyId, signedAt))
             continue;
 
         const input = canonical({
@@ -228,16 +290,30 @@ export function epochRecoveryControl(vector) {
         refuse(`The JSON-LD context of an epoch recovery document must be '${EPOCH_RECOVERY_CONTEXT}'!`);
     if (recovery.newEpoch?.epoch !== recovery.abandonedEpoch + 1)
         refuse('Epoch recovery newEpoch must equal abandonedEpoch + 1!');
-    if (time(recovery.signedAt) > time(recovery.validUntil))
-        refuse('Invalid signedAt / validUntil window on epoch recovery document!');
 
     // Its genesis identified as WWCP_POI3 writes it: its profiles with their list of signature algorithms, an absent one
     // as [] (Achim's decision; WWCP_POI.TS 92eb108).
     const genesis   = recovery.recoveryGenesis;
-    const written   = { ...without(genesis, '@id'), ...(genesis.profiles === undefined ? {} : { profiles: { ...genesis.profiles, signatureAlgorithms: genesis.profiles.signatureAlgorithms ?? [] } }) };
+    const written   = { ...without(genesis, '@id', 'signatures'), ...(genesis.profiles === undefined ? {} : { profiles: { ...genesis.profiles, signatureAlgorithms: genesis.profiles.signatureAlgorithms ?? [] } }) };
     const genesisId = digestHex(genesis.profiles?.identificationHash ?? 'sha256', canonical(written));
     if (genesisId !== genesis['@id'])
         refuse(`The commit identification '${genesis['@id']}' is not the one of its content, '${genesisId}'!`);
+
+    // A signature that counts uses an algorithm of the new epoch, any it verifies where it names none (14.14, invariant 4).
+    const newEpochAlgorithms = recovery.newEpoch.profiles?.signatureAlgorithms ?? [];
+    const permitted          = (algorithm) => newEpochAlgorithms.length === 0 || newEpochAlgorithms.includes(algorithm);
+
+    // The new operator is the operator of the recovery genesis: its key statement and the certificates of its signing
+    // keys are signed in algorithms of the new epoch (14.14, invariant 1).
+    for (const signature of recovery.newOperator.keyStatement.signatures)
+        if (!permitted(signature.algorithm))
+            refuse(`Epoch recovery newOperator keyStatement signature algorithm '${signature.algorithm}' is not permitted by newEpoch!`);
+    for (const certificate of recovery.newOperator.signingKeyCertificates ?? [])
+        if (!permitted(certificate.algorithm))
+            refuse(`Epoch recovery newOperator certificate of the signing key '${certificate.signingKey['@id']}' algorithm '${certificate.algorithm}' is not permitted by newEpoch!`);
+
+    if (time(recovery.signedAt) > time(recovery.validUntil))
+        refuse('Invalid signedAt / validUntil window on epoch recovery document!');
 
     // What it verifies
     if (oldAnchor['@id'] !== recovery.roamingNetworkId)
@@ -277,30 +353,39 @@ export function epochRecoveryControl(vector) {
     if (anchorOrganizations.size < requiredAnchorWitnesses)
         refuse(`Anchor checkpoint carries ${anchorOrganizations.size} trusted witness organization(s), requiring ${requiredAnchorWitnesses}!`);
 
-    // 2. The infrastructure preserved: both versions as their ETags name them, the operator the new one, the rest alike
-    let contentPreserved = false;
-    if (vector.anchorVersion !== undefined || vector.recoveryVersion !== undefined) {
-        if (vector.anchorVersion === undefined || vector.recoveryVersion === undefined)
-            refuse('Both anchorVersion and recoveryVersion are required when verifying infrastructure preservation!');
-        const anchorVersion   = parseRaw(vector.anchorVersion);
-        const recoveryVersion = parseRaw(vector.recoveryVersion);
-        if (canonical(eTagsOf(anchorVersion)) !== canonical(anchored.eTags))
-            refuse('anchorVersion does not match anchorCheckpoint ETags!');
-        if (canonical(eTagsOf(recoveryVersion)) !== canonical(recovery.recoveryGenesis.eTags))
-            refuse('recoveryVersion does not match recoveryGenesis ETags!');
-        if (recoveryVersion.operator === undefined || canonical(recoveryVersion.operator) !== canonical(recovery.newOperator))
-            refuse('RecoveryVersion operator does not match epoch recovery newOperator!');
-        const stripped = (version) => canonical(without(version, '@context', 'eTags', 'revision', 'lastChange', 'operator'));
-        if (stripped(anchorVersion) !== stripped(recoveryVersion))
-            refuse('RecoveryVersion alters non-operator network infrastructure relative to AnchorVersion!');
-        contentPreserved = true;
-    }
+    // 2. The infrastructure preserved, both versions required: as their ETags name them, the operator the new one, the
+    //    rest alike (14.14, invariant 3)
+    if (vector.anchorVersion === undefined || vector.recoveryVersion === undefined)
+        refuse('Epoch recovery requires both anchorVersion and recoveryVersion!');
+    const anchorVersion   = parseRaw(vector.anchorVersion);
+    const recoveryVersion = parseRaw(vector.recoveryVersion);
+    if (canonical(eTagsOf(anchorVersion)) !== canonical(anchored.eTags))
+        refuse('anchorVersion does not match anchorCheckpoint ETags!');
+    if (canonical(eTagsOf(recoveryVersion)) !== canonical(recovery.recoveryGenesis.eTags))
+        refuse('recoveryVersion does not match recoveryGenesis ETags!');
+    if (recoveryVersion.operator === undefined || canonical(recoveryVersion.operator) !== canonical(recovery.newOperator))
+        refuse('RecoveryVersion operator does not match epoch recovery newOperator!');
+    const stripped = (version) => canonical(without(version, '@context', 'eTags', 'revision', 'lastChange', 'operator'));
+    if (stripped(anchorVersion) !== stripped(recoveryVersion))
+        refuse('RecoveryVersion alters non-operator network infrastructure relative to AnchorVersion!');
 
-    const content = without(recovery, 'survivingHolderSignatures', 'witnessSignatures');
+    // 2a. The anchor checkpoint carries the quorum of the operator of the old trust anchor, as the anchor version names
+    //     it: witnesses alone make no anchor (14.14, invariant 2).
+    const anchorHolders = operatorHoldersSigning(anchorVersion.operator, oldAnchor, checkpoint.signatures,
+                                                 signature => roleSignatureInput(CONTEXTS.checkpointSignature, signature, 'checkpoint', checkpointAsSigned(checkpoint)), undefined, refuse);
+    if (anchorHolders.size < (oldAnchor.minConsensus ?? 1))
+        refuse(`Anchor checkpoint carries roamingNetworkOperator signatures of ${anchorHolders.size} holder(s) of the pre-loss trust anchor, requiring ${oldAnchor.minConsensus ?? 1}!`);
 
-    // A signature that counts uses an algorithm of the new epoch, any it verifies where it names none (14.14, invariant 4).
-    const newEpochAlgorithms = recovery.newEpoch.profiles?.signatureAlgorithms ?? [];
-    const permitted          = (algorithm) => newEpochAlgorithms.length === 0 || newEpochAlgorithms.includes(algorithm);
+    // 2b. The recovery genesis carries the quorum of newAnchor, every roamingNetworkOperator signature of it valid, in an
+    //     algorithm of the new epoch (14.14, invariant 3). It signs the genesis as WWCP_POI3 writes it, its profiles with
+    //     their list of signature algorithms.
+    const genesisHolders = operatorHoldersSigning(recoveryVersion.operator, recovery.newAnchor, genesis.signatures,
+                                                  signature => commitSignatureInput(signature, { '@id': genesis['@id'], ...written }), permitted, refuse);
+    if (genesisHolders.size < (recovery.newAnchor.minConsensus ?? 1))
+        refuse(`Recovery genesis carries roamingNetworkOperator signatures of ${genesisHolders.size} holder(s) of newAnchor, requiring ${recovery.newAnchor.minConsensus ?? 1}!`);
+
+    const contentPreserved = true;
+    const content          = without(recovery, 'survivingHolderSignatures', 'witnessSignatures');
 
     // 3. The surviving holders of the old trust anchor
     const holderIndexOf = new Map();

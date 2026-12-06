@@ -156,6 +156,7 @@ function runEvidenceCase(c: LifecycleEvidenceCase): JSONObject {
             witnesses,
             requiredWitnesses:     c.requiredWitnesses ?? 0,
             ...(c.revocations === undefined ? {} : { revocations: c.revocations.map(r => ({ keyId: r.keyId, invalidFrom: r.invalidFrom })) }),
+            ...(c.acceptedAlgorithms === undefined ? {} : { acceptedAlgorithms: [ ...c.acceptedAlgorithms ] }),
             ...(c.at === undefined ? {} : { at: c.at }),
         },
     });
