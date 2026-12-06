@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { CSHARP, SPEC, TYPESCRIPT, without } from '../lib/config.mjs';
+import { CSHARP, SPEC, TYPESCRIPT, fail, without } from '../lib/config.mjs';
 import { sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import {
     CHILD_PARENTS,
@@ -1476,7 +1476,8 @@ export function lifecycleVectors() {
     };
     const recPreservedETags = eTagsOf(recNetPreserved);
 
-    const makeEpoch2Genesis = (eTags, epochNum = 2, profiles = ep2Profiles) => {
+    // Identified over the profiles given, or over `identifiedAs`, the profiles as WWCP_POI3 writes them.
+    const makeEpoch2Genesis = (eTags, epochNum = 2, profiles = ep2Profiles, identifiedAs = profiles) => {
         const unsigned = {
             '@context':       COMMIT_CONTEXT,
             roamingNetworkId: 'rn-life',
@@ -1485,7 +1486,7 @@ export function lifecycleVectors() {
             revision:         0,
             eTags,
         };
-        return { '@id': sha512(utf8(canonical(unsigned))), ...unsigned };
+        return { '@id': sha512(utf8(canonical({ ...unsigned, profiles: identifiedAs }))), ...unsigned };
     };
 
     const buildRecoveryDoc = ({
@@ -1574,6 +1575,16 @@ export function lifecycleVectors() {
         { witness: 'WITNESS-2', key: wit2 },
         { witness: 'WITNESS-3', key: wit3, signedAt: '2026-10-20T12:14:00.000Z' },
     ] });
+
+    // A new epoch leaving its list of signature algorithms out: read as [], every algorithm implemented (Achim's decision,
+    // as WWCP_POI3 reads it; WWCP_POI.TS since 92eb108). Its genesis is identified as WWCP_POI3 writes its profiles,
+    // with the list, [] - identified over the profiles as given, without it, the identification is not the one of its content.
+    const withoutAlgorithms        = without(ep2Profiles, 'signatureAlgorithms');
+    const recWithoutAlgorithms     = buildRecoveryDoc({ profiles: withoutAlgorithms, witnessSigners: witnessES256,
+                                                        recoveryGenesis: makeEpoch2Genesis(recPreservedETags, 2, withoutAlgorithms, anyAlgorithm) });
+    const recIdentifiedAsGiven     = buildRecoveryDoc({ profiles: withoutAlgorithms, witnessSigners: witnessES256 });
+    if (recIdentifiedAsGiven.unsigned.recoveryGenesis['@id'] === recWithoutAlgorithms.unsigned.recoveryGenesis['@id'])
+        fail('lifecycle: the genesis of a new epoch without signature algorithms is identified alike, with them as [] or without');
 
     // Tampered recovery version altering EVSE infrastructure
     const recNetTampered = copyOf(recNetPreserved);
@@ -1823,6 +1834,34 @@ export function lifecycleVectors() {
                 signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-3' ],
                 contentPreserved:           true,
             },
+        },
+        {
+            id:          'lifecycle-recovery-new-epoch-without-signature-algorithms',
+            description: 'Verifies epochRecovery/v1 whose new epoch leaves its signatureAlgorithms out, signed with Ed25519 and ES256: read as [], every algorithm the verifier implements is accepted; its genesis identified as WWCP_POI3 writes its profiles, with signatureAlgorithms [].',
+            basis:       `${BASIS_RECOVERY}; 11.1, an absent signatureAlgorithms read as [] (Achim's decision, WWCP_POI.TS 92eb108)`,
+            expected:    'accepted',
+            ...baseRecoveryCase,
+            recovery:    canonical(recWithoutAlgorithms.full),
+            result: {
+                recoveryDigest:             recWithoutAlgorithms.digest,
+                oldPolicyId:                policyIdOf(trustAnchorJson),
+                newPolicyId:                policyIdOf(newAnchorEmbedded),
+                newEpoch:                   2,
+                anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+                signedBySurvivingHolderIds: [ oldHolder0Index ],
+                signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-3' ],
+                contentPreserved:           true,
+            },
+        },
+        {
+            id:          'lifecycle-recovery-refused-genesis-identified-without-signature-algorithms',
+            description: 'Refuses epochRecovery/v1 whose new epoch leaves its signatureAlgorithms out, its genesis identified over its profiles as given, without them: the genesis is identified as its profiles are written, with signatureAlgorithms [].',
+            basis:       `${BASIS_RECOVERY}; 11.1, an absent signatureAlgorithms read as [] (Achim's decision, WWCP_POI.TS 92eb108)`,
+            expected:    'refused',
+            reason:      `The commit identification '${recIdentifiedAsGiven.unsigned.recoveryGenesis['@id']}' is not the one of its content, '${recWithoutAlgorithms.unsigned.recoveryGenesis['@id']}'!`,
+            ...baseRecoveryCase,
+            recovery:    canonical(recIdentifiedAsGiven.full),
+            control:     { ...baseRecoveryCase, recovery: canonical(recWithoutAlgorithms.full) },
         },
     ];
 

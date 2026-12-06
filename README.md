@@ -20,16 +20,16 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `bbe1c59`, WWCP_POI.TS `a860f37`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `bbe1c59`, WWCP_POI.TS `2824f7d`, Hermod
 `11a33bab`, Styx `e1b3feee`); no vector holds an implementation to a known deviation (the last two, D23 and D24 of
 `docs/implementation-deviations.md`, fixed in WWCP_POI.TS `514af08`), and every refusal is refused for the reason it names, as each implementation
-words it. Two copy tests of the C# harness are red until WWCP_POI.TS vendors `poi-specification.json` and
-`poi-histories.json` with the commit signatures of `commitSignature/v2` (5.4):
+words it. One copy test of the C# harness is red until WWCP_POI.TS vendors `poi-lifecycle.json` with the two epoch
+recoveries of a new epoch leaving its `signatureAlgorithms` out:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1356 | 1396 of 1398 tests (2 copy tests red) | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1356 | 1357 tests | 9: 8 signing from the private seeds, which WWCP_POI.TS does not do; 1 not applicable, a commit taken a second time, which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1358 | 1399 of 1400 tests (1 copy test red) | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1358 | 1359 tests | 9: 8 signing from the private seeds, which WWCP_POI.TS does not do; 1 not applicable, a commit taken a second time, which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.

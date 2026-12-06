@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { CONTEXT, CONTEXTS, fail, without } from './config.mjs';
 import { sha256, utf8, verifiesWith } from './crypto.mjs';
 import { canonical, eTagsOf, hashOf, mth, parseRaw } from './encoding.mjs';
-import { certificateSignatureInput, chainControlOf, checkpointAsSigned, checkpointIdOf, policyIdOf, roleSignatureInput } from './poi.mjs';
+import { certificateSignatureInput, chainControlOf, checkpointAsSigned, checkpointIdOf, digestHex, policyIdOf, roleSignatureInput } from './poi.mjs';
 
 
 // =====================================================================================================================
@@ -230,6 +230,14 @@ export function epochRecoveryControl(vector) {
         refuse('Epoch recovery newEpoch must equal abandonedEpoch + 1!');
     if (time(recovery.signedAt) > time(recovery.validUntil))
         refuse('Invalid signedAt / validUntil window on epoch recovery document!');
+
+    // Its genesis identified as WWCP_POI3 writes it: its profiles with their list of signature algorithms, an absent one
+    // as [] (Achim's decision; WWCP_POI.TS 92eb108).
+    const genesis   = recovery.recoveryGenesis;
+    const written   = { ...without(genesis, '@id'), ...(genesis.profiles === undefined ? {} : { profiles: { ...genesis.profiles, signatureAlgorithms: genesis.profiles.signatureAlgorithms ?? [] } }) };
+    const genesisId = digestHex(genesis.profiles?.identificationHash ?? 'sha256', canonical(written));
+    if (genesisId !== genesis['@id'])
+        refuse(`The commit identification '${genesis['@id']}' is not the one of its content, '${genesisId}'!`);
 
     // What it verifies
     if (oldAnchor['@id'] !== recovery.roamingNetworkId)
