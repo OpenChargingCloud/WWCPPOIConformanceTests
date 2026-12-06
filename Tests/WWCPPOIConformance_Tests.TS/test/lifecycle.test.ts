@@ -51,6 +51,12 @@ import {
 } from './vectors.ts';
 
 
+/** Stops a vector that gives no value where the verifier must give one. */
+function fail(message: string): never {
+    throw new Error(message);
+}
+
+
 function parseTextETag(text: string): ETag {
     const parts = text.split(':');
     if (parts.length !== 4 || parts[2] !== 'hex' || !isHashAlgorithm(parts[1]))
@@ -188,7 +194,7 @@ function runRecoveryCase(c: LifecycleRecoveryCase): JSONObject {
         requiredRecoveryWitnesses: c.requiredRecoveryWitnesses,
         requiredSurvivingHolders:  c.requiredSurvivingHolders,
         ...(c.allowZeroSurvivingHolders === undefined ? {} : { allowZeroSurvivingHolders: c.allowZeroSurvivingHolders }),
-        ...(c.at === undefined ? {} : { at: c.at }),
+        at: c.at ?? fail(`An epoch recovery vector gives no at: an epoch recovery is verified at a time the verifier gives (14.14)`),
     }, {
         ...(c.anchorVersion   === undefined ? {} : { anchorVersion:   parseJSON(c.anchorVersion) }),
         ...(c.recoveryVersion === undefined ? {} : { recoveryVersion: parseJSON(c.recoveryVersion) }),

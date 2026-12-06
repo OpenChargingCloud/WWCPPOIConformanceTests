@@ -41,11 +41,17 @@ import {
 } from './vectors.ts';
 
 
+/** Stops a vector that gives no value where the verifier must give one. */
+function fail(message: string): never {
+    throw new Error(message);
+}
+
+
 function verifyDiscoveryCase(c: DiscoveryTrustListCase): VerifiedTrustList {
     const curator = TrustListCuratorAnchor.parse(c.curator);
     const list    = TrustList.parse(c.trustList);
     return verifyTrustList(list, curator, {
-        ...(c.at       === undefined ? {} : { at: c.at }),
+        at: c.at ?? fail(`A trust list vector gives no at: a trust list is verified at a time the verifier gives (13.4)`),
         ...(c.previous === undefined ? {} : { previous: c.previous }),
     });
 }
