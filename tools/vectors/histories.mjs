@@ -324,9 +324,10 @@ function generatedHistory(id, description, genesis, leader) {
 
         /**
          * The next checkpoint of the head (10.1): its commits those since the commit of the one before, every one of the
-         * epoch for the first; the first of a later epoch names the final one of the epoch before (11.3).
+         * epoch for the first; the first of a later epoch names the final one of the epoch before (11.3). That one as given,
+         * previousAs, identifies it and is signed with it if identifiedAsGiven, else as written: { epoch, checkpointId, eTags }.
          */
-        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'] }) => {
+        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false }) => {
             const latest   = head.checkpoints.at(-1);
             const all      = head.versions.map(version => version.commit);
             const until    = all.findIndex(commit => commit['@id'] === commitId);
@@ -338,8 +339,12 @@ function generatedHistory(id, description, genesis, leader) {
                                commits: { '@merkleRoot': mth(hashOf(epoch.hash), commits.map(commitLeafOf)).toString('hex'), '@size': commits.length },
                                createdAt, ...(final ? { final: true, next } : {}),
                                ...(latest === undefined && epoch.previous !== undefined ? { previous: epoch.previous } : {}) };
-            const identified = { '@id': checkpointIdOf(content, epoch.hash), ...content };
-            return { ...identified, signatures: signedInRole(CONTEXTS.checkpointSignature, 'checkpoint', checkpointAsSigned(identified), signers, createdAt) };
+            if (previousAs !== undefined && content.previous === undefined)
+                fail(`${id}: only the first checkpoint of a later epoch names the epoch before`);
+            const given      = previousAs === undefined ? content : { ...content, previous: previousAs };
+            const over       = identifiedAsGiven ? given : content;
+            const checkpointId = checkpointIdOf(over, epoch.hash);
+            return { '@id': checkpointId, ...given, signatures: signedInRole(CONTEXTS.checkpointSignature, 'checkpoint', checkpointAsSigned({ '@id': checkpointId, ...over }), signers, createdAt) };
         },
 
         /** Takes a checkpoint. */
@@ -1571,6 +1576,20 @@ function signedHistories() {
     E.refused('epoch-first-checkpoint-algorithm-of-neither', 'The first checkpoint of the third epoch, signed with Ed448, which neither the second nor the third epoch accepts, though the first one did.', `${B('11.3')}; csharp-review 14`,
               'epoch-3-checkpoint-0-Ed448', epochs.checkpoint({ createdAt: minute(4), signers: by(alphaParty, betaEd448) }), 'epoch-3-checkpoint-0',
               { op: 'takeCheckpoint', reason: "is neither one of the epoch 3, Ed25519, nor of the epoch 2, ES256, Ed25519" });
+
+    // The epoch before, as the first checkpoint of the third epoch names it, naming its context: the checkpoint is identified
+    // and signed over it as WWCP_POI3 writes it, { epoch, checkpointId, eTags }, so that the context is passed over; over
+    // the epoch before as given, it is refused (WWCP_POI.TS 1c6aaf9).
+    const epochLinkContext = quoted('libs/WWCP_POI/WWCP_POI3/History/RoamingNetworkEpoch.cs', CONTEXT + 'epochLink/v1', 'the context of the epoch before');
+    const withItsContext   = { '@context': epochLinkContext, ...epochs.epoch.previous };
+    const firstAsWritten   = epochs.checkpoint({ createdAt: minute(4), signers: by(alphaParty, alphaES256), previousAs: withItsContext });
+    const firstAsGiven     = epochs.checkpoint({ createdAt: minute(4), signers: by(alphaParty, alphaES256), previousAs: withItsContext, identifiedAsGiven: true });
+    if (firstAsGiven['@id'] === firstAsWritten['@id'] || firstAsWritten['@id'] !== firstOfEpoch3['@id'])
+        fail('history-epochs: the context of the epoch before is not passed over in the identification of the first checkpoint of the third epoch');
+    E.refused('epoch-first-checkpoint-previous-identified-with-its-context', 'The first checkpoint of the third epoch, the epoch before naming its context, the checkpoint identified over it as given: it is identified over the epoch before as written, { epoch, checkpointId, eTags }, its context passed over.', `${B('11.3')}`,
+              'epoch-3-checkpoint-0-previous-identified-with-its-context', firstAsGiven,
+              epochs.keep('epoch-3-checkpoint-0-previous-with-its-context', firstAsWritten),
+              { op: 'takeCheckpoint', reason: `The checkpoint identification '${firstAsGiven['@id']}' is not the one of its content, '${firstAsWritten['@id']}'!` });
 
     epochs.takeCheckpoint('epoch-3-checkpoint-0', firstOfEpoch3);
     epochs.take('epoch-3-commit-1', renamed({ en: 'Example of the third epoch' }, minute(5)));

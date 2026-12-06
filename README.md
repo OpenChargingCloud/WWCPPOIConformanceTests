@@ -27,8 +27,8 @@ words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1358 | 1400 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1358 | 1359 tests | 9: 8 signing from the private seeds, which WWCP_POI.TS does not do; 1 not applicable, a commit taken a second time, which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1359 | 1401 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1359 | 1360 tests | 9: 8 signing from the private seeds, which WWCP_POI.TS does not do; 1 not applicable, a commit taken a second time, which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
