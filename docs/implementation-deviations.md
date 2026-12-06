@@ -2,7 +2,7 @@
 
 What running both implementations against the golden vectors of this repository found: where the C# implementation
 (WWCP_POI3, `libs/WWCP_POI` at `572ce9d`, Hermod `11a33bab`, Styx `e1b3feee`) and the TypeScript port (WWCP_POI.TS,
-`libs/WWCP_POI.TS` at `27bea0a`) take or calculate different things.
+`libs/WWCP_POI.TS` at `514af08`) take or calculate different things.
 
 Each deviation is
 
@@ -45,8 +45,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D20](#d20-stated-by) | ✅ A certificate naming anybody in its `statedBy` is taken - another body, the roaming network operator in another case, a number -, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone: **fixed** in WWCP_POI.TS `2baa94b` | WWCP_POI.TS | `version-certificate-stated-by-another`, `-in-another-case`, `-no-text`, `rno-states-certificate-stated-by-the-body` | medium (interop) | new |
 | [D21](#d21-an-evidence-record-no-trusted-party-signed-is-taken) | ✅ An evidence record that no trusted party signed is taken, where neither the operator's quorum nor a witness is required: WWCP_POI3 refuses it: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-evidence-refused-no-trusted-signature` | medium | new |
 | [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) | ✅ Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` | low | new |
-| [D23](#d23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over) | ✅ An RNO signature of an evidence record whose `signer` is not the operator is passed over, which 14.13 does not ask: WWCP_POI3 counts it: **fixed** in WWCP_POI.TS | WWCP_POI.TS | `lifecycle-evidence-rno-signature-naming-another-signer` | low | new |
-| [D24](#d24-a-renewal-of-another-source-epoch-is-refused) | ✅ A renewal evidence record of another `sourceEpoch` than the record it renews is refused, which 14.13 does not ask: WWCP_POI3 takes it: **fixed** in WWCP_POI.TS | WWCP_POI.TS | `lifecycle-evidence-renewal-of-another-source-epoch` | low | new |
+| [D23](#d23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over) | ✅ An RNO signature of an evidence record whose `signer` is not the operator is passed over, which 14.13 does not ask: WWCP_POI3 counts it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-rno-signature-naming-another-signer` | low | new |
+| [D24](#d24-a-renewal-of-another-source-epoch-is-refused) | ✅ A renewal evidence record of another `sourceEpoch` than the record it renews is refused, which 14.13 does not ask: WWCP_POI3 takes it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-renewal-of-another-source-epoch` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -79,7 +79,7 @@ and identity keys; a renewal's `previousRecordDigest` in its own hash algorithm,
 counted also where the operator's quorum is not required, and none without a target operator; and a witness of an
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
-stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks. Both
+stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`. Both
 implementations run every one of the 1339 vectors - WWCP_POI3 alone signs the 7 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
@@ -906,7 +906,7 @@ says something of itself that is not so. SPECIFICATION.md 14.13 gives the `signe
 it to nothing, so the vector takes WWCP_POI3's reading. Should 14.13 bind it to the operator instead, WWCP_POI3
 changes and the vector turns into a refusal.
 
-**Fixed** in WWCP_POI.TS, Achim's decision: 14.13 stays as it is, and `verifyCheckpointEvidenceRecord` no longer
+**Fixed** in WWCP_POI.TS `514af08`, Achim's decision: 14.13 stays as it is, and `verifyCheckpointEvidenceRecord` no longer
 looks at the `signer` of an RNO signature, as WWCP_POI3 does not; it counts by its key and holder.
 
 
@@ -927,7 +927,7 @@ previous evidence record!".
 expect; 14.13 does not ask for it, and the vector takes it as written. Should 14.13 ask for it, WWCP_POI3 changes and
 the vector turns into a refusal.
 
-**Fixed** in WWCP_POI.TS, Achim's decision: 14.13 stays as it is, and `verifyCheckpointEvidenceRecord` asks of a
+**Fixed** in WWCP_POI.TS `514af08`, Achim's decision: 14.13 stays as it is, and `verifyCheckpointEvidenceRecord` asks of a
 renewal what `CheckpointEvidenceRecord.TryVerify` asks, the `sourceEpoch` no longer among it.
 
 A third difference of the same reading has no vector: WWCP_POI.TS passes over a signature signed after the time of

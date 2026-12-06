@@ -20,15 +20,14 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `572ce9d`, WWCP_POI.TS `27bea0a`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `572ce9d`, WWCP_POI.TS `514af08`, Hermod
 `11a33bab`, Styx `e1b3feee`); no vector holds an implementation to a known deviation (the last two, D23 and D24 of
-`docs/implementation-deviations.md`, fixed in WWCP_POI.TS), and every refusal is refused for the reason it names, as each implementation
-words it. One copy test of the C# harness is red until WWCP_POI.TS vendors `poi-histories.json` with its new
-head selection of 5.4:
+`docs/implementation-deviations.md`, fixed in WWCP_POI.TS `514af08`), and every refusal is refused for the reason it names, as each implementation
+words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1339 | 1378 of 1379 tests (1 copy test red) | none |
+| C# harness (NUnit), WWCP_POI3 | 1339 | 1379 tests | none |
 | TypeScript harness (vitest), WWCP_POI.TS | 1339 | 1340 tests | 7: signing from the private seeds, which WWCP_POI.TS does not do |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
