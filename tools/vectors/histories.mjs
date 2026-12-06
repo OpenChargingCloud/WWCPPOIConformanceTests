@@ -1794,6 +1794,21 @@ function signedHistories() {
                                  signRoleOnCommit(qhBranchA2.commit, [ { key: alphaParty }, { key: betaParty } ], minute(3)).signatures),
     });
 
+    // Commit 1 with the signatures of its change set in another order, its RNO commit signatures as they were: the @id of
+    // a commit is not of the signatures of its change set, a commit signature is, in their order (5.4). Two servers that
+    // gathered the same signatures in another order refused each other's commit signatures (WWCP_POI 2702c2a, 572ce9d).
+    quoted(SPEC, 'As a commit signature covers the signatures of the change set in', 'that a commit signature covers the signatures of the change set in their order, 5.4');
+    const csSignatures = qhCommit1RnoSigned.commit.changeSet.signatures;
+    if (csSignatures.length < 3)
+        fail('history-quorum-head: commit 1 has fewer than three signatures of its change set');
+    const qhCommit1Reordered = {
+        ...qhCommit1RnoSigned.commit,
+        changeSet: { ...qhCommit1RnoSigned.commit.changeSet, signatures: [ csSignatures[0], ...csSignatures.slice(1).reverse() ] },
+    };
+    if (commitIdOf(qhCommit1Reordered, 'sha256') !== qhCommit1RnoSigned.commit['@id'])
+        fail('history-quorum-head: commit 1 with the signatures of its change set reordered is identified anew');
+    qhHistory.keepDocument('commit-1-rno-reordered', qhCommit1Reordered);
+
     // Checkpoint on branch-a-2 signed by Alpha and Beta in role roamingNetworkOperator.
     const qhCheckpointCommits = [ qhGenesis.commit, qhCommit1.commit, qhBranchA2.commit ]
         .sort((l, r) => l.revision - r.revision || (l['@id'] < r['@id'] ? -1 : 1));
@@ -1931,6 +1946,16 @@ function signedHistories() {
                     tips: [
                         { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
                         { commitId: idB4, revision: 4, quorumAnchoredRevision: 1 },
+                    ] });
+
+    headSelection('head-selection-reordered-changeSet-signatures-not-quorum',
+                  'Revision 1 with the 2-of-2 roamingNetworkOperator commit signatures of head-selection-descendant-inherits-quorum-anchor, the signatures of its change set in another order: its @id stays, but a commit signature signs the signatures of the change set in their order, so neither verifies and conflicting revision 4 has no quorum-backed ancestor.',
+                  `${B('5.4')}; ${qhBasis}`,
+                  { commits:      [ 'commit-1-rno-reordered', 'branch-a-2', 'branch-a-3', 'branch-b-2', 'branch-b-3', 'branch-b-4' ],
+                    attestations: 'attest-a2-quorum',
+                    tips: [
+                        { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
                     ] });
 
     headSelection('head-selection-single-holder-not-quorum',
