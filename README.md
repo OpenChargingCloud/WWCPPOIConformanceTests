@@ -20,7 +20,7 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `f6332a9`, WWCP_POI.TS `bedf700`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `f6332a9`, WWCP_POI.TS `8d15d07`, Hermod
 `11a33bab`, Styx `e1b3feee`); no vector holds an implementation to a known deviation (the last two, D23 and D24 of
 `docs/implementation-deviations.md`, fixed in WWCP_POI.TS `514af08`), and every refusal is refused for the reason it names, as each implementation
 words it:
