@@ -930,9 +930,9 @@ the vector turns into a refusal.
 **Fixed** in WWCP_POI.TS `514af08`, Achim's decision: 14.13 stays as it is, and `verifyCheckpointEvidenceRecord` asks of a
 renewal what `CheckpointEvidenceRecord.TryVerify` asks, the `sourceEpoch` no longer among it.
 
-A third difference of the same reading has no vector: WWCP_POI.TS passes over a signature signed after the time of
-evaluation only where it is given one (`policy.at`, or a `TrustContext`), and with a bare `TrustAnchor` counts it.
-WWCP_POI3 always evaluates at a time, now by default; a vector of it would hang on the clock.
+A third difference of the same reading is also fixed in WWCP_POI.TS: `verifyCheckpointEvidenceRecord` defaults its
+evaluation time to `Date.now()` when given a bare `TrustAnchor` without `policy.at`, matching `CheckpointEvidenceRecord.TryVerify`
+of WWCP_POI3.
 
 
 ## What both do alike
@@ -1306,7 +1306,7 @@ refusal with its control. Every vector below holds both implementations: the 13 
 |---|---|---|---|
 | 1 | The holders counted for a quorum | `trust-holder-keys`, `trust-holder-renamed`, `trust-holder-unnamed-key` (`poi-trust.json`) | |
 | 2 | ECDSA twins of price statements | `priceStatement:proofs/QA-priceStatement-malleated-twin.json#` (`poi-history.json`): the twin of a statement of the run has the digest of the genuine one | |
-| 3 | A removed or expired key still signs, through an older version | `key-expired`, `key-removed`, in a linear history; `key-expired-besides` ([D8](#d8-expired-signature)) | Through an older version: a change set of a branch signed by a key the other tip removed, or let expire, conflicts in the merge (5.3). WWCP_POI.TS takes no merges, so a vector would hold WWCP_POI3 alone, and the generator would have to calculate the three-way merge of section 5.3. The clock of the server taking a change set (4.1) is a server's. |
+| 3 | A removed or expired key still signs, through an older version | `key-expired`, `key-removed`, in a linear history; `key-expired-besides` ([D8](#d8-expired-signature)); deterministic three-way merges and branch conflict refusals in `history-merges` (`poi-histories.json`) | The clock of the server taking a change set (4.1) is a server's. |
 | 4 | A change set counts as committed by its `@id` alone | `changeSet-id`, `changeSet-rebasedFrom`, `changeSet-without-changes`, `changeSet-merge-id` (`poi-refusals.json`) | `alreadyCommitted` and the change sets waiting (4.2) are a server's. |
 | 5 | A witness signs the first checkpoint of a history started from a snapshot | | A witness and its journal are a server's. |
 | 6 | A subject attestation verifies a whole proof | `trust-subject`, `trust-role` ([D4](#d4-subject-attestation), [D5](#d5-attestation-role)) | |

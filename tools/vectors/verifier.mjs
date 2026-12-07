@@ -1876,8 +1876,8 @@ function verifierVectors() {
 
         refuseKey('meterKey-no-cross-source-fallback',
                   'Station energyMeter serial number requested under default evse-meter source: refused without falling back to chargingStation.energyMeters.',
-                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-EDL40-METER-01' }),
-                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-EDL40-METER-01', meterSource: 'station-meter' }),
+                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-EDL40-METER-01', trustedCertificates: [ mkv.certificates.metrologyRootCA ] }),
+                  mkvCase('/multiSourceProof', { meterSerialNumber: 'STATION-EDL40-METER-01', meterSource: 'station-meter', trustedCertificates: [ mkv.certificates.metrologyRootCA ] }),
                   NO_MATCH, [ '/request/meterSource' ]);
 
         refuseKey('meterKey-no-station-signer-fallback',
@@ -2000,7 +2000,13 @@ function verifierVectors() {
                     `${CERTIFICATE(3)} allows 0 intermediate CA certificates below it, but 1 follow`);
         refuseChain('meterKey-cert-leaf-ca', 'A meter certificate of basicConstraints cA = true.', 'leafCA', 'valid',
                     'The end-entity measurement certificate must not be a CA certificate');
+        refuseChain('meterKey-cert-negative-path-length', 'A meter certificate whose basicConstraints sets cA = true and pathLenConstraint = -1.', 'negativePathLength', 'valid',
+                    `${CERTIFICATE(1)} has an invalid basicConstraints extension`);
+        refuseChain('meterKey-cert-non-ca-with-path-length', 'A meter certificate whose basicConstraints leaves cA false and sets pathLenConstraint = 0 (RFC 5280 4.2.1.9).', 'nonCAWithPathLength', 'valid',
+                    `${CERTIFICATE(1)} has an invalid basicConstraints extension`);
         refuseChain('meterKey-cert-critical-eku-without-any', 'A meter certificate whose critical extendedKeyUsage holds clientAuth alone, no anyExtendedKeyUsage.', 'criticalEKUWithoutAny', 'criticalEKUWithAny',
+                    'The critical extendedKeyUsage of the end-entity measurement certificate must allow anyExtendedKeyUsage');
+        refuseChain('meterKey-cert-malformed-critical-eku', 'A meter certificate whose critical extendedKeyUsage extension holds an OCTET STRING instead of a SEQUENCE of keyPurposeIds.', 'malformedCriticalEKU', 'criticalEKUWithAny',
                     'The critical extendedKeyUsage of the end-entity measurement certificate must allow anyExtendedKeyUsage');
         refuseChain('meterKey-cert-ecdsa-sha1', 'A meter certificate signed by a P-256 CA with ecdsa-with-SHA1.', 'ecdsaSHA1', 'ecdsaSHA256',
                     `${CERTIFICATE(1)} is signed with the signature algorithm '1.2.840.10045.4.1', which is not permitted`);
@@ -2009,6 +2015,9 @@ function verifierVectors() {
         refuseChain('meterKey-cert-rsa-1024', 'A meter certificate signed with sha256WithRSAEncryption by an RSA key of 1024 bits.', 'rsa1024', 'rsaPKCS1',
                     `${CERTIFICATE(1)} is signed by an RSA key of 1024 bits, fewer than 2048`);
 
+        refuseRequest('meterKey-cert-leaf-only-unanchored', 'A certificateChain of the meter certificate alone, with no caller-trusted CA certificate: no signature of the chain is verified.', 'leafOnly',
+                      {}, { trustedCertificates: [ chains.trusted.root ] },
+                      'A certificateChain of one certificate has no issuing CA certificate in the chain or in trustedCertificates', [ '/request/trustedCertificates' ]);
         refuseRequest('meterKey-cert-anchor-critical-policies', 'The meter certificate alone, issued by a caller-trusted root that marks its certificatePolicies critical.', 'leafOnly',
                       { trustedCertificates: [ chains.trusted.rootCriticalPolicies ] }, { trustedCertificates: [ chains.trusted.root ] },
                       `${ANCHOR} marks the extension '2.5.29.32' critical, which a verifier does not evaluate`, [ '/request/trustedCertificates/0' ]);

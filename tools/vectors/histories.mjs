@@ -64,9 +64,11 @@ const EMBEDDED = {
     ChargingPoolGroup:     [ [ 'EMobilityProvider' ],                            'chargingPoolGroups',     true ],
     ParkingGarage:         [ [ 'ParkingOperator' ],                              'parkingGarages',         true ],
     ParkingSpace:          [ [ 'ParkingOperator', 'ChargingStationOperator' ],   'parkingSpaces',          true ],
+    ParkingSpaceTemplate:  [ [ 'ParkingOperator' ],                              'parkingSpaceTemplates',  true ],
     ParkingSensor:         [ [ 'ParkingOperator' ],                              'parkingSensors',         true ],
     ParkingSpaceGroup:     [ [ 'ParkingOperator' ],                              'parkingSpaceGroups',     true ],
     ParkingProduct:        [ [ 'ParkingOperator' ],                              'parkingProducts',        false ],
+    EnergyMeterTemplate:   [ [ 'GridOperator', 'ChargingStationOperator' ],      'energyMeterTemplates',   true ],
 };
 
 /** A copy of JSON as this script holds it, its numbers as written. */
@@ -179,6 +181,15 @@ function applied(before, changes, createdAt) {
                     place.entity.lastChange = stamp;
                 break;
 
+            case 'AddElement': {
+                const elemProp = change.elementPath[0].propertyName;
+                place.entity[elemProp] = [ ...(place.entity[elemProp] ?? []), copyOf(change.newValue) ]
+                    .sort((left, right) => (left?.['@id'] ?? left) < (right?.['@id'] ?? right) ? -1 : 1);
+                if (place.timestamps)
+                    place.entity.lastChange = stamp;
+                break;
+            }
+
             default:
                 fail(`section 7: ${change.kind} is not made here`);
 
@@ -271,8 +282,8 @@ function generatedHistory(id, description, genesis, leader) {
         // signed as written, the change set and the commit, as WWCP_POI3 writes it again; `identifiedAsGiven`, the change
         // set identified and signed as given instead, the commit still as written; `commitAsGiven`, the change set
         // identified and signed as written, the commit identified and signed over it as given.
-        prepare: ({ createdAt, description: what, changes, signers, metadata, preconditions, given, identifiedAsGiven = false, commitAsGiven = false, content, before = head.content }) => {
-            const after      = checkEffective(content ?? applied(before, changes, createdAt));
+        prepare: ({ createdAt, description: what, changes, signers, metadata, preconditions, given, identifiedAsGiven = false, commitAsGiven = false, content, effective, before = head.content }) => {
+            const after      = effective === undefined ? checkEffective(content ?? applied(before, changes, createdAt)) : (content ?? applied(before, changes, createdAt));
             const changeSet  = { roamingNetworkId: genesis['@id'], createdAt, description: { en: what }, ...(metadata === undefined ? {} : { metadata }), changes,
                                  ...(preconditions === undefined ? {} : { preconditions }),
                                  beforeETags: eTagsOf(before).slice(0, 2), afterETags: eTagsOf(after).slice(0, 2) };
@@ -280,7 +291,7 @@ function generatedHistory(id, description, genesis, leader) {
             const changeSetId = changeSetIdOf(identified);
             const signedAs   = { '@id': changeSetId, ...identified };
             const signed     = { '@id': changeSetId, ...changeSet };
-            const commit     = { roamingNetworkId: genesis['@id'], revision: head.commit.revision + 1, eTags: eTagsOf(after), ...(epoch.number > 1 ? { epoch: epoch.number } : {}),
+            const commit     = { roamingNetworkId: genesis['@id'], revision: head.commit.revision + 1, eTags: eTagsOf(after, effective ?? after), ...(epoch.number > 1 ? { epoch: epoch.number } : {}),
                                  parentIds: [ head.commit['@id'] ],
                                  changeSet: { ...signed, signatures: signers.map(key => ({ algorithm: key.algorithm, keyId: key.id, value: key.sign(changeSetSignatureInput(signedAs, { algorithm: key.algorithm, keyId: key.id })) })) } };
             if (commitAsGiven) {
@@ -1544,6 +1555,16 @@ function signedHistories() {
              control: cos.keep('cosigning-at-one-server-gamma-naming-both', cos.resign(by2, [ namingCS(alphaParty, alphaParty, betaParty), namingCS(gammaParty, alphaParty, betaParty) ])),
              reason: `${NOT_HELD}a signature of the commit must name every signature of its change set!`, notApplicable: [ TYPESCRIPT ] });
 
+    // A snapshot head commit whose changeSetSignatures covers a non-empty co-signing subset (2-of-3) is accepted by both
+    // implementations, whereas an empty changeSetSignatures array ([] - naming no signature of the change set) is refused.
+    const snapTwoOfThree = cos.keepDocument('cosigning-snapshot-two-of-three', { commit: twoOf3.commit, roamingNetwork: twoOf3.content });
+    const snapNamesNone  = cos.keepDocument('cosigning-snapshot-names-none',   { commit: cos.resign(by3, [ namingCS(alphaParty) ]).commit, roamingNetwork: twoOf3.content });
+    replay('cosigning-snapshot-head-two-of-three', cos, 'accepted', 'A history started from a snapshot whose head commit is signed under commitSignature/v2 over 2 of the 3 change-set signatures held.', SNAPSHOT_HEAD,
+           { steps: [ { op: 'fromSnapshot', document: snapTwoOfThree }, expectHeadOf(cos, twoOf3) ] });
+    replay('cosigning-snapshot-head-names-none', cos, 'refused', 'A history started from a snapshot whose head commit has a signature naming changeSetSignatures: [] (no signature of the change set): refused.', SNAPSHOT_HEAD,
+           { steps: [ { op: 'fromSnapshot', document: snapNamesNone } ], control: snapTwoOfThree,
+             reason: 'no signature of the change set is named!' });
+
 
     // =================================================================================================================
     //  history-epochs: three epochs, the signatures of the first checkpoint of each (11.3)
@@ -1954,6 +1975,26 @@ function signedHistories() {
         fail('history-quorum-head: commit 1 with the signatures of its change set reordered is identified anew');
     qhHistory.keepDocument('commit-1-rno-reordered', qhCommit1Reordered);
 
+    // commitSignature/v2 on commit 1: naming the 3 change-set signatures explicitly survives changeSet.signatures reordering,
+    // whereas naming only [Alpha, Beta] (omitting DE*GEF) on an unanchored root snapshot where `before` is not held does not
+    // count toward RNO quorum.
+    const signRoleOnCommitV2 = (commit, signers, signedAt, changeSetSignatures) => ({
+        ...commit,
+        signatures: signers.map(({ key, role = 'roamingNetworkOperator', signer = 'DE*RNO' }) => {
+            const sig = { role, signer, signedAt, algorithm: key.algorithm, keyId: key.id, changeSetSignatures };
+            return { ...sig, value: key.sign(commitSignatureInput(sig, commit)) };
+        }),
+    });
+    const qhCommit1V2Signed = signRoleOnCommitV2(qhCommit1.commit, [ { key: alphaParty }, { key: betaParty } ], minute(1), csSignatures.map(s => s.keyId));
+    const qhCommit1V2Reordered = {
+        ...qhCommit1V2Signed,
+        changeSet: { ...qhCommit1V2Signed.changeSet, signatures: [ csSignatures[0], ...csSignatures.slice(1).reverse() ] },
+    };
+    qhHistory.keepDocument('commit-1-rno-v2-reordered', qhCommit1V2Reordered);
+
+    const qhCommit1V2Partial = signRoleOnCommitV2(qhCommit1.commit, [ { key: alphaParty }, { key: betaParty } ], minute(1), [ alphaParty.id, betaParty.id ]);
+    qhHistory.keepDocument('root-commit-1-rno-v2-partial', { commit: qhCommit1V2Partial, roamingNetwork: qhCommit1.content });
+
     // Checkpoint on branch-a-2 signed by Alpha and Beta in role roamingNetworkOperator.
     const qhCheckpointCommits = [ qhGenesis.commit, qhCommit1.commit, qhBranchA2.commit ]
         .sort((l, r) => l.revision - r.revision || (l['@id'] < r['@id'] ? -1 : 1));
@@ -2009,7 +2050,7 @@ function signedHistories() {
     const [ firstRev2, secondRev2 ] = idA2 < idB2 ? [ idA2, idB2 ] : [ idB2, idA2 ];
 
     const headSelections = [];
-    const headSelection = (id, description, basis, { commits, checkpoints = [], attestations, at = minute(15), tips }) => {
+    const headSelection = (id, description, basis, { root = 'genesis', commits, checkpoints = [], attestations, at = minute(15), tips }) => {
         const head = tips[0];
         headSelections.push({
             id,
@@ -2017,7 +2058,7 @@ function signedHistories() {
             basis,
             history:       qhHistory.id,
             expected:      'accepted',
-            root:          'genesis',
+            root,
             commits,
             ...(checkpoints.length === 0 ? {} : { checkpoints }),
             ...(attestations === undefined ? {} : { attestations }),
@@ -2193,6 +2234,470 @@ function signedHistories() {
                     checkpoints: [ 'checkpoint-branch-a-2-forged' ],
                     at:          minute(120),
                     tips:        unquorumed });
+
+    headSelection('head-selection-v2-reordered-changeSet-signatures-quorum',
+                  'Revision 1 carrying 2-of-2 roamingNetworkOperator commitSignature/v2 signatures naming all 3 change-set signatures keeps RNO quorum even when changeSet.signatures are reordered.',
+                  `${B('5.4')}; ${qhBasis}`,
+                  { commits:      [ 'commit-1-rno-v2-reordered', 'branch-a-2', 'branch-a-3', 'branch-b-2', 'branch-b-3', 'branch-b-4' ],
+                    attestations: 'attest-a2-quorum',
+                    tips: [
+                        { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: 1 },
+                    ] });
+
+    headSelection('head-selection-v2-unheld-base-partial-coverage-not-quorum',
+                  'Starting from a snapshot at revision 1 whose 2-of-2 RNO commitSignature/v2 signatures cover [Alpha, Beta] without DE*GEF (while genesis before is not held): partial coverage without the parent version does not establish RNO quorum.',
+                  `${B('5.4')}; ${qhBasis}`,
+                  { root:         'root-commit-1-rno-v2-partial',
+                    commits:      [ 'branch-a-2', 'branch-a-3', 'branch-b-2', 'branch-b-3', 'branch-b-4' ],
+                    attestations: 'attest-a2-quorum',
+                    tips: [
+                        { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                    ] });
+
+
+    // =================================================================================================================
+    //  history-effective-templates: effective ParkingSpace and GridConnectionPoint.energyMeter templates (8.1, 9.2)
+    // =================================================================================================================
+    {
+        const prkIdentity = keyOf('Ed25519', seedOf('DE*PRK, identity'));
+        const prkSigning  = keyOf('Ed25519', seedOf('DE*PRK, signing'), { notAfter: NOT_AFTER, usages: [ 'infrastructure', 'party' ] });
+        const grdIdentity = keyOf('Ed25519', seedOf('DE*GRD, identity'));
+        const grdSigning  = keyOf('Ed25519', seedOf('DE*GRD, signing'), { notAfter: NOT_AFTER, usages: [ 'infrastructure', 'party' ] });
+        const emmIdentity = keyOf('Ed25519', seedOf('EMH, identity'));
+        const emmModels   = keyOf('Ed25519', seedOf('EMH, models'),     { notAfter: NOT_AFTER, usages: [ 'models', 'party' ] });
+
+        const tplGenesis = {
+            ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+            energyMeterManufacturers: [ {
+                ...party('EMH', { en: 'EMH metering' }, [ emmIdentity ], [ emmModels ]),
+                energyMeterModels: [ {
+                    '@id':               'ED300L',
+                    name:                { en: 'ED300L' },
+                    hardwareRevisions:   [ '1.0', '2.0' ],
+                    firmwareVersions:    [ '4.0', '4.1' ],
+                } ],
+                created:     T0,
+                lastChange:  T0,
+            } ],
+            gridOperators: [ {
+                ...party('DE*GRD', { en: 'Grid Operator Jena' }, [ grdIdentity ], [ grdSigning ]),
+                created:     T0,
+                lastChange:  T0,
+            } ],
+            parkingOperators: [ {
+                ...party('DE*PRK', { en: 'Parking Jena' }, [ prkIdentity ], [ prkSigning ], {
+                    parkingProducts: [ { '@id': 'PROD-A' }, { '@id': 'PROD-B' } ],
+                }),
+                created:     T0,
+                lastChange:  T0,
+            } ],
+        };
+
+        const tplHistory = generatedHistory(
+            'history-effective-templates',
+            'Effective ParkingSpace (from parkingSpaceTemplates) and GridConnectionPoint.energyMeter (from GridOperator energyMeterTemplates) tree digests (8.1, 9.2).',
+            tplGenesis,
+            leader
+        );
+        histories.push(tplHistory);
+        const TPL = replaysOf(tplHistory);
+        const TPL_BASIS = B('8.1; 9.2');
+
+        const psChanges = [
+            add('ParkingSpaceTemplate', {
+                '@id':                 'TPL-1',
+                roofed:                true,
+                illuminated:           false,
+                parkingProductIds:     [ 'PROD-B' ],
+                parkingRestrictions:   [ 'Customers', 'EVOnly' ],
+                images:                [ { url: 'https://example.org/tpl1.png', category: 'LOCATION', type: 'image/png' } ],
+            }, [ 'ParkingOperator', 'DE*PRK' ]),
+            add('ParkingSpaceTemplate', {
+                '@id':                 'TPL-2',
+                roofed:                false,
+                refrigerationOutlet:   true,
+                parkingRestrictions:   [ 'Handicapped', 'evonly' ],
+                images:                [
+                    { url: 'https://example.org/tpl1.png', category: 'LOCATION', type: 'image/png' },
+                    { url: 'https://example.org/tpl2.png', category: 'LOCATION', type: 'image/png' },
+                ],
+            }, [ 'ParkingOperator', 'DE*PRK' ]),
+            add('ParkingSpace', {
+                '@id':                 'PS-1',
+                illuminated:           true,
+                parkingProductIds:     [ 'PROD-A' ],
+                parkingRestrictions:   [ 'VIP' ],
+                templateIds:           [ 'tpl-1', 'TPL-2' ],
+            }, [ 'ParkingOperator', 'DE*PRK' ]),
+        ];
+        const psRawAfter = applied(tplHistory.head.content, psChanges, minute(1));
+        const psEffectiveAfter = copyOf(psRawAfter);
+        psEffectiveAfter.parkingOperators[0].parkingSpaces = [ {
+            '@id':                 'PS-1',
+            illuminated:           true,
+            roofed:                true,
+            refrigerationOutlet:   true,
+            parkingProductIds:     [ 'PROD-A', 'PROD-B' ],
+            parkingRestrictions:   [ 'Customers', 'EVOnly', 'Handicapped', 'VIP' ],
+            images:                [
+                { url: 'https://example.org/tpl1.png', category: 'LOCATION', type: 'image/png' },
+                { url: 'https://example.org/tpl2.png', category: 'LOCATION', type: 'image/png' },
+            ],
+            templateIds:           [ 'tpl-1', 'TPL-2' ],
+            created:               minute(1),
+            lastChange:            minute(1),
+        } ];
+
+        const psCommit1 = tplHistory.take('parking-space-templates-1', tplHistory.prepare({
+            createdAt:   minute(1),
+            description: 'Add ParkingSpaceTemplates TPL-1 and TPL-2 and ParkingSpace PS-1',
+            changes:     psChanges,
+            signers:     [ prkSigning ],
+            content:     psRawAfter,
+            effective:   psEffectiveAfter,
+        }));
+        TPL.accepted('effective-parking-space-templates',
+                     'A ParkingOperator defines parkingSpaceTemplates TPL-1 and TPL-2 and a ParkingSpace PS-1 referencing them: both C# and TypeScript derive the exact same effectiveTree ETag (single properties, case-insensitive parkingRestrictions union, image URL deduplication, and template removal).',
+                     TPL_BASIS);
+
+        // Update TPL-2 at minute(3) while PS-1 stays at minute(1), and add GridOperator energyMeterTemplates + GridConnectionPoint.energyMeter at minute(3)
+        const gcpChanges = [
+            update('ParkingSpaceTemplate', 'TPL-2', 'illuminated', undefined, false, [ 'ParkingOperator', 'DE*PRK' ]),
+            add('EnergyMeterTemplate', {
+                '@id':               'EMT-1',
+                manufacturerId:      'EMH',
+                modelId:             'ED300L',
+                hardwareRevision:    '1.0',
+                firmwareVersion:     '4.1',
+                signatureMethods:    [ 'OCMF' ],
+            }, [ 'GridOperator', 'DE*GRD' ]),
+            add('GridConnectionPoint', {
+                '@id':               'DE*GRD*GCP1',
+                energyMeter: {
+                    '@id':               'M-GCP-1',
+                    role:                'grid',
+                    serialNumber:        'SN-GCP-001',
+                    hardwareRevision:    '2.0',
+                    signatureMethods:    [ 'EDL40' ],
+                    templateIds:         [ 'emt-1' ],
+                    created:             minute(2),
+                    lastChange:          minute(2),
+                },
+            }, [ 'GridOperator', 'DE*GRD' ]),
+        ];
+        const gcpRawAfter = applied(psCommit1.content, gcpChanges, minute(3));
+        const gcpEffectiveAfter = copyOf(gcpRawAfter);
+        gcpEffectiveAfter.parkingOperators[0].parkingSpaces = [ {
+            ...psEffectiveAfter.parkingOperators[0].parkingSpaces[0],
+            lastChange:            minute(3),
+        } ];
+        gcpEffectiveAfter.gridOperators[0].gridConnectionPoints = [ {
+            '@id': 'DE*GRD*GCP1',
+            energyMeter: {
+                '@id':               'M-GCP-1',
+                role:                'grid',
+                manufacturerId:      'EMH',
+                modelId:             'ED300L',
+                serialNumber:        'SN-GCP-001',
+                hardwareRevision:    '2.0',
+                firmwareVersion:     '4.1',
+                signatureMethods:    [ 'EDL40', 'OCMF' ],
+                templateIds:         [ 'emt-1' ],
+                created:             minute(2),
+                lastChange:          minute(3),
+            },
+        } ];
+
+        tplHistory.take('grid-connection-point-meter-templates-2', tplHistory.prepare({
+            createdAt:   minute(3),
+            description: 'Update TPL-2 and add GridOperator EnergyMeterTemplate EMT-1 and GridConnectionPoint DE*GRD*GCP1',
+            changes:     gcpChanges,
+            signers:     [ prkSigning, grdSigning ],
+            content:     gcpRawAfter,
+            effective:   gcpEffectiveAfter,
+        }));
+        TPL.accepted('effective-grid-connection-point-energy-meter-templates',
+                     'Updating ParkingSpaceTemplate TPL-2 advances effective ParkingSpace lastChange to minute(3), and GridConnectionPoint DE*GRD*GCP1 embeds an energyMeter inheriting manufacturerId, modelId, firmwareVersion, signatureMethods union, and lastChange from EMT-1 without adding lastChange to GridConnectionPoint itself.',
+                     TPL_BASIS);
+    }
+
+
+    // =================================================================================================================
+    //  history-merges: deterministic three-way merges, element-by-element array merges, and merge refusals (5.3, 5.4)
+    // =================================================================================================================
+    {
+        const mrgGenesis = {
+            ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+            chargingStationOperators: [ {
+                ...party('DE*GEF', { en: 'GraphDefined Charging Solutions' }, [ gefIdentity ], [ gefParty, gefInfrastructure ]),
+                chargingPools: [ {
+                    '@id':        'DE*GEF*P1',
+                    name:         { en: 'Jena Pool 1' },
+                    chargingStations: [ {
+                        '@id':      'DE*GEF*S1',
+                        EVSEs: [
+                            { '@id': 'DE*GEF*E1*1', created: T0, lastChange: T0 },
+                            { '@id': 'DE*GEF*E1*2', created: T0, lastChange: T0 },
+                            { '@id': 'DE*GEF*E1*3', created: T0, lastChange: T0 },
+                        ],
+                        created:    T0,
+                        lastChange: T0,
+                    } ],
+                    created:      T0,
+                    lastChange:   T0,
+                } ],
+                EVSEGroups: [ {
+                    '@id':        'DE*GEF*EG1',
+                    EVSEIds:      [ 'DE*GEF*E1*1' ],
+                    created:      T0,
+                    lastChange:   T0,
+                } ],
+                created:      T0,
+                lastChange:   T0,
+            } ],
+        };
+
+        const mrg = generatedHistory(
+            'history-merges',
+            'Deterministic three-way merges (5.3): concurrent property updates arriving in either order, element-by-element array merges on EVSEIds, and refused malformed or conflicting merge commits.',
+            mrgGenesis,
+            leader
+        );
+        histories.push(mrg);
+        const MRG_BASIS = B('5.3');
+
+        const makeChildCommit = (parentPrepared, { createdAt, description: what, changes, signers }) => {
+            const after = checkEffective(applied(parentPrepared.content, changes, createdAt));
+            const cs    = {
+                roamingNetworkId:  'rn1',
+                createdAt,
+                description:       { en: what },
+                changes,
+                beforeETags:       eTagsOf(parentPrepared.content).slice(0, 2),
+                afterETags:        eTagsOf(after).slice(0, 2),
+            };
+            const csId      = changeSetIdOf(cs);
+            const signedCS  = { '@id': csId, ...cs };
+            const rawCommit = {
+                roamingNetworkId:  'rn1',
+                revision:          parentPrepared.commit.revision + 1,
+                eTags:             eTagsOf(after),
+                parentIds:         [ parentPrepared.commit['@id'] ],
+                changeSet: {
+                    ...signedCS,
+                    signatures: signers.map(key => ({
+                        algorithm:  key.algorithm,
+                        keyId:      key.id,
+                        value:      key.sign(changeSetSignatureInput(signedCS, { algorithm: key.algorithm, keyId: key.id })),
+                    })),
+                },
+            };
+            const identified = { '@id': commitIdOf(rawCommit, 'sha256'), ...rawCommit };
+            return {
+                commit:   signRoleOnCommit(identified, [ { key: alphaParty } ], createdAt),
+                content:  after,
+            };
+        };
+
+        const makeMergeCommit = (leftPrepared, rightPrepared, mergeChanges, { parentIds, csSignatures, commitSignatures } = {}) => {
+            const createdAt   = leftPrepared.content.lastChange >= rightPrepared.content.lastChange
+                                    ? leftPrepared.content.lastChange
+                                    : rightPrepared.content.lastChange;
+            const mergedAfter = checkEffective(applied(leftPrepared.content, mergeChanges, createdAt));
+            const pIds        = parentIds ?? [ leftPrepared.commit['@id'], rightPrepared.commit['@id'] ];
+            const mergeCsId   = `merge-${sha256(utf8(`${pIds[0]}+${pIds[1]}`)).slice(0, 32)}`;
+            const mergeCS     = {
+                '@id':             mergeCsId,
+                roamingNetworkId:  'rn1',
+                createdAt,
+                description:       { en: 'Merge' },
+                changes:           mergeChanges,
+                beforeETags:       eTagsOf(leftPrepared.content).slice(0, 2),
+                afterETags:        eTagsOf(mergedAfter).slice(0, 2),
+                ...(csSignatures === undefined ? {} : { signatures: csSignatures }),
+            };
+            const rawMerge = {
+                roamingNetworkId:  'rn1',
+                revision:          Math.max(leftPrepared.commit.revision, rightPrepared.commit.revision) + 1,
+                eTags:             eTagsOf(mergedAfter),
+                parentIds:         pIds,
+                changeSet:         mergeCS,
+            };
+            const identified = { '@id': commitIdOf(rawMerge, 'sha256'), ...rawMerge };
+            return {
+                commit:   commitSignatures === undefined ? identified : { ...identified, signatures: commitSignatures(identified, createdAt) },
+                content:  mergedAfter,
+            };
+        };
+
+        const mRoot = { commit: JSON.parse(mrg.documents.genesis).commit, content: JSON.parse(mrg.documents.genesis).roamingNetwork };
+
+        // Branch pair 1: concurrent property updates on DE*GEF (`dataSource` at rev 1 vs `homepage` at rev 2 so canonical order is deterministic: rev 2 first!)
+        const mBranchHomepage1 = makeChildCommit(mRoot, {
+            createdAt:    minute(1),
+            description:  'Set DE*GEF homepage',
+            changes:      [ update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://gef.example.org') ],
+            signers:      [ gefParty ],
+        });
+        const mBranchLeft2 = makeChildCommit(mBranchHomepage1, {
+            createdAt:    minute(2),
+            description:  'Refine DE*GEF homepage',
+            changes:      [ update('ChargingStationOperator', 'DE*GEF', 'homepage', 'https://gef.example.org', 'https://charging.gef.example.org') ],
+            signers:      [ gefParty ],
+        });
+        const mBranchRight1 = makeChildCommit(mRoot, {
+            createdAt:    minute(3),
+            description:  'Set DE*GEF dataSource',
+            changes:      [ update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi') ],
+            signers:      [ gefParty ],
+        });
+
+        // Left is mBranchLeft2 (revision 2), Right is mBranchRight1 (revision 1): merge applies Right's dataSource onto Left
+        const mMergeClean = makeMergeCommit(mBranchLeft2, mBranchRight1, [
+            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi'),
+        ]);
+
+        mrg.keep('branch-home-1',  mBranchHomepage1);
+        mrg.keep('branch-left-2',  mBranchLeft2);
+        mrg.keep('branch-right-1', mBranchRight1);
+
+        replay('merge-concurrent-properties-auto', mrg, 'accepted',
+               'Concurrent non-conflicting branches (revision 2 updating homepage vs revision 1 updating dataSource) merge automatically to the exact deterministic merge commit.',
+               MRG_BASIS,
+               { steps: [
+                   { op: 'fromSnapshot', document: 'genesis' },
+                   { op: 'append', document: 'branch-home-1' },
+                   { op: 'append', document: 'branch-left-2' },
+                   { op: 'append', document: 'branch-right-1' },
+                   expectHeadOf(mrg, mMergeClean),
+               ] });
+
+        // Symmetric 1-commit branches off genesis (both revision 1, ordered by lower @id) for arrival-order independence:
+        const [ symLeft, symRight, symMergeChange ] = mBranchHomepage1.commit['@id'] < mBranchRight1.commit['@id']
+            ? [ mBranchHomepage1, mBranchRight1, update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi') ]
+            : [ mBranchRight1, mBranchHomepage1, update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://gef.example.org') ];
+        const mMergeSymmetric = makeMergeCommit(symLeft, symRight, [ symMergeChange ]);
+
+        replay('merge-concurrent-properties-reversed-arrival', mrg, 'accepted',
+               'Two concurrent revision-1 branches off genesis arriving in either order auto-merge to the exact same deterministic merge commit @id and ETags.',
+               MRG_BASIS,
+               { steps: [
+                   { op: 'fromSnapshot', document: 'genesis' },
+                   { op: 'append', document: symRight === mBranchRight1 ? 'branch-right-1' : 'branch-home-1' },
+                   { op: 'append', document: symRight === mBranchRight1 ? 'branch-home-1' : 'branch-right-1' },
+                   expectHeadOf(mrg, mMergeSymmetric),
+               ] });
+
+        // Branch pair 2: element-by-element array merge on EVSEGroup.EVSEIds
+        const mArr1 = makeChildCommit(mRoot, {
+            createdAt:    minute(1),
+            description:  'Add DE*GEF*E1*2 to EG1',
+            changes:      [ { kind: 'AddElement', entityType: 'EVSEGroup', entityId: 'DE*GEF*EG1', elementPath: [ { propertyName: 'EVSEIds', elementId: 'DE*GEF*E1*2' } ], newValue: 'DE*GEF*E1*2' } ],
+            signers:      [ gefInfrastructure ],
+        });
+        const mArrLeft2 = makeChildCommit(mArr1, {
+            createdAt:    minute(2),
+            description:  'Set EG1 dataSource',
+            changes:      [ update('EVSEGroup', 'DE*GEF*EG1', 'dataSource', null, 'https://gef.example.org/groups') ],
+            signers:      [ gefInfrastructure ],
+        });
+        const mArrRight1 = makeChildCommit(mRoot, {
+            createdAt:    minute(2),
+            description:  'Add DE*GEF*E1*3 to EG1',
+            changes:      [ { kind: 'AddElement', entityType: 'EVSEGroup', entityId: 'DE*GEF*EG1', elementPath: [ { propertyName: 'EVSEIds', elementId: 'DE*GEF*E1*3' } ], newValue: 'DE*GEF*E1*3' } ],
+            signers:      [ gefInfrastructure ],
+        });
+        const mMergeArray = makeMergeCommit(mArrLeft2, mArrRight1, [
+            { kind: 'AddElement', entityType: 'EVSEGroup', entityId: 'DE*GEF*EG1', elementPath: [ { propertyName: 'EVSEIds', elementId: 'DE*GEF*E1*3' } ], newValue: 'DE*GEF*E1*3' },
+        ]);
+
+        const batchClean   = mrg.keepDocument('batch-merge-clean', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeClean.commit ]);
+        const batchArray   = mrg.keepDocument('batch-merge-array', [ mArr1.commit, mArrLeft2.commit, mArrRight1.commit, mMergeArray.commit ]);
+
+        replay('merge-element-by-element-evse-ids-batch', mrg, 'accepted',
+               'Batch sync of two branches concurrently adding distinct EVSEIds to EVSEGroup DE*GEF*EG1 and their explicit deterministic merge commit.',
+               MRG_BASIS,
+               { steps: [
+                   { op: 'fromSnapshot', document: 'genesis' },
+                   { op: 'append', document: batchArray },
+                   expectHeadOf(mrg, mMergeArray),
+               ] });
+
+        // Refused merge commits (all compared against valid batchClean or signed merge control)
+        const mMergeReversed = makeMergeCommit(mBranchRight1, mBranchLeft2, [
+            update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://charging.gef.example.org'),
+        ], { parentIds: [ mBranchRight1.commit['@id'], mBranchLeft2.commit['@id'] ] });
+        const batchReversed = mrg.keepDocument('batch-merge-reversed-parents', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeReversed.commit ]);
+
+        replay('merge-refused-reversed-parents', mrg, 'refused',
+               'A merge commit naming revision 1 before revision 2 in parentIds (violating canonical parent order): refused.',
+               MRG_BASIS,
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchReversed } ],
+                 control: batchClean,
+                 reason: 'does not name its parents in their order' });
+
+        const mMergeSignedCS = makeMergeCommit(mBranchLeft2, mBranchRight1, [
+            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi'),
+        ], { csSignatures: [ { algorithm: 'Ed25519', keyId: gefParty.id, value: gefParty.sign('merge') } ] });
+        const batchSignedCS = mrg.keepDocument('batch-merge-signed-cs', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeSignedCS.commit ]);
+
+        replay('merge-refused-signed-changeSet', mrg, 'refused',
+               'A merge commit whose changeSet carries a signature: the change set of a merge is never signed.',
+               MRG_BASIS,
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchSignedCS } ],
+                 control: batchClean,
+                 reason: 'is signed, which the change set of a merge never is!' });
+
+        const mMergeForged = makeMergeCommit(mBranchLeft2, mBranchRight1, [
+            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://tampered.gef.example.org/poi'),
+        ]);
+        const batchForged = mrg.keepDocument('batch-merge-forged-cs', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeForged.commit ]);
+
+        replay('merge-refused-forged-changeSet', mrg, 'refused',
+               'A merge commit whose changeSet introduces an unmerged value instead of the deterministic three-way merge of its parents: refused.',
+               MRG_BASIS,
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchForged } ],
+                 control: batchClean,
+                 reason: 'is not the merge of its parents!' });
+
+        const mMergeSignedCommit = makeMergeCommit(mBranchLeft2, mBranchRight1, [
+            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi'),
+        ], { commitSignatures: (identified, createdAt) => signRoleOnCommit(identified, [ { key: alphaParty } ], createdAt).signatures });
+        const mMergeNamingCSSigs = {
+            ...mMergeSignedCommit.commit,
+            signatures: [ { ...mMergeSignedCommit.commit.signatures[0], changeSetSignatures: [] } ],
+        };
+        const batchSignedMerge = mrg.keepDocument('batch-merge-signed-commit', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeSignedCommit.commit ]);
+        const batchNamingMerge = mrg.keepDocument('batch-merge-naming-cs-sigs', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeNamingCSSigs ]);
+
+        replay('merge-refused-signature-names-changeSetSignatures', mrg, 'refused',
+               'A merge commit carrying a commit signature that names changeSetSignatures: a merge commit changeSet has no signatures.',
+               B('5.4'),
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchNamingMerge } ],
+                 control: batchSignedMerge,
+                 reason: "A signature of a merge commit must not name the property 'changeSetSignatures'!" });
+
+        // Conflicting branches (both set dataSource to different URLs) with a forged merge commit claiming to resolve them
+        const mConflictRight1 = makeChildCommit(mRoot, {
+            createdAt:    minute(3),
+            description:  'Conflicting DE*GEF homepage',
+            changes:      [ update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://conflict.gef.example.org') ],
+            signers:      [ gefParty ],
+        });
+        const mMergeOfConflicting = makeMergeCommit(mBranchLeft2, mConflictRight1, [
+            update('ChargingStationOperator', 'DE*GEF', 'homepage', 'https://charging.gef.example.org', 'https://conflict.gef.example.org'),
+        ]);
+        const batchConflicting = mrg.keepDocument('batch-merge-conflicting', [ mBranchHomepage1.commit, mBranchLeft2.commit, mConflictRight1.commit, mMergeOfConflicting.commit ]);
+
+        replay('merge-refused-conflicting-branches', mrg, 'refused',
+               'A merge commit attempting to merge two branches that changed the same property differently without authorization: refused as conflicting.',
+               MRG_BASIS,
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchConflicting } ],
+                 control: batchClean,
+                 reason: 'merges conflicting commits' });
+    }
 
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.
     for (const vector of replays) {

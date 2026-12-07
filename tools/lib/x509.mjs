@@ -107,6 +107,7 @@ const EXTENSIONS = {
     keyUsage:             (bits, critical = true) => extension('2.5.29.15', critical, bits),
     extendedKeyUsage:     (purposes, critical) => extension('2.5.29.37', critical, seq(...purposes.map(oid))),
     anyPolicy:            (critical) => extension('2.5.29.32', critical, seq(seq(oid('2.5.29.32.0')))),
+    raw:                  (id, critical, value) => extension(id, critical, value),
 };
 
 const HASH_OID = { sha1: '1.3.14.3.2.26', sha256: '2.16.840.1.101.3.4.2.1', sha384: '2.16.840.1.101.3.4.2.2', sha512: '2.16.840.1.101.3.4.2.3' };
@@ -339,7 +340,7 @@ function bitStringContent(bitString) {
  * A certificate in Base64 DER: of version 3 (or 1, without extensions), its TBSCertificate naming the algorithm of its
  * signer unless another is given (tbsAlgorithm), signed by the signer and verified by node:crypto.
  */
-function certificate({ version = 3, serial, issuer, subject, notBefore, notAfter, spki, extensions = [], signer, tbsAlgorithm }) {
+function certificate({ version = 3, serial, issuer, subject, notBefore, notAfter, spki, extensions = [], signer, tbsAlgorithm, rawX509 = false }) {
     const tbs = seq(
         ...(version === 3 ? [ tlv(0xa0, integer(2n)) ] : []),
         integer(BigInt(serial)),
@@ -352,7 +353,7 @@ function certificate({ version = 3, serial, issuer, subject, notBefore, notAfter
     );
     const signature = signer.sign(tbs);
     const der       = seq(tbs, signer.algorithm, tlv(0x03, Buffer.of(0x00), signature));
-    const verified  = tbsAlgorithm === undefined ? new X509Certificate(der).verify(signer.publicKey) : signer.check(tbs, signature);
+    const verified  = tbsAlgorithm === undefined && !rawX509 ? new X509Certificate(der).verify(signer.publicKey) : signer.check(tbs, signature);
     if (!verified)
         fail(`x509: node:crypto does not verify the certificate '${subject}' (serial ${serial})`);
     return der.toString('base64');

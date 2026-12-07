@@ -130,6 +130,11 @@ function buildCertificateChains({ baseSessionProof, reattestAt, evseMeterOf, gen
     // Made last, so that the serial numbers of the certificates above stay as they were (WWCP_POI d6252bb)
     const rootRepeatedExtension = ca(ROOT, rootKey, rootKey.spki, { extra: [ EXTENSIONS.keyUsage(KEY_USAGE.CA) ] });
 
+    // Malformed extension DER counterexamples (14.1), allocated after rootRepeatedExtension so serials 100..130 stay fixed
+    chains.malformedCriticalEKU = [ byRoot({ extensions: [ ...LEAF_EXTENSIONS, EXTENSIONS.raw('2.5.29.37', true, Buffer.of(0x04, 0x01, 0x00)) ], rawX509: true }), root ];
+    chains.negativePathLength   = [ byRoot({ extensions: [ EXTENSIONS.raw('2.5.29.19', true, Buffer.from('30060101ff0201ff', 'hex')), EXTENSIONS.keyUsage(KEY_USAGE.LEAF) ], rawX509: true }), root ];
+    chains.nonCAWithPathLength  = [ byRoot({ extensions: [ EXTENSIONS.raw('2.5.29.19', true, Buffer.from('3003020100', 'hex')), EXTENSIONS.keyUsage(KEY_USAGE.LEAF) ], rawX509: true }), root ];
+
     return {
         generatedAt,
         trusted: { root, rootPathLength0, rootPathLength1, rootCriticalPolicies, rootRepeatedExtension },

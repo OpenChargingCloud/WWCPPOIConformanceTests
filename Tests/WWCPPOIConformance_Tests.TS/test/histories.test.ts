@@ -35,10 +35,42 @@ type CachedOutcome = { readonly ok: true } | { readonly ok: false, readonly erro
 const prefixSnapshots = new Map<string, JSONObject>();
 const controlOutcomes = new Map<string, CachedOutcome>();
 
-const isLinearAppendPrefix = (steps: readonly ReplayStep[]): boolean =>
-    steps.length > 0 &&
-    steps[0]?.op === 'fromSnapshot' &&
-    steps.every(step => step.op === 'fromSnapshot' || step.op === 'append' || step.op === 'expectHead');
+function isLinearAppendPrefix(historyId: string, steps: readonly ReplayStep[]): boolean {
+
+    if (steps.length === 0 || steps[0]?.op !== 'fromSnapshot')
+        return false;
+
+    const snapDoc = historyDocument(historyId, steps[0].document);
+    let prevId    = typeof snapDoc === 'object' && snapDoc !== null && !isArray(snapDoc) &&
+                    typeof snapDoc['commit'] === 'object' && snapDoc['commit'] !== null && !isArray(snapDoc['commit'])
+                        ? snapDoc['commit']['@id']
+                        : undefined;
+    if (typeof prevId !== 'string')
+        return false;
+
+    for (let i = 1; i < steps.length; i++) {
+        const step = steps[i]!;
+        if (step.op === 'expectHead')
+            continue;
+        if (step.op !== 'append')
+            return false;
+
+        const commitDoc = historyDocument(historyId, step.document);
+        if (typeof commitDoc !== 'object' || commitDoc === null || isArray(commitDoc))
+            return false;
+
+        const parents = commitDoc['parentIds'];
+        if (!isArray(parents) || parents.length !== 1 || parents[0] !== prevId)
+            return false;
+
+        prevId = commitDoc['@id'];
+        if (typeof prevId !== 'string')
+            return false;
+    }
+
+    return true;
+
+}
 
 function prefixSnapshotOf(historyId: string, steps: readonly ReplayStep[], options: ReplayOptions): JSONObject {
 
@@ -62,7 +94,7 @@ function historyFromPrefix(historyId: string, steps: readonly ReplayStep[], opti
 
     const documentOf = (step: { document?: string }) => historyDocument(historyId, step.document);
 
-    if (!isLinearAppendPrefix(steps))
+    if (!isLinearAppendPrefix(historyId, steps))
         return replay(steps, documentOf, options)!;
 
     const snapshot = prefixSnapshotOf(historyId, steps, options);
@@ -84,7 +116,7 @@ describe('poi-histories.json: histories the generator signed, what they take and
             const options    = vector.requiredSignatureRoles === undefined ? {} : { requiredSignatureRoles: vector.requiredSignatureRoles };
 
             if (vector.expected === 'accepted') {
-                if (isLinearAppendPrefix(vector.steps))
+                if (isLinearAppendPrefix(vector.history, vector.steps))
                     prefixSnapshotOf(vector.history, vector.steps, options);
                 else
                     replay(vector.steps, documentOf, options);

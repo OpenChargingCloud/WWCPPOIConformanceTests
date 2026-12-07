@@ -187,10 +187,10 @@ function skeletonOf(entity, parent, hash) {
 const effectiveTreeOf = (content, algorithm) => mth(hashOf(algorithm), [ utf8(canonical(skeletonOf(content, 'roaming network', hashOf(algorithm)))) ]).toString('hex');
 
 /** The ETags of the content of a version (3, 8.3), as a commit names them: json, cbor, its effectiveTree ETags, in hex. */
-const eTagsOf = (content) => [
+const eTagsOf = (content, effective = content) => [
     [ 'json', 'sha256', 'hex', sha256(utf8(canonical(content))) ],
     [ 'cbor', 'sha256', 'hex', createHash('sha256').update(cborOf(content)).digest('hex') ],
-    ...(content.treeHashAlgorithms ?? [ 'sha256' ]).map(algorithm => [ 'effectiveTree', algorithm, 'hex', effectiveTreeOf(content, algorithm) ]),
+    ...(content.treeHashAlgorithms ?? [ 'sha256' ]).map(algorithm => [ 'effectiveTree', algorithm, 'hex', effectiveTreeOf(effective, algorithm) ]),
 ];
 
 

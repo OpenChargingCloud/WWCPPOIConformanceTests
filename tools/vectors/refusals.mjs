@@ -593,6 +593,9 @@ function refusalVectors() {
     refuse({ id: 'commit-signature-signedAt-seconds', kind: 'commit', basis: SIGNATURE_BASIS, reason: 'The signedAt of a signature of a commit',
              description: 'A signature of the genesis commit with its signedAt without milliseconds: it is signed as text, written as yyyy-MM-ddTHH:mm:ss.fffZ.',
              document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/signatures/0/signedAt', value: signed0.signedAt.replace(/\.\d{3}Z$/, 'Z') } ]) });
+    refuse({ id: 'commit-signature-genesis-changeSetSignatures', kind: 'commit', basis: SIGNATURE_BASIS, reason: "A signature of a genesis commit must not name the property 'changeSetSignatures'!",
+             description: 'A signature of the genesis commit naming changeSetSignatures: a genesis commit has no change set.',
+             document: patched('published/QA-genesis.json', '/commit', [ { op: 'add', path: '/signatures/0/changeSetSignatures', value: [] } ]) });
 
     // ---- Change sets (4, 5.2): identified by their content, naming only what they were rebased from, with changes
     //      (csharp-review 4). The commit of each is identified anew, so that only its change set is refused.

@@ -59,10 +59,43 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         private static JToken HistoryDocument(String HistoryId, String Name)
             => parsedDocuments.GetOrAdd($"{HistoryId}\0{Name}", _ => POIJSON.Read(historiesById[HistoryId]["documents"]![Name]!.Value<String>()!));
 
-        private static Boolean IsLinearAppendPrefix(JObject[] Steps)
-            => Steps.Length > 0 &&
-               Steps[0]["op"]?.Value<String>() == "fromSnapshot" &&
-               Steps.All(step => step["op"]?.Value<String>() is "fromSnapshot" or "append" or "expectHead");
+        private static Boolean IsLinearAppendPrefix(String HistoryId, JObject[] Steps)
+        {
+
+            if (Steps.Length == 0 || Steps[0]["op"]?.Value<String>() != "fromSnapshot")
+                return false;
+
+            var snapDoc = HistoryDocument(HistoryId, Steps[0]["document"]!.Value<String>()!) as JObject;
+            var prevId  = snapDoc?["commit"]?["@id"]?.Value<String>();
+            if (prevId is null)
+                return false;
+
+            for (var i = 1; i < Steps.Length; i++)
+            {
+                var op = Steps[i]["op"]?.Value<String>();
+                if (op == "expectHead")
+                    continue;
+                if (op != "append")
+                    return false;
+
+                if (HistoryDocument(HistoryId, Steps[i]["document"]!.Value<String>()!) is not JObject commitDoc)
+                    return false;
+
+                if (commitDoc["parentIds"] is not JArray parents ||
+                    parents.Count != 1                           ||
+                    parents[0]?.Value<String>() != prevId)
+                {
+                    return false;
+                }
+
+                prevId = commitDoc["@id"]?.Value<String>();
+                if (prevId is null)
+                    return false;
+            }
+
+            return true;
+
+        }
 
         private static String PrefixKey(String HistoryId, String[]? Roles, IEnumerable<JObject> Steps)
             => $"{HistoryId}\0{(Roles is null ? "" : String.Join(',', Roles))}\0{String.Join('\0', Steps.Select(step => step.ToString(Newtonsoft.Json.Formatting.None)))}";
@@ -119,7 +152,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 return true;
             }
 
-            if (!IsLinearAppendPrefix(Steps))
+            if (!IsLinearAppendPrefix(HistoryId, Steps))
                 return TrySteps(HistoryId, Steps, Roles, out History, out Error);
 
             if (!TryPrefixSnapshot(HistoryId, Steps, Roles, out var snapshot, out Error))
@@ -169,7 +202,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             if (Vector["expected"]!.Value<String>() == "accepted")
             {
-                var ok = IsLinearAppendPrefix(steps)
+                var ok = IsLinearAppendPrefix(historyId, steps)
                              ? TryPrefixSnapshot(historyId, steps, roles, out _, out error)
                              : TrySteps(historyId, steps, roles, out _, out error);
                 Assert.That(ok, Is.True, error);

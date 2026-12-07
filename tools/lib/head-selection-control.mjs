@@ -18,7 +18,7 @@
 import { CONTEXTS, fail } from './config.mjs';
 import { verifiesWith } from './crypto.mjs';
 import { canonical } from './encoding.mjs';
-import { attestationSignatureInput, checkpointAsSigned, commitAsSigned, roleSignatureInput } from './poi.mjs';
+import { attestationSignatureInput, checkpointAsSigned, commitSignatureInput, roleSignatureInput } from './poi.mjs';
 
 
 // =====================================================================================================================
@@ -55,11 +55,33 @@ export function headSelectionControl(vector, documents) {
     const keys     = (operator.signingKeyCertificates ?? []).length > 0 ? operator.signingKeyCertificates.map(certificate => certificate.signingKey) : (operator.signingKeys ?? []);
     const quorum   = operator.minConsensus ?? 1;
 
+    const byId = new Map(commits.map(commit => [ commit['@id'], commit ]));
+
     const holderOf = (signature, signedAt, alsoAt) => {
         const key = keys.find(candidate => candidate['@id'] === signature.keyId);
         if (key === undefined || !maySign(key, 'party') || !validAt(key, time(signedAt)) || (alsoAt !== undefined && !validAt(key, alsoAt)))
             return undefined;
         return key;
+    };
+
+    const coversChangeSet = (commit, signature) => {
+        if (signature.changeSetSignatures === undefined)
+            return true;
+        if (commit.changeSet === undefined || (commit.parentIds ?? []).length !== 1)
+            return false;
+        const csSigs = commit.changeSet.signatures ?? [];
+        if (signature.changeSetSignatures.length === 0)
+            return false;
+        if (signature.changeSetSignatures.some(keyId => !csSigs.some(s => s.keyId === keyId)))
+            return false;
+        if (csSigs.every(s => signature.changeSetSignatures.includes(s.keyId)))
+            return true;
+        if (commit['@id'] === genesis.commit['@id'] || !byId.has(commit.parentIds[0]))
+            return false;
+        const rnoHolders = new Set(signature.changeSetSignatures.map(kid => keys.find(k => k['@id'] === kid)?.holder).filter(Boolean));
+        const nonRnoKeys = csSigs.map(s => s.keyId).filter(kid => !keys.some(k => k['@id'] === kid));
+        return nonRnoKeys.every(kid => signature.changeSetSignatures.includes(kid)) &&
+               (csSigs.some(s => keys.some(k => k['@id'] === s.keyId)) ? rnoHolders.size >= quorum : true);
     };
 
     const backed = (commit) => {
@@ -73,7 +95,8 @@ export function headSelectionControl(vector, documents) {
 
         for (const signature of commit.signatures ?? [])
             if (signature.role === 'roamingNetworkOperator' &&
-                count(holderOf(signature, signature.signedAt), roleSignatureInput(CONTEXTS.commitSignature, signature, 'commit', commitAsSigned(commit)), signature))
+                coversChangeSet(commit, signature) &&
+                count(holderOf(signature, signature.signedAt), commitSignatureInput(signature, commit), signature))
                 return true;
 
         for (const checkpoint of checkpoints.filter(checkpoint => checkpoint.commitId === commit['@id']))
@@ -93,7 +116,6 @@ export function headSelectionControl(vector, documents) {
 
     };
 
-    const byId      = new Map(commits.map(commit => [ commit['@id'], commit ]));
     const ancestors = (id) => {
         const seen = new Set();
         for (const queue = [ id ]; queue.length > 0;) {

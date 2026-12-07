@@ -67,10 +67,21 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
                 case "append":
                     var commits = DocumentOf(Step);
-                    foreach (var json in commits is JArray array ? array.Cast<JObject>() : [ (JObject) commits ])
+                    if (commits is JArray array)
                     {
-
-                        if (!RoamingNetworkCommit.TryParse(json, out var commit, out Error))
+                        var parsedCommits = new List<RoamingNetworkCommit>(array.Count);
+                        foreach (var json in array.Cast<JObject>())
+                        {
+                            if (!RoamingNetworkCommit.TryParse(json, out var parsed, out Error))
+                                return false;
+                            parsedCommits.Add(parsed);
+                        }
+                        if (!History!.TryAppend(parsedCommits, out _, out Error, VerifyCommitSignature: (_, _, _) => true, RequiredSignatureRoles: RequiredSignatureRoles))
+                            return false;
+                    }
+                    else
+                    {
+                        if (!RoamingNetworkCommit.TryParse((JObject) commits, out var commit, out Error))
                             return false;
 
                         if (!History!.TryAppend(commit, out Error, VerifyCommitSignature: (_, _, _) => true, RequiredSignatureRoles: RequiredSignatureRoles))
@@ -78,7 +89,6 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                             Error = $"Revision {commit.Revision}: {Error}";
                             return false;
                         }
-
                     }
                     Error = null;
                     return true;
