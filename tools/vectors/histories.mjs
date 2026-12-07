@@ -800,7 +800,7 @@ function signedHistories() {
     P.accepted('withdrawn-with-what-names-it', 'The roaming network operator removes a charging station manufacturer together with the charging station of another party naming its model, in one change set both sign.', `${B('4.1, What another party names')}; csharp-review 18`);
 
     // ---- DE*GEF renews its signing key for infrastructure: the key removed signs nothing more (csharp-review 3, in a
-    //      linear history; the merges of section 5.3 the TypeScript port does not take). Keys are given in their order (10).
+    //      linear history; through an older version in history-merges, 5.3). Keys are given in their order (10).
     const renewing = (keys) => parties.prepare({ createdAt: minute(10), description: 'DE*GEF renews its signing key for infrastructure', signers: [ gefParty ],
                                                  changes: [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', found(parties, 'ChargingStationOperator', 'DE*GEF', 'signingKeys'), keys) ] });
     const commit10 = renewing(inOrder([ gefRenewed, gefParty ]));
@@ -2715,6 +2715,57 @@ function signedHistories() {
                { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchConflicting } ],
                  control: batchConflictingBranches,
                  reason: `merges conflicting commits: ${conflictOf.join(' ')}` });
+
+        // A key one branch removed or let expire carries no change set of the other branch into the merge (5.3; csharp-
+        // review 3, through an older version): the other branch sets the dataSource of EG1 with the signing key of DE*GEF
+        // for infrastructure, which was valid where it was made. Its merge commit is the three-way merge passing over the
+        // conflict of the key, refused; its control the same batch without it, the branches side by side.
+        const tipsInOrder  = (a, b) => a.commit.revision > b.commit.revision || (a.commit.revision === b.commit.revision && a.commit['@id'] < b.commit['@id']) ? [ a, b ] : [ b, a ];
+        const gefKeysAt0   = mRoot.content.chargingStationOperators[0].signingKeys;
+        const mByInfra     = makeChildCommit(mRoot, {
+            createdAt:    minute(2),
+            description:  'Set EG1 dataSource, signed with the key for infrastructure',
+            changes:      [ update('EVSEGroup', 'DE*GEF*EG1', 'dataSource', null, 'https://gef.example.org/eg1') ],
+            signers:      [ gefInfrastructure ],
+        });
+        mrg.keep('branch-by-infrastructure-key', mByInfra);
+
+        const keyConflict = (name, description, keys) => {
+            const keysChanged = makeChildCommit(mRoot, {
+                createdAt:    minute(1),
+                description,
+                changes:      [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', gefKeysAt0, keys) ],
+                signers:      [ gefParty ],
+            });
+            const [ first, second ] = tipsInOrder(keysChanged, mByInfra);
+            const conflicts = mergeControl(mVersions, first.commit['@id'], second.commit['@id']).conflicts
+                                  ?? fail(`history-merges: ${name}: the branches merge`);
+            const passedOver = makeMergeCommit(first, second, mergeControl(mVersions, first.commit['@id'], second.commit['@id'], { revokedKeys: false }).changes);
+            return {
+                conflicts,
+                refused:  mrg.keepDocument(`batch-${name}-merged`, [ keysChanged.commit, mByInfra.commit, passedOver.commit ]),
+                control:  mrg.keepDocument(`batch-${name}`,        [ keysChanged.commit, mByInfra.commit ]),
+            };
+        };
+
+        const keyRemoved = keyConflict('key-removed', 'DE*GEF renews its signing key for infrastructure', inOrder([ gefRenewed, gefParty ]));
+        replay('merge-refused-key-removed-on-the-other-branch', mrg, 'refused',
+               'One branch renews the signing key of DE*GEF for infrastructure, the other sets the dataSource of EG1 signed with the key removed: a merge commit merging them is refused, the key removed carries no change set into the merge.',
+               `${MRG_BASIS}; csharp-review 3`,
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: keyRemoved.refused } ],
+                 control: keyRemoved.control,
+                 reason: `merges conflicting commits: ${keyRemoved.conflicts.join(' ')}` });
+
+        const gefInfrastructureExpiring = keyOf('Ed25519', seedOf('DE*GEF, infrastructure'), { notAfter: minute(1.5), usages: [ 'infrastructure' ] });
+        if (gefInfrastructureExpiring.id !== gefInfrastructure.id)
+            fail('history-merges: the key for infrastructure expiring is another key');
+        const keyExpired = keyConflict('key-expired', 'DE*GEF lets its signing key for infrastructure expire', inOrder([ gefInfrastructureExpiring, gefParty ]));
+        replay('merge-refused-key-expired-on-the-other-branch', mrg, 'refused',
+               'One branch lets the signing key of DE*GEF for infrastructure expire before the other one sets the dataSource of EG1 signed with it: a merge commit merging them is refused, the key expired carries no change set into the merge.',
+               `${MRG_BASIS}; csharp-review 3`,
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: keyExpired.refused } ],
+                 control: keyExpired.control,
+                 reason: `merges conflicting commits: ${keyExpired.conflicts.join(' ')}` });
     }
 
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.

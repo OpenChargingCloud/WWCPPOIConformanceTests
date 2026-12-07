@@ -27,9 +27,10 @@ import { canonical } from './encoding.mjs';
 // As MergeChanges, TryMergeElements and PropertyChanges of WWCP_POI3 (RoamingNetwork.Merge.cs, POIElements.cs) calculate
 // it, in their order and their words: the entities of the first version in their order, then those only the second one
 // has; property by property, absent being a value of its own; an array of identified elements both changed merged
-// element by element. What no history of the generator needs is not calculated, but refused by `fail`: several best
-// common ancestors (a virtual merge base), preconditions and keys changed since the merge base (the two other conflicts
-// of 5.3), entities added, removed or moved, identifications compared otherwise than as texts. A history needing one
+// element by element; before it, the conflicts of keys a branch removed or let expire. What no history of the generator
+// needs is not calculated, but refused by `fail`: several best common ancestors (a virtual merge base), preconditions,
+// the certified signing keys of the roaming network operator, entities added, removed or moved, identifications
+// compared otherwise than as texts. A history needing one
 // of them makes it here first. Every property is taken as one a change set may change (ChangeableProperties of WWCP_POI3).
 // What the changes lead to, the applier of the generator calculates; `targets` are the own properties of the entities
 // they change as the merge has them, to compare it with.
@@ -67,8 +68,56 @@ const MERGE_CHILDREN = {
 /** Properties whose order is content: changed and merged as a whole (the keys of a party, templateIds, treeHashAlgorithms, urls). */
 const AS_A_WHOLE      = [ 'signingKeys', 'identityKeys', 'templateIds', 'treeHashAlgorithms', 'urls' ];
 
-/** Properties of the keys of a party, which the conflicts of keys (5.3) read: not calculated here, so not changed since the merge base. */
-const KEY_PROPERTIES  = [ 'signingKeys', 'identityKeys', 'signingKeyCertificates' ];
+/** The parties of a version, in the order of Parties of WWCP_POI3: the roaming network operator, then by their arrays. */
+const PARTIES = [ [ 'chargingStationOperators', 'ChargingStationOperator' ], [ 'eMobilityProviders', 'EMobilityProvider' ],
+                  [ 'gridOperators', 'GridOperator' ], [ 'parkingOperators', 'ParkingOperator' ],
+                  [ 'chargingStationManufacturers', 'ChargingStationManufacturer' ], [ 'energyMeterManufacturers', 'EnergyMeterManufacturer' ],
+                  [ 'transparencySoftwareManufacturers', 'TransparencySoftwareManufacturer' ], [ 'conformityAssessmentBodies', 'ConformityAssessmentBody' ] ];
+
+function partiesOf(content) {
+    return [
+        ...(content.operator === undefined ? [] : [ { type: 'RoamingNetworkOperator', json: content.operator } ]),
+        ...PARTIES.flatMap(([ property, type ]) => (content[property] ?? []).map(json => ({ type, json }))),
+    ];
+}
+
+const labelOf = ({ type, json }) => type === 'RoamingNetworkOperator' ? `the roaming network operator '${json['@id']}'` : `the ${type} '${json['@id']}'`;
+
+/**
+ * RevokedKeyOf of WWCP_POI3: the conflict of a change set of one branch (not of a merge) signed by a key the merge base
+ * names for a party, which the other version, still having that party, no longer names for it, or names as not valid at
+ * the later of its createdAt and the lastChange of the other version. The signing keys of the roaming network operator
+ * are those of its certificates, which are not calculated here.
+ */
+function revokedKeyOf(commit, other, otherName, base) {
+
+    const changeSet = commit.changeSet;
+    if (changeSet === undefined || (commit.parentIds ?? []).length !== 1)
+        return undefined;
+
+    const at = changeSet.createdAt > other.lastChange ? changeSet.createdAt : other.lastChange;
+
+    for (const signature of changeSet.signatures ?? []) {
+        if (base.operator?.signingKeyCertificates !== undefined && canonical(base.operator.signingKeyCertificates).includes(signature.keyId))
+            fail(`merge control: the change set '${changeSet['@id']}' is signed by a certified key of the roaming network operator; not calculated here`);
+        for (const party of partiesOf(base))
+            for (const kind of [ 'signingKeys', 'identityKeys' ]) {
+                if (!(party.json[kind] ?? []).some(key => key['@id'] === signature.keyId))
+                    continue;
+                const otherParty = partiesOf(other).find(candidate => candidate.type === party.type && candidate.json['@id'] === party.json['@id']);
+                if (otherParty === undefined)
+                    continue;
+                const otherKey = (otherParty.json[kind] ?? []).find(key => key['@id'] === signature.keyId);
+                if (otherKey === undefined)
+                    return `The change set '${changeSet['@id']}' is signed by the key '${signature.keyId}' of ${labelOf(party)}, which the ${otherName} no longer names!`;
+                if ((otherKey.notBefore !== undefined && at < otherKey.notBefore) || (otherKey.notAfter !== undefined && at > otherKey.notAfter))
+                    return `The change set '${changeSet['@id']}' is signed by the key '${signature.keyId}' of ${labelOf(party)}, which is not valid in the ${otherName} at ${at}!`;
+            }
+    }
+
+    return undefined;
+
+}
 
 const same    = (a, b) => a === undefined ? b === undefined : b !== undefined && canonical(a) === canonical(b);
 const keyOf   = (type, id) => `${type}\u0000${id}`;
@@ -242,9 +291,10 @@ function ancestorsOf(commits, id) {
  * The merge of two tips of a history: `versions` its versions ({ commit, content }) by their commit @id, `first` and
  * `second` the @ids of the tips in their order (the higher revision first, then the lower @id). The changes leading from
  * the version of the first one to the merge, or the conflicts, in the words of WWCP_POI3. `reversed`, of the tips in the
- * other order: what a merge commit naming its parents in the wrong order would have to change.
+ * other order: what a merge commit naming its parents in the wrong order would have to change; without `revokedKeys`,
+ * the three-way merge a merge commit would have where it passes over the conflicts of keys.
  */
-export function mergeControl(versions, first, second, { reversed = false } = {}) {
+export function mergeControl(versions, first, second, { reversed = false, revokedKeys = true } = {}) {
 
     const left  = versions.get(first)  ?? fail(`merge control: no version of ${first}`);
     const right = versions.get(second) ?? fail(`merge control: no version of ${second}`);
@@ -261,13 +311,25 @@ export function mergeControl(versions, first, second, { reversed = false } = {})
         fail(`merge control: ${best.length} best common ancestors of ${first} and ${second}; a virtual merge base is not calculated here`);
     const baseId = best[0];
 
-    // The other two conflicts of 5.3, not calculated here: no change set of a branch with preconditions, no keys changed.
-    for (const [ tip, ancestors ] of [ [ first, leftAncestors ], [ second, rightAncestors ] ])
-        for (const id of ancestors)
-            if (!ancestorsOf(versions, baseId).has(id) && versions.get(id).commit.changeSet?.preconditions !== undefined)
-                fail(`merge control: the change set of ${id} (of the tip ${tip}) has preconditions; their conflicts are not calculated here`);
+    // The commits of each branch the other one does not have, ordinal by their @id (CommonAncestry of WWCP_POI3).
+    const leftOnly  = [ ...leftAncestors  ].filter(id => !rightAncestors.has(id)).sort();
+    const rightOnly = [ ...rightAncestors ].filter(id => !leftAncestors.has(id)).sort();
 
-    const B = flatten(versions.get(baseId).content), L = flatten(left.content), R = flatten(right.content);
+    // The conflicts of preconditions (5.3), not calculated here: no change set of a branch has one.
+    for (const id of [ ...leftOnly, ...rightOnly ])
+        if (versions.get(id).commit.changeSet?.preconditions !== undefined)
+            fail(`merge control: the change set of ${id} has preconditions; their conflicts are not calculated here`);
+
+    // The conflicts of keys (5.3), as BrokenPreconditions and RevokedKeys of WWCP_POI3 come before the three-way merge.
+    const base    = versions.get(baseId).content;
+    const revoked = [
+        ...rightOnly.map(id => revokedKeyOf(versions.get(id).commit, left.content,  'left version',  base)),
+        ...leftOnly. map(id => revokedKeyOf(versions.get(id).commit, right.content, 'right version', base)),
+    ].filter(conflict => conflict !== undefined);
+    if (revoked.length > 0 && revokedKeys)
+        return { baseId, conflicts: revoked };
+
+    const B = flatten(base), L = flatten(left.content), R = flatten(right.content);
 
     const spellings = new Map();
     for (const entities of [ B, L, R ])
@@ -277,11 +339,6 @@ export function mergeControl(versions, first, second, { reversed = false } = {})
                 fail(`merge control: the ${entity.type} '${entity.id}' is spelled otherwise in another version; identifications are compared as texts here`);
             spellings.set(fold, entity.id);
         }
-
-    for (const key of union([ ...B.keys() ], [ ...L.keys() ], [ ...R.keys() ]))
-        for (const property of KEY_PROPERTIES)
-            if (!same(B.get(key)?.own[property], L.get(key)?.own[property]) || !same(B.get(key)?.own[property], R.get(key)?.own[property]))
-                fail(`merge control: the ${property} of ${key.replace('\u0000', ' ')} changed since the merge base; their conflicts are not calculated here`);
 
     const updates   = [];
     const conflicts = [];

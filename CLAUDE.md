@@ -53,8 +53,9 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   identifications, signature inputs, attestations) it anchors on the frozen run first. `history-effective-templates`
   exercises effective `ParkingSpace` and `GridConnectionPoint.energyMeter` templates (9.2), and `history-merges`
   exercises deterministic three-way merges, element-by-element array merges, and merge refusals (5.3): their changes
-  and conflicts calculated by `tools/lib/merge-control.mjs` (as `MergeChanges` of WWCP_POI3, of the versions alone;
-  what no history needs, a virtual merge base, preconditions, keys, added, removed or moved entities, it refuses).
+  and conflicts calculated by `tools/lib/merge-control.mjs` (as `RevokedKeys` and `MergeChanges` of WWCP_POI3, of
+  the versions alone: a key one branch removed or let expire carries no change set of the other into the merge; what
+  no history needs, a virtual merge base, preconditions, added, removed or moved entities, it refuses).
 - **The QI-Digital documents** (`poi-qidigital.json`, its section 8): the four papers of a meter example A14 published,
   a proof of concept of WWCP_POI3 (`RoamingNetwork/QIDigital`, no part of SPECIFICATION.md), checked as example A14
   checks them. The keys of the run are private, so what needs a valid signature over other content comes from QA
@@ -122,9 +123,9 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1463 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 1465 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red),
-TS 1420 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
+TS 1422 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
 further change set signatures of the head of a snapshot, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.

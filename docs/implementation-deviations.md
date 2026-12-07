@@ -80,7 +80,7 @@ counted also where the operator's quorum is not required, and none without a tar
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
 stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`. Both
-implementations run every one of the 1421 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+implementations run every one of the 1423 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
@@ -1304,7 +1304,7 @@ refusal with its control. Every vector below holds both implementations: the 13 
 |---|---|---|---|
 | 1 | The holders counted for a quorum | `trust-holder-keys`, `trust-holder-renamed`, `trust-holder-unnamed-key` (`poi-trust.json`) | |
 | 2 | ECDSA twins of price statements | `priceStatement:proofs/QA-priceStatement-malleated-twin.json#` (`poi-history.json`): the twin of a statement of the run has the digest of the genuine one | |
-| 3 | A removed or expired key still signs, through an older version | `key-expired`, `key-removed`, in a linear history; `key-expired-besides` ([D8](#d8-expired-signature)); three-way merges and their refusals in `history-merges` (`poi-histories.json`), none of them through an older version | Through an older version: a change set of a branch signed by a key the other tip removed, or let expire, conflicts in the merge (5.3); `history-merges` has no such branch yet. The clock of the server taking a change set (4.1) is a server's. |
+| 3 | A removed or expired key still signs, through an older version | `key-expired`, `key-removed`, in a linear history; `key-expired-besides` ([D8](#d8-expired-signature)); through an older version, `merge-refused-key-removed-on-the-other-branch` and `merge-refused-key-expired-on-the-other-branch` of `history-merges` (`poi-histories.json`) | The clock of the server taking a change set (4.1) is a server's. |
 | 4 | A change set counts as committed by its `@id` alone | `changeSet-id`, `changeSet-rebasedFrom`, `changeSet-without-changes`, `changeSet-merge-id` (`poi-refusals.json`) | `alreadyCommitted` and the change sets waiting (4.2) are a server's. |
 | 5 | A witness signs the first checkpoint of a history started from a snapshot | | A witness and its journal are a server's. |
 | 6 | A subject attestation verifies a whole proof | `trust-subject`, `trust-role` ([D4](#d4-subject-attestation), [D5](#d5-attestation-role)) | |

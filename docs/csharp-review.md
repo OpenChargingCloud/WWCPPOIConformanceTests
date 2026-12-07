@@ -169,8 +169,11 @@ change set waiting for the signatures of a quorum (4.2) whenever anything else i
   server takes it, by its clock, and refuse a `createdAt` later than then; so a `createdAt` chosen before lets an
   expired key sign nothing. Commits of peers are checked by what they say, not by that clock.
 
-`MergeTests` of WWCP_POI hold the scenario above and its expiry variants. The TypeScript port takes no merges and
-replays linear histories only, so nothing changes there. WWCPPOIConformanceTests holds both to what a linear history
+`MergeTests` of WWCP_POI hold the scenario above and its expiry variants. WWCPPOIConformanceTests holds both
+implementations to it since the TypeScript port takes merges (WWCP_POI.TS `d45fab6`): a merge commit of a branch
+signed by the key the other branch removed, or let expire before, is refused for the conflict of the key, in the words
+of both (`merge-refused-key-removed-on-the-other-branch`, `merge-refused-key-expired-on-the-other-branch` of
+`history-merges`, the conflict calculated by the merge control of the generator). And to what a linear history
 asks: a key expired before the `createdAt` of a change set, or removed in the version before, signs nothing of it
 (`key-expired`, `key-removed`); and found that this port took a change set signed by such a key besides its owner's
 valid one, which WWCP_POI refuses (D8, `key-expired-besides`). It refuses it since, in the words of WWCP_POI: every
