@@ -1211,9 +1211,9 @@ function signedHistories() {
 
     // Each twice: its commit identified and signed over the change set as given, refused by both for what it names, in
     // the same words; and its commit identified and signed over it as written, which WWCP_POI3 took before `bc554b2` -
-    // refused by both, WWCP_POI3 for what the change set names, WWCP_POI.TS for the identification of the commit, which
-    // it calculates over the change set as given, before it reads it: no `reason` both give, each its own of `reasons`.
-    // The roaming network as a number WWCP_POI3 refused so before as well.
+    // refused by both for what the change set names as well, in the same words: WWCP_POI.TS reads the change set before
+    // it calculates the identification of the commit, as WWCP_POI3 does. The roaming network as a number WWCP_POI3
+    // refused so before as well.
     const only = (id, document, description, given, reason, taken = true) => {
         const asGiven = naming('GraphDefined', { given, commitAsGiven: true });
         P.refused(id, `${description} Its commit is identified and signed over it as given.`, ONLY,
@@ -1221,8 +1221,7 @@ function signedHistories() {
         const written = naming('GraphDefined', { given });
         P.refused(`${id}-commit-as-written`, `${description} Its commit is identified and signed over it as it is written again${taken ? ', which WWCP_POI3 took before bc554b2' : ''}.`, ONLY,
                   `${document}-commit-as-written`, written, asWritten,
-                  { reasons: { [CSHARP]:     reason(written.commit.changeSet['@id']),
-                               [TYPESCRIPT]: `The commit identification '${written.commit['@id']}' is not the one of its content` } });
+                  { reason: reason(written.commit.changeSet['@id']) });
     };
 
     only('change-set-unread-property', 'change-set-unread-property',
@@ -2679,7 +2678,8 @@ function signedHistories() {
                  control: batchSignedMerge,
                  reason: "A signature of a merge commit must not name the property 'changeSetSignatures'!" });
 
-        // Conflicting branches (both set dataSource to different URLs) with a forged merge commit claiming to resolve them
+        // Conflicting branches (both set homepage to different URLs) with a merge commit claiming to resolve them; its control
+        // is the same batch without the merge commit, the two branches standing side by side
         const mConflictRight1 = makeChildCommit(mRoot, {
             createdAt:    minute(3),
             description:  'Conflicting DE*GEF homepage',
@@ -2690,12 +2690,13 @@ function signedHistories() {
             update('ChargingStationOperator', 'DE*GEF', 'homepage', 'https://charging.gef.example.org', 'https://conflict.gef.example.org'),
         ]);
         const batchConflicting = mrg.keepDocument('batch-merge-conflicting', [ mBranchHomepage1.commit, mBranchLeft2.commit, mConflictRight1.commit, mMergeOfConflicting.commit ]);
+        const batchConflictingBranches = mrg.keepDocument('batch-conflicting-branches', [ mBranchHomepage1.commit, mBranchLeft2.commit, mConflictRight1.commit ]);
 
         replay('merge-refused-conflicting-branches', mrg, 'refused',
                'A merge commit attempting to merge two branches that changed the same property differently without authorization: refused as conflicting.',
                MRG_BASIS,
                { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchConflicting } ],
-                 control: batchClean,
+                 control: batchConflictingBranches,
                  reason: 'merges conflicting commits' });
     }
 

@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { History, isArray, parseJSON, selectCanonicalHead, TrustAnchor, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { History, isArray, isObject, parseJSON, selectCanonicalHead, TrustAnchor, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { replay, replayStep, type ReplayOptions } from './replay.ts';
 import { deviates, expectRefusal, histories, historyDocument, skipReason, type AnchoredSnapshotCase, type ReplayStep } from './vectors.ts';
@@ -40,11 +40,9 @@ function isLinearAppendPrefix(historyId: string, steps: readonly ReplayStep[]): 
     if (steps.length === 0 || steps[0]?.op !== 'fromSnapshot')
         return false;
 
-    const snapDoc = historyDocument(historyId, steps[0].document);
-    let prevId    = typeof snapDoc === 'object' && snapDoc !== null && !isArray(snapDoc) &&
-                    typeof snapDoc['commit'] === 'object' && snapDoc['commit'] !== null && !isArray(snapDoc['commit'])
-                        ? snapDoc['commit']['@id']
-                        : undefined;
+    const snapDoc    = historyDocument(historyId, steps[0].document);
+    const snapCommit = isObject(snapDoc) ? snapDoc['commit'] : undefined;
+    let   prevId     = isObject(snapCommit) ? snapCommit['@id'] : undefined;
     if (typeof prevId !== 'string')
         return false;
 
@@ -56,7 +54,7 @@ function isLinearAppendPrefix(historyId: string, steps: readonly ReplayStep[]): 
             return false;
 
         const commitDoc = historyDocument(historyId, step.document);
-        if (typeof commitDoc !== 'object' || commitDoc === null || isArray(commitDoc))
+        if (!isObject(commitDoc))
             return false;
 
         const parents = commitDoc['parentIds'];

@@ -80,7 +80,7 @@ counted also where the operator's quorum is not required, and none without a tar
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
 stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`. Both
-implementations run every one of the 1402 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+implementations run every one of the 1421 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
@@ -1268,12 +1268,10 @@ and [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken). Where 
 sentence; where they say otherwise, the part both say alike, if it says why; where nothing they share says why, each
 its own, `reasons` by the name of the implementation. Of 25 such vectors, WWCP_POI.TS took the words of WWCP_POI3 for 18
 (on 2026-12-06; `key-removed` names the part both share, without the revision the C# harness puts
-before it), so 7 remain. None of it is a deviation: both refuse, for the same cause:
+before it), and for the five `*-commit-as-written` replays of `poi-histories.json` on 2026-12-07, reading the change set
+before it calculates the identification of the commit, as WWCP_POI3 does; so 2 remain. None of it is a deviation: both
+refuse, for the same cause:
 
-- **Another check comes first.** The five `*-commit-as-written` replays of `poi-histories.json`: WWCP_POI3 refuses what
-  the change set names ("A change set must not name the property 'note'!"), WWCP_POI.TS the identification of the
-  commit, which it calculates over the change set as given before it reads it ("The commit identification '…' is not
-  the one of its content").
 - **A message of .NET, not of POI.** `qid-calibration-number-beyond-int64`, where WWCP_POI3 ends in "Object must
   implement IConvertible." and WWCP_POI.TS calls the signature invalid with the words of .NET ("Value was either too
   large or too small for an Int64.").
@@ -1306,7 +1304,7 @@ refusal with its control. Every vector below holds both implementations: the 13 
 |---|---|---|---|
 | 1 | The holders counted for a quorum | `trust-holder-keys`, `trust-holder-renamed`, `trust-holder-unnamed-key` (`poi-trust.json`) | |
 | 2 | ECDSA twins of price statements | `priceStatement:proofs/QA-priceStatement-malleated-twin.json#` (`poi-history.json`): the twin of a statement of the run has the digest of the genuine one | |
-| 3 | A removed or expired key still signs, through an older version | `key-expired`, `key-removed`, in a linear history; `key-expired-besides` ([D8](#d8-expired-signature)); deterministic three-way merges and branch conflict refusals in `history-merges` (`poi-histories.json`) | The clock of the server taking a change set (4.1) is a server's. |
+| 3 | A removed or expired key still signs, through an older version | `key-expired`, `key-removed`, in a linear history; `key-expired-besides` ([D8](#d8-expired-signature)); three-way merges and their refusals in `history-merges` (`poi-histories.json`), none of them through an older version | Through an older version: a change set of a branch signed by a key the other tip removed, or let expire, conflicts in the merge (5.3); `history-merges` has no such branch yet. The clock of the server taking a change set (4.1) is a server's. |
 | 4 | A change set counts as committed by its `@id` alone | `changeSet-id`, `changeSet-rebasedFrom`, `changeSet-without-changes`, `changeSet-merge-id` (`poi-refusals.json`) | `alreadyCommitted` and the change sets waiting (4.2) are a server's. |
 | 5 | A witness signs the first checkpoint of a history started from a snapshot | | A witness and its journal are a server's. |
 | 6 | A subject attestation verifies a whole proof | `trust-subject`, `trust-role` ([D4](#d4-subject-attestation), [D5](#d5-attestation-role)) | |
