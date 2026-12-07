@@ -1,0 +1,356 @@
+/*
+ * Copyright (c) 2014-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * This file is part of WWCPPOIConformanceTests <https://github.com/OpenChargingCloud/WWCPPOIConformanceTests>
+ *
+ * Licensed under the Affero GPL license, Version 3.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.gnu.org/licenses/agpl.html
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { fail, without } from './config.mjs';
+import { canonical } from './encoding.mjs';
+
+
+// =====================================================================================================================
+//  The control of a merge (5.3): the merge base of two tips, and the changes of their merge commit or their conflicts,
+//  calculated of the versions alone, as far as the histories of the generator need it
+// =====================================================================================================================
+//
+// As MergeChanges, TryMergeElements and PropertyChanges of WWCP_POI3 (RoamingNetwork.Merge.cs, POIElements.cs) calculate
+// it, in their order and their words: the entities of the first version in their order, then those only the second one
+// has; property by property, absent being a value of its own; an array of identified elements both changed merged
+// element by element. What no history of the generator needs is not calculated, but refused by `fail`: several best
+// common ancestors (a virtual merge base), preconditions and keys changed since the merge base (the two other conflicts
+// of 5.3), entities added, removed or moved, identifications compared otherwise than as texts. A history needing one
+// of them makes it here first. Every property is taken as one a change set may change (ChangeableProperties of WWCP_POI3).
+// What the changes lead to, the applier of the generator calculates; `targets` are the own properties of the entities
+// they change as the merge has them, to compare it with.
+
+/** The children a change set addresses on their own, by the entity type embedding them: their key and their type. */
+const MERGE_CHILDREN = {
+    RoamingNetwork:                    [ [ 'operator', 'RoamingNetworkOperator' ], [ 'chargingStationOperators', 'ChargingStationOperator' ],
+                                         [ 'chargingStationManufacturers', 'ChargingStationManufacturer' ], [ 'eMobilityProviders', 'EMobilityProvider' ],
+                                         [ 'gridOperators', 'GridOperator' ], [ 'parkingOperators', 'ParkingOperator' ],
+                                         [ 'energyMeterManufacturers', 'EnergyMeterManufacturer' ],
+                                         [ 'transparencySoftwareManufacturers', 'TransparencySoftwareManufacturer' ],
+                                         [ 'conformityAssessmentBodies', 'ConformityAssessmentBody' ] ],
+    ChargingStationOperator:           [ [ 'chargingTariffTemplates', 'ChargingTariffTemplate' ], [ 'chargingTariffs', 'ChargingTariff' ],
+                                         [ 'EVSETemplates', 'EVSETemplate' ], [ 'chargingStationTemplates', 'ChargingStationTemplate' ],
+                                         [ 'chargingPoolTemplates', 'ChargingPoolTemplate' ], [ 'energyMeterTemplates', 'EnergyMeterTemplate' ],
+                                         [ 'chargingPools', 'ChargingPool' ], [ 'EVSEGroups', 'EVSEGroup' ], [ 'chargingStationGroups', 'ChargingStationGroup' ],
+                                         [ 'chargingPoolGroups', 'ChargingPoolGroup' ], [ 'chargingTariffGroups', 'ChargingTariffGroup' ],
+                                         [ 'energyMeterGroups', 'EnergyMeterGroup' ], [ 'chargingTariffOffers', 'ChargingTariffOffer' ],
+                                         [ 'parkingSpaces', 'ParkingSpace' ] ],
+    ChargingStationManufacturer:       [ [ 'chargingStationModels', 'ChargingStationModel' ] ],
+    EnergyMeterManufacturer:           [ [ 'energyMeterModels', 'EnergyMeterModel' ] ],
+    TransparencySoftwareManufacturer:  [ [ 'transparencySoftware', 'TransparencySoftware' ] ],
+    ConformityAssessmentBody:          [ [ 'certificates', 'ConformityCertificate' ] ],
+    ChargingPool:                      [ [ 'chargingStations', 'ChargingStation' ] ],
+    ChargingStation:                   [ [ 'EVSEs', 'EVSE' ] ],
+    EMobilityProvider:                 [ [ 'EVSEGroups', 'EVSEGroup' ], [ 'chargingStationGroups', 'ChargingStationGroup' ],
+                                         [ 'chargingPoolGroups', 'ChargingPoolGroup' ], [ 'chargingTariffOffers', 'ChargingTariffOffer' ] ],
+    GridOperator:                      [ [ 'energyMeterTemplates', 'EnergyMeterTemplate' ], [ 'gridConnectionPoints', 'GridConnectionPoint' ],
+                                         [ 'energyMeterGroups', 'EnergyMeterGroup' ] ],
+    ParkingOperator:                   [ [ 'parkingGarages', 'ParkingGarage' ], [ 'parkingSpaceTemplates', 'ParkingSpaceTemplate' ],
+                                         [ 'parkingSpaces', 'ParkingSpace' ], [ 'parkingSensors', 'ParkingSensor' ],
+                                         [ 'parkingSpaceGroups', 'ParkingSpaceGroup' ], [ 'parkingProducts', 'ParkingProduct' ] ],
+};
+
+/** Properties whose order is content: changed and merged as a whole (the keys of a party, templateIds, treeHashAlgorithms, urls). */
+const AS_A_WHOLE      = [ 'signingKeys', 'identityKeys', 'templateIds', 'treeHashAlgorithms', 'urls' ];
+
+/** Properties of the keys of a party, which the conflicts of keys (5.3) read: not calculated here, so not changed since the merge base. */
+const KEY_PROPERTIES  = [ 'signingKeys', 'identityKeys', 'signingKeyCertificates' ];
+
+const same    = (a, b) => a === undefined ? b === undefined : b !== undefined && canonical(a) === canonical(b);
+const keyOf   = (type, id) => `${type}\u0000${id}`;
+const isObj   = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+const idOf    = (element) => typeof element === 'string' ? element : isObj(element) && typeof element['@id'] === 'string' ? element['@id'] : undefined;
+const union   = (...lists) => [ ...new Set(lists.flat()) ];
+const namesOf = (object) => object === undefined ? [] : Object.keys(object);
+
+/** The fold of an identification under which another spelling of it could name the same: refused, not compared here. */
+const folded  = (id) => id.toUpperCase().replace(/^([A-Z]{2})-/, '$1*');
+
+/** The entities of a version, parents before their children: own properties without children, @id, lastChange and eTags. */
+export function flatten(content) {
+
+    const entities = new Map();
+
+    const walk = (type, id, parent, json) => {
+        const children = MERGE_CHILDREN[type] ?? [];
+        const own      = without(json, '@id', 'lastChange', 'eTags', ...children.map(([ property ]) => property));
+        const key      = keyOf(type, id);
+        entities.set(key, { key, type, id, parent, own, full: json });
+        for (const [ property, childType ] of children)
+            for (const child of isObj(json[property]) ? [ json[property] ] : Array.isArray(json[property]) ? json[property].filter(isObj) : [])
+                walk(childType, child['@id'], key, child);
+    };
+
+    walk('RoamingNetwork', content['@id'], undefined, content);
+    return entities;
+
+}
+
+/** As an array of identified elements, an absent value as an empty one; undefined when it is none. */
+function identified(value) {
+    if (value === undefined)
+        return [];
+    if (!Array.isArray(value))
+        return undefined;
+    const ids = value.map(idOf);
+    if (ids.some(id => id === undefined) || new Set(ids).size !== ids.length)
+        return undefined;
+    if (new Set(ids.map(folded)).size !== ids.length)
+        fail('merge control: elements whose identifications are compared otherwise than as texts are not calculated here');
+    return value;
+}
+
+/** POIElements.TryMerge: the changes of the second value against the base merged into the first one, or undefined. */
+function mergeElements(base, first, second) {
+
+    const b = identified(base), l = identified(first), r = identified(second);
+    if (b === undefined || l === undefined || r === undefined || (base === undefined && first === undefined && second === undefined))
+        return { merged: false };
+
+    const merged   = l.map(element => structuredClone(element));
+    const rightIds = new Set(r.map(idOf));
+    const find     = (array, id) => array.findIndex(element => idOf(element) === id);
+
+    for (const baseElement of b) {
+        const id = idOf(baseElement);
+        if (rightIds.has(id))
+            continue;
+        const at = find(merged, id);
+        if (at < 0)
+            continue;
+        if (!same(merged[at], baseElement))
+            return { merged: false };
+        merged.splice(at, 1);
+    }
+
+    for (const rightElement of r) {
+        const id          = idOf(rightElement);
+        const baseAt      = find(b, id);
+        const leftAt      = find(merged, id);
+        const baseElement = baseAt < 0 ? undefined : b[baseAt];
+        const leftElement = leftAt < 0 ? undefined : merged[leftAt];
+        if (same(rightElement, baseElement) || same(rightElement, leftElement))
+            continue;
+        if (leftElement === undefined) {
+            if (baseElement !== undefined)
+                return { merged: false };
+            // Where the ordinal order of the identifications puts it, when the array is in that order, otherwise at its end.
+            const ids     = merged.map(idOf);
+            const ordered = ids.every((other, i) => i === 0 || ids[i - 1] < other);
+            merged.splice(ordered ? ids.filter(other => other < id).length : merged.length, 0, structuredClone(rightElement));
+            continue;
+        }
+        if (baseElement === undefined)
+            return { merged: false };
+        if (same(leftElement, baseElement)) {
+            merged[leftAt] = structuredClone(rightElement);
+            continue;
+        }
+        if (!isObj(leftElement) || !isObj(rightElement) || !isObj(baseElement))
+            return { merged: false };
+        for (const name of union(namesOf(leftElement), namesOf(rightElement), namesOf(baseElement))) {
+            const bv = baseElement[name], lv = leftElement[name], rv = rightElement[name];
+            if (same(lv, rv) || same(rv, bv))
+                continue;
+            if (!same(lv, bv))
+                return { merged: false };
+            if (rv === undefined)
+                delete leftElement[name];
+            else
+                leftElement[name] = structuredClone(rv);
+        }
+    }
+
+    return { merged: true, value: merged.length > 0 ? merged : undefined };
+
+}
+
+/**
+ * POIElements.Diff, as PropertyChanges of a merge writes it and TryApplyChanges holds it: element by element where the
+ * changes are not more than the elements of the new value (that they lead to it exactly, the applier of the generator
+ * checks with the ETags), else the property as a whole. Each with the old value it finds.
+ */
+function propertyChanges(entityType, entityId, propertyName, oldValue, newValue) {
+
+    const whole = () => [ newValue === undefined
+                              ? { kind: 'RemoveProperty', entityType, entityId, propertyName, oldValue }
+                              : { kind: 'UpdateProperty', entityType, entityId, propertyName, oldValue: oldValue ?? null, newValue: structuredClone(newValue) } ];
+
+    if (AS_A_WHOLE.includes(propertyName))
+        return whole();
+
+    const before = identified(oldValue), after = identified(newValue);
+    if (before === undefined || after === undefined)
+        return whole();
+
+    const pathOf  = (id) => [ { propertyName, elementId: id } ];
+    const changes = [];
+    const newIds  = new Set(after.map(idOf));
+
+    for (const element of before)
+        if (!newIds.has(idOf(element)))
+            changes.push({ kind: 'RemoveElement', entityType, entityId, elementPath: pathOf(idOf(element)), oldValue: structuredClone(element) });
+
+    for (const element of after) {
+        const old = before.find(candidate => idOf(candidate) === idOf(element));
+        if (old === undefined)
+            changes.push({ kind: 'AddElement', entityType, entityId, elementPath: pathOf(idOf(element)), newValue: structuredClone(element) });
+        else if (!same(old, element)) {
+            if (!isObj(old) || !isObj(element))
+                changes.push({ kind: 'ReplaceElement', entityType, entityId, elementPath: pathOf(idOf(element)), oldValue: structuredClone(old), newValue: structuredClone(element) });
+            else
+                for (const name of union(namesOf(old), namesOf(element)).filter(name => !same(old[name], element[name])))
+                    changes.push(element[name] !== undefined
+                                     ? { kind: 'UpdateElementProperty', entityType, entityId, elementPath: pathOf(idOf(element)), propertyName: name, oldValue: old[name] ?? null, newValue: structuredClone(element[name]) }
+                                     : { kind: 'RemoveElementProperty', entityType, entityId, elementPath: pathOf(idOf(element)), propertyName: name, oldValue: old[name] });
+        }
+    }
+
+    return changes.length > after.length ? whole() : changes;
+
+}
+
+/** The commits a commit is or follows, by the commits of the history by their @id. */
+function ancestorsOf(commits, id) {
+    const seen = new Set();
+    const todo = [ id ];
+    while (todo.length > 0) {
+        const next = todo.pop();
+        if (seen.has(next))
+            continue;
+        seen.add(next);
+        todo.push(...((commits.get(next) ?? fail(`merge control: no commit ${next}`)).commit.parentIds ?? []));
+    }
+    return seen;
+}
+
+/**
+ * The merge of two tips of a history: `versions` its versions ({ commit, content }) by their commit @id, `first` and
+ * `second` the @ids of the tips in their order (the higher revision first, then the lower @id). The changes leading from
+ * the version of the first one to the merge, or the conflicts, in the words of WWCP_POI3. `reversed`, of the tips in the
+ * other order: what a merge commit naming its parents in the wrong order would have to change.
+ */
+export function mergeControl(versions, first, second, { reversed = false } = {}) {
+
+    const left  = versions.get(first)  ?? fail(`merge control: no version of ${first}`);
+    const right = versions.get(second) ?? fail(`merge control: no version of ${second}`);
+    const order = left.commit.revision > right.commit.revision || (left.commit.revision === right.commit.revision && first < second);
+    if (order === reversed)
+        fail(`merge control: ${first} and ${second} are not in the order of tips`);
+
+    // The best common ancestor: the common one no other common one follows.
+    const leftAncestors  = ancestorsOf(versions, first);
+    const rightAncestors = ancestorsOf(versions, second);
+    const common         = [ ...leftAncestors ].filter(id => rightAncestors.has(id));
+    const best           = common.filter(id => !common.some(other => other !== id && ancestorsOf(versions, other).has(id)));
+    if (best.length !== 1)
+        fail(`merge control: ${best.length} best common ancestors of ${first} and ${second}; a virtual merge base is not calculated here`);
+    const baseId = best[0];
+
+    // The other two conflicts of 5.3, not calculated here: no change set of a branch with preconditions, no keys changed.
+    for (const [ tip, ancestors ] of [ [ first, leftAncestors ], [ second, rightAncestors ] ])
+        for (const id of ancestors)
+            if (!ancestorsOf(versions, baseId).has(id) && versions.get(id).commit.changeSet?.preconditions !== undefined)
+                fail(`merge control: the change set of ${id} (of the tip ${tip}) has preconditions; their conflicts are not calculated here`);
+
+    const B = flatten(versions.get(baseId).content), L = flatten(left.content), R = flatten(right.content);
+
+    const spellings = new Map();
+    for (const entities of [ B, L, R ])
+        for (const entity of entities.values()) {
+            const fold = keyOf(entity.type, folded(entity.id));
+            if ((spellings.get(fold) ?? entity.id) !== entity.id)
+                fail(`merge control: the ${entity.type} '${entity.id}' is spelled otherwise in another version; identifications are compared as texts here`);
+            spellings.set(fold, entity.id);
+        }
+
+    for (const key of union([ ...B.keys() ], [ ...L.keys() ], [ ...R.keys() ]))
+        for (const property of KEY_PROPERTIES)
+            if (!same(B.get(key)?.own[property], L.get(key)?.own[property]) || !same(B.get(key)?.own[property], R.get(key)?.own[property]))
+                fail(`merge control: the ${property} of ${key.replace('\u0000', ' ')} changed since the merge base; their conflicts are not calculated here`);
+
+    const updates   = [];
+    const conflicts = [];
+    const targets   = new Map();
+
+    const keys = [ ...L.keys(), ...[ ...R.keys() ].filter(key => !L.has(key)), ...[ ...B.keys() ].filter(key => !L.has(key) && !R.has(key)) ];
+
+    for (const key of keys) {
+
+        const b = B.get(key), l = L.get(key), r = R.get(key);
+
+        if (l === undefined && r === undefined)
+            continue;
+        if (l === undefined || r === undefined)
+            fail(`merge control: ${key.replace('\u0000', ' ')} is added or removed by one tip; not calculated here`);
+        if (l.parent !== r.parent)
+            fail(`merge control: ${key.replace('\u0000', ' ')} is under different parents; not calculated here`);
+
+        const target      = structuredClone(l.own);
+        let   conflicting = false;
+
+        for (const name of union(namesOf(l.own), namesOf(r.own), namesOf(b?.own))) {
+
+            const bv = b?.own[name], lv = l.own[name], rv = r.own[name];
+
+            if (same(lv, rv) || same(rv, bv))
+                continue;
+
+            if (same(lv, bv)) {
+                if (rv === undefined)
+                    delete target[name];
+                else
+                    target[name] = structuredClone(rv);
+                continue;
+            }
+
+            if (b !== undefined && !AS_A_WHOLE.includes(name)) {
+                const elements = mergeElements(bv, lv, rv);
+                if (elements.merged) {
+                    if (elements.value === undefined)
+                        delete target[name];
+                    else
+                        target[name] = elements.value;
+                    continue;
+                }
+            }
+
+            conflicting = true;
+            conflicts.push(b === undefined
+                               ? `Both versions added the ${l.type} '${l.id}', with different values of '${name}'!`
+                               : `Both versions changed '${name}' of the ${l.type} '${l.id}' differently!`);
+
+        }
+
+        if (conflicting || same(target, l.own))
+            continue;
+
+        if (l.type === 'ChargingStationModel' || l.type === 'EnergyMeterModel')
+            fail(`merge control: the changes of a ${l.type} name its parent; not calculated here`);
+
+        targets.set(key, target);
+
+        for (const name of union(namesOf(target), namesOf(l.own)).filter(name => !same(target[name], l.own[name])))
+            updates.push(...propertyChanges(l.type, l.id, name, l.own[name], target[name]));
+
+    }
+
+    return conflicts.length > 0
+               ? { baseId, conflicts }
+               : { baseId, changes: updates, targets };
+
+}

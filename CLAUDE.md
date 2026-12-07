@@ -52,7 +52,9 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   `TryFromAnchoredCheckpointSnapshot`, as its peer starts. What it calculates (CBOR, the effective tree,
   identifications, signature inputs, attestations) it anchors on the frozen run first. `history-effective-templates`
   exercises effective `ParkingSpace` and `GridConnectionPoint.energyMeter` templates (9.2), and `history-merges`
-  exercises deterministic three-way merges, element-by-element array merges, and merge refusals (5.3).
+  exercises deterministic three-way merges, element-by-element array merges, and merge refusals (5.3): their changes
+  and conflicts calculated by `tools/lib/merge-control.mjs` (as `MergeChanges` of WWCP_POI3, of the versions alone;
+  what no history needs, a virtual merge base, preconditions, keys, added, removed or moved entities, it refuses).
 - **The QI-Digital documents** (`poi-qidigital.json`, its section 8): the four papers of a meter example A14 published,
   a proof of concept of WWCP_POI3 (`RoamingNetwork/QIDigital`, no part of SPECIFICATION.md), checked as example A14
   checks them. The keys of the run are private, so what needs a valid signature over other content comes from QA

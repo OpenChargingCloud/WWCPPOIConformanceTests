@@ -19,6 +19,7 @@ import { CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, SPEC, TYPESCRIPT, anchor, fail
 import { ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { RAW, canonical, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, skeletonOf } from '../lib/encoding.mjs';
 import { headSelectionControl } from '../lib/head-selection-control.mjs';
+import { flatten, mergeControl } from '../lib/merge-control.mjs';
 import { evTalerOfTheExample, ids, quoted, vectorFile } from '../lib/io.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, changeSetIdOf, changeSetSignatureInput,
@@ -2467,6 +2468,18 @@ function signedHistories() {
         histories.push(mrg);
         const MRG_BASIS = B('5.3');
 
+        // The versions of the history by the @id of their commits, of which the merge control calculates every merge.
+        const mVersions = new Map();
+        const versionOf = (prepared) => { mVersions.set(prepared.commit['@id'], prepared); return prepared; };
+
+        // The merge of two tips as the merge control calculates it: its changes, compared with what they lead to.
+        const mergeOf = (leftPrepared, rightPrepared) => {
+            const merge = mergeControl(mVersions, leftPrepared.commit['@id'], rightPrepared.commit['@id']);
+            if (merge.changes === undefined)
+                fail(`history-merges: ${leftPrepared.commit['@id']} and ${rightPrepared.commit['@id']} conflict: ${merge.conflicts.join(' ')}`);
+            return merge;
+        };
+
         const makeChildCommit = (parentPrepared, { createdAt, description: what, changes, signers }) => {
             const after = checkEffective(applied(parentPrepared.content, changes, createdAt));
             const cs    = {
@@ -2494,17 +2507,26 @@ function signedHistories() {
                 },
             };
             const identified = { '@id': commitIdOf(rawCommit, 'sha256'), ...rawCommit };
-            return {
+            return versionOf({
                 commit:   signRoleOnCommit(identified, [ { key: alphaParty } ], createdAt),
                 content:  after,
-            };
+            });
         };
 
-        const makeMergeCommit = (leftPrepared, rightPrepared, mergeChanges, { parentIds, csSignatures, commitSignatures } = {}) => {
+        // The merge commit of two tips, its changes those of the merge control, or the given ones of a merge commit refused.
+        const makeMergeCommit = (leftPrepared, rightPrepared, givenChanges, { parentIds, csSignatures, commitSignatures } = {}) => {
             const createdAt   = leftPrepared.content.lastChange >= rightPrepared.content.lastChange
                                     ? leftPrepared.content.lastChange
                                     : rightPrepared.content.lastChange;
-            const mergedAfter = checkEffective(applied(leftPrepared.content, mergeChanges, createdAt));
+            const merge        = givenChanges === undefined ? mergeOf(leftPrepared, rightPrepared) : undefined;
+            const mergeChanges = givenChanges ?? merge.changes;
+            const mergedAfter  = checkEffective(applied(leftPrepared.content, mergeChanges, createdAt));
+            if (merge !== undefined) {
+                const entities = flatten(mergedAfter);
+                for (const [ key, target ] of merge.targets)
+                    if (canonical(entities.get(key)?.own) !== canonical(target))
+                        fail(`history-merges: the changes of the merge control lead to another ${key.replace('\u0000', ' ')} than it merged`);
+            }
             const pIds        = parentIds ?? [ leftPrepared.commit['@id'], rightPrepared.commit['@id'] ];
             const mergeCsId   = `merge-${sha256(utf8(`${pIds[0]}+${pIds[1]}`)).slice(0, 32)}`;
             const mergeCS     = {
@@ -2531,7 +2553,7 @@ function signedHistories() {
             };
         };
 
-        const mRoot = { commit: JSON.parse(mrg.documents.genesis).commit, content: JSON.parse(mrg.documents.genesis).roamingNetwork };
+        const mRoot = versionOf({ commit: JSON.parse(mrg.documents.genesis).commit, content: JSON.parse(mrg.documents.genesis).roamingNetwork });
 
         // Branch pair 1: concurrent property updates on DE*GEF (`dataSource` at rev 1 vs `homepage` at rev 2 so canonical order is deterministic: rev 2 first!)
         const mBranchHomepage1 = makeChildCommit(mRoot, {
@@ -2554,9 +2576,7 @@ function signedHistories() {
         });
 
         // Left is mBranchLeft2 (revision 2), Right is mBranchRight1 (revision 1): merge applies Right's dataSource onto Left
-        const mMergeClean = makeMergeCommit(mBranchLeft2, mBranchRight1, [
-            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi'),
-        ]);
+        const mMergeClean = makeMergeCommit(mBranchLeft2, mBranchRight1);
 
         mrg.keep('branch-home-1',  mBranchHomepage1);
         mrg.keep('branch-left-2',  mBranchLeft2);
@@ -2574,10 +2594,10 @@ function signedHistories() {
                ] });
 
         // Symmetric 1-commit branches off genesis (both revision 1, ordered by lower @id) for arrival-order independence:
-        const [ symLeft, symRight, symMergeChange ] = mBranchHomepage1.commit['@id'] < mBranchRight1.commit['@id']
-            ? [ mBranchHomepage1, mBranchRight1, update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi') ]
-            : [ mBranchRight1, mBranchHomepage1, update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://gef.example.org') ];
-        const mMergeSymmetric = makeMergeCommit(symLeft, symRight, [ symMergeChange ]);
+        const [ symLeft, symRight ] = mBranchHomepage1.commit['@id'] < mBranchRight1.commit['@id']
+            ? [ mBranchHomepage1, mBranchRight1 ]
+            : [ mBranchRight1, mBranchHomepage1 ];
+        const mMergeSymmetric = makeMergeCommit(symLeft, symRight);
 
         replay('merge-concurrent-properties-reversed-arrival', mrg, 'accepted',
                'Two concurrent revision-1 branches off genesis arriving in either order auto-merge to the exact same deterministic merge commit @id and ETags.',
@@ -2608,9 +2628,7 @@ function signedHistories() {
             changes:      [ { kind: 'AddElement', entityType: 'EVSEGroup', entityId: 'DE*GEF*EG1', elementPath: [ { propertyName: 'EVSEIds', elementId: 'DE*GEF*E1*3' } ], newValue: 'DE*GEF*E1*3' } ],
             signers:      [ gefInfrastructure ],
         });
-        const mMergeArray = makeMergeCommit(mArrLeft2, mArrRight1, [
-            { kind: 'AddElement', entityType: 'EVSEGroup', entityId: 'DE*GEF*EG1', elementPath: [ { propertyName: 'EVSEIds', elementId: 'DE*GEF*E1*3' } ], newValue: 'DE*GEF*E1*3' },
-        ]);
+        const mMergeArray = makeMergeCommit(mArrLeft2, mArrRight1);
 
         const batchClean   = mrg.keepDocument('batch-merge-clean', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeClean.commit ]);
         const batchArray   = mrg.keepDocument('batch-merge-array', [ mArr1.commit, mArrLeft2.commit, mArrRight1.commit, mMergeArray.commit ]);
@@ -2625,9 +2643,9 @@ function signedHistories() {
                ] });
 
         // Refused merge commits (all compared against valid batchClean or signed merge control)
-        const mMergeReversed = makeMergeCommit(mBranchRight1, mBranchLeft2, [
-            update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://charging.gef.example.org'),
-        ], { parentIds: [ mBranchRight1.commit['@id'], mBranchLeft2.commit['@id'] ] });
+        // Its changes those of the merge of the tips in the other order: refused for that order alone.
+        const mMergeReversed = makeMergeCommit(mBranchRight1, mBranchLeft2, mergeControl(mVersions, mBranchRight1.commit['@id'], mBranchLeft2.commit['@id'], { reversed: true }).changes,
+                                               { parentIds: [ mBranchRight1.commit['@id'], mBranchLeft2.commit['@id'] ] });
         const batchReversed = mrg.keepDocument('batch-merge-reversed-parents', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeReversed.commit ]);
 
         replay('merge-refused-reversed-parents', mrg, 'refused',
@@ -2637,9 +2655,7 @@ function signedHistories() {
                  control: batchClean,
                  reason: 'does not name its parents in their order' });
 
-        const mMergeSignedCS = makeMergeCommit(mBranchLeft2, mBranchRight1, [
-            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi'),
-        ], { csSignatures: [ { algorithm: 'Ed25519', keyId: gefParty.id, value: gefParty.sign('merge') } ] });
+        const mMergeSignedCS = makeMergeCommit(mBranchLeft2, mBranchRight1, undefined, { csSignatures: [ { algorithm: 'Ed25519', keyId: gefParty.id, value: gefParty.sign('merge') } ] });
         const batchSignedCS = mrg.keepDocument('batch-merge-signed-cs', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeSignedCS.commit ]);
 
         replay('merge-refused-signed-changeSet', mrg, 'refused',
@@ -2649,9 +2665,10 @@ function signedHistories() {
                  control: batchClean,
                  reason: 'is signed, which the change set of a merge never is!' });
 
-        const mMergeForged = makeMergeCommit(mBranchLeft2, mBranchRight1, [
-            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://tampered.gef.example.org/poi'),
-        ]);
+        const forgedChanges = [ update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://tampered.gef.example.org/poi') ];
+        if (canonical(forgedChanges) === canonical(mergeOf(mBranchLeft2, mBranchRight1).changes))
+            fail('history-merges: the forged merge is the merge of its parents');
+        const mMergeForged = makeMergeCommit(mBranchLeft2, mBranchRight1, forgedChanges);
         const batchForged = mrg.keepDocument('batch-merge-forged-cs', [ mBranchHomepage1.commit, mBranchLeft2.commit, mBranchRight1.commit, mMergeForged.commit ]);
 
         replay('merge-refused-forged-changeSet', mrg, 'refused',
@@ -2661,9 +2678,7 @@ function signedHistories() {
                  control: batchClean,
                  reason: 'is not the merge of its parents!' });
 
-        const mMergeSignedCommit = makeMergeCommit(mBranchLeft2, mBranchRight1, [
-            update('ChargingStationOperator', 'DE*GEF', 'dataSource', null, 'https://api.gef.example.org/poi'),
-        ], { commitSignatures: (identified, createdAt) => signRoleOnCommit(identified, [ { key: alphaParty } ], createdAt).signatures });
+        const mMergeSignedCommit = makeMergeCommit(mBranchLeft2, mBranchRight1, undefined, { commitSignatures: (identified, createdAt) => signRoleOnCommit(identified, [ { key: alphaParty } ], createdAt).signatures });
         const mMergeNamingCSSigs = {
             ...mMergeSignedCommit.commit,
             signatures: [ { ...mMergeSignedCommit.commit.signatures[0], changeSetSignatures: [] } ],
@@ -2686,6 +2701,8 @@ function signedHistories() {
             changes:      [ update('ChargingStationOperator', 'DE*GEF', 'homepage', null, 'https://conflict.gef.example.org') ],
             signers:      [ gefParty ],
         });
+        const conflictOf = mergeControl(mVersions, mBranchLeft2.commit['@id'], mConflictRight1.commit['@id']).conflicts
+                               ?? fail('history-merges: the conflicting branches merge');
         const mMergeOfConflicting = makeMergeCommit(mBranchLeft2, mConflictRight1, [
             update('ChargingStationOperator', 'DE*GEF', 'homepage', 'https://charging.gef.example.org', 'https://conflict.gef.example.org'),
         ]);
@@ -2697,7 +2714,7 @@ function signedHistories() {
                MRG_BASIS,
                { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchConflicting } ],
                  control: batchConflictingBranches,
-                 reason: 'merges conflicting commits' });
+                 reason: `merges conflicting commits: ${conflictOf.join(' ')}` });
     }
 
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.
