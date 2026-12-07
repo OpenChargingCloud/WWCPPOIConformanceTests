@@ -972,8 +972,8 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   naming its second key as one of another holder; a signature exchanged and a content changed both refuse, each in
   its own words; one signed also by a key it does not name both take ([D19](#d19-a-key-statement-signed-also-by-a-key-it-does-not-name-is-refused));
 - the refusal of 346 changed documents: commits, checkpoints, versions, commit proofs, station proofs, price statements
-  and trust anchors, all but one in the words of the `reason` both name - `trustAnchor-prefix` each implementation
-  words its own way, as its `reasons` name it, and of `trustAnchor-truncated` both say alike up to what their Base45
+  and trust anchors, all in the words of the `reason` both name - `trustAnchor-prefix`, a QR code of another version,
+  in the same words since WWCP_POI `07549ac`, and of `trustAnchor-truncated` both say alike up to what their Base45
   decoders say ([O6](#o6-reasons)); among them the URLs of QA written as no version
   holds them (19 vectors, read after its tree hash algorithms and before its operator) and the quorum of its operator
   not fitting its keys, of three holders and of AlphaOrg alone in revision 0 (5; WWCP_POI `c1b641b`), signatures of commits and checkpoints
@@ -1135,8 +1135,8 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   SAALE signed with -; after the approval of the quality system and after the laboratory's key ended; the declaration
   against a certificate it does not name, of another body, module or legislation, not covering its firmware, approving
   the quality system of another manufacturer; a meter the certificates do not cover, also the meter updated since; and a
-  whole number beyond Int64, which both refuse in words of their own: WWCP_POI3 while reading the quantity, WWCP_POI.TS
-  when it writes the signature input. And a calibration certificate of a charging station the generator signs, taken
+  whole number beyond Int64, which both refuse while reading the quantity, in the same words (WWCP_POI `07549ac`;
+  WWCP_POI.TS refused it before when it wrote the signature input). And a calibration certificate of a charging station the generator signs, taken
   against QA giving EM-LAB its key, refused against QA without it, and against QA giving the station another serial
   number, or none ([D11](#d11-station-serial-number));
 - all 112 vectors of the verifier extensions of WWCP_POI.TS 0.2.0 (`poi-verifier.json`, experimental), of the
@@ -1269,14 +1269,13 @@ sentence; where they say otherwise, the part both say alike, if it says why; whe
 its own, `reasons` by the name of the implementation. Of 25 such vectors, WWCP_POI.TS took the words of WWCP_POI3 for 18
 (on 2026-12-06; `key-removed` names the part both share, without the revision the C# harness puts
 before it), and for the five `*-commit-as-written` replays of `poi-histories.json` on 2026-12-07, reading the change set
-before it calculates the identification of the commit, as WWCP_POI3 does; so 2 remain. None of it is a deviation: both
-refuse, for the same cause:
-
-- **A message of .NET, not of POI.** `qid-calibration-number-beyond-int64`, where WWCP_POI3 ends in "Object must
-  implement IConvertible." and WWCP_POI.TS calls the signature invalid with the words of .NET ("Value was either too
-  large or too small for an Int64.").
-- **WWCP_POI3 reads something else.** `trustAnchor-prefix`: a QR code text of another version, `WWCP/TA-1:`, is read as
-  a URL, "A trust anchor names the identity keys once: ?keys=…!", where WWCP_POI.TS names the prefix it expects.
+before it calculates the identification of the commit, as WWCP_POI3 does. The last two WWCP_POI3 took on 2026-12-07,
+WWCP_POI `07549ac`, in words agreed with WWCP_POI.TS: `qid-calibration-number-beyond-int64`, a whole number beyond
+Int64 refused as it is read ("The coverage factor 9223372036854775808 is beyond the whole numbers WWCP_POI holds
+(Int64)!", where WWCP_POI3 ended in "Object must implement IConvertible." and WWCP_POI.TS called the signature invalid
+with the words of .NET), and `trustAnchor-prefix`, a QR code text of another version, `WWCP/TA-1:`, said to be of
+another version rather than read as a URL. So 0 of 25 remain: every refusal names one `reason`, and none was a
+deviation - both refused, for the same cause.
 
 Where the part both say alike is the reason, the rest differs so: WWCP_POI.TS adds why each attestation does not count
 to "Valid attestations of trusted keys of … holders attest the root … of the proof, not of 2!", in parentheses (the

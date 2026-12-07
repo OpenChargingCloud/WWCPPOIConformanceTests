@@ -183,9 +183,8 @@ function qiDigitalVectors() {
     const beyondInt64 = readRun(DCC).replaceAll('\r\n', '\n').replace('"coverageFactor": 2,', '"coverageFactor": 9223372036854775808,');
     if (!beyondInt64.includes('9223372036854775808') || beyondInt64.split('9223372036854775808').length !== 2)
         fail(`${DCC}: no coverage factor 2 to write beyond Int64`);
-    refuse('qid-calibration-number-beyond-int64', 'verify', DCC, 'The coverage factor of the error at Imin written as 2^63, one beyond the whole numbers WWCP_POI3 holds as one (Int64). Both refuse it, in words of their own.', undefined, { text: beyondInt64 },
-           { reasons: { [CSHARP]:     "Object must implement IConvertible.",
-                        [TYPESCRIPT]: "The signature of the digital calibration certificate 'DCC-2026-0815' is invalid: Value was either too large or too small for an Int64." } });
+    refuse('qid-calibration-number-beyond-int64', 'verify', DCC, 'The coverage factor of the error at Imin written as 2^63, one beyond the whole numbers WWCP_POI3 holds as one (Int64), refused while it is read.',
+           'The coverage factor 9223372036854775808 is beyond the whole numbers WWCP_POI holds (Int64)!', { text: beyondInt64 });
 
     // ---- Refused: a text of no language, or one that is no text. Left out while reading, it would be no part of what is
     //      signed, and the signature would still verify - unsigned, it would travel with a signed document (D10, fixed).

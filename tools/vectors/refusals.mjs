@@ -1636,8 +1636,7 @@ function refusalVectors() {
     // ---- Trust anchors (8.6): the text of the QR code.
     const qr = readRun('published/QA-trustAnchor.txt').trim();
     refuse({ id: 'trustAnchor-prefix',         kind: 'trustAnchor',
-             reasons: { [CSHARP]:     'A trust anchor names the identity keys once: ?keys=…!',
-                        [TYPESCRIPT]: "A trust anchor is the text of its QR code, 'WWCP/TA-2:' and the Base45 of its CBOR, or its URL!" }, basis: `${SPEC}, 8.6`, description: 'Another version of the QR code.',        text: qr.replace('WWCP/TA-2:', 'WWCP/TA-1:') });
+             reason: "A trust anchor of another version, 'WWCP/TA-1:', is not read: its QR code starts with 'WWCP/TA-2:'!", basis: `${SPEC}, 8.6`, description: 'Another version of the QR code.',        text: qr.replace('WWCP/TA-2:', 'WWCP/TA-1:') });
     refuse({ id: 'trustAnchor-truncated',      kind: 'trustAnchor', reason: 'The QR code of a trust anchor is not Base45:', basis: `${SPEC}, 8.6`, description: 'The QR code without its last characters.', text: qr.slice(0, -3) });
     refuse({ id: 'trustAnchor-base45',         kind: 'trustAnchor', reason: "The QR code of a trust anchor is not Base45", basis: `${SPEC}, 8.6`, description: 'A character that is no Base45.',           text: qr.slice(0, 20) + 'a' + qr.slice(21) });
 
