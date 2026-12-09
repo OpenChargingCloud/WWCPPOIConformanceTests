@@ -21,6 +21,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Globalization;
 
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 using NUnit.Framework;
@@ -111,7 +112,18 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             var kind      = Vector["kind"]!. Value<String>();
             var check     = Vector["check"]!.Value<String>();
-            var document  = DocumentOf((JObject) Case["document"]!);
+            JObject document;
+
+            // Read as POI reads JSON: a text it refuses (a number no decimal holds as written) is refused by the check.
+            try
+            {
+                document = DocumentOf((JObject) Case["document"]!);
+            }
+            catch (JsonReaderException e)
+            {
+                Error = e.Message;
+                return false;
+            }
 
             switch (check)
             {

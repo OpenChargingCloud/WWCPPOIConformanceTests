@@ -186,6 +186,29 @@ function qiDigitalVectors() {
     refuse('qid-calibration-number-beyond-int64', 'verify', DCC, 'The coverage factor of the error at Imin written as 2^63, one beyond the whole numbers WWCP_POI3 holds as one (Int64), refused while it is read.',
            'The coverage factor 9223372036854775808 is beyond the whole numbers WWCP_POI holds (Int64)!', { text: beyondInt64 });
 
+    // ---- Refused: a number no decimal holds as written, refused as the JSON text is read, before a property is looked
+    //      at (SPECIFICATION.md section 1): in the words of Decimal.parse of WWCP_POI.TS, which POIJSON of WWCP_POI3 took
+    //      in 07691c7. Each a value of the error at Imin, written once in it.
+
+    const beyondDecimal = (id, description, anchor, written, reason) => {
+        const text   = readRun(DCC).replaceAll('\r\n', '\n');
+        const imin   = text.indexOf('"Imin"');
+        const itr    = text.indexOf('"Itr"');
+        const part   = text.slice(imin, itr);
+        if (imin < 0 || itr < imin || part.split(anchor).length !== 2)
+            fail(`${DCC}: '${anchor}' is not written once at Imin`);
+        const value  = anchor.slice(0, anchor.indexOf(':') + 2);
+        refuse(id, 'verify', DCC, description, reason,
+               { text: text.slice(0, imin) + part.replace(anchor, `${value}${written}${anchor.endsWith(',') ? ',' : ''}`) + text.slice(itr) });
+    };
+
+    beyondDecimal('qid-calibration-number-mantissa-beyond-decimal', 'The coverage factor of the error at Imin written as 1e30: its mantissa, 10^30, is above the 96 bits of a decimal.',
+                  '"coverageFactor": 2,',      '1e30',                              "The mantissa of the number '1e30' is above 96 bits, which a decimal can not hold!");
+    beyondDecimal('qid-calibration-number-places-beyond-decimal', 'The error at Imin written with 30 decimal places, 0.42 and 28 zeros: a decimal holds 28 places, and a number is not rounded as it is read.',
+                  '"value": 0.42,',            '0.420000000000000000000000000000',  "The number '0.420000000000000000000000000000' has more than 28 decimal places, which a decimal can not hold!");
+    beyondDecimal('qid-calibration-number-exponent-beyond-decimal', 'The lower tolerance of the error at Imin written as -1.5e1002: an exponent no decimal can hold at all (its scale beyond 1000; -1.5e1001 would be a mantissa above 96 bits).',
+                  '"toleranceLower": -1.5,',   '-1.5e1002',                         "The number '-1.5e1002' can not be held as a decimal!");
+
     // ---- Refused: a text of no language, or one that is no text. Left out while reading, it would be no part of what is
     //      signed, and the signature would still verify - unsigned, it would travel with a signed document (D10, fixed).
 

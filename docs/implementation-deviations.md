@@ -80,7 +80,7 @@ counted also where the operator's quorum is not required, and none without a tar
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
 stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`. Both
-implementations run every one of the 1423 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+implementations run every one of the 1426 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
@@ -1121,7 +1121,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   refused, each with its control, where they do not anchor it; among them, since WWCP_POI `399b7c8` and `f7b8643`, a
   checkpoint signed besides its quorum by a signature that does not verify or by a witness the trust anchor does not
   know, left out and refusing nothing (S39), and one signed by one key twice, at two times, counted once;
-- all 48 vectors of the QI-Digital documents of example A14 (`poi-qidigital.json`): the two certificates of
+- all 51 vectors of the QI-Digital documents of example A14 (`poi-qidigital.json`): the two certificates of
   conformity of the PTB, the declaration of conformity of SAALE and the calibration certificate of EM-LAB, each verified
   against QA at the time of the run, signed with ML-DSA-65 and ES256; the declaration against both certificates it names,
   also one whose `@id` is written in lower case (identifications are compared without case); both certificates covering
@@ -1136,7 +1136,9 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   against a certificate it does not name, of another body, module or legislation, not covering its firmware, approving
   the quality system of another manufacturer; a meter the certificates do not cover, also the meter updated since; and a
   whole number beyond Int64, which both refuse while reading the quantity, in the same words (WWCP_POI `07549ac`;
-  WWCP_POI.TS refused it before when it wrote the signature input). And a calibration certificate of a charging station the generator signs, taken
+  WWCP_POI.TS refused it before when it wrote the signature input), and numbers no decimal holds as written - a
+  mantissa above 96 bits (1e30), more than 28 decimal places, an exponent no decimal holds at all (-1.5e1002) -,
+  refused as the JSON text is read, in the words of WWCP_POI.TS, which WWCP_POI3 took in `07691c7`. And a calibration certificate of a charging station the generator signs, taken
   against QA giving EM-LAB its key, refused against QA without it, and against QA giving the station another serial
   number, or none ([D11](#d11-station-serial-number));
 - all 112 vectors of the verifier extensions of WWCP_POI.TS 0.2.0 (`poi-verifier.json`, experimental), of the
