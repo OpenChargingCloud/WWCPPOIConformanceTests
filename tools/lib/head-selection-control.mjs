@@ -35,7 +35,7 @@ import { attestationSignatureInput, checkpointAsSigned, commitSignatureInput, ro
 
 const time    = (text) => Date.parse(text);
 const validAt = (key, t) => (key.notBefore === undefined || time(key.notBefore) <= t) && (key.notAfter === undefined || t <= time(key.notAfter));
-const maySign = (key, usage) => key.usages === undefined || key.usages.includes(usage);
+const maySign = (key, usage) => (key.usages ?? []).length === 0 || key.usages.includes(usage);
 
 /** The result of a head selection vector: its head and its tips, ranked. `documents` are the texts of its history. */
 export function headSelectionControl(vector, documents) {
@@ -64,24 +64,26 @@ export function headSelectionControl(vector, documents) {
         return key;
     };
 
+    // Whether a commit signature counts for the signatures of the change set it covers, as CoveredError of WWCP_POI3 asks
+    // it (5.4): one naming none (commitSignature/v1) covers every one; one naming them (v2) only of the commit of a change
+    // set, neither a genesis nor a merge, and only ones the commit holds. Naming every one it holds, in any order, it
+    // counts. Naming some of them, they must suffice for the change set by the keys of the version it applies to: where
+    // that version is not held, the root of a history started from a snapshot, it does not count; where it is, by
+    // TryCheckOwnership, which no head selection needs: that the control refuses, rather than guess.
     const coversChangeSet = (commit, signature) => {
-        if (signature.changeSetSignatures === undefined)
+        const named = signature.changeSetSignatures;
+        if (named === undefined)
             return true;
         if (commit.changeSet === undefined || (commit.parentIds ?? []).length !== 1)
             return false;
-        const csSigs = commit.changeSet.signatures ?? [];
-        if (signature.changeSetSignatures.length === 0)
+        const held = (commit.changeSet.signatures ?? []).map(held => held.keyId);
+        if (named.some(keyId => !held.includes(keyId)))
             return false;
-        if (signature.changeSetSignatures.some(keyId => !csSigs.some(s => s.keyId === keyId)))
-            return false;
-        if (csSigs.every(s => signature.changeSetSignatures.includes(s.keyId)))
+        if (named.length === held.length && held.every(keyId => named.includes(keyId)))
             return true;
-        if (commit['@id'] === genesis.commit['@id'] || !byId.has(commit.parentIds[0]))
+        if (!byId.has(commit.parentIds[0]))
             return false;
-        const rnoHolders = new Set(signature.changeSetSignatures.map(kid => keys.find(k => k['@id'] === kid)?.holder).filter(Boolean));
-        const nonRnoKeys = csSigs.map(s => s.keyId).filter(kid => !keys.some(k => k['@id'] === kid));
-        return nonRnoKeys.every(kid => signature.changeSetSignatures.includes(kid)) &&
-               (csSigs.some(s => keys.some(k => k['@id'] === s.keyId)) ? rnoHolders.size >= quorum : true);
+        fail(`control: a signature of the commit '${commit['@id']}' names some of the signatures of its change set, whether they suffice the control of a head selection does not calculate`);
     };
 
     const backed = (commit) => {
