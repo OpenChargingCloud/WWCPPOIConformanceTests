@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { canonicalJSON, deterministicCbor, fromBase45, fromBase64, parseJSON, toBase45, toHex } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { canonical, deviates, encodings, skipReason } from './vectors.ts';
+import { canonical, deviates, encodings, expectRefusal, skipReason } from './vectors.ts';
 
 
 describe('poi-canonical-json.json: canonical JSON and deterministic CBOR', () => {
@@ -46,7 +46,12 @@ describe('poi-canonical-json.json: canonical JSON and deterministic CBOR', () =>
                 return;
             }
 
-            expect(() => parseJSON(vector.input)).toThrow();
+            // Refused for what the vector is about, in its words, where it names them: a number no decimal holds, which
+            // both implementations word alike. What RFC 8259 does not call JSON each reader words its own way.
+            if (vector.reason !== undefined || vector.reasons !== undefined)
+                expectRefusal(() => parseJSON(vector.input), vector);
+            else
+                expect(() => parseJSON(vector.input)).toThrow();
 
         });
     }

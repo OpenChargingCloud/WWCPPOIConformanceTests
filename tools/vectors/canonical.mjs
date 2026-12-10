@@ -103,6 +103,9 @@ function canonicalVectors() {
         [ 'decimal-scale',         '1e-30',                                   'decimalOutOfRange', 'More than 28 decimal places: a decimal can not hold it as written.' ],
         [ 'decimal-scale-2',       '1.0000000000000000000000000000000001',    'decimalOutOfRange', 'More than 28 decimal places.' ],
         [ 'decimal-mantissa',      '7922816251426433759354395033.6',          'decimalOutOfRange', 'A mantissa above 96 bits.' ],
+        [ 'decimal-mantissa-exponent', '1e30',                                'decimalOutOfRange', 'A mantissa above 96 bits, written with an exponent: 10^30.' ],
+        [ 'decimal-exponent',      '1e1001',                                  'decimalOutOfRange', 'An exponent no decimal holds at all: its scale beyond 1000 (1e1000 would be a mantissa above 96 bits).' ],
+        [ 'decimal-exponent-huge', '1e-99999999999999999999',                 'decimalOutOfRange', 'An exponent beyond what a number of 64 bits holds, to be refused without calculating its power.' ],
         [ 'duplicate-property',    '{"a":1,"a":2}',                           'duplicateProperty', 'An object names a property twice.' ],
         [ 'duplicate-nested',      '{"x":{"b":true,"b":true}}',               'duplicateProperty', 'A nested object names a property twice, the same value both times.' ],
         [ 'trailing-comma-array',  '[1,]',                                    'syntax',            'RFC 8259: no trailing comma in an array.' ],
@@ -127,13 +130,36 @@ function canonicalVectors() {
     quoted(SPEC, 'MUST be refused, not rounded; so MUST an object that names a property twice.', 'that decimals and duplicates are refused');
     quoted(SPEC, 'without quotes, `01` and `0x10`, a raw control character in a string, and a second value after the first.', 'that what RFC 8259 does not call JSON is refused');
 
-    const invalidInputs = refuse.map(([ id, input, expectedError, description ]) => ({
-        id:            `refuse-${id}`,
-        description,
-        source:        expectedError === 'syntax' ? 'RFC 8259; ' + `${STYX_README}, section 1` : `${SPEC}, section 1; ${STYX_README}, section 1`,
-        input,
-        expectedError,
-    }));
+    // Why a decimal does not hold a number both implementations word alike (Decimal.parse of WWCP_POI.TS, POIJSON of
+    // WWCP_POI3 since 07691c7): the reason of such a refusal. What RFC 8259 does not call JSON, and a property named
+    // twice, each reader words its own way (System.Text.Json and Newtonsoft, or a reader of its own): no reason.
+    const reasonOf = (expectedError, input) => {
+        if (expectedError !== 'decimalOutOfRange')
+            return undefined;
+        const match = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/.exec(input) ?? fail(`'${input}' is no JSON number`);
+        const exponent = BigInt(match[4] ?? '0');
+        const scale    = BigInt((match[3] ?? '').length) - exponent;
+        const mantissa = BigInt((match[2] + (match[3] ?? '')).replace(/^0+(?=.)/, ''));
+        if (scale > 2n ** 53n - 1n || -scale > 2n ** 53n - 1n || -scale > 1000n)
+            return `The number '${input}' can not be held as a decimal!`;
+        if (scale > 28n)
+            return `The number '${input}' has more than 28 decimal places, which a decimal can not hold!`;
+        if ((scale < 0n ? mantissa * 10n ** -scale : mantissa) > 2n ** 96n - 1n)
+            return `The mantissa of the number '${input}' is above 96 bits, which a decimal can not hold!`;
+        fail(`'${input}' is a number a decimal holds`);
+    };
+
+    const invalidInputs = refuse.map(([ id, input, expectedError, description ]) => {
+        const reason = reasonOf(expectedError, input);
+        return {
+            id:            `refuse-${id}`,
+            description,
+            source:        expectedError === 'syntax' ? 'RFC 8259; ' + `${STYX_README}, section 1` : `${SPEC}, section 1; ${STYX_README}, section 1`,
+            input,
+            expectedError,
+            ...(reason === undefined ? {} : { reason }),
+        };
+    });
 
     return vectorFile(
         'Styx canonical JSON and deterministic CBOR (libs/Styx/Styx/Illias/JSON/README.md); WWCP POI 3 SPECIFICATION.md section 1',

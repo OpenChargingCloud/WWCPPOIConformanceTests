@@ -130,6 +130,8 @@ export interface InvalidJSONVector extends Applicability {
     readonly description:    string;
     readonly input:          string;
     readonly expectedError:  string;
+    readonly reason?:        string;
+    readonly reasons?:       Readonly<Record<string, string>>;
 }
 
 export const canonical = load<{ vectors: CanonicalVector[], invalidInputs: InvalidJSONVector[] }>('poi-canonical-json.json');

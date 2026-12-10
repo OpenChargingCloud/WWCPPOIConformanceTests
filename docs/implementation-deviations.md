@@ -80,7 +80,7 @@ counted also where the operator's quorum is not required, and none without a tar
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
 stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`. Both
-implementations run every one of the 1426 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+implementations run every one of the 1429 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
@@ -940,8 +940,9 @@ of WWCP_POI3.
 Both implementations calculate, byte for byte, and take or refuse alike:
 
 - canonical JSON and deterministic CBOR: 57 vectors of Styx (section 4, its escaping table code point by code point,
-  unpaired surrogates), and the refusal of decimals a `System.Decimal` can not hold, of properties named twice and of
-  what RFC 8259 does not call JSON (D1);
+  unpaired surrogates), and the refusal of decimals a `System.Decimal` can not hold, in the same words since WWCP_POI
+  `07691c7` (more than 28 decimal places, a mantissa above 96 bits, an exponent no decimal holds), of properties named
+  twice and of what RFC 8259 does not call JSON (D1), which each reader words its own way ([O6](#o6-reasons));
 - Base64 as POI reads it (canonical only) and Base45 (RFC 9285);
 - every example of SPECIFICATION.md section 6: content, ETags, skeletons and the effective tree, the identifications of
   the genesis of both epochs (SHA-256 and SHA-512), key thumbprints, the signatures, the digest of the price statement,
@@ -1278,6 +1279,13 @@ Int64 refused as it is read ("The coverage factor 9223372036854775808 is beyond 
 with the words of .NET), and `trustAnchor-prefix`, a QR code text of another version, `WWCP/TA-1:`, said to be of
 another version rather than read as a URL. So 0 of 25 remain: every refusal names one `reason`, and none was a
 deviation - both refused, for the same cause.
+
+The JSON text a reader must refuse (`invalidInputs` of `poi-canonical-json.json`) names a `reason` only for a number
+no decimal holds, which both word alike since WWCP_POI `07691c7`, in the words of `Decimal.parse` of WWCP_POI.TS (6
+vectors; the generator calculates the sentence from the number). Of a property named twice and of what RFC 8259 does
+not call JSON (19), the words are those of the reader: of System.Text.Json and Newtonsoft in WWCP_POI3 ("'N' is an
+invalid start of a value. LineNumber: 0 | BytePositionInLine: 1."), of its own in WWCP_POI.TS ("Invalid JSON at
+position 1: unexpected 'N'!"); a reason would pin the words of a .NET runtime, so these name none.
 
 Where the part both say alike is the reason, the rest differs so: WWCP_POI.TS adds why each attestation does not count
 to "Valid attestations of trusted keys of … holders attest the root … of the proof, not of 2!", in parentheses (the
