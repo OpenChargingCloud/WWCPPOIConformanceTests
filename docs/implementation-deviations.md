@@ -942,7 +942,8 @@ Both implementations calculate, byte for byte, and take or refuse alike:
 - canonical JSON and deterministic CBOR: 57 vectors of Styx (section 4, its escaping table code point by code point,
   unpaired surrogates), and the refusal of decimals a `System.Decimal` can not hold, in the same words since WWCP_POI
   `07691c7` (more than 28 decimal places, a mantissa above 96 bits, an exponent no decimal holds), of properties named
-  twice and of what RFC 8259 does not call JSON (D1), which each reader words its own way ([O6](#o6-reasons));
+  twice, in the same words since WWCP_POI `ef64372`, and of what RFC 8259 does not call JSON (D1), which each reader
+  words its own way ([O6](#o6-reasons));
 - Base64 as POI reads it (canonical only) and Base45 (RFC 9285);
 - every example of SPECIFICATION.md section 6: content, ETags, skeletons and the effective tree, the identifications of
   the genesis of both epochs (SHA-256 and SHA-512), key thumbprints, the signatures, the digest of the price statement,
@@ -1280,10 +1281,12 @@ with the words of .NET), and `trustAnchor-prefix`, a QR code text of another ver
 another version rather than read as a URL. So 0 of 25 remain: every refusal names one `reason`, and none was a
 deviation - both refused, for the same cause.
 
-The JSON text a reader must refuse (`invalidInputs` of `poi-canonical-json.json`) names a `reason` only for a number
-no decimal holds, which both word alike since WWCP_POI `07691c7`, in the words of `Decimal.parse` of WWCP_POI.TS (6
-vectors; the generator calculates the sentence from the number). Of a property named twice and of what RFC 8259 does
-not call JSON (19), the words are those of the reader: of System.Text.Json and Newtonsoft in WWCP_POI3 ("'N' is an
+The JSON text a reader must refuse (`invalidInputs` of `poi-canonical-json.json`) names a `reason` for a number no
+decimal holds, which both word alike since WWCP_POI `07691c7`, in the words of `Decimal.parse` of WWCP_POI.TS (6
+vectors; the generator calculates the sentence from the number), and for a property named twice, which both word alike
+since WWCP_POI `ef64372`, in the words of the reader of WWCP_POI.TS (2 vectors; the generator calculates the position,
+the UTF-16 index right after the name read the second time). Of what RFC 8259 does not call JSON (17), the words are
+those of the reader: of System.Text.Json and Newtonsoft in WWCP_POI3 ("'N' is an
 invalid start of a value. LineNumber: 0 | BytePositionInLine: 1."), of its own in WWCP_POI.TS ("Invalid JSON at
 position 1: unexpected 'N'!"); a reason would pin the words of a .NET runtime, so these name none.
 

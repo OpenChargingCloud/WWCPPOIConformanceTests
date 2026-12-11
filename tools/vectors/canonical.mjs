@@ -130,10 +130,13 @@ function canonicalVectors() {
     quoted(SPEC, 'MUST be refused, not rounded; so MUST an object that names a property twice.', 'that decimals and duplicates are refused');
     quoted(SPEC, 'without quotes, `01` and `0x10`, a raw control character in a string, and a second value after the first.', 'that what RFC 8259 does not call JSON is refused');
 
-    // Why a decimal does not hold a number both implementations word alike (Decimal.parse of WWCP_POI.TS, POIJSON of
-    // WWCP_POI3 since 07691c7): the reason of such a refusal. What RFC 8259 does not call JSON, and a property named
-    // twice, each reader words its own way (System.Text.Json and Newtonsoft, or a reader of its own): no reason.
+    // Why a decimal does not hold a number, and which property an object names twice, both implementations word alike
+    // (Decimal.parse and the reader of WWCP_POI.TS, POIJSON of WWCP_POI3 since 07691c7 and ef64372): the reason of such
+    // a refusal. What RFC 8259 does not call JSON each reader words its own way (System.Text.Json and Newtonsoft, or a
+    // reader of its own): no reason.
     const reasonOf = (expectedError, input) => {
+        if (expectedError === 'duplicateProperty')
+            return duplicateReasonOf(input);
         if (expectedError !== 'decimalOutOfRange')
             return undefined;
         const match = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/.exec(input) ?? fail(`'${input}' is no JSON number`);
@@ -148,6 +151,66 @@ function canonicalVectors() {
             return `The mantissa of the number '${input}' is above 96 bits, which a decimal can not hold!`;
         fail(`'${input}' is a number a decimal holds`);
     };
+
+    // A property named twice: the position is the UTF-16 index right after the closing quote of the name read the second
+    // time, as WWCP_POI.TS's parser counts it. A reader of what these vectors write - objects, arrays, strings without
+    // an escape, numbers, true, false, null - and of nothing else.
+    function duplicateReasonOf(input) {
+        let at = 0;
+        const space  = () => { while (at < input.length && ' \t\n\r'.includes(input[at])) at++; };
+        const expect = c  => { if (input[at] !== c) fail(`'${input}': '${c}' expected at ${at}`); at++; };
+        const string = () => {
+            expect('"');
+            const end = input.indexOf('"', at);
+            if (end < 0 || input.slice(at, end).includes('\\'))
+                fail(`'${input}': a string this reader does not read at ${at}`);
+            const text = input.slice(at, end);
+            at = end + 1;
+            return text;
+        };
+        const value = () => {
+            space();
+            if (input[at] === '{') {
+                at++;
+                const names = new Set();
+                space();
+                if (input[at] === '}') { at++; return null; }
+                for (;;) {
+                    space();
+                    const name = string();
+                    if (names.has(name))
+                        return `Invalid JSON at position ${at}: the property '${name}' is named twice!`;
+                    names.add(name);
+                    space(); expect(':');
+                    const found = value();
+                    if (found !== null) return found;
+                    space();
+                    if (input[at] === ',') { at++; continue; }
+                    expect('}');
+                    return null;
+                }
+            }
+            if (input[at] === '[') {
+                at++;
+                space();
+                if (input[at] === ']') { at++; return null; }
+                for (;;) {
+                    const found = value();
+                    if (found !== null) return found;
+                    space();
+                    if (input[at] === ',') { at++; continue; }
+                    expect(']');
+                    return null;
+                }
+            }
+            if (input[at] === '"') { string(); return null; }
+            const literal = /^(?:true|false|null|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)/.exec(input.slice(at))
+                         ?? fail(`'${input}': no value at ${at}`);
+            at += literal[0].length;
+            return null;
+        };
+        return value() ?? fail(`'${input}' names no property twice`);
+    }
 
     const invalidInputs = refuse.map(([ id, input, expectedError, description ]) => {
         const reason = reasonOf(expectedError, input);
