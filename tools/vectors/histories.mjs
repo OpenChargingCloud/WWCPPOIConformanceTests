@@ -1995,6 +1995,22 @@ function signedHistories() {
     const qhCommit1V2Partial = signRoleOnCommitV2(qhCommit1.commit, [ { key: alphaParty }, { key: betaParty } ], minute(1), [ alphaParty.id, betaParty.id ]);
     qhHistory.keepDocument('root-commit-1-rno-v2-partial', { commit: qhCommit1V2Partial, roamingNetwork: qhCommit1.content });
 
+    // Commit 1 with a fourth signature of its change set, by the key of Beta for tariffs, which may not sign the addition
+    // of a party (4.1): a signature besides those of the owners refuses nothing. Its RNO commitSignature/v2 signatures name
+    // the three that suffice, without it - over the genesis, the version the change set applies to, held here: they count.
+    // The @id of a commit is not of the signatures of its change set, so it is commit 1 still.
+    const qhCommit1WithTariffs = {
+        ...qhCommit1.commit,
+        changeSet: {
+            ...qhCommit1.commit.changeSet,
+            signatures: [ ...csSignatures, { algorithm: betaTariffsKey.algorithm, keyId: betaTariffsKey.id,
+                                             value: betaTariffsKey.sign(changeSetSignatureInput(qhCommit1.commit.changeSet, { algorithm: betaTariffsKey.algorithm, keyId: betaTariffsKey.id })) } ],
+        },
+    };
+    if (commitIdOf(qhCommit1WithTariffs, 'sha256') !== qhCommit1.commit['@id'])
+        fail('history-quorum-head: commit 1 with a fourth signature of its change set is identified anew');
+    qhHistory.keepDocument('commit-1-rno-v2-sufficing', signRoleOnCommitV2(qhCommit1WithTariffs, [ { key: alphaParty }, { key: betaParty } ], minute(1), csSignatures.map(s => s.keyId)));
+
     // Checkpoint on branch-a-2 signed by Alpha and Beta in role roamingNetworkOperator.
     const qhCheckpointCommits = [ qhGenesis.commit, qhCommit1.commit, qhBranchA2.commit ]
         .sort((l, r) => l.revision - r.revision || (l['@id'] < r['@id'] ? -1 : 1));
@@ -2254,6 +2270,16 @@ function signedHistories() {
                     tips: [
                         { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
                         { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                    ] });
+
+    headSelection('head-selection-v2-held-base-sufficing-coverage-quorum',
+                  'Revision 1 whose change set Beta signed besides with its key for tariffs, which may not sign the addition of a party; its 2-of-2 RNO commitSignature/v2 signatures name the three signatures that suffice, without that one, over the genesis held here: partial coverage that suffices establishes RNO quorum.',
+                  `${B('4.1; 5.4')}; ${qhBasis}`,
+                  { commits:      [ 'commit-1-rno-v2-sufficing', 'branch-a-2', 'branch-a-3', 'branch-b-2', 'branch-b-3', 'branch-b-4' ],
+                    attestations: 'attest-a2-quorum',
+                    tips: [
+                        { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: 1 },
                     ] });
 
 

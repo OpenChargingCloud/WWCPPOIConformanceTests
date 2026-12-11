@@ -80,7 +80,7 @@ counted also where the operator's quorum is not required, and none without a tar
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
 stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`. Both
-implementations run every one of the 1429 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+implementations run every one of the 1430 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:

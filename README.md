@@ -27,8 +27,8 @@ words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1429 | 1471 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1429 | 1428 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1430 | 1472 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1430 | 1429 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -176,9 +176,9 @@ node tools/generate-test-vectors.mjs --mirror libs/WWCP_POI.TS/tests/vectors
    What it signs itself, it verifies a second time of the texts of the vector alone, as a verifier is given them
    (`tools/lib/*-control.mjs`): the evidence records and epoch recoveries (14.13, 14.14), the trust lists of the
    discovery and the list each review starts from (13.4), each in the order and the words of WWCP_POI3, the head
-   selections (5.3), and the merges of its histories (5.3: the changes of a merge commit, or the conflicts) - every
-   signature verified, an accepted vector giving its `result`, a refused one its `reason`,
-   its `control` accepted.
+   selections (5.3) with the ownership of a change set a commit signature covers in part (4.1, 5.4), and the merges
+   of its histories (5.3: the changes of a merge commit, or the conflicts) - every signature verified, an accepted
+   vector giving its `result`, a refused one its `reason`, its `control` accepted.
 3. Both harnesses run every vector; a vector enters only when two implementations agree on it, or carries the
    `knownDeviations` of the one that does not, and that harness holds its implementation to the deviation.
 4. CI gates the pinned submodules: the drift guard, the C# harness on Windows and in a bare Debian 13 container (where

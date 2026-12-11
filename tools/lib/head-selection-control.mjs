@@ -18,6 +18,7 @@
 import { CONTEXTS, fail } from './config.mjs';
 import { verifiesWith } from './crypto.mjs';
 import { canonical } from './encoding.mjs';
+import { ownershipErrorOf } from './ownership-control.mjs';
 import { attestationSignatureInput, checkpointAsSigned, commitSignatureInput, roleSignatureInput } from './poi.mjs';
 
 
@@ -69,7 +70,9 @@ export function headSelectionControl(vector, documents) {
     // set, neither a genesis nor a merge, and only ones the commit holds. Naming every one it holds, in any order, it
     // counts. Naming some of them, they must suffice for the change set by the keys of the version it applies to: where
     // that version is not held, the root of a history started from a snapshot, it does not count; where it is, by
-    // TryCheckOwnership, which no head selection needs: that the control refuses, rather than guess.
+    // TryCheckOwnership (ownershipErrorOf), of the genesis alone, whose content the documents hold. Where they do not
+    // suffice, the commit is refused as it is taken (CoveredError), before any head is selected: no head selection holds
+    // it, and the control refuses one that does.
     const coversChangeSet = (commit, signature) => {
         const named = signature.changeSetSignatures;
         if (named === undefined)
@@ -83,7 +86,13 @@ export function headSelectionControl(vector, documents) {
             return true;
         if (!byId.has(commit.parentIds[0]))
             return false;
-        fail(`control: a signature of the commit '${commit['@id']}' names some of the signatures of its change set, whether they suffice the control of a head selection does not calculate`);
+        if (commit.parentIds[0] !== genesis.commit['@id'])
+            fail(`control: a signature of the commit '${commit['@id']}' names some of the signatures of its change set, whether they suffice for a version other than the genesis the control of a head selection does not calculate`);
+        const covered = named.map(keyId => commit.changeSet.signatures.find(held => held.keyId === keyId));
+        const error   = ownershipErrorOf(genesis.roamingNetwork, { ...commit.changeSet, signatures: covered });
+        if (error !== undefined)
+            fail(`control: a signature of the commit '${commit['@id']}' covers signatures of its change set that do not suffice, which refuses the commit as it is taken: ${error}`);
+        return true;
     };
 
     const backed = (commit) => {

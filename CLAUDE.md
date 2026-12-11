@@ -12,9 +12,10 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   the ten vector domains) - edit the generator modules, rerun it, never edit the JSON by hand. It takes every value
   verbatim from its source (drift guard), re-derives the anchors with `node:crypto`, verifies what it signs a second time
   of the texts of each vector (`tools/lib/*-control.mjs`: evidence records, epoch recoveries, trust lists and head
-  selections, in the order and the words of WWCP_POI3; a refusal by its `reason`, its `control` accepted), validates
-  global ID uniqueness and schemas, and refuses to write on a mismatch; `--check` is the CI guard and
-  `--check-mirror <dir>` verifies a vendored copy read-only. The format is in `test-vectors/README.md`.
+  selections, with the ownership of a change set a v2 commit signature covers in part, in the order and the words of
+  WWCP_POI3; a refusal by its `reason`, its `control` accepted), validates global ID uniqueness and schemas, and
+  refuses to write on a mismatch; `--check` is the CI guard and `--check-mirror <dir>` verifies a vendored copy
+  read-only. The format is in `test-vectors/README.md`.
 - **The frozen run** `test-vectors/runs/csharp-c94c762/` is what the C# examples A1 to A16 and MakeProofs of WWCP_POI
   `c94c762` published. Every run of the examples makes new keys: it is frozen, not regenerated - replaced only when the
   specification or the examples change what a run publishes (`c94c762`: example A15 gives the EV Taler merchant of
@@ -123,9 +124,9 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1471 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 1472 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red),
-TS 1428 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
+TS 1429 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
 further change set signatures of the head of a snapshot, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.
