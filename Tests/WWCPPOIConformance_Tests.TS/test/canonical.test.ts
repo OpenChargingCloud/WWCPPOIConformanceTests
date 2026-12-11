@@ -46,12 +46,9 @@ describe('poi-canonical-json.json: canonical JSON and deterministic CBOR', () =>
                 return;
             }
 
-            // Refused for what the vector is about, in its words, where it names them: a number no decimal holds, which
-            // both implementations word alike. What RFC 8259 does not call JSON each reader words its own way.
-            if (vector.reason !== undefined || vector.reasons !== undefined)
-                expectRefusal(() => parseJSON(vector.input), vector);
-            else
-                expect(() => parseJSON(vector.input)).toThrow();
+            // Refused for what the vector is about, in its words: a number no decimal holds, a property named twice and
+            // what RFC 8259 does not call JSON, which both implementations word alike since WWCP_POI 731f02d.
+            expectRefusal(() => parseJSON(vector.input), vector);
 
         });
     }

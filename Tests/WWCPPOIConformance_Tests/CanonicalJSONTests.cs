@@ -103,10 +103,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             Assert.That(error, Is.Not.Null, () => $"Taken as {read?.ToString(Newtonsoft.Json.Formatting.None) ?? "?"}, canonical: {(read is null ? "?" : CanonicalJSON.Serialize(read))}");
 
-            // Refused for what the vector is about, in its words, where it names them: a number no decimal holds, which
-            // both implementations word alike. What RFC 8259 does not call JSON each reader words its own way.
-            if (Vector["reason"] is not null || Vector["reasons"] is not null)
-                VectorFiles.AssertReason(Vector, error);
+            // Refused for what the vector is about, in its words: a number no decimal holds, a property named twice and
+            // what RFC 8259 does not call JSON, which both implementations word alike since WWCP_POI 731f02d.
+            VectorFiles.AssertReason(Vector, error);
 
         }
 

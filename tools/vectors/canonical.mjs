@@ -108,33 +108,52 @@ function canonicalVectors() {
         [ 'decimal-exponent-huge', '1e-99999999999999999999',                 'decimalOutOfRange', 'An exponent beyond what a number of 64 bits holds, to be refused without calculating its power.' ],
         [ 'duplicate-property',    '{"a":1,"a":2}',                           'duplicateProperty', 'An object names a property twice.' ],
         [ 'duplicate-nested',      '{"x":{"b":true,"b":true}}',               'duplicateProperty', 'A nested object names a property twice, the same value both times.' ],
-        [ 'trailing-comma-array',  '[1,]',                                    'syntax',            'RFC 8259: no trailing comma in an array.' ],
-        [ 'trailing-comma-object', '{"a":1,}',                                'syntax',            'RFC 8259: no trailing comma in an object.' ],
-        [ 'comment',               '{"a":1/* a comment */}',                  'syntax',            'RFC 8259: JSON has no comments.' ],
-        [ 'single-quotes',         "{'a':1}",                                 'syntax',            'RFC 8259: strings are written in double quotes.' ],
-        [ 'unquoted-name',         '{a:1}',                                   'syntax',            'RFC 8259: names are strings.' ],
-        [ 'nan',                   '[NaN]',                                   'syntax',            'RFC 8259: NaN is no number.' ],
-        [ 'infinity',              '[Infinity]',                              'syntax',            'RFC 8259: Infinity is no number.' ],
-        [ 'leading-zero',          '[01]',                                    'syntax',            'RFC 8259: no leading zeros.' ],
-        [ 'leading-plus',          '[+1]',                                    'syntax',            'RFC 8259: no leading plus.' ],
-        [ 'bare-fraction',         '[.5]',                                    'syntax',            'RFC 8259: a fraction needs an integer part.' ],
-        [ 'trailing-dot',          '[1.]',                                    'syntax',            'RFC 8259: a fraction needs digits.' ],
-        [ 'hex-number',            '[0x10]',                                  'syntax',            'RFC 8259: no hexadecimal numbers.' ],
-        [ 'invalid-escape',        '["\\x41"]',                               'syntax',            'RFC 8259: \\x is no escape.' ],
-        [ 'raw-control-character', '["a\tb"]',                                'syntax',            'RFC 8259: a control character in a string must be escaped.' ],
-        [ 'second-value',          '{"a":1} {"b":2}',                         'syntax',            'Two JSON texts are not one: what follows the first value must not be dropped silently.' ],
-        [ 'unclosed',              '{"a":[1,2}',                              'syntax',            'Not closed.' ],
-        [ 'empty',                 '',                                        'syntax',            'No JSON text at all.' ],
+        [ 'trailing-comma-array',  '[1,]',                                    'syntax',            'RFC 8259: no trailing comma in an array.',
+          "Invalid JSON at position 3: unexpected ']'!" ],
+        [ 'trailing-comma-object', '{"a":1,}',                                'syntax',            'RFC 8259: no trailing comma in an object.',
+          "Invalid JSON at position 7: expected a property name!" ],
+        [ 'comment',               '{"a":1/* a comment */}',                  'syntax',            'RFC 8259: JSON has no comments.',
+          "Invalid JSON at position 6: expected ',' or '}'!" ],
+        [ 'single-quotes',         "{'a':1}",                                 'syntax',            'RFC 8259: strings are written in double quotes.',
+          "Invalid JSON at position 1: expected a property name!" ],
+        [ 'unquoted-name',         '{a:1}',                                   'syntax',            'RFC 8259: names are strings.',
+          "Invalid JSON at position 1: expected a property name!" ],
+        [ 'nan',                   '[NaN]',                                   'syntax',            'RFC 8259: NaN is no number.',
+          "Invalid JSON at position 1: unexpected 'N'!" ],
+        [ 'infinity',              '[Infinity]',                              'syntax',            'RFC 8259: Infinity is no number.',
+          "Invalid JSON at position 1: unexpected 'I'!" ],
+        [ 'leading-zero',          '[01]',                                    'syntax',            'RFC 8259: no leading zeros.',
+          "Invalid JSON at position 2: expected ',' or ']'!" ],
+        [ 'leading-plus',          '[+1]',                                    'syntax',            'RFC 8259: no leading plus.',
+          "Invalid JSON at position 1: unexpected '+'!" ],
+        [ 'bare-fraction',         '[.5]',                                    'syntax',            'RFC 8259: a fraction needs an integer part.',
+          "Invalid JSON at position 1: unexpected '.'!" ],
+        [ 'trailing-dot',          '[1.]',                                    'syntax',            'RFC 8259: a fraction needs digits.',
+          "Invalid JSON at position 2: expected ',' or ']'!" ],
+        [ 'hex-number',            '[0x10]',                                  'syntax',            'RFC 8259: no hexadecimal numbers.',
+          "Invalid JSON at position 2: expected ',' or ']'!" ],
+        [ 'invalid-escape',        '["\\x41"]',                               'syntax',            'RFC 8259: \\x is no escape.',
+          "Invalid JSON at position 3: an invalid escape!" ],
+        [ 'raw-control-character', '["a\tb"]',                                'syntax',            'RFC 8259: a control character in a string must be escaped.',
+          "Invalid JSON at position 3: a control character within a string!" ],
+        [ 'second-value',          '{"a":1} {"b":2}',                         'syntax',            'Two JSON texts are not one: what follows the first value must not be dropped silently.',
+          "Invalid JSON at position 8: more than one JSON value!" ],
+        [ 'unclosed',              '{"a":[1,2}',                              'syntax',            'Not closed.',
+          "Invalid JSON at position 9: expected ',' or ']'!" ],
+        [ 'empty',                 '',                                        'syntax',            'No JSON text at all.',
+          "Invalid JSON at position 0: unexpected end!" ],
     ];
 
     quoted(SPEC, 'MUST be refused, not rounded; so MUST an object that names a property twice.', 'that decimals and duplicates are refused');
     quoted(SPEC, 'without quotes, `01` and `0x10`, a raw control character in a string, and a second value after the first.', 'that what RFC 8259 does not call JSON is refused');
 
-    // Why a decimal does not hold a number, and which property an object names twice, both implementations word alike
-    // (Decimal.parse and the reader of WWCP_POI.TS, POIJSON of WWCP_POI3 since 07691c7 and ef64372): the reason of such
-    // a refusal. What RFC 8259 does not call JSON each reader words its own way (System.Text.Json and Newtonsoft, or a
-    // reader of its own): no reason.
-    const reasonOf = (expectedError, input) => {
+    // Why a decimal does not hold a number, which property an object names twice, and where a text stops being JSON, both
+    // implementations word alike (Decimal.parse and the reader of WWCP_POI.TS, POIJSON of WWCP_POI3 since 07691c7,
+    // ef64372 and 731f02d): the reason of such a refusal - of a decimal and a duplicate calculated, of what RFC 8259 does
+    // not call JSON as the vector gives it, the position where the reader of WWCP_POI.TS stops.
+    const reasonOf = (expectedError, input, syntaxReason) => {
+        if (expectedError === 'syntax')
+            return syntaxReason ?? fail(`'${input}': a refusal of what RFC 8259 does not call JSON without its reason`);
         if (expectedError === 'duplicateProperty')
             return duplicateReasonOf(input);
         if (expectedError !== 'decimalOutOfRange')
@@ -212,8 +231,8 @@ function canonicalVectors() {
         return value() ?? fail(`'${input}' names no property twice`);
     }
 
-    const invalidInputs = refuse.map(([ id, input, expectedError, description ]) => {
-        const reason = reasonOf(expectedError, input);
+    const invalidInputs = refuse.map(([ id, input, expectedError, description, syntaxReason ]) => {
+        const reason = reasonOf(expectedError, input, syntaxReason);
         return {
             id:            `refuse-${id}`,
             description,
