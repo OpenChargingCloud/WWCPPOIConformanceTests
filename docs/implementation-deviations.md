@@ -48,9 +48,9 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D23](#d23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over) | ✅ An RNO signature of an evidence record whose `signer` is not the operator is passed over, which 14.13 does not ask: WWCP_POI3 counts it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-rno-signature-naming-another-signer` | low | new |
 | [D24](#d24-a-renewal-of-another-source-epoch-is-refused) | ✅ A renewal evidence record of another `sourceEpoch` than the record it renews is refused, which 14.13 does not ask: WWCP_POI3 takes it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-renewal-of-another-source-epoch` | low | new |
 | [D25](#d25-decimal-exponent) | A number a decimal holds, written with an exponent beyond what it holds as written, is refused as it is read: zero with an exponent from about 30 on (`0e30`, `0.0e+31`, `-0E+40`), a fraction whose exponent makes it a whole number of 29 digits | WWCP_POI3 | `decimal-zero-exponent`, `decimal-zero-fraction-exponent`, `decimal-negative-zero-exponent`, `decimal-exponent-whole` | low (interop) | new |
-| [D26](#d26-surrogate-key-order) | ✅ A name that is an unpaired surrogate is ordered as read, not as U+FFFD, the name written: canonical JSON whose names are out of order: **fixed** in WWCP_POI.TS `TSFIX` | WWCP_POI.TS | `styx-lone-surrogate-key-order` | low (interop) | new |
-| [D27](#d27-surrogate-duplicate) | ✅ Two names read alike as U+FFFD are taken: canonical JSON naming a property twice: **fixed** in WWCP_POI.TS `TSFIX` | WWCP_POI.TS | `refuse-duplicate-lone-surrogate`, `refuse-duplicate-lone-surrogates` | low (interop) | new |
-| [D28](#d28-surrogate-cbor) | ✅ Deterministic CBOR of a string holding an unpaired surrogate is refused, where canonical JSON writes U+FFFD: **fixed** in WWCP_POI.TS `TSFIX` | WWCP_POI.TS | `styx-lone-surrogate-cbor` | low (interop) | new |
+| [D26](#d26-surrogate-key-order) | ✅ A name that is an unpaired surrogate is ordered as read, not as U+FFFD, the name written: canonical JSON whose names are out of order: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `styx-lone-surrogate-key-order` | low (interop) | new |
+| [D27](#d27-surrogate-duplicate) | ✅ Two names read alike as U+FFFD are taken: canonical JSON naming a property twice: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `refuse-duplicate-lone-surrogate`, `refuse-duplicate-lone-surrogates` | low (interop) | new |
+| [D28](#d28-surrogate-cbor) | ✅ Deterministic CBOR of a string holding an unpaired surrogate is refused, where canonical JSON writes U+FFFD: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `styx-lone-surrogate-cbor` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -86,7 +86,7 @@ epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-e
 stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`.
 D25 to D28 were found when WWCP_POI3 took the reader of WWCP_POI.TS over (WWCP_POI `731f02d`) and probed with both:
 D25, WWCP_POI3's, a number Newtonsoft reads after POIJSON checked it, is open; D26 to D28, WWCP_POI.TS's, an unpaired
-surrogate kept as read where Styx writes U+FFFD, are fixed in WWCP_POI.TS `TSFIX`, Achim's decision: its reader takes an unpaired
+surrogate kept as read where Styx writes U+FFFD, are fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired
 surrogate as U+FFFD. Both
 implementations run every one of the 1438 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
@@ -979,7 +979,7 @@ surrogate as it writes a string.
 of a value, and the hash of what one writes is not the other's. The Styx README says a string MUST NOT hold one and
 that Styx writes U+FFFD instead; the vector reads that as: the string is U+FFFD, also where its order is decided.
 
-**Fixed** in WWCP_POI.TS `TSFIX`, Achim's decision: `parseString` reads every unpaired surrogate, escaped or raw, as U+FFFD; a
+**Fixed** in WWCP_POI.TS `9373312`, Achim's decision: `parseString` reads every unpaired surrogate, escaped or raw, as U+FFFD; a
 surrogate pair stays the character it encodes. `canonicalJSON` and `deterministicCbor` are as they were.
 
 
@@ -998,7 +998,7 @@ WWCP_POI3's in Newtonsoft's words: once `POIJSON` refuses them itself, both word
 
 **Why it matters:** low, as D26: what one writes the other does not read.
 
-**Fixed** in WWCP_POI.TS `TSFIX` with D26: both names are U+FFFD as read, "Invalid JSON at position 20: the property '�' is
+**Fixed** in WWCP_POI.TS `9373312` with D26: both names are U+FFFD as read, "Invalid JSON at position 20: the property '�' is
 named twice!", its reason in `reasons` next to WWCP_POI3's. Should `POIJSON` of WWCP_POI build the `JToken` itself, it
 must keep refusing them, then in the words of WWCP_POI.TS.
 
@@ -1017,7 +1017,7 @@ encodes the canonical JSON, U+FFFD already written.
 **Why it matters:** low. The cbor ETag of a version holding such a string exists in one and not in the other, where its
 json ETag is the same in both.
 
-**Fixed** in WWCP_POI.TS `TSFIX` with D26: the string holds U+FFFD as read, which UTF-8 carries.
+**Fixed** in WWCP_POI.TS `9373312` with D26: the string holds U+FFFD as read, which UTF-8 carries.
 
 
 ## What both do alike
