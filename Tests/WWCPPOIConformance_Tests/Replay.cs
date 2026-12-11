@@ -76,8 +76,13 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                 return false;
                             parsedCommits.Add(parsed);
                         }
-                        if (!History!.TryAppend(parsedCommits, out _, out Error, VerifyCommitSignature: (_, _, _) => true, RequiredSignatureRoles: RequiredSignatureRoles))
+                        // The revision of the commit refused, as with a single commit: WWCP_POI3 names its place in the batch.
+                        if (!History!.TryAppend(parsedCommits, out var appended, out Error, VerifyCommitSignature: (_, _, _) => true, RequiredSignatureRoles: RequiredSignatureRoles))
+                        {
+                            if (appended < parsedCommits.Count)
+                                Error = $"Revision {parsedCommits[appended].Revision}: {Error}";
                             return false;
+                        }
                     }
                     else
                     {
