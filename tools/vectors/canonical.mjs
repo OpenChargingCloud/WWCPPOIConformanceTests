@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CSHARP, TYPESCRIPT, SPEC, STYX_README, STYX_TESTS, anchor, deviation, fail } from '../lib/config.mjs';
+import { SPEC, STYX_README, STYX_TESTS, anchor, fail } from '../lib/config.mjs';
 import { cborOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, source, vectorFile } from '../lib/io.mjs';
 
@@ -138,7 +138,6 @@ function canonicalVectors() {
             source:       `${SPEC}, section 1; ${STYX_README}, section 4`,
             input,
             expected:     { canonical: written, cborHex: cborOf(parseRaw(written)).toString('hex') },
-            ...deviation('decimalExponentRead'),
         });
     }
 
@@ -287,8 +286,8 @@ function canonicalVectors() {
         };
     });
 
-    // Two names an object holds as one, read as U+FFFD (D27): canonical JSON would name it twice. WWCP_POI3 refuses them
-    // in the words of Newtonsoft, which builds the object after POIJSON checked the names as written; WWCP_POI.TS in its own.
+    // Two names an object holds as one, read as U+FFFD (D27): canonical JSON would name it twice. Both refuse them in the
+    // same words since WWCP_POI 88cc78a and WWCP_POI.TS 9373312, the position after the name read the second time.
     for (const [ id, input, description ] of [
              [ 'duplicate-lone-surrogate',  '{"\\uD800":1,"\\uFFFD":2}', 'An unpaired surrogate and U+FFFD as names: both U+FFFD as read, so one property named twice.' ],
              [ 'duplicate-lone-surrogates', '{"\\uD800":1,"\\uDC00":2}', 'Two unpaired surrogates as names, a high and a low one apart: both U+FFFD as read.' ] ])
@@ -298,8 +297,7 @@ function canonicalVectors() {
             source:         `${SPEC}, section 1; ${STYX_README}, sections 1 and 2.3`,
             input,
             expectedError:  'duplicateProperty',
-            reasons:        { [CSHARP]:     `Property with the name '${asRead('\uD800')}' already exists in the current JSON object.`,
-                              [TYPESCRIPT]: `Invalid JSON at position 20: the property '${asRead('\uD800')}' is named twice!` },
+            reason:         `Invalid JSON at position 20: the property '${asRead('\uD800')}' is named twice!`,
         });
 
     return vectorFile(

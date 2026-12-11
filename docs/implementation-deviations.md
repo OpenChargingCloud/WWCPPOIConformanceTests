@@ -47,7 +47,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) | ✅ Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` | low | new |
 | [D23](#d23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over) | ✅ An RNO signature of an evidence record whose `signer` is not the operator is passed over, which 14.13 does not ask: WWCP_POI3 counts it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-rno-signature-naming-another-signer` | low | new |
 | [D24](#d24-a-renewal-of-another-source-epoch-is-refused) | ✅ A renewal evidence record of another `sourceEpoch` than the record it renews is refused, which 14.13 does not ask: WWCP_POI3 takes it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-renewal-of-another-source-epoch` | low | new |
-| [D25](#d25-decimal-exponent) | A number a decimal holds, written with an exponent beyond what it holds as written, is refused as it is read: zero with an exponent from about 30 on (`0e30`, `0.0e+31`, `-0E+40`), a fraction whose exponent makes it a whole number of 29 digits | WWCP_POI3 | `decimal-zero-exponent`, `decimal-zero-fraction-exponent`, `decimal-negative-zero-exponent`, `decimal-exponent-whole` | low (interop) | new |
+| [D25](#d25-decimal-exponent) | ✅ A number a decimal holds, written with an exponent beyond what it holds as written, is refused as it is read: zero with an exponent from about 30 on (`0e30`, `0.0e+31`, `-0E+40`), a fraction whose exponent makes it a whole number of 29 digits: **fixed** in WWCP_POI `88cc78a` | WWCP_POI3 | `decimal-zero-exponent`, `decimal-zero-fraction-exponent`, `decimal-negative-zero-exponent`, `decimal-exponent-whole` | low (interop) | new |
 | [D26](#d26-surrogate-key-order) | ✅ A name that is an unpaired surrogate is ordered as read, not as U+FFFD, the name written: canonical JSON whose names are out of order: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `styx-lone-surrogate-key-order` | low (interop) | new |
 | [D27](#d27-surrogate-duplicate) | ✅ Two names read alike as U+FFFD are taken: canonical JSON naming a property twice: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `refuse-duplicate-lone-surrogate`, `refuse-duplicate-lone-surrogates` | low (interop) | new |
 | [D28](#d28-surrogate-cbor) | ✅ Deterministic CBOR of a string holding an unpaired surrogate is refused, where canonical JSON writes U+FFFD: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `styx-lone-surrogate-cbor` | low (interop) | new |
@@ -85,12 +85,12 @@ epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-e
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
 stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`.
 D25 to D28 were found when WWCP_POI3 took the reader of WWCP_POI.TS over (WWCP_POI `731f02d`) and probed with both:
-D25, WWCP_POI3's, a number Newtonsoft reads after POIJSON checked it, is open; D26 to D28, WWCP_POI.TS's, an unpaired
-surrogate kept as read where Styx writes U+FFFD, are fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired
-surrogate as U+FFFD. Both
+D25, WWCP_POI3's, a number Newtonsoft read after POIJSON checked it, is fixed in WWCP_POI `88cc78a`, whose POIJSON
+builds every value itself; D26 to D28, WWCP_POI.TS's, an unpaired surrogate kept as read where Styx writes U+FFFD, are
+fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired surrogate as U+FFFD. Both
 implementations run every one of the 1438 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
-signatures of the head of a snapshot - and agree on every one of them but the 4 of D25, pinned (see
+signatures of the head of a snapshot - and agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -944,7 +944,7 @@ of WWCP_POI3.
 
 
 <a id="d25-decimal-exponent"></a>
-## D25. A number a decimal holds, written with a large exponent, is refused as it is read
+## D25. ✅ A number a decimal holds, written with a large exponent, is refused as it is read
 
 **Vectors:** `decimal-zero-exponent` (`0e30`), `decimal-zero-fraction-exponent` (`0.0e+31`),
 `decimal-negative-zero-exponent` (`-0E+40`) and `decimal-exponent-whole` (`0.007304095356640839556702203836e31`) of
@@ -960,8 +960,11 @@ decimal as written, though the value fits. `0e29` both read.
 **Why it matters:** low. Nobody writes `0e30`; a text that writes it is JSON, SPECIFICATION.md section 1 refuses only
 what a decimal can not hold, and the two would hash it differently - one not at all.
 
-**To fix:** in WWCP_POI: `POIJSON` builds the number itself, from the mantissa and scale it checked (as it would build
-the whole `JToken` in its checking pass, which WWCP_POI offered, and which D27 touches too).
+**Fixed** in WWCP_POI `88cc78a`: `POIJSON` no longer lets Newtonsoft read the text, it builds the `JToken` itself - a
+whole number as Int64, or BigInteger beyond it, a number with a fraction or an exponent as the `System.Decimal` of the
+mantissa and scale it checked, as `Decimal.parse` of WWCP_POI.TS does (a scale below 0 makes the whole number
+mantissa × 10^-scale, of scale 0). With it went two more readings of Newtonsoft no vector held: a number of more than 29
+digits rounded, `0e-28` read as `0`.
 
 
 <a id="d26-surrogate-key-order"></a>
@@ -991,16 +994,14 @@ surrogate pair stays the character it encodes. `canonicalJSON` and `deterministi
 reads them, "Property with the name '�' already exists in the current JSON object." WWCP_POI.TS takes them and writes
 `{"�":1,"�":2}`, canonical JSON naming a property twice, which SPECIFICATION.md section 1 refuses to read.
 
-**Where:** the reader of WWCP_POI.TS compares the names as read, surrogates kept; so does `POIJSON` of WWCP_POI3, the
-refusal is Newtonsoft's, building the object after it. The vectors give the reason by implementation (`reasons`),
-WWCP_POI3's in Newtonsoft's words: once `POIJSON` refuses them itself, both word it alike, as a property named twice
-([O6](#o6-reasons)).
+**Where:** the reader of WWCP_POI.TS compared the names as read, surrogates kept; so did `POIJSON` of WWCP_POI3, the
+refusal was Newtonsoft's, building the object after it.
 
 **Why it matters:** low, as D26: what one writes the other does not read.
 
 **Fixed** in WWCP_POI.TS `9373312` with D26: both names are U+FFFD as read, "Invalid JSON at position 20: the property '�' is
-named twice!", its reason in `reasons` next to WWCP_POI3's. Should `POIJSON` of WWCP_POI build the `JToken` itself, it
-must keep refusing them, then in the words of WWCP_POI.TS.
+named twice!". `POIJSON` of WWCP_POI `88cc78a`, building the `JToken` itself, refuses them in the same words, the one
+`reason` of both vectors ([O6](#o6-reasons)).
 
 
 <a id="d28-surrogate-cbor"></a>
@@ -1027,7 +1028,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
 - canonical JSON and deterministic CBOR: 57 vectors of Styx (section 4, its escaping table code point by code point,
   unpaired surrogates), and the refusal of decimals a `System.Decimal` can not hold, in the same words since WWCP_POI
   `07691c7` (more than 28 decimal places, a mantissa above 96 bits, an exponent no decimal holds), of properties named
-  twice, in the same words since WWCP_POI `ef64372`, and of what RFC 8259 does not call JSON (D1), in the same words
+  twice, in the same words since WWCP_POI `ef64372` (also two names read alike as U+FFFD, since WWCP_POI `88cc78a`), and of what RFC 8259 does not call JSON (D1), in the same words
   since WWCP_POI `731f02d` ([O6](#o6-reasons));
 - Base64 as POI reads it (canonical only) and Base45 (RFC 9285);
 - every example of SPECIFICATION.md section 6: content, ETags, skeletons and the effective tree, the identifications of
@@ -1369,12 +1370,13 @@ deviation - both refused, for the same cause.
 The JSON text a reader must refuse (`invalidInputs` of `poi-canonical-json.json`) names a `reason` for a number no
 decimal holds, which both word alike since WWCP_POI `07691c7`, in the words of `Decimal.parse` of WWCP_POI.TS (6
 vectors; the generator calculates the sentence from the number), and for a property named twice, which both word alike
-since WWCP_POI `ef64372`, in the words of the reader of WWCP_POI.TS (2 vectors; the generator calculates the position,
-the UTF-16 index right after the name read the second time), and for what RFC 8259 does not call JSON, which both word
+since WWCP_POI `ef64372`, in the words of the reader of WWCP_POI.TS (4 vectors, two of them names read alike as U+FFFD
+since WWCP_POI `88cc78a`; the generator calculates the position, the UTF-16 index right after the name read the second
+time), and for what RFC 8259 does not call JSON, which both word
 alike since WWCP_POI `731f02d`, in the words of the reader of WWCP_POI.TS, whose error states POIJSON ports (17
 vectors; the vector gives the sentence, the position where the reader of WWCP_POI.TS stops). Before, WWCP_POI3 gave the
 words of System.Text.Json and Newtonsoft ("'N' is an invalid start of a value. LineNumber: 0 | BytePositionInLine:
-1."), and these vectors named none. So all 25 name one `reason`.
+1."), and these vectors named none. So all 27 name one `reason`.
 
 Where the part both say alike is the reason, the rest differs so: WWCP_POI.TS adds why each attestation does not count
 to "Valid attestations of trusted keys of … holders attest the root … of the proof, not of 2!", in parentheses (the

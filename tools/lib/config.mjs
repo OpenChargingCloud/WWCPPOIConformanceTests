@@ -62,7 +62,6 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    decimalExponentRead:         { implementations: [ CSHARP ],     anchor: 'd25-decimal-exponent' },
 };
 
 export function fail(message) {
