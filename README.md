@@ -21,9 +21,8 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `731f02d`, WWCP_POI.TS `1cb3c87`, Hermod
-`11a33bab`, Styx `e1b3feee`); 8 vectors hold an implementation to a known deviation, D25 to D28 of
-`docs/implementation-deviations.md` (a number with a large exponent WWCP_POI3 refuses, an unpaired surrogate WWCP_POI.TS
-keeps as read), and every refusal is refused for the reason it names, as each implementation words it:
+`11a33bab`, Styx `e1b3feee`); 4 vectors hold an implementation to a known deviation, D25 of
+`docs/implementation-deviations.md` (a number with a large exponent WWCP_POI3 refuses), and every refusal is refused for the reason it names, as each implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
@@ -33,7 +32,7 @@ keeps as read), and every refusal is refused for the reason it names, as each im
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
 
-The two implementations agree on every vector both run but the 8 of D25 to D28. The six deviations the vectors found first, where
+The two implementations agree on every vector both run but the 4 of D25. The six deviations the vectors found first, where
 **WWCP_POI3 took what WWCP_POI.TS refuses**, are fixed in WWCP_POI (D1 and D2 in `2c90847`, D3 in `be07037`, D4 and
 D5 in `6e469a0`, D6 in `65e658d`); D7, the other way round, where **WWCP_POI.TS took what WWCP_POI3 refuses**, in
 WWCP_POI.TS `b9c786e`; D8, found by the histories the generator signs, the other way round as well, in WWCP_POI.TS
@@ -79,9 +78,9 @@ Their vectors hold both implementations to it - see
 | D19 | ✅ WWCP_POI.TS refuses a key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653` (`chain-signer-not-named-alone`, `trust-statement-signer-not-named`): fixed in WWCP_POI.TS `a48513a` |
 | D20 | ✅ WWCP_POI.TS takes a certificate naming anybody in its `statedBy`, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone (`version-certificate-stated-by-*`, `rno-states-certificate-stated-by-the-body`): fixed in WWCP_POI.TS `2baa94b` |
 | D25 | WWCP_POI3 refuses a number a decimal holds, written with a large exponent (`0e30`, `0.007304095356640839556702203836e31`), in the words of Newtonsoft: open |
-| D26 | WWCP_POI.TS orders a name that is an unpaired surrogate as read, not as U+FFFD, the name it writes: open |
-| D27 | WWCP_POI.TS takes two names read alike as U+FFFD, writing canonical JSON that names a property twice: open |
-| D28 | WWCP_POI.TS refuses deterministic CBOR of a string holding an unpaired surrogate, where canonical JSON writes U+FFFD: open |
+| D26 | ✅ WWCP_POI.TS orders a name that is an unpaired surrogate as read, not as U+FFFD, the name it writes: fixed in WWCP_POI.TS `TSFIX` |
+| D27 | ✅ WWCP_POI.TS takes two names read alike as U+FFFD, writing canonical JSON that names a property twice: fixed in WWCP_POI.TS `TSFIX` |
+| D28 | ✅ WWCP_POI.TS refuses deterministic CBOR of a string holding an unpaired surrogate, where canonical JSON writes U+FFFD: fixed in WWCP_POI.TS `TSFIX` |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

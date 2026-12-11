@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CSHARP, SPEC, STYX_README, STYX_TESTS, anchor, deviation, fail } from '../lib/config.mjs';
+import { CSHARP, TYPESCRIPT, SPEC, STYX_README, STYX_TESTS, anchor, deviation, fail } from '../lib/config.mjs';
 import { cborOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, source, vectorFile } from '../lib/io.mjs';
 
@@ -98,9 +98,8 @@ function canonicalVectors() {
     });
     quoted(STYX_README, 'A string MUST NOT contain an unpaired surrogate; Styx writes U+FFFD instead', 'what it writes for an unpaired surrogate');
 
-    // An unpaired surrogate is read as U+FFFD, the string Styx writes (D26 to D28): the names of an object are ordered as
-    // that string, and deterministic CBOR holds it as canonical JSON does. WWCP_POI.TS keeps the surrogate it read and
-    // writes U+FFFD only when it writes the string.
+    // An unpaired surrogate is read as U+FFFD, the string Styx writes: the names of an object are ordered as that string,
+    // and deterministic CBOR holds it as canonical JSON does (D26 to D28, where WWCP_POI.TS kept the surrogate it read).
     const asRead = (text) => text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
     if (asRead('\uD800x\uDC00\uD83D\uDE00') !== '\uFFFDx\uFFFD\uD83D\uDE00')
         fail('canonical: an unpaired surrogate is not read as U+FFFD');
@@ -110,7 +109,6 @@ function canonicalVectors() {
         source:       `${STYX_README}, sections 2.3 and 4`,
         input:        '{"\\uE000":1,"\\uD800":2}',
         expected:     { canonical: `{"\\uE000":1,"${asRead('\uD800')}":2}` },
-        ...deviation('loneSurrogateKeyOrder'),
     });
     vectors.push({
         id:           'styx-lone-surrogate-cbor',
@@ -118,7 +116,6 @@ function canonicalVectors() {
         source:       `${STYX_README}, section 2.3`,
         input:        '"\\uD800x"',
         expected:     { canonical: `"${asRead('\uD800')}x"`, cborHex: cborOf(parseRaw(`"${asRead('\uD800')}x"`)).toString('hex') },
-        ...deviation('loneSurrogateCbor'),
     });
 
     // A number a decimal holds, though written with an exponent beyond what it holds as written (D25): its value is a
@@ -291,7 +288,7 @@ function canonicalVectors() {
     });
 
     // Two names an object holds as one, read as U+FFFD (D27): canonical JSON would name it twice. WWCP_POI3 refuses them
-    // in the words of Newtonsoft, which builds the object after POIJSON checked the names as written: its reason alone.
+    // in the words of Newtonsoft, which builds the object after POIJSON checked the names as written; WWCP_POI.TS in its own.
     for (const [ id, input, description ] of [
              [ 'duplicate-lone-surrogate',  '{"\\uD800":1,"\\uFFFD":2}', 'An unpaired surrogate and U+FFFD as names: both U+FFFD as read, so one property named twice.' ],
              [ 'duplicate-lone-surrogates', '{"\\uD800":1,"\\uDC00":2}', 'Two unpaired surrogates as names, a high and a low one apart: both U+FFFD as read.' ] ])
@@ -301,8 +298,8 @@ function canonicalVectors() {
             source:         `${SPEC}, section 1; ${STYX_README}, sections 1 and 2.3`,
             input,
             expectedError:  'duplicateProperty',
-            reasons:        { [CSHARP]: `Property with the name '${asRead('\uD800')}' already exists in the current JSON object.` },
-            ...deviation('loneSurrogateDuplicate'),
+            reasons:        { [CSHARP]:     `Property with the name '${asRead('\uD800')}' already exists in the current JSON object.`,
+                              [TYPESCRIPT]: `Invalid JSON at position 20: the property '${asRead('\uD800')}' is named twice!` },
         });
 
     return vectorFile(
