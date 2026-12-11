@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { SPEC, STYX_README, STYX_TESTS, anchor, fail } from '../lib/config.mjs';
+import { CSHARP, SPEC, STYX_README, STYX_TESTS, anchor, deviation, fail } from '../lib/config.mjs';
 import { cborOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, source, vectorFile } from '../lib/io.mjs';
 
@@ -97,6 +97,53 @@ function canonicalVectors() {
         expected:     { canonical: '"�x"' },
     });
     quoted(STYX_README, 'A string MUST NOT contain an unpaired surrogate; Styx writes U+FFFD instead', 'what it writes for an unpaired surrogate');
+
+    // An unpaired surrogate is read as U+FFFD, the string Styx writes (D26 to D28): the names of an object are ordered as
+    // that string, and deterministic CBOR holds it as canonical JSON does. WWCP_POI.TS keeps the surrogate it read and
+    // writes U+FFFD only when it writes the string.
+    const asRead = (text) => text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+    if (asRead('\uD800x\uDC00\uD83D\uDE00') !== '\uFFFDx\uFFFD\uD83D\uDE00')
+        fail('canonical: an unpaired surrogate is not read as U+FFFD');
+    vectors.push({
+        id:           'styx-lone-surrogate-key-order',
+        description:  'A name that is an unpaired surrogate is ordered as U+FFFD, the name written: after U+E000, not before it.',
+        source:       `${STYX_README}, sections 2.3 and 4`,
+        input:        '{"\\uE000":1,"\\uD800":2}',
+        expected:     { canonical: `{"\\uE000":1,"${asRead('\uD800')}":2}` },
+        ...deviation('loneSurrogateKeyOrder'),
+    });
+    vectors.push({
+        id:           'styx-lone-surrogate-cbor',
+        description:  'An unpaired surrogate is U+FFFD in deterministic CBOR as in canonical JSON: the text string EF BF BD 78.',
+        source:       `${STYX_README}, section 2.3`,
+        input:        '"\\uD800x"',
+        expected:     { canonical: `"${asRead('\uD800')}x"`, cborHex: cborOf(parseRaw(`"${asRead('\uD800')}x"`)).toString('hex') },
+        ...deviation('loneSurrogateCbor'),
+    });
+
+    // A number a decimal holds, though written with an exponent beyond what it holds as written (D25): its value is a
+    // whole number of at most 96 bits, written out. Calculated with integers, its CBOR as the generator writes the number.
+    for (const [ id, input, description ] of [
+             [ 'decimal-zero-exponent',          '0e30',                                'Zero with an exponent of 30: zero.' ],
+             [ 'decimal-zero-fraction-exponent', '0.0e+31',                             'Zero of one decimal place with an exponent of 31: zero, its scale -30 written out.' ],
+             [ 'decimal-negative-zero-exponent', '-0E+40',                              'A negative zero with an exponent of 40: zero, without its sign.' ],
+             [ 'decimal-exponent-whole',         '0.007304095356640839556702203836e31', 'A fraction of 30 decimal places with an exponent of 31: a whole number of 29 digits, below 2^96.' ] ]) {
+        const match    = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?[eE]([+-]?[0-9]+)$/.exec(input) ?? fail(`canonical: '${input}' is no number with an exponent`);
+        const scale    = BigInt((match[3] ?? '').length) - BigInt(match[4]);
+        const mantissa = BigInt(match[2] + (match[3] ?? ''));
+        if (scale > 0n || mantissa * 10n ** -scale > 2n ** 96n - 1n)
+            fail(`canonical: '${input}' is no whole number a decimal holds`);
+        const value    = mantissa * 10n ** -scale;
+        const written  = `${match[1] === '-' && value !== 0n ? '-' : ''}${value}`;
+        vectors.push({
+            id,
+            description,
+            source:       `${SPEC}, section 1; ${STYX_README}, section 4`,
+            input,
+            expected:     { canonical: written, cborHex: cborOf(parseRaw(written)).toString('hex') },
+            ...deviation('decimalExponentRead'),
+        });
+    }
 
     // What a reader MUST refuse (SPECIFICATION.md section 1, Styx section 1), and what RFC 8259 does not call JSON at all.
     const refuse = [
@@ -242,6 +289,21 @@ function canonicalVectors() {
             ...(reason === undefined ? {} : { reason }),
         };
     });
+
+    // Two names an object holds as one, read as U+FFFD (D27): canonical JSON would name it twice. WWCP_POI3 refuses them
+    // in the words of Newtonsoft, which builds the object after POIJSON checked the names as written: its reason alone.
+    for (const [ id, input, description ] of [
+             [ 'duplicate-lone-surrogate',  '{"\\uD800":1,"\\uFFFD":2}', 'An unpaired surrogate and U+FFFD as names: both U+FFFD as read, so one property named twice.' ],
+             [ 'duplicate-lone-surrogates', '{"\\uD800":1,"\\uDC00":2}', 'Two unpaired surrogates as names, a high and a low one apart: both U+FFFD as read.' ] ])
+        invalidInputs.push({
+            id:             `refuse-${id}`,
+            description,
+            source:         `${SPEC}, section 1; ${STYX_README}, sections 1 and 2.3`,
+            input,
+            expectedError:  'duplicateProperty',
+            reasons:        { [CSHARP]: `Property with the name '${asRead('\uD800')}' already exists in the current JSON object.` },
+            ...deviation('loneSurrogateDuplicate'),
+        });
 
     return vectorFile(
         'Styx canonical JSON and deterministic CBOR (libs/Styx/Styx/Illias/JSON/README.md); WWCP POI 3 SPECIFICATION.md section 1',

@@ -47,6 +47,10 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) | ✅ Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken: **fixed** in WWCP_POI.TS `8eb3170` | WWCP_POI.TS | `lifecycle-absence-refused-unknown-child-array-below-absent-ancestor` | low | new |
 | [D23](#d23-an-rno-signature-of-an-evidence-record-naming-another-signer-is-passed-over) | ✅ An RNO signature of an evidence record whose `signer` is not the operator is passed over, which 14.13 does not ask: WWCP_POI3 counts it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-rno-signature-naming-another-signer` | low | new |
 | [D24](#d24-a-renewal-of-another-source-epoch-is-refused) | ✅ A renewal evidence record of another `sourceEpoch` than the record it renews is refused, which 14.13 does not ask: WWCP_POI3 takes it: **fixed** in WWCP_POI.TS `514af08` | WWCP_POI.TS | `lifecycle-evidence-renewal-of-another-source-epoch` | low | new |
+| [D25](#d25-decimal-exponent) | A number a decimal holds, written with an exponent beyond what it holds as written, is refused as it is read: zero with an exponent from about 30 on (`0e30`, `0.0e+31`, `-0E+40`), a fraction whose exponent makes it a whole number of 29 digits | WWCP_POI3 | `decimal-zero-exponent`, `decimal-zero-fraction-exponent`, `decimal-negative-zero-exponent`, `decimal-exponent-whole` | low (interop) | new |
+| [D26](#d26-surrogate-key-order) | A name that is an unpaired surrogate is ordered as read, not as U+FFFD, the name written: canonical JSON whose names are out of order | WWCP_POI.TS | `styx-lone-surrogate-key-order` | low (interop) | new |
+| [D27](#d27-surrogate-duplicate) | Two names read alike as U+FFFD are taken: canonical JSON naming a property twice | WWCP_POI.TS | `refuse-duplicate-lone-surrogate`, `refuse-duplicate-lone-surrogates` | low (interop) | new |
+| [D28](#d28-surrogate-cbor) | Deterministic CBOR of a string holding an unpaired surrogate is refused, where canonical JSON writes U+FFFD | WWCP_POI.TS | `styx-lone-surrogate-cbor` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -79,10 +83,13 @@ and identity keys; a renewal's `previousRecordDigest` in its own hash algorithm,
 counted also where the operator's quorum is not required, and none without a target operator; and a witness of an
 epoch recovery counted only within its `signedAt` and `validUntil` (`lifecycle-evidence-*` and
 `lifecycle-recovery-refused-witness-signed-outside-window`). D23 and D24, two more of that reading WWCP_POI.TS kept,
-stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`. Both
-implementations run every one of the 1430 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and WWCP_POI.TS dropped both checks in `514af08`.
+D25 to D28, found when WWCP_POI3 took the reader of WWCP_POI.TS over (WWCP_POI `731f02d`) and probed with both, are
+open: D25 WWCP_POI3's, a number Newtonsoft reads after POIJSON checked it; D26 to D28 WWCP_POI.TS's, an unpaired
+surrogate kept as read where Styx writes U+FFFD. Both
+implementations run every one of the 1438 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
-signatures of the head of a snapshot - and agree on every one of them (see
+signatures of the head of a snapshot - and agree on every one of them but the 8 of D25 to D28, each pinned (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -933,6 +940,81 @@ renewal what `CheckpointEvidenceRecord.TryVerify` asks, the `sourceEpoch` no lon
 A third difference of the same reading is also fixed in WWCP_POI.TS: `verifyCheckpointEvidenceRecord` defaults its
 evaluation time to `Date.now()` when given a bare `TrustAnchor` without `policy.at`, matching `CheckpointEvidenceRecord.TryVerify`
 of WWCP_POI3.
+
+
+<a id="d25-decimal-exponent"></a>
+## D25. A number a decimal holds, written with a large exponent, is refused as it is read
+
+**Vectors:** `decimal-zero-exponent` (`0e30`), `decimal-zero-fraction-exponent` (`0.0e+31`),
+`decimal-negative-zero-exponent` (`-0E+40`) and `decimal-exponent-whole` (`0.007304095356640839556702203836e31`) of
+`poi-canonical-json.json`. Each is a number a `System.Decimal` holds: zero, and 73040953566408395567022038360, a whole
+number below 2^96. WWCP_POI.TS reads them, canonical JSON `0` and `73040953566408395567022038360`, CBOR `00` and a
+bignum. WWCP_POI3 refuses them, "Input string '0e30' is not a valid decimal. Path '', line 1, position 4.", in the words
+of Newtonsoft.
+
+**Where:** `POIJSON` of WWCP_POI3 checks a number as `Decimal.parse` of WWCP_POI.TS does (`07691c7`) and lets it
+pass; Newtonsoft then reads it with `Decimal.Parse` of .NET, which refuses an exponent that leaves the scale of a
+decimal as written, though the value fits. `0e29` both read.
+
+**Why it matters:** low. Nobody writes `0e30`; a text that writes it is JSON, SPECIFICATION.md section 1 refuses only
+what a decimal can not hold, and the two would hash it differently - one not at all.
+
+**To fix:** in WWCP_POI: `POIJSON` builds the number itself, from the mantissa and scale it checked (as it would build
+the whole `JToken` in its checking pass, which WWCP_POI offered, and which D27 touches too).
+
+
+<a id="d26-surrogate-key-order"></a>
+## D26. A name that is an unpaired surrogate is ordered as read, not as U+FFFD
+
+**Vector:** `styx-lone-surrogate-key-order` of `poi-canonical-json.json`: `{"\uE000":1,"\uD800":2}`. WWCP_POI3 reads
+the surrogate as U+FFFD (Newtonsoft does) and orders the names as written: `{"\uE000":1,"�":2}`. WWCP_POI.TS keeps
+the surrogate it read, orders it before U+E000 and writes U+FFFD only then: `{"�":2,"\uE000":1}` - canonical
+JSON whose names are out of order, which writes another text when read and written again.
+
+**Where:** `canonicalJSON` of WWCP_POI.TS sorts the names by their UTF-16 code units as read and replaces an unpaired
+surrogate as it writes a string.
+
+**Why it matters:** low. An unpaired surrogate in a name is no text anybody means; but canonical JSON is to be one text
+of a value, and the hash of what one writes is not the other's. The Styx README says a string MUST NOT hold one and
+that Styx writes U+FFFD instead; the vector reads that as: the string is U+FFFD, also where its order is decided.
+
+**To fix:** in WWCP_POI.TS: read an unpaired surrogate as U+FFFD, or order the names as written.
+
+
+<a id="d27-surrogate-duplicate"></a>
+## D27. Two names read alike as U+FFFD are taken
+
+**Vectors:** `refuse-duplicate-lone-surrogate` (`{"\uD800":1,"\uFFFD":2}`) and `refuse-duplicate-lone-surrogates`
+(`{"\uD800":1,"\uDC00":2}`) of `poi-canonical-json.json`. WWCP_POI3 refuses them: both names are U+FFFD as Newtonsoft
+reads them, "Property with the name '�' already exists in the current JSON object." WWCP_POI.TS takes them and writes
+`{"�":1,"�":2}`, canonical JSON naming a property twice, which SPECIFICATION.md section 1 refuses to read.
+
+**Where:** the reader of WWCP_POI.TS compares the names as read, surrogates kept; so does `POIJSON` of WWCP_POI3, the
+refusal is Newtonsoft's, building the object after it. The reason of the vectors is WWCP_POI3's alone (`reasons`), in
+Newtonsoft's words: once `POIJSON` refuses them itself, both word it alike, as a property named twice
+([O6](#o6-reasons)).
+
+**Why it matters:** low, as D26: what one writes the other does not read.
+
+**To fix:** in WWCP_POI.TS: compare the names as they are written, U+FFFD for an unpaired surrogate (with D26); in
+WWCP_POI, should `POIJSON` build the `JToken` itself, it must keep refusing them.
+
+
+<a id="d28-surrogate-cbor"></a>
+## D28. Deterministic CBOR of a string holding an unpaired surrogate is refused
+
+**Vector:** `styx-lone-surrogate-cbor` of `poi-canonical-json.json`: `"\uD800x"`, canonical JSON `"�x"` in both, which
+`styx-lone-surrogate` gives. Its deterministic CBOR is `64efbfbd78` in WWCP_POI3, the text string U+FFFD x, of the
+canonical JSON; WWCP_POI.TS refuses it, "The text string holds an unpaired surrogate (0xD800 at index 0), which UTF-8
+cannot carry."
+
+**Where:** `deterministicCbor` of WWCP_POI.TS encodes the string as read, and refuses what UTF-8 can not carry; WWCP_POI3
+encodes the canonical JSON, U+FFFD already written.
+
+**Why it matters:** low. The cbor ETag of a version holding such a string exists in one and not in the other, where its
+json ETag is the same in both.
+
+**To fix:** in WWCP_POI.TS: encode U+FFFD for an unpaired surrogate, as canonical JSON writes it (with D26).
 
 
 ## What both do alike

@@ -57,6 +57,14 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             VectorFiles.SkipUnlessApplicable(Vector);
 
+            if (VectorFiles.Deviates(Vector))
+            {
+                // Pinned: the known deviation still holds, a number a decimal holds refused as it is read (D25). Once it is
+                // read, remove the marker in the generator.
+                Assert.That(() => POIJSON.Read(Vector["input"]!.Value<String>()!), Throws.Exception, "The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                return;
+            }
+
             var token     = POIJSON.Read(Vector["input"]!.Value<String>()!);
             var expected  = (JObject) Vector["expected"]!;
 

@@ -62,6 +62,10 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
+    decimalExponentRead:         { implementations: [ CSHARP ],     anchor: 'd25-decimal-exponent' },
+    loneSurrogateKeyOrder:       { implementations: [ TYPESCRIPT ], anchor: 'd26-surrogate-key-order' },
+    loneSurrogateDuplicate:      { implementations: [ TYPESCRIPT ], anchor: 'd27-surrogate-duplicate' },
+    loneSurrogateCbor:           { implementations: [ TYPESCRIPT ], anchor: 'd28-surrogate-cbor' },
 };
 
 export function fail(message) {

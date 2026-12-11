@@ -27,6 +27,24 @@ describe('poi-canonical-json.json: canonical JSON and deterministic CBOR', () =>
     for (const vector of canonical.vectors) {
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
 
+            if (deviates(vector)) {
+                // Pinned: the known deviation still holds, an unpaired surrogate ordered or encoded as read, not as
+                // U+FFFD (D26, D28): the canonical JSON or the CBOR differs, or it is refused. Once both are as the vector
+                // gives them, remove the marker in the generator.
+                const holds = (): boolean => {
+                    try {
+                        const value = parseJSON(vector.input);
+                        return canonicalJSON(value) === vector.expected.canonical &&
+                               (vector.expected.cborHex === undefined || toHex(deterministicCbor(value)) === vector.expected.cborHex);
+                    }
+                    catch {
+                        return false;
+                    }
+                };
+                expect(holds(), 'The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!').toBe(false);
+                return;
+            }
+
             const value = parseJSON(vector.input);
 
             expect(canonicalJSON(value)).toBe(vector.expected.canonical);
