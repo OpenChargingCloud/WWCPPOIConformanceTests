@@ -68,7 +68,7 @@ export const DEVIATIONS = {
     reservationProviderCanonical:{ implementations: [ CSHARP ],     anchor: 'd32-reservation-provider-canonical' },
     historicalOperationDeadline: { implementations: [ CSHARP ],     anchor: 'd33-historical-operation-deadline' },
     anchorNotBefore:             { implementations: [ CSHARP ],     anchor: 'd34-anchor-not-before' },
-    priceSequenceGap:            { implementations: [ CSHARP ],     anchor: 'd35-price-sequence-gap' },
+    priceSequenceGap:            { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd35-price-sequence-gap' },
     trustTransitionIndentedSize: { implementations: [ CSHARP ],     anchor: 'd37-trust-transition-indented-size' },
     compositeMeterKeys:          { implementations: [ CSHARP ],     anchor: 'd38-composite-meter-keys' },
 };

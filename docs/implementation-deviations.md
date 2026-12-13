@@ -57,7 +57,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D32](#d32-reservation-provider-canonical) | A reserved status statement naming its e-mobility provider not in canonical form (`DE*EMP`, `DEEMP`) is taken | WWCP_POI3 | `status-stmt-refuse-provider-id-star`, `status-stmt-refuse-provider-id-without-separator` | low (interop) | new |
 | [D33](#d33-historical-operation-deadline) | A historical trust context is not bounded to its operation deadline, `evaluatedAt + 60 s`: a verification 60 s after it, or before it, is taken | WWCP_POI3 | `historical-operation-deadline`, `historical-operation-before-evaluation`, `sessionPrice-operation-deadline` | medium | new |
 | [D34](#d34-anchor-not-before) | The validity of the certificates of a meter key begins with the meter certificate, not with a later `notBefore` of the caller-trusted CA issuing it | WWCP_POI3 | `meterKey-cert-validity-anchor-not-before` | low | new |
-| [D35](#d35-price-sequence-gap) | Price statements of a station proof advancing by more than 1,000,000 are taken, the later one selected | WWCP_POI3 | `sessionPrice-sequence-gap` | medium | new |
+| [D35](#d35-price-sequence-gap) | Price evidence whose statements advance by more than 1,000,000 is not refused: WWCP_POI3 binds the later one, WWCP_POI.TS selects none | both | `sessionPrice-sequence-gap` | medium | new |
 | [D36](#d36-required-publication-diagnosis) | ✅ A publication required and not given is named among the diagnostics only of a price without failure, not of an unsupported one: **fixed** in WWCP_POI.TS, its commit not pinned yet | WWCP_POI.TS | `sessionPrice-publication-required-unsupported` | low | new |
 | [D37](#d37-trust-transition-indented-size) | A trust transition within 2 MiB canonically but beyond 2,097,152 bytes indented is taken | WWCP_POI3 | `trustTransition-excessive` | low | new |
 | [D38](#d38-composite-meter-keys) | A composite ML-DSA meter key (RFC 10073) is refused | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
@@ -100,7 +100,7 @@ builds every value itself; D26 to D28, WWCP_POI.TS's, an unpaired surrogate kept
 fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired surrogate as U+FFFD. D29 to D38 are the parity decisions
 Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` of WWCP_POI.TS): where the two
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's,
-D36 was WWCP_POI.TS's and is fixed there; the others are open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+D35 WWCP_POI.TS's as well, D36 was WWCP_POI.TS's and is fixed there; the others are open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, each in its own words), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS have no API in WWCP_POI3 yet, so that their vectors `require` a capability WWCP_POI3
 does not declare. Of the 1500 vectors, both
@@ -1120,24 +1120,24 @@ from 2026-01-01, issued by a caller-trusted root valid from 2026-06-01. WWCP_POI
 
 
 <a id="d35-price-sequence-gap"></a>
-## D35. Price statements advancing by more than 1,000,000 are taken
+## D35. Price evidence advancing by more than 1,000,000 is not refused
 
 **Vector:** `sessionPrice-sequence-gap` of `poi-verifier.json`, of `chargy/POIPrices/price-sequence-gap.chargy`: two
-price statements of the EVSE of sequence 1 and 2,000,000, the agreement binding the later one. WWCP_POI.TS selects none
-(`valid missing invalid missing not-proven`); WWCP_POI3 selects the later one and binds it. Of 1 and 1,000,001
-(`sessionPrice-sequence-advance-1000000`) both bind it.
+price statements of the EVSE of sequence 1 and 2,000,000, the agreement binding the later one. The vector refuses it,
+its control `price-sequence-advance.chargy`, of 1 and 1,000,001, which both take and bind
+(`sessionPrice-sequence-advance-1000000`). Neither refuses yet: WWCP_POI3 selects the later one and binds it,
+WWCP_POI.TS selects none (`valid missing invalid missing not-proven`). The deviation is pinned on both.
 
 **Where:** 12.2: a server takes no statement advancing the sequence by more than 1,000,000, so that a station proof
 holding such statements was not published as it is.
 
 **Why it matters:** medium. A sequence far ahead outranks every later statement of the CPO.
 
-**Open:** what the result is, is not decided yet. The fix WWCP_POI is preparing checks the advance in
-`VerifiedChargingStation.TryGetCurrentPrices` and refuses the whole price evidence: "The price statement 2000000 of the
-EVSE '…' lies more than 1000000 beyond the one before, 1!". WWCP_POI.TS gives the result above, a price selected by
-neither. P7 says a proof does not hold whose statements a server would never have taken, which reads as the refusal;
-Achim decides. The vector stays pinned meanwhile: an accepted vector of a deviation may be refused by the side that
-deviates. If he decides for the refusal, the vector becomes a refusal of both and WWCP_POI.TS refuses as well.
+**Decided** (Achim, 2026-12-13): the price evidence is refused, as a station proof whose statements a server would
+never have taken (P7). The reason the vector names is the one of the fix WWCP_POI is preparing, which checks the advance
+in `VerifiedChargingStation.TryGetCurrentPrices`: "The price statement 2000000 of the EVSE 'DE\*POI\*E1\*1' lies more
+than 1000000 beyond the one before, 1!". WWCP_POI.TS refuses it in the same words; each side that does is taken out
+of the deviation.
 
 
 <a id="d36-required-publication-diagnosis"></a>

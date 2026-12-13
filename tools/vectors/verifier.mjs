@@ -1811,14 +1811,12 @@ function verifierVectors() {
         priceVector('sessionPrice-publication-required-unsupported', 'POIPrices', 'contract-mode-unpublished.chargy', `${OWN_SAYS['contract-mode-unpublished.chargy']}, a publication required: the price unsupported, the publication missing.`,
                     'valid valid unsupported missing not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [], requiredPublicationIncomplete: true });
 
-        // Price statements of a station proof advancing by more than 1,000,000 (P7, D35): no price of them is current, as a
-        // server would not have taken them (12.2). By 1,000,000 they are taken. WWCP_POI3 checks no advance in a proof.
+        // Price statements of a station proof advancing by more than 1,000,000 (P7, D35): a server would not have taken
+        // them (12.2), so the price evidence is refused, its control of 1 and 1,000,001 taken. By 1,000,000 they are taken.
+        // WWCP_POI3 checks no advance in a proof and binds the later one, WWCP_POI.TS selects none: neither refuses yet.
         priceVector('sessionPrice-sequence-advance-1000000', 'POIPrices', 'price-sequence-advance.chargy', `${OWN_SAYS['price-sequence-advance.chargy']}: the later one is selected, agreed and bound.`,
                     'valid valid bound missing not-proven', { digest: digestOf('price-sequence-advance.chargy'), algorithm: 'Ed25519', energyPerKWh: '0.35' },
                     { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2` });
-        priceVector('sessionPrice-sequence-gap', 'POIPrices', 'price-sequence-gap.chargy', `${OWN_SAYS['price-sequence-gap.chargy']}: none of them is current, so none is selected.`,
-                    'valid missing invalid missing not-proven', null,
-                    { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2`, deviates: 'priceSequenceGap' });
 
         // The profile of contracts (WWCP_POI `b414296`, WWCP_POI.TS `f8b3992`): an agreement is bound where its profile
         // is the one of its charging mode - the simple one of `adhoc`, that of contracts of `contract` -, unsupported of any
@@ -2212,6 +2210,14 @@ function verifierVectors() {
         const DEADLINE = 'Historical authorization is outside its operation deadline';
         refuse({ id: 'historical-operation-deadline', kind: 'historicalMeterEvidence', basis: B, description: 'archived-session.chargy, from a historical trust context of the key statement of that time, verified 60 s after the context was evaluated: at its operation deadline.',
                  ...histCase(ARCHIVED, { trust: clocked(60_000) }), control: histCase(ARCHIVED, { trust: clocked(59_999) }), reason: DEADLINE, changes: [ '/trust/clock' ], ...deviation('historicalOperationDeadline') });
+        {   // P7, D35: see sessionPrice-sequence-advance-1000000.
+            const advance = priceCase('POIPrices', 'price-sequence-advance.chargy');
+            refuse({ id: 'sessionPrice-sequence-gap', kind: 'sessionPrice', basis: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2`,
+                     description: `${OWN_SAYS['price-sequence-gap.chargy']}: refused, as a station proof a server would never have published.`,
+                     ...priceCase('POIPrices', 'price-sequence-gap.chargy'), trust: advance.trust, control: advance,
+                     reason: `The price statement 2000000 of the EVSE '${EVSE}' lies more than 1000000 beyond the one before, 1`,
+                     changes: [ '/evidence/file' ], documentChanges: [ '/priceStatements/0', '/agreement' ], ...deviation('priceSequenceGap') });
+        }
         refuse({ id: 'historical-operation-before-evaluation', kind: 'historicalMeterEvidence', basis: B, description: 'archived-session.chargy, from a historical trust context of the key statement of that time, verified 1 ms before the context was evaluated.',
                  ...histCase(ARCHIVED, { trust: clocked(-1) }), control: histCase(ARCHIVED, { trust: clocked(59_999) }), reason: DEADLINE, changes: [ '/trust/clock' ], ...deviation('historicalOperationDeadline') });
 

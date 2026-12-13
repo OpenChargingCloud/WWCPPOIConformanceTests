@@ -23,7 +23,7 @@ written down and pinned.
 Both harnesses run every vector against the pinned submodules (WWCP_POI `75c3ab5`, WWCP_POI.TS `765cb30`, Hermod
 `1afed97a`, Styx `cefafd10`); nine known deviations of WWCP_POI3 are open, D29 to D35, D37 and D38 of
 `docs/implementation-deviations.md`, the parity decisions of WWCP_POI.TS 0.8.0 made into vectors before the fixes,
-each pinned on WWCP_POI3 (D36, WWCP_POI.TS's, is fixed there), and every refusal is refused for the reason it names, as each
+each pinned on WWCP_POI3, D35 on WWCP_POI.TS as well (D36, WWCP_POI.TS's, is fixed there), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
@@ -89,7 +89,7 @@ Their vectors hold both implementations to it - see
 | D32 | WWCP_POI3 takes a reserved status statement naming its e-mobility provider not in canonical form, `DE*EMP` or `DEEMP` (`status-stmt-refuse-provider-id-*`) |
 | D33 | WWCP_POI3 does not bound a historical trust context to its operation deadline, `evaluatedAt + 60 s` (`historical-operation-*`, `sessionPrice-operation-deadline`) |
 | D34 | WWCP_POI3 begins the validity of the certificates of a meter key with the meter certificate, not with a later `notBefore` of the caller-trusted CA issuing it (`meterKey-cert-validity-anchor-not-before`) |
-| D35 | WWCP_POI3 takes price statements of a station proof advancing by more than 1,000,000 (`sessionPrice-sequence-gap`); open: whether such evidence is refused (WWCP_POI's fix) or reported with no price selected (WWCP_POI.TS), Achim decides |
+| D35 | Price evidence whose statements advance by more than 1,000,000 is to be refused (Achim's decision); neither refuses it yet: WWCP_POI3 binds the later one, WWCP_POI.TS selects none (`sessionPrice-sequence-gap`) |
 | D36 | ✅ WWCP_POI.TS named a publication required and not given only of a price without failure (`sessionPrice-publication-required-unsupported`): fixed in WWCP_POI.TS, not pinned yet |
 | D37 | WWCP_POI3 takes a trust transition beyond 2,097,152 bytes indented, within 2 MiB canonically (`trustTransition-excessive`) |
 | D38 | WWCP_POI3 refuses composite ML-DSA meter keys, RFC 10073 (the 5 `meterKey-composite-*`) |
