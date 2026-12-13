@@ -20,7 +20,7 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `83b7dce`, WWCP_POI.TS `6123c10`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `83b7dce`, WWCP_POI.TS `2d612a2`, Hermod
 `258364b4`, Styx `952cbad5`); no known deviation is open
 (`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
 vectors before the fixes (D29 to D39 are fixed), and every refusal is refused for the reason it names, as each
