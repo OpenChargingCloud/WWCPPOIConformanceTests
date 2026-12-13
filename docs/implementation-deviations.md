@@ -1132,6 +1132,13 @@ holding such statements was not published as it is.
 
 **Why it matters:** medium. A sequence far ahead outranks every later statement of the CPO.
 
+**Open:** what the result is, is not decided yet. The fix WWCP_POI is preparing checks the advance in
+`VerifiedChargingStation.TryGetCurrentPrices` and refuses the whole price evidence: "The price statement 2000000 of the
+EVSE '…' lies more than 1000000 beyond the one before, 1!". WWCP_POI.TS gives the result above, a price selected by
+neither. P7 says a proof does not hold whose statements a server would never have taken, which reads as the refusal;
+Achim decides. The vector stays pinned meanwhile: an accepted vector of a deviation may be refused by the side that
+deviates. If he decides for the refusal, the vector becomes a refusal of both and WWCP_POI.TS refuses as well.
+
 
 <a id="d36-required-publication-diagnosis"></a>
 ## D36. A publication required and not given is named only of a price without failure

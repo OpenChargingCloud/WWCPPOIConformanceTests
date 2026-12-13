@@ -89,7 +89,7 @@ Their vectors hold both implementations to it - see
 | D32 | WWCP_POI3 takes a reserved status statement naming its e-mobility provider not in canonical form, `DE*EMP` or `DEEMP` (`status-stmt-refuse-provider-id-*`) |
 | D33 | WWCP_POI3 does not bound a historical trust context to its operation deadline, `evaluatedAt + 60 s` (`historical-operation-*`, `sessionPrice-operation-deadline`) |
 | D34 | WWCP_POI3 begins the validity of the certificates of a meter key with the meter certificate, not with a later `notBefore` of the caller-trusted CA issuing it (`meterKey-cert-validity-anchor-not-before`) |
-| D35 | WWCP_POI3 takes price statements of a station proof advancing by more than 1,000,000 (`sessionPrice-sequence-gap`) |
+| D35 | WWCP_POI3 takes price statements of a station proof advancing by more than 1,000,000 (`sessionPrice-sequence-gap`); open: whether such evidence is refused (WWCP_POI's fix) or reported with no price selected (WWCP_POI.TS), Achim decides |
 | D36 | WWCP_POI.TS names a publication required and not given only of a price without failure (`sessionPrice-publication-required-unsupported`) |
 | D37 | WWCP_POI3 takes a trust transition beyond 2,097,152 bytes indented, within 2 MiB canonically (`trustTransition-excessive`) |
 | D38 | WWCP_POI3 refuses composite ML-DSA meter keys, RFC 10073 (the 5 `meterKey-composite-*`) |
