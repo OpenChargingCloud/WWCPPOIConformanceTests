@@ -9048,10 +9048,7 @@
         }
       ],
       "control": "epoch-1-checkpoint-0",
-      "reasons": {
-        "wwcp-poi3": "The final checkpoint of an epoch names the next one.",
-        "wwcp-poi.ts": "of the epoch 1 names the epoch 3, not the next one!"
-      }
+      "reason": "of the epoch 1 names the epoch 3, not the next one!"
     },
     {
       "id": "epoch-final-without-next",
@@ -9075,10 +9072,7 @@
         }
       ],
       "control": "epoch-1-checkpoint-0",
-      "reasons": {
-        "wwcp-poi3": "Invalid next epoch of the final checkpoint: An epoch must be { epoch, profiles }, its number from 1 on!",
-        "wwcp-poi.ts": "A final checkpoint is \"final\": true, with the next epoch as \"next\"!"
-      }
+      "reason": "A final checkpoint is \"final\": true, with the next epoch as \"next\"!"
     },
     {
       "id": "epoch-final-identification-hash-unknown",
@@ -9252,10 +9246,7 @@
         }
       ],
       "control": "epoch-2-checkpoint-0",
-      "reasons": {
-        "wwcp-poi3": "The first checkpoint of an epoch names the final checkpoint of the epoch just before.",
-        "wwcp-poi.ts": "of the epoch 2 names a checkpoint of the epoch 2, not of the one just before!"
-      }
+      "reason": "of the epoch 2 names a checkpoint of the epoch 2, not of the one just before!"
     },
     {
       "id": "epoch-first-checkpoint-previous-other-etags",
@@ -9322,10 +9313,7 @@
         }
       ],
       "control": "epoch-2-checkpoint-0",
-      "reasons": {
-        "wwcp-poi3": "The checkpoints of the first epoch are identified with SHA-256.",
-        "wwcp-poi.ts": "of the first epoch is identified with SHA-256!"
-      }
+      "reason": "of the first epoch is identified with SHA-256!"
     },
     {
       "id": "epoch-snapshot-commit-algorithm-of-another-epoch",

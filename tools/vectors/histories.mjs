@@ -1619,10 +1619,10 @@ function signedHistories() {
 
     finalRefused('epoch-final-next-not-following', 'The final checkpoint of the first epoch naming the epoch 3 as the next one: the next epoch is the one after it.', B('11.2'),
                  'epoch-1-checkpoint-0-next-3', withNext(next => ({ ...next, epoch: 3 })),
-                 { csharp: 'The final checkpoint of an epoch names the next one.', typescript: 'of the epoch 1 names the epoch 3, not the next one!' });
+                 'of the epoch 1 names the epoch 3, not the next one!');
     finalRefused('epoch-final-without-next', 'A final checkpoint of the first epoch without the next epoch: a final checkpoint names it.', B('11.2'),
                  'epoch-1-checkpoint-0-without-next', { patch: checkpoint => without(checkpoint, 'next') },
-                 { csharp: 'Invalid next epoch of the final checkpoint: An epoch must be { epoch, profiles }, its number from 1 on!', typescript: 'A final checkpoint is "final": true, with the next epoch as "next"!' });
+                 'A final checkpoint is "final": true, with the next epoch as "next"!');
     finalRefused('epoch-final-identification-hash-unknown', "The final checkpoint of the first epoch naming the identification hash 'sha1' for the next one: a server refuses profiles it can not calculate, the identification hash is sha256, sha384 or sha512.", B('11.1'),
                  'epoch-1-checkpoint-0-sha1', withProfile('identificationHash', 'sha1'), 'The identification hash of an epoch must be sha256, sha384 or sha512!');
     finalRefused('epoch-final-canonicalization-unknown', "The final checkpoint of the first epoch naming the canonicalization 'styx-canonical-json-v2' for the next one: a server refuses profiles it can not calculate.", B('11.1'),
@@ -1649,13 +1649,13 @@ function signedHistories() {
                  { csharp: `The checkpoint names the final checkpoint '${'ab'.repeat(32)}' of the epoch before, but this epoch starts from '${finalControlId}'!`, typescript: 'names another final checkpoint of the epoch before than this history started from!' });
     firstRefused('epoch-first-checkpoint-previous-other-epoch', 'The first checkpoint of the second epoch naming the final checkpoint of the first epoch as one of the epoch 2.',
                  'epoch-2-checkpoint-0-previous-epoch-2', withPrevious('epoch', 2),
-                 { csharp: 'The first checkpoint of an epoch names the final checkpoint of the epoch just before.', typescript: 'of the epoch 2 names a checkpoint of the epoch 2, not of the one just before!' });
+                 'of the epoch 2 names a checkpoint of the epoch 2, not of the one just before!');
     firstRefused('epoch-first-checkpoint-previous-other-etags', 'The first checkpoint of the second epoch naming the final checkpoint of the first epoch with the ETags of the genesis of the first epoch.',
                  'epoch-2-checkpoint-0-previous-other-etags', withPrevious('eTags', genesis1.eTags),
                  { csharp: `The checkpoint names the final checkpoint '${finalControlId}' of the epoch before with other ETags than this epoch starts from!`, typescript: 'names another final checkpoint of the epoch before than this history started from!' });
     firstRefused('epoch-checkpoint-of-another-epoch', 'The first checkpoint of the second epoch naming the epoch 1 as its own, identified with SHA-512 as the second epoch is: a checkpoint is of the epoch it names, and one of the first epoch is identified with SHA-256.',
                  'epoch-2-checkpoint-0-of-epoch-1', checkpoint => ({ ...checkpoint, epoch: 1 }),
-                 { csharp: 'The checkpoints of the first epoch are identified with SHA-256.', typescript: 'of the first epoch is identified with SHA-256!' });
+                 'of the first epoch is identified with SHA-256!');
 
     epochs.takeCheckpoint('epoch-2-checkpoint-0', firstOf2());
     const genesis3 = epochs.nextEpoch();
