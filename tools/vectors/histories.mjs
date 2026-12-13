@@ -1253,12 +1253,11 @@ function signedHistories() {
               { reason: 'Invalid precondition 0!' });
 
     // An entity has no effectiveTree ETag (D29): a precondition naming one, here the digest of the canonical JSON of
-    // DE*GEF under that format, is refused as the change set is read. WWCP_POI3 reads it and compares the digest alone,
-    // so that the precondition holds.
+    // DE*GEF under that format, is refused as the change set is read.
     S('A precondition (section 4)\n  names no `effectiveTree` ETag: an entity has none', 'that a precondition names no effectiveTree ETag');
     P.refused('precondition-effective-tree', 'A change set naming as its precondition an effectiveTree ETag of DE*GEF, the digest of its canonical JSON as rn1 embeds it: an entity has no effectiveTree ETag.', `${B('8.3')}; ${PRE_BASIS}`,
               'precondition-effective-tree', naming('GraphDefined', { preconditions: [ pre('ChargingStationOperator', 'DE*GEF', [ 'effectiveTree', ...gefETag.slice(1) ]) ] }), 'preconditions-held',
-              { reason: 'Invalid precondition 0!', ...deviation('preconditionEffectiveTree') });
+              { reason: 'Invalid precondition 0!' });
 
 
     // =================================================================================================================

@@ -324,7 +324,7 @@ function canonicalVectors() {
             source:         `RFC 8259, section 8.1; ${SPEC}, section 1`,
             inputHex:       hex,
             expectedError:  'utf8',
-            reasons:        { [CSHARP]: 'The encoded data was not valid for encoding utf-8', [TYPESCRIPT]: 'Invalid UTF-8 in JSON document' },
+            reason:         'Invalid UTF-8 in JSON document',
         });
     }
     if (strict.decode(Buffer.from('efbbbf7b7d', 'hex')) !== '\uFEFF{}')

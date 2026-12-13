@@ -62,15 +62,8 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    preconditionEffectiveTree:   { implementations: [ CSHARP ],     anchor: 'd29-precondition-effective-tree' },
-    genesisRevisionZero:         { implementations: [ CSHARP ],     anchor: 'd30-genesis-revision' },
-    recoveryOperatorFields:      { implementations: [ CSHARP ],     anchor: 'd31-recovery-operator-fields' },
-    reservationProviderCanonical:{ implementations: [ CSHARP ],     anchor: 'd32-reservation-provider-canonical' },
-    historicalOperationDeadline: { implementations: [ CSHARP ],     anchor: 'd33-historical-operation-deadline' },
-    anchorNotBefore:             { implementations: [ CSHARP ],     anchor: 'd34-anchor-not-before' },
-    priceSequenceGap:            { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd35-price-sequence-gap' },
-    trustTransitionIndentedSize: { implementations: [ CSHARP ],     anchor: 'd37-trust-transition-indented-size' },
     compositeMeterKeys:          { implementations: [ CSHARP ],     anchor: 'd38-composite-meter-keys' },
+    declaredMeasurementKeyAlgorithm: { implementations: [ TYPESCRIPT ], anchor: 'd39-declared-measurement-key-algorithm' },
 };
 
 export function fail(message) {

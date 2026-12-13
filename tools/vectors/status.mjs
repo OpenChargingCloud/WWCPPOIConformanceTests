@@ -579,7 +579,7 @@ export function statusVectors() {
                     key:         cpoEsWild,
                 }).text,
             },
-            stEvseReserved, undefined, deviation('reservationProviderCanonical'));
+            stEvseReserved);
 
     addStmtRefused(
         'status-stmt-refuse-reservation-when-not-reserved',

@@ -108,10 +108,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             var anchor     = Ok(RoamingNetworkTrustAnchor.TryParse(Text(trust["anchor"]), out var a, out var error), a, error);
             var statement  = Ok(RoamingNetworkKeyStatement.TryParse((JObject) ChargyDocument(trust["keyStatement"]), out var s, out error), s, error);
 
-            // The clock of the operation (trust.clock, at when not given) WWCP_POI3 does not take: it does not bound a
-            // historical context to its operation deadline (D33).
+            // The clock of the operation: trust.clock, at when not given. A historical context holds until evaluatedAt + 60 s.
+            var clock      = Time(trust["clock"] ?? trust["at"]);
+
             return trust["context"]?.Value<String>() == "historical"
-                       ? Ok(HistoricalTrustContext.TryCreate(anchor, statement, anchor.Keys, out var historical, out error, Now: Time(trust["at"])), historical, error)
+                       ? Ok(HistoricalTrustContext.TryCreate(anchor, statement, anchor.Keys, out var historical, out error, Now: Time(trust["at"]), Clock: () => clock), historical, error)
                        : Ok(RoamingNetworkTrustContext.TryCreate(anchor, statement, anchor.Keys, out var current, out error, At: Time(trust["at"])), current, error);
 
         }

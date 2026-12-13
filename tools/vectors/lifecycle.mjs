@@ -1898,7 +1898,6 @@ export function lifecycleVectors() {
             recovery:        canonical(recOperatorRenamed.full),
             recoveryVersion: canonical(newRenamed.network),
             control:         baseRecoveryCase,
-            ...deviation('recoveryOperatorFields'),
         },
         {
             id:          'lifecycle-recovery-refused-wrong-new-epoch-number',

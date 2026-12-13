@@ -575,8 +575,7 @@ function refusalVectors() {
     refuse({ id: 'commit-genesis-revision-not-zero', kind: 'commit', reason: 'A genesis commit must have revision 0!', basis: `${SPEC}, 5.1`,
              description: 'The genesis commit of revision 1, identified anew by its content: a genesis commit has revision 0.',
              document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/revision', value: 1 },
-                                                                         { op: 'replace', path: '/@id',      value: identificationOf({ ...commit0, revision: 1 }, 'sha256') } ]),
-             ...deviation('genesisRevisionZero') });
+                                                                         { op: 'replace', path: '/@id',      value: identificationOf({ ...commit0, revision: 1 }, 'sha256') } ]) });
 
     // ---- Signatures of commits and checkpoints (5.4): read in one form only, its own properties, the signer a text, none
     //      of them empty, and embedded in a commit or checkpoint without a JSON-LD context (WWCP_POI b43ff1a, refused in the
