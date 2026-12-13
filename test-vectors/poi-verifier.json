@@ -5603,10 +5603,6 @@
         "meterSerialNumber": "CHARGY-POI-METER-001",
         "keyFormat": "spki-der"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d39-declared-measurement-key-algorithm",
       "control": {
         "trust": {
           "anchor": {
@@ -5669,10 +5665,6 @@
         "meterSerialNumber": "CHARGY-POI-METER-001",
         "keyFormat": "spki-der"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d39-declared-measurement-key-algorithm",
       "control": {
         "trust": {
           "anchor": {
@@ -5735,10 +5727,6 @@
         "meterSerialNumber": "CHARGY-POI-METER-001",
         "keyFormat": "spki-der"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d39-declared-measurement-key-algorithm",
       "control": {
         "trust": {
           "anchor": {
@@ -5801,10 +5789,6 @@
         "meterSerialNumber": "CHARGY-POI-METER-001",
         "keyFormat": "spki-der"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d39-declared-measurement-key-algorithm",
       "control": {
         "trust": {
           "anchor": {

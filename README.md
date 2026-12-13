@@ -21,9 +21,9 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `62ca911`, WWCP_POI.TS `765cb30`, Hermod
-`1afed97a`, Styx `cefafd10`); two known deviations are open, D38 of WWCP_POI3
-and D39 of WWCP_POI.TS (`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
-vectors before the fixes (D29 to D37 are fixed), and every refusal is refused for the reason it names, as each
+`1afed97a`, Styx `cefafd10`); one known deviation is open, D38 of WWCP_POI3
+(`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
+vectors before the fixes (D29 to D37 and D39 are fixed), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
@@ -93,11 +93,11 @@ Their vectors hold both implementations to it - see
 | D36 | ✅ WWCP_POI.TS named a publication required and not given only of a price without failure (`sessionPrice-publication-required-unsupported`): fixed in WWCP_POI.TS `d9bccbd` |
 | D37 | ✅ WWCP_POI3 took a trust transition beyond 2,097,152 bytes indented, within 2 MiB canonically (`trustTransition-excessive`): fixed in WWCP_POI `62ca911` |
 | D38 | WWCP_POI3 refuses composite ML-DSA meter keys, RFC 10073 (the 5 `meterKey-composite-*`) |
-| D39 | WWCP_POI.TS takes a measurement key declaring an `algorithm` other than its own, which WWCP_POI3 refuses since the specification names the algorithms (the 4 `meterKey-declared-algorithm-*`) |
+| D39 | ✅ WWCP_POI.TS took a measurement key declaring an `algorithm` other than its own, which WWCP_POI3 refuses since the specification names the algorithms (the 4 `meterKey-declared-algorithm-*`): fixed in WWCP_POI.TS, not pinned yet |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
-D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19, D20 and D25 to D39 are new; D38 and D39 are open, the parity
+D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19, D20 and D25 to D39 are new; D38 is open, the parity
 decisions of WWCP_POI.TS 0.8.0, made into vectors before the fixes. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the

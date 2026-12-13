@@ -2014,7 +2014,7 @@ function verifierVectors() {
                 refuse({ id: `meterKey-declared-algorithm-${name}`, kind: 'meterKey', basis: `${B}; ${SPEC}, 14.1`,
                          description: `The P-384 SubjectPublicKeyInfo of meterKey-declared-algorithm, declaring as its algorithm ${what}: not the one of the key.`,
                          ...declared(name), control: declared('matching'), reason: 'The declared measurement key algorithm does not match the key',
-                         changes: [ '/proof/pointer' ], documentChanges: [ '/roamingNetwork/chargingStationOperators/0/chargingPools/0/chargingStations/@leaves/0/@entity/EVSEs/0/energyMeter/publicKeys/0/algorithm', '/commitId', '/attestations' ], ...deviation('declaredMeasurementKeyAlgorithm') });
+                         changes: [ '/proof/pointer' ], documentChanges: [ '/roamingNetwork/chargingStationOperators/0/chargingPools/0/chargingStations/@leaves/0/@entity/EVSEs/0/energyMeter/publicKeys/0/algorithm', '/commitId', '/attestations' ] });
         }
 
         const mkv = at(MKV, '');

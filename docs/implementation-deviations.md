@@ -61,7 +61,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D36](#d36-required-publication-diagnosis) | ✅ A publication required and not given is named among the diagnostics only of a price without failure, not of an unsupported one: **fixed** in WWCP_POI.TS `d9bccbd` | WWCP_POI.TS | `sessionPrice-publication-required-unsupported` | low | new |
 | [D37](#d37-trust-transition-indented-size) | ✅ A trust transition within 2 MiB canonically but beyond 2,097,152 bytes indented is taken: **fixed** in WWCP_POI `62ca911` | WWCP_POI3 | `trustTransition-excessive` | low | new |
 | [D38](#d38-composite-meter-keys) | A composite ML-DSA meter key (RFC 10073) is refused | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
-| [D39](#d39-declared-measurement-key-algorithm) | A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
+| [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS, its commit not pinned yet | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -103,13 +103,13 @@ Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` o
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
 all but D38 are fixed in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again. D38 and D39 are open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS, its commit not pinned yet. D38 is open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS have no API in WWCP_POI3 yet, so that their vectors `require` a capability WWCP_POI3
 does not declare. Of the 1505 vectors, both
 implementations run all but these 26 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
-signatures of the head of a snapshot - and agree on every one of them but those of D38 and D39 (see
+signatures of the head of a snapshot - and agree on every one of them but those of D38 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1207,7 +1207,7 @@ WWCP_POI.TS (P8). BouncyCastle has no class of them: WWCP_POI3 is to read the Su
 
 
 <a id="d39-declared-measurement-key-algorithm"></a>
-## D39. A measurement key declaring another algorithm than its own is taken
+## D39. ✅ A measurement key declaring another algorithm than its own is taken
 
 **Vectors:** the 4 `meterKey-declared-algorithm-*` of `poi-verifier.json`: the P-384 SubjectPublicKeyInfo of
 `meterKey-p384-spki` in a proof attested anew, declaring as its `algorithm` `ECDSA-secp256r1` (another curve),
@@ -1220,6 +1220,9 @@ measurement key algorithm does not match the key!", before any certificate; WWCP
 dropped its check until then (`measurementKeys.ts`: "A declared 'algorithm' is not read").
 
 **Why it matters:** low (interop): a key declared as what it is not is one a producer got wrong.
+
+**Fixed** in WWCP_POI.TS (its commit not pinned yet): `parseMeasurementPublicKey` refuses it again as `invalid-key`,
+before the certificate chain, "The declared measurement key algorithm does not match the key!".
 
 
 ## What both do alike

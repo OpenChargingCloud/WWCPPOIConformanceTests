@@ -63,7 +63,6 @@ export const CONTEXTS = {
  */
 export const DEVIATIONS = {
     compositeMeterKeys:          { implementations: [ CSHARP ],     anchor: 'd38-composite-meter-keys' },
-    declaredMeasurementKeyAlgorithm: { implementations: [ TYPESCRIPT ], anchor: 'd39-declared-measurement-key-algorithm' },
 };
 
 export function fail(message) {
