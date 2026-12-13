@@ -621,7 +621,7 @@ function ownPriceSessions() {
     documents[`${SET}/adhoc-contract-profile.chargy`] = made({ agreement: { chargingMode: 'adhoc',        pricingProfile: CONTRACT_PROFILE } });
     documents[`${SET}/subscription-mode.chargy`]      = made({ agreement: { chargingMode: 'subscription', pricingProfile: CONTRACT_PROFILE } });
 
-    // Made here alone, of no fixture: two price statements of the EVSE, of sequence 1 and 1,000,001 - or 2,000,000 - the
+    // Made here alone, of no fixture: two price statements of the EVSE, of sequence 1 and 1,000,001 - or 1,000,002 or 2,000,000 - the
     // agreement of the later one (P7): a station proof whose price statements advance by more than 1,000,000 a server
     // would not have taken, so that no price of it is current.
     const sequenced = (later) => made({ missingProof: true, statements: (items, key) => [ reprice(items[0], key, { sequence: later, previous: 'ff'.repeat(32) }),
@@ -630,6 +630,7 @@ function ownPriceSessions() {
     documents[`${SET}/contract-mode-unpublished.chargy`] = made({ agreement: { chargingMode: 'contract' }, missingProof: true });
     documents[`${SET}/price-sequence-advance.chargy`] = sequenced(1_000_001);
     documents[`${SET}/price-sequence-gap.chargy`]     = sequenced(2_000_000);
+    documents[`${SET}/price-sequence-gap-1000001.chargy`] = sequenced(1_000_002);
 
     // Customer consent receipts (SPECIFICATION.md, section 14.9): deterministic ephemeral Ed25519 customer key (seed 171)
     // and EMSP keys (seeds 172/173), countersigned before chargingStarted by the CPO or EMSP.
@@ -1327,6 +1328,7 @@ const OWN_SAYS = {
     'trust-transition-padded.json':    'The same of fewer zeros: within 2,097,152 bytes indented by two spaces (written compactly)',
     'price-sequence-advance.chargy': 'Two price statements of the EVSE, of sequence 1 and 1,000,001, the agreement of the later one: they advance by 1,000,000, as a server takes them',
     'price-sequence-gap.chargy':     'Two price statements of the EVSE, of sequence 1 and 2,000,000, the agreement of the later one: they advance by more than 1,000,000, which a server would not have taken',
+    'price-sequence-gap-1000001.chargy': 'Two price statements of the EVSE, of sequence 1 and 1,000,002, the agreement of the later one: they advance by 1,000,001, one more than a server takes',
     'consent-valid.chargy':          'Pre-start bilateral customer consent receipt with a fresh ephemeral Ed25519 session key, countersigned by DE*POI before chargingStarted',
     'consent-cpo-key.chargy':        'Customer consent receipt reusing the CPO signing key as the customer ephemeral key: rejected',
     'consent-rno-key.chargy':        'Customer consent receipt reusing an RNO signing key as the customer ephemeral key: rejected',
@@ -1376,8 +1378,8 @@ function ownChargyFiles() {
         'not with the published test key, whose ECDSA signatures differ every time. Each case is anchored first: made with the',
         'readings of its fixture, it is that fixture. `pqc-price.chargy` is not made here: node:crypto signs ML-DSA-65 with',
         'randomness. `flat-fee.chargy`, `contract-profile.chargy`, `adhoc-contract-profile.chargy`,',
-        '`subscription-mode.chargy`, `contract-mode-unpublished.chargy`, `price-sequence-advance.chargy` and',
-        '`price-sequence-gap.chargy` are of no fixture, made',
+        '`subscription-mode.chargy`, `contract-mode-unpublished.chargy`, `price-sequence-advance.chargy`,',
+        '`price-sequence-gap.chargy` and `price-sequence-gap-1000001.chargy` are of no fixture, made',
         'here alone. What both WWCP_POI3 and WWCP_POI.TS give for each is',
         'in `poi-verifier.json` (`sessionPrice-*`).',
         '',
@@ -1838,6 +1840,9 @@ function verifierVectors() {
                     'valid valid bound missing not-proven', { digest: digestOf('price-sequence-advance.chargy'), algorithm: 'Ed25519', energyPerKWh: '0.35' },
                     { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2` });
         priceVector('sessionPrice-sequence-gap', 'POIPrices', 'price-sequence-gap.chargy', `${OWN_SAYS['price-sequence-gap.chargy']}: the evidence fails, no price applies, none is selected.`,
+                    'valid missing invalid missing not-proven', null,
+                    { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2` });
+        priceVector('sessionPrice-sequence-gap-1000001', 'POIPrices', 'price-sequence-gap-1000001.chargy', `${OWN_SAYS['price-sequence-gap-1000001.chargy']}: the evidence fails, no price applies, none is selected.`,
                     'valid missing invalid missing not-proven', null,
                     { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2` });
 

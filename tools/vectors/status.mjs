@@ -874,6 +874,52 @@ export function statusVectors() {
         { chain: [ pitS0, pitS1, pitS2 ] }
     );
 
+    // No gap a server would not have taken (12.6, 14.11, P7): after sorting by sequence, an advance of more than 1,000,000
+    // over the statement before is refused before the pair's chain is followed; an advance of exactly 1,000,000 is no
+    // such gap, and the chain refuses it.
+    const pitFar = (sequence) => makeStatusStatement({
+        entityType:  'EVSE',
+        entityId:    'DE*GEF*E1*1',
+        status:      'charging',
+        adminStatus: 'operational',
+        validFrom:   '2026-10-17T18:25:00.000Z',
+        sequence,
+        previous:    pitS0.digest,
+        key:         cpoEdStatus,
+    });
+    const pitAdvance1000000 = pitFar(1_000_000);
+    const pitAdvance1000001 = pitFar(1_000_001);
+
+    addPitRefused(
+        'status-pit-refuse-sequence-advance-1000000',
+        'Refuses a status statement of sequence 1,000,000 naming the digest of statement 0: an advance of exactly 1,000,000 is no gap too large, the chain refuses it.',
+        "The status statement 1000000 of the EVSE 'DE*GEF*E1*1' does not follow the one before!",
+        {
+            chain: [ pitS0, pitAdvance1000000 ],
+        },
+        { chain: [ pitS0, pitS1 ] }
+    );
+
+    addPitRefused(
+        'status-pit-refuse-sequence-gap-over-1000000',
+        'Refuses a status statement of sequence 1,000,001 naming the digest of statement 0: it lies more than 1,000,000 beyond the one before, which a server would not have taken.',
+        "The status statement 1000001 of the EVSE 'DE*GEF*E1*1' lies more than 1000000 beyond the one before, 0!",
+        {
+            chain: [ pitS0, pitAdvance1000001 ],
+        },
+        { chain: [ pitS0, pitS1 ] }
+    );
+
+    addPitRefused(
+        'status-pit-refuse-sequence-gap-over-1000000-reversed',
+        'As status-pit-refuse-sequence-gap-over-1000000, the statement of sequence 1,000,001 given first: the gap is found after sorting by sequence.',
+        "The status statement 1000001 of the EVSE 'DE*GEF*E1*1' lies more than 1000000 beyond the one before, 0!",
+        {
+            chain: [ pitAdvance1000001, pitS0 ],
+        },
+        { chain: [ pitS1, pitS0 ] }
+    );
+
     const pitBackwards = makeStatusStatement({
         entityType:  'EVSE',
         entityId:    'DE*GEF*E1*1',
