@@ -344,7 +344,9 @@ function generatedHistory(id, description, genesis, leader) {
          * previousAs, identifies it and is signed with it if identifiedAsGiven, else as written: { epoch, checkpointId, eTags }.
          */
         // `patch`, the content changed before it is identified and signed: the checkpoint as a server making it so would.
-        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false, patch }) => {
+        // `givenAs`, the checkpoint given otherwise than written, e.g. its profiles out of order: identified and signed as
+        // written, as WWCP_POI3 writes it again, or as given if identifiedAsGiven.
+        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false, patch, givenAs }) => {
             const latest   = head.checkpoints.at(-1);
             const all      = head.versions.map(version => version.commit);
             const until    = all.findIndex(commit => commit['@id'] === commitId);
@@ -358,7 +360,10 @@ function generatedHistory(id, description, genesis, leader) {
                                ...(latest === undefined && epoch.previous !== undefined ? { previous: epoch.previous } : {}) };
             if (previousAs !== undefined && content.previous === undefined)
                 fail(`${id}: only the first checkpoint of a later epoch names the epoch before`);
-            const given0     = previousAs === undefined ? content : { ...content, previous: previousAs };
+            const givenAt    = previousAs === undefined ? content : { ...content, previous: previousAs };
+            const given0     = givenAs === undefined ? givenAt : givenAs(copyOf(givenAt));
+            if (givenAs !== undefined && canonical(given0) === canonical(givenAt))
+                fail(`${id}: a checkpoint given as written`);
             const given      = patch === undefined ? given0 : patch(copyOf(given0));
             if (patch !== undefined && canonical(given) === canonical(given0))
                 fail(`${id}: a checkpoint patched to what it is`);
@@ -1626,13 +1631,84 @@ function signedHistories() {
     finalRefused('epoch-final-identification-hash-unknown', "The final checkpoint of the first epoch naming the identification hash 'sha1' for the next one: a server refuses profiles it can not calculate, the identification hash is sha256, sha384 or sha512.", B('11.1'),
                  'epoch-1-checkpoint-0-sha1', withProfile('identificationHash', 'sha1'), 'The identification hash of an epoch must be sha256, sha384 or sha512!');
     finalRefused('epoch-final-canonicalization-unknown', "The final checkpoint of the first epoch naming the canonicalization 'styx-canonical-json-v2' for the next one: a server refuses profiles it can not calculate.", B('11.1'),
-                 'epoch-1-checkpoint-0-canonicalization-v2', withProfile('canonicalization', 'styx-canonical-json-v2'), "The canonicalization of an epoch must be 'styx-canonical-json-v1'");
+                 'epoch-1-checkpoint-0-canonicalization-v2', withProfile('canonicalization', 'styx-canonical-json-v2'), "Invalid next epoch of the final checkpoint: The canonicalization of an epoch must be 'styx-canonical-json-v1', the one this implementation calculates!");
     finalRefused('epoch-final-signature-algorithm-unknown', "The final checkpoint of the first epoch naming the signature algorithm 'RS1' for the next one, besides ES256 and Ed25519: a server refuses profiles it can not calculate.", B('11.1'),
                  'epoch-1-checkpoint-0-RS1', withProfile('signatureAlgorithms', [ 'ES256', 'Ed25519', 'RS1' ]),
                  "Invalid next epoch of the final checkpoint: 'RS1' is no signature algorithm this implementation signs with!");
+    finalRefused('epoch-final-profile-unknown', "The final checkpoint of the first epoch naming a profile 'extra' of the next one: a server refuses profiles it can not calculate.", B('11.1'),
+                 'epoch-1-checkpoint-0-profile-extra', withProfile('extra', true), "Invalid next epoch of the final checkpoint: Unknown profile 'extra' of an epoch!");
+
+    // The signature algorithms of an epoch are kept and written each once, in their ordinal order (11.1): the next epoch of
+    // a final checkpoint giving them otherwise is the same epoch, the checkpoint identified and signed over them as
+    // written, never as given (WWCP_POI.TS 045d32c; 0.7.0 identified it as given).
+    const ALGORITHMS_GIVEN = { 'out-of-order': [ 'Ed25519', 'ES256' ], 'twice': [ 'ES256', 'Ed25519', 'ES256' ] };
+    const algorithmsAs     = (algorithms) => checkpoint => ({ ...checkpoint, next: { ...checkpoint.next, profiles: { ...checkpoint.next.profiles, signatureAlgorithms: algorithms } } });
+    const stepsBeforeFinal = epochs.steps();
+    const finalAsGiven     = {};
+    if (finalOf1().next.profiles.signatureAlgorithms.join() !== [ ...new Set(ALGORITHMS_GIVEN['twice']) ].sort().join())
+        fail('history-epochs: the algorithms given are not those of the second epoch');
+    for (const [ how, algorithms ] of Object.entries(ALGORITHMS_GIVEN)) {
+        const asWritten = finalOf1({ givenAs: algorithmsAs(algorithms) });
+        const asGiven   = finalOf1({ givenAs: algorithmsAs(algorithms), identifiedAsGiven: true });
+        if (asWritten['@id'] !== finalControlId || asGiven['@id'] === finalControlId)
+            fail(`history-epochs: the algorithms ${how} change the identification of the final checkpoint as written, or not as given`);
+        finalAsGiven[how] = epochs.keep(`epoch-1-checkpoint-0-algorithms-${how}`, asWritten);
+        E.refused(`epoch-final-algorithms-${how}-identified-as-given`, `The final checkpoint of the first epoch giving the signature algorithms of the next one ${how === 'twice' ? 'with one of them twice' : 'out of their ordinal order'}, ${JSON.stringify(algorithms)}, identified over them as given: it is identified over them as written, each once, in their ordinal order. Identified so, it is taken.`, B('11.1'),
+                  `epoch-1-checkpoint-0-algorithms-${how}-identified-as-given`, asGiven, finalAsGiven[how],
+                  { op: 'takeCheckpoint', reason: `The checkpoint identification '${asGiven['@id']}' is not the one of its content, '${finalControlId}'!` });
+    }
 
     epochs.takeCheckpoint('epoch-1-checkpoint-0', finalOf1());
     const genesis2 = epochs.nextEpoch();
+    const atGenesis2 = epochs.expectHead();
+
+    for (const [ how, algorithms ] of Object.entries(ALGORITHMS_GIVEN))
+        replay(`epoch-final-algorithms-${how}`, epochs, 'accepted', `The final checkpoint of the first epoch giving the signature algorithms of the next one ${how === 'twice' ? 'with one of them twice' : 'out of their ordinal order'}, ${JSON.stringify(algorithms)}, identified and signed over them as written, each once, in their ordinal order: taken, and the second epoch starts from it, its genesis identified over them as written.`, B('11.1'),
+               { steps: [ ...stepsBeforeFinal, { op: 'takeCheckpoint', document: finalAsGiven[how] }, { op: 'startNextEpoch', genesisCommitId: genesis2['@id'] }, atGenesis2 ] });
+
+    // A snapshot of the genesis of the second epoch (10.5), its commit naming the profiles of the epoch as given: identified
+    // and signed over them as written, `given` changing the profiles of the commit and of the epoch of the snapshot,
+    // `identifiedAsGiven` identifying and signing the commit over them as given.
+    const genesis2Content    = epochs.head.content;
+    const profilesOf2        = epochs.epoch.profiles;
+    const snapshotOfGenesis2 = (name, { commitProfiles = profilesOf2, epochOf = { epoch: 2, profiles: commitProfiles }, identifiedAsGiven = false } = {}) => {
+        const written   = without(genesis2, '@id');
+        const given     = { ...written, profiles: commitProfiles };
+        const over      = identifiedAsGiven ? given : written;
+        const commitId  = commitIdOf(over, epochs.epoch.hash);
+        const fields    = { role: 'roamingNetworkOperator', signer: leader.signer, signedAt: minute(2), algorithm: alphaParty.algorithm, keyId: alphaParty.id };
+        const signature = { ...fields, value: alphaParty.sign(roleSignatureInput(CONTEXTS.commitSignature, fields, 'commit', commitAsSigned({ '@id': commitId, ...over }))) };
+        return epochs.keepDocument(name, { commit: { '@id': commitId, ...given, signatures: [ signature ] }, roamingNetwork: genesis2Content, epoch: epochOf });
+    };
+    const snapshot2          = snapshotOfGenesis2('epoch-2-snapshot');
+    const withAlgorithms     = (algorithms) => ({ ...profilesOf2, signatureAlgorithms: algorithms });
+
+    for (const [ how, algorithms ] of Object.entries(ALGORITHMS_GIVEN)) {
+        const given = withAlgorithms(algorithms);
+        const asWritten = snapshotOfGenesis2(`epoch-2-snapshot-algorithms-${how}`, { commitProfiles: given });
+        replay(`epoch-genesis-algorithms-${how}`, epochs, 'accepted', `A history started from a snapshot of the genesis of the second epoch giving its signature algorithms ${how === 'twice' ? 'with one of them twice' : 'out of their ordinal order'}, ${JSON.stringify(algorithms)}, in its commit and its epoch, the commit identified and signed over them as written, each once, in their ordinal order: taken, its head the genesis as written.`, `${B('11.1')}; ${B('10.5')}`,
+               { steps: [ { op: 'fromSnapshot', document: asWritten }, atGenesis2 ] });
+        const asGiven = snapshotOfGenesis2(`epoch-2-snapshot-algorithms-${how}-identified-as-given`, { commitProfiles: given, identifiedAsGiven: true });
+        const givenId = commitIdOf({ ...without(genesis2, '@id'), profiles: given }, epochs.epoch.hash);
+        if (givenId === genesis2['@id'])
+            fail(`history-epochs: the algorithms ${how} do not change the identification of the genesis as given`);
+        replay(`epoch-genesis-algorithms-${how}-identified-as-given`, epochs, 'refused', `A history started from a snapshot of the genesis of the second epoch giving its signature algorithms ${how === 'twice' ? 'with one of them twice' : 'out of their ordinal order'}, ${JSON.stringify(algorithms)}, the commit identified over them as given: it is identified over them as written. Identified so, it is taken.`, `${B('11.1')}; ${B('10.5')}`,
+               { steps: [ { op: 'fromSnapshot', document: asGiven } ], control: asWritten,
+                 reason: `Invalid commit of the snapshot: The commit identification '${givenId}' is not the one of its content, '${genesis2['@id']}'!` });
+    }
+
+    // What a snapshot says of its epoch, and its genesis of the profiles, read as both read them (11.1, 10.5).
+    const snapshotRefused = (id, description, name, more, reason) =>
+        replay(id, epochs, 'refused', `${description} As it is, it is taken.`, `${B('11.1')}; ${B('10.5')}`,
+               { steps: [ { op: 'fromSnapshot', document: snapshotOfGenesis2(name, more) } ], control: snapshot2, reason });
+    snapshotRefused('epoch-snapshot-epoch-0', 'A history started from a snapshot of the genesis of the second epoch, the snapshot naming its epoch as the epoch 0: epochs are numbered from 1 on.',
+                    'epoch-2-snapshot-epoch-0', { epochOf: { epoch: 0, profiles: profilesOf2 } }, 'Invalid epoch of the snapshot: An epoch must be { epoch, profiles }, its number from 1 on!');
+    snapshotRefused('epoch-snapshot-profile-unknown', "A history started from a snapshot of the genesis of the second epoch, the snapshot naming a profile 'extra' of its epoch: a server refuses profiles it can not calculate.",
+                    'epoch-2-snapshot-profile-extra', { epochOf: { epoch: 2, profiles: { ...profilesOf2, extra: true } } }, "Invalid epoch of the snapshot: Unknown profile 'extra' of an epoch!");
+    snapshotRefused('epoch-genesis-profile-unknown', "A history started from a snapshot of the genesis of the second epoch, its commit naming a profile 'extra' of the epoch, identified and signed so: a server refuses profiles it can not calculate.",
+                    'epoch-2-snapshot-genesis-profile-extra', { commitProfiles: { ...profilesOf2, extra: true }, epochOf: { epoch: 2, profiles: profilesOf2 }, identifiedAsGiven: true }, "Invalid commit of the snapshot: Invalid profiles of the epoch: Unknown profile 'extra' of an epoch!");
+    snapshotRefused('epoch-genesis-canonicalization-unknown', "A history started from a snapshot of the genesis of the second epoch, its commit and its epoch naming the canonicalization 'styx-canonical-json-v2', the commit identified and signed so: a server refuses profiles it can not calculate.",
+                    'epoch-2-snapshot-canonicalization-v2', { commitProfiles: { ...profilesOf2, canonicalization: 'styx-canonical-json-v2' }, identifiedAsGiven: true }, "Invalid commit of the snapshot: Invalid profiles of the epoch: The canonicalization of an epoch must be 'styx-canonical-json-v1', the one this implementation calculates!");
 
     // The first checkpoint of the next epoch names the final checkpoint of the one before, as it is (11.3), and every
     // checkpoint its own epoch (10.1).

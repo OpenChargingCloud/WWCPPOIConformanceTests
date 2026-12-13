@@ -40,8 +40,11 @@ function isLinearAppendPrefix(historyId: string, steps: readonly ReplayStep[]): 
     if (steps.length === 0 || steps[0]?.op !== 'fromSnapshot')
         return false;
 
+    // A snapshot of a later epoch names it, which the cached head snapshot { commit, roamingNetwork } would leave out.
     const snapDoc    = historyDocument(historyId, steps[0].document);
-    const snapCommit = isObject(snapDoc) ? snapDoc['commit'] : undefined;
+    if (!isObject(snapDoc) || snapDoc['epoch'] !== undefined)
+        return false;
+    const snapCommit = snapDoc['commit'];
     let   prevId     = isObject(snapCommit) ? snapCommit['@id'] : undefined;
     if (typeof prevId !== 'string')
         return false;
