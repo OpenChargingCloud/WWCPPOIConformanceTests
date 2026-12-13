@@ -1650,9 +1650,9 @@ function signedHistories() {
     firstRefused('epoch-first-checkpoint-previous-other-epoch', 'The first checkpoint of the second epoch naming the final checkpoint of the first epoch as one of the epoch 2.',
                  'epoch-2-checkpoint-0-previous-epoch-2', withPrevious('epoch', 2),
                  { csharp: 'The first checkpoint of an epoch names the final checkpoint of the epoch just before.', typescript: 'of the epoch 2 names a checkpoint of the epoch 2, not of the one just before!' });
-    firstRefused('epoch-first-checkpoint-previous-other-etags', 'The first checkpoint of the second epoch naming the final checkpoint of the first epoch with the ETags of the genesis of the first epoch (WWCP_POI3 names the checkpoint twice, not the ETags).',
+    firstRefused('epoch-first-checkpoint-previous-other-etags', 'The first checkpoint of the second epoch naming the final checkpoint of the first epoch with the ETags of the genesis of the first epoch.',
                  'epoch-2-checkpoint-0-previous-other-etags', withPrevious('eTags', genesis1.eTags),
-                 { csharp: `The checkpoint names the final checkpoint '${finalControlId}' of the epoch before, but this epoch starts from '${finalControlId}'!`, typescript: 'names another final checkpoint of the epoch before than this history started from!' });
+                 { csharp: `The checkpoint names the final checkpoint '${finalControlId}' of the epoch before with other ETags than this epoch starts from!`, typescript: 'names another final checkpoint of the epoch before than this history started from!' });
     firstRefused('epoch-checkpoint-of-another-epoch', 'The first checkpoint of the second epoch naming the epoch 1 as its own, identified with SHA-512 as the second epoch is: a checkpoint is of the epoch it names, and one of the first epoch is identified with SHA-256.',
                  'epoch-2-checkpoint-0-of-epoch-1', checkpoint => ({ ...checkpoint, epoch: 1 }),
                  { csharp: 'The checkpoints of the first epoch are identified with SHA-256.', typescript: 'of the first epoch is identified with SHA-256!' });
