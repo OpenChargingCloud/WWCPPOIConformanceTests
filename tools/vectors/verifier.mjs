@@ -1801,16 +1801,15 @@ function verifierVectors() {
                     { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; WWCP_POI c4c3c5a` });
 
         // A publication required (P11): not refused, the result names it - "Required price publication evidence is
-        // incomplete" among the diagnostics, where the checks reach their end, a price unsupported too (D36: WWCP_POI.TS
-        // names it only of a price without failure).
+        // incomplete" among the diagnostics, where the checks reach their end, a price unsupported too (D36, fixed in
+        // WWCP_POI.TS: it named it only of a price without failure).
         const REQUIRED = `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 14.5`;
         priceVector('sessionPrice-publication-required-published', 'POIPrices', 'session-with-price.chargy', `${said('POIPrices', 'session-with-price.chargy')}, a publication required: it is published.`,
                     'valid valid bound valid not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [] });
         priceVector('sessionPrice-publication-required-missing', 'POIPrices', 'missing-publication.chargy', `${said('POIPrices', 'missing-publication.chargy')}, a publication required: the result names it missing.`,
                     'valid valid bound missing not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [], requiredPublicationIncomplete: true });
         priceVector('sessionPrice-publication-required-unsupported', 'POIPrices', 'contract-mode-unpublished.chargy', `${OWN_SAYS['contract-mode-unpublished.chargy']}, a publication required: the price unsupported, the publication missing.`,
-                    'valid valid unsupported missing not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [], requiredPublicationIncomplete: true,
-                                                                          deviates: 'requiredPublicationDiagnosis' });
+                    'valid valid unsupported missing not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [], requiredPublicationIncomplete: true });
 
         // Price statements of a station proof advancing by more than 1,000,000 (P7, D35): no price of them is current, as a
         // server would not have taken them (12.2). By 1,000,000 they are taken. WWCP_POI3 checks no advance in a proof.

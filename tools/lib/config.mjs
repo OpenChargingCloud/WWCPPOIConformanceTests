@@ -69,7 +69,6 @@ export const DEVIATIONS = {
     historicalOperationDeadline: { implementations: [ CSHARP ],     anchor: 'd33-historical-operation-deadline' },
     anchorNotBefore:             { implementations: [ CSHARP ],     anchor: 'd34-anchor-not-before' },
     priceSequenceGap:            { implementations: [ CSHARP ],     anchor: 'd35-price-sequence-gap' },
-    requiredPublicationDiagnosis:{ implementations: [ TYPESCRIPT ], anchor: 'd36-required-publication-diagnosis' },
     trustTransitionIndentedSize: { implementations: [ CSHARP ],     anchor: 'd37-trust-transition-indented-size' },
     compositeMeterKeys:          { implementations: [ CSHARP ],     anchor: 'd38-composite-meter-keys' },
 };

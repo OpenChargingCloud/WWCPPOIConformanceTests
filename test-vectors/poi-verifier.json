@@ -2727,11 +2727,7 @@
         },
         "organizations": [],
         "requiredPublicationIncomplete": true
-      },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d36-required-publication-diagnosis"
+      }
     },
     {
       "expected": "accepted",

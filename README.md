@@ -21,9 +21,9 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `75c3ab5`, WWCP_POI.TS `765cb30`, Hermod
-`1afed97a`, Styx `cefafd10`); ten known deviations are open, D29 to D38 of `docs/implementation-deviations.md`, the
-parity decisions of WWCP_POI.TS 0.8.0 made into vectors before the fixes, each pinned on the implementation that
-deviates (nine of WWCP_POI3, one of WWCP_POI.TS), and every refusal is refused for the reason it names, as each
+`1afed97a`, Styx `cefafd10`); nine known deviations of WWCP_POI3 are open, D29 to D35, D37 and D38 of
+`docs/implementation-deviations.md`, the parity decisions of WWCP_POI.TS 0.8.0 made into vectors before the fixes,
+each pinned on WWCP_POI3 (D36, WWCP_POI.TS's, is fixed there), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
@@ -90,13 +90,13 @@ Their vectors hold both implementations to it - see
 | D33 | WWCP_POI3 does not bound a historical trust context to its operation deadline, `evaluatedAt + 60 s` (`historical-operation-*`, `sessionPrice-operation-deadline`) |
 | D34 | WWCP_POI3 begins the validity of the certificates of a meter key with the meter certificate, not with a later `notBefore` of the caller-trusted CA issuing it (`meterKey-cert-validity-anchor-not-before`) |
 | D35 | WWCP_POI3 takes price statements of a station proof advancing by more than 1,000,000 (`sessionPrice-sequence-gap`); open: whether such evidence is refused (WWCP_POI's fix) or reported with no price selected (WWCP_POI.TS), Achim decides |
-| D36 | WWCP_POI.TS names a publication required and not given only of a price without failure (`sessionPrice-publication-required-unsupported`) |
+| D36 | ✅ WWCP_POI.TS named a publication required and not given only of a price without failure (`sessionPrice-publication-required-unsupported`): fixed in WWCP_POI.TS, not pinned yet |
 | D37 | WWCP_POI3 takes a trust transition beyond 2,097,152 bytes indented, within 2 MiB canonically (`trustTransition-excessive`) |
 | D38 | WWCP_POI3 refuses composite ML-DSA meter keys, RFC 10073 (the 5 `meterKey-composite-*`) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
-D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19, D20 and D25 to D38 are new; D29 to D38 are open, the parity
+D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19, D20 and D25 to D38 are new; D29 to D35, D37 and D38 are open, the parity
 decisions of WWCP_POI.TS 0.8.0, made into vectors before the fixes. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the

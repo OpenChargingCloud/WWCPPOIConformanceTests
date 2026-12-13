@@ -58,7 +58,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D33](#d33-historical-operation-deadline) | A historical trust context is not bounded to its operation deadline, `evaluatedAt + 60 s`: a verification 60 s after it, or before it, is taken | WWCP_POI3 | `historical-operation-deadline`, `historical-operation-before-evaluation`, `sessionPrice-operation-deadline` | medium | new |
 | [D34](#d34-anchor-not-before) | The validity of the certificates of a meter key begins with the meter certificate, not with a later `notBefore` of the caller-trusted CA issuing it | WWCP_POI3 | `meterKey-cert-validity-anchor-not-before` | low | new |
 | [D35](#d35-price-sequence-gap) | Price statements of a station proof advancing by more than 1,000,000 are taken, the later one selected | WWCP_POI3 | `sessionPrice-sequence-gap` | medium | new |
-| [D36](#d36-required-publication-diagnosis) | A publication required and not given is named among the diagnostics only of a price without failure, not of an unsupported one | WWCP_POI.TS | `sessionPrice-publication-required-unsupported` | low | new |
+| [D36](#d36-required-publication-diagnosis) | ✅ A publication required and not given is named among the diagnostics only of a price without failure, not of an unsupported one: **fixed** in WWCP_POI.TS, its commit not pinned yet | WWCP_POI.TS | `sessionPrice-publication-required-unsupported` | low | new |
 | [D37](#d37-trust-transition-indented-size) | A trust transition within 2 MiB canonically but beyond 2,097,152 bytes indented is taken | WWCP_POI3 | `trustTransition-excessive` | low | new |
 | [D38](#d38-composite-meter-keys) | A composite ML-DSA meter key (RFC 10073) is refused | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 
@@ -100,13 +100,13 @@ builds every value itself; D26 to D28, WWCP_POI.TS's, an unpaired surrogate kept
 fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired surrogate as U+FFFD. D29 to D38 are the parity decisions
 Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` of WWCP_POI.TS): where the two
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's,
-D36 is WWCP_POI.TS's; all are open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+D36 was WWCP_POI.TS's and is fixed there; the others are open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, each in its own words), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS have no API in WWCP_POI3 yet, so that their vectors `require` a capability WWCP_POI3
 does not declare. Of the 1500 vectors, both
 implementations run all but these 26 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
-signatures of the head of a snapshot - and agree on every one of them but those of D29 to D38 (see
+signatures of the head of a snapshot - and agree on every one of them but those of D29 to D35, D37 and D38 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1141,7 +1141,7 @@ deviates. If he decides for the refusal, the vector becomes a refusal of both an
 
 
 <a id="d36-required-publication-diagnosis"></a>
-## D36. A publication required and not given is named only of a price without failure
+## D36. ✅ A publication required and not given is named only of a price without failure
 
 **Vector:** `sessionPrice-publication-required-unsupported` of `poi-verifier.json`, of
 `chargy/POIPrices/contract-mode-unpublished.chargy`: a price unsupported (a contract of the simple profile), not
@@ -1154,6 +1154,9 @@ incomplete" among its diagnostics (`requiredPublicationIncomplete` of the vector
 paths. WWCP_POI.TS adds it only where no price failure is.
 
 **Why it matters:** low: a diagnosis, not a verdict.
+
+**Fixed** in WWCP_POI.TS (its commit not pinned yet): the diagnosis comes as in `SessionPriceEvidence.cs` of WWCP_POI3,
+wherever the checks reach their end - an applicability `bound`, `unbound` or `unsupported`, a price failure besides.
 
 
 <a id="d37-trust-transition-indented-size"></a>
