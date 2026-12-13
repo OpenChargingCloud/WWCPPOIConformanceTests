@@ -283,7 +283,8 @@ function generatedHistory(id, description, genesis, leader) {
         // signed as written, the change set and the commit, as WWCP_POI3 writes it again; `identifiedAsGiven`, the change
         // set identified and signed as given instead, the commit still as written; `commitAsGiven`, the change set
         // identified and signed as written, the commit identified and signed over it as given.
-        prepare: ({ createdAt, description: what, changes, signers, metadata, preconditions, given, identifiedAsGiven = false, commitAsGiven = false, content, effective, before = head.content }) => {
+        // `commitPatch`, the commit as written changed before it is identified (with `commitHash`, where given) and signed.
+        prepare: ({ createdAt, description: what, changes, signers, metadata, preconditions, given, identifiedAsGiven = false, commitAsGiven = false, content, effective, before = head.content, commitPatch, commitHash = epoch.hash }) => {
             const after      = effective === undefined ? checkEffective(content ?? applied(before, changes, createdAt)) : (content ?? applied(before, changes, createdAt));
             const changeSet  = { roamingNetworkId: genesis['@id'], createdAt, description: { en: what }, ...(metadata === undefined ? {} : { metadata }), changes,
                                  ...(preconditions === undefined ? {} : { preconditions }),
@@ -292,16 +293,19 @@ function generatedHistory(id, description, genesis, leader) {
             const changeSetId = changeSetIdOf(identified);
             const signedAs   = { '@id': changeSetId, ...identified };
             const signed     = { '@id': changeSetId, ...changeSet };
-            const commit     = { roamingNetworkId: genesis['@id'], revision: head.commit.revision + 1, eTags: eTagsOf(after, effective ?? after), ...(epoch.number > 1 ? { epoch: epoch.number } : {}),
+            const written0   = { roamingNetworkId: genesis['@id'], revision: head.commit.revision + 1, eTags: eTagsOf(after, effective ?? after), ...(epoch.number > 1 ? { epoch: epoch.number } : {}),
                                  parentIds: [ head.commit['@id'] ],
                                  changeSet: { ...signed, signatures: signers.map(key => ({ algorithm: key.algorithm, keyId: key.id, value: key.sign(changeSetSignatureInput(signedAs, { algorithm: key.algorithm, keyId: key.id })) })) } };
+            const commit     = commitPatch === undefined ? written0 : commitPatch(copyOf(written0));
+            if (commitPatch !== undefined && canonical(commit) === canonical(written0))
+                fail(`${id}: the commit of '${what}' is patched to what it is`);
             if (commitAsGiven) {
                 const ofGiven = { ...commit, changeSet: { ...given(without(commit.changeSet, '@id', 'signatures')), '@id': changeSetId, signatures: commit.changeSet.signatures } };
                 if (canonical(ofGiven.changeSet) === canonical(commit.changeSet))
                     fail(`${id}: the change set '${what}' is given as written`);
                 return { commit: signCommit({ '@id': commitIdOf(ofGiven, epoch.hash), ...ofGiven }, [ { key: leader.key } ], createdAt), content: after };
             }
-            const written    = signCommit({ '@id': commitIdOf(commit, epoch.hash), ...commit }, [ { key: leader.key } ], createdAt);
+            const written    = signCommit({ '@id': commitIdOf(commit, commitHash), ...commit }, [ { key: leader.key } ], createdAt);
             if (given === undefined)
                 return { commit: written, content: after };
             const asGiven    = { ...given(without(written.changeSet, '@id', 'signatures')), '@id': written.changeSet['@id'], signatures: written.changeSet.signatures };
@@ -339,7 +343,8 @@ function generatedHistory(id, description, genesis, leader) {
          * epoch for the first; the first of a later epoch names the final one of the epoch before (11.3). That one as given,
          * previousAs, identifies it and is signed with it if identifiedAsGiven, else as written: { epoch, checkpointId, eTags }.
          */
-        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false }) => {
+        // `patch`, the content changed before it is identified and signed: the checkpoint as a server making it so would.
+        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false, patch }) => {
             const latest   = head.checkpoints.at(-1);
             const all      = head.versions.map(version => version.commit);
             const until    = all.findIndex(commit => commit['@id'] === commitId);
@@ -353,8 +358,11 @@ function generatedHistory(id, description, genesis, leader) {
                                ...(latest === undefined && epoch.previous !== undefined ? { previous: epoch.previous } : {}) };
             if (previousAs !== undefined && content.previous === undefined)
                 fail(`${id}: only the first checkpoint of a later epoch names the epoch before`);
-            const given      = previousAs === undefined ? content : { ...content, previous: previousAs };
-            const over       = identifiedAsGiven ? given : content;
+            const given0     = previousAs === undefined ? content : { ...content, previous: previousAs };
+            const given      = patch === undefined ? given0 : patch(copyOf(given0));
+            if (patch !== undefined && canonical(given) === canonical(given0))
+                fail(`${id}: a checkpoint patched to what it is`);
+            const over       = identifiedAsGiven || patch !== undefined ? given : content;
             const checkpointId = checkpointIdOf(over, epoch.hash);
             return { '@id': checkpointId, ...given, signatures: signedInRole(CONTEXTS.checkpointSignature, 'checkpoint', checkpointAsSigned({ '@id': checkpointId, ...over }), signers, createdAt) };
         },
@@ -1590,16 +1598,67 @@ function signedHistories() {
                                                                       commit: CONTEXTS.commit, checkpoint: CONTEXTS.checkpoint, priceStatement: CONTEXTS.priceStatement, signatureAlgorithms });
     const by = (...keys) => keys.map(key => ({ key }));
 
-    const renamed = (name, at) => epochs.prepare({ createdAt: at, description: `rn1: ${name.en}`, signers: [ alphaParty, betaParty ],
-                                                   changes: [ update('RoamingNetwork', 'rn1', 'name', found(epochs, 'RoamingNetwork', 'rn1', 'name'), name) ] });
-
-    epochs.take('epoch-1-commit-1', renamed({ en: 'Example of three epochs' }, minute(1)));
-    epochs.takeCheckpoint('epoch-1-checkpoint-0', epochs.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaEd448), final: true, next: { epoch: 2, profiles: profiles('sha512', [ 'ES256', 'Ed25519' ]) } }));
-    epochs.nextEpoch();
-    epochs.takeCheckpoint('epoch-2-checkpoint-0', epochs.checkpoint({ createdAt: minute(3), signers: by(alphaParty, alphaES256), final: true, next: { epoch: 3, profiles: profiles('sha384', [ 'Ed25519' ]) } }));
-    const genesis3 = epochs.nextEpoch();
+    const renamed = (name, at, more = {}) => epochs.prepare({ createdAt: at, description: `rn1: ${name.en}`, signers: [ alphaParty, betaParty ],
+                                                              changes: [ update('RoamingNetwork', 'rn1', 'name', found(epochs, 'RoamingNetwork', 'rn1', 'name'), name) ], ...more });
 
     const E = replaysOf(epochs);
+    const reasonOf = (reason) => typeof reason === 'string' ? { reason } : { reasons: { [CSHARP]: reason.csharp, [TYPESCRIPT]: reason.typescript } };
+
+    epochs.take('epoch-1-commit-1', renamed({ en: 'Example of three epochs' }, minute(1)));
+
+    // The final checkpoint of an epoch (11.1, 11.2): of the head, naming the next epoch, whose number follows and whose
+    // profiles a server can calculate. Each refused one identified and signed as it is given, by the same keys.
+    const genesis1     = epochs.head.versions[0].commit;
+    const finalOf1     = (more = {}) => epochs.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaEd448), final: true, next: { epoch: 2, profiles: profiles('sha512', [ 'ES256', 'Ed25519' ]) }, ...more });
+    const finalControl = epochs.keep('epoch-1-checkpoint-0', finalOf1());
+    const finalControlId = finalOf1()['@id'];
+    const finalRefused = (id, description, basis, name, more, reason) =>
+        E.refused(id, `${description} The final checkpoint as it is, it is taken.`, basis, name, finalOf1(more), finalControl, { op: 'takeCheckpoint', ...reasonOf(reason) });
+    const withNext     = (change) => ({ patch: checkpoint => ({ ...checkpoint, next: change(copyOf(checkpoint.next)) }) });
+    const withProfile  = (name, value) => withNext(next => ({ ...next, profiles: { ...next.profiles, [name]: value } }));
+
+    finalRefused('epoch-final-next-not-following', 'The final checkpoint of the first epoch naming the epoch 3 as the next one: the next epoch is the one after it.', B('11.2'),
+                 'epoch-1-checkpoint-0-next-3', withNext(next => ({ ...next, epoch: 3 })),
+                 { csharp: 'The final checkpoint of an epoch names the next one.', typescript: 'of the epoch 1 names the epoch 3, not the next one!' });
+    finalRefused('epoch-final-without-next', 'A final checkpoint of the first epoch without the next epoch: a final checkpoint names it.', B('11.2'),
+                 'epoch-1-checkpoint-0-without-next', { patch: checkpoint => without(checkpoint, 'next') },
+                 { csharp: 'Invalid next epoch of the final checkpoint: An epoch must be { epoch, profiles }, its number from 1 on!', typescript: 'A final checkpoint is "final": true, with the next epoch as "next"!' });
+    finalRefused('epoch-final-identification-hash-unknown', "The final checkpoint of the first epoch naming the identification hash 'sha1' for the next one: a server refuses profiles it can not calculate, the identification hash is sha256, sha384 or sha512.", B('11.1'),
+                 'epoch-1-checkpoint-0-sha1', withProfile('identificationHash', 'sha1'), 'The identification hash of an epoch must be sha256, sha384 or sha512!');
+    finalRefused('epoch-final-canonicalization-unknown', "The final checkpoint of the first epoch naming the canonicalization 'styx-canonical-json-v2' for the next one: a server refuses profiles it can not calculate.", B('11.1'),
+                 'epoch-1-checkpoint-0-canonicalization-v2', withProfile('canonicalization', 'styx-canonical-json-v2'), "The canonicalization of an epoch must be 'styx-canonical-json-v1'");
+    finalRefused('epoch-final-signature-algorithm-unknown', "The final checkpoint of the first epoch naming the signature algorithm 'RS1' for the next one, besides ES256 and Ed25519: a server refuses profiles it can not calculate.", B('11.1'),
+                 'epoch-1-checkpoint-0-RS1', withProfile('signatureAlgorithms', [ 'ES256', 'Ed25519', 'RS1' ]),
+                 { csharp: "Invalid next epoch of the final checkpoint: 'RS1' is no signature algorithm this implementation signs with!", typescript: "Unknown or noncanonical signature algorithm 'RS1'!" });
+
+    epochs.takeCheckpoint('epoch-1-checkpoint-0', finalOf1());
+    const genesis2 = epochs.nextEpoch();
+
+    // The first checkpoint of the next epoch names the final checkpoint of the one before, as it is (11.3), and every
+    // checkpoint its own epoch (10.1).
+    const firstOf2       = (more = {}) => epochs.checkpoint({ createdAt: minute(3), signers: by(alphaParty, alphaES256), final: true, next: { epoch: 3, profiles: profiles('sha384', [ 'Ed25519' ]) }, ...more });
+    const firstControl   = epochs.keep('epoch-2-checkpoint-0', firstOf2());
+    const firstRefused   = (id, description, name, patch, reason) =>
+        E.refused(id, `${description} Naming it as it is, it is taken.`, B('11.3'), name, firstOf2({ patch }), firstControl, { op: 'takeCheckpoint', ...reasonOf(reason) });
+    const withPrevious   = (name, value) => checkpoint => ({ ...checkpoint, previous: { ...checkpoint.previous, [name]: value } });
+
+    firstRefused('epoch-first-checkpoint-without-previous', 'The first checkpoint of the second epoch without the epoch before: it names the final checkpoint of the first epoch.',
+                 'epoch-2-checkpoint-0-without-previous', checkpoint => without(checkpoint, 'previous'), 'The first checkpoint of an epoch after the first one names the final checkpoint of the one before, no other checkpoint does');
+    firstRefused('epoch-first-checkpoint-previous-other-checkpoint', 'The first checkpoint of the second epoch naming another checkpoint of the first epoch as its final one.',
+                 'epoch-2-checkpoint-0-previous-other-checkpoint', withPrevious('checkpointId', 'ab'.repeat(32)),
+                 { csharp: `The checkpoint names the final checkpoint '${'ab'.repeat(32)}' of the epoch before, but this epoch starts from '${finalControlId}'!`, typescript: 'names another final checkpoint of the epoch before than this history started from!' });
+    firstRefused('epoch-first-checkpoint-previous-other-epoch', 'The first checkpoint of the second epoch naming the final checkpoint of the first epoch as one of the epoch 2.',
+                 'epoch-2-checkpoint-0-previous-epoch-2', withPrevious('epoch', 2),
+                 { csharp: 'The first checkpoint of an epoch names the final checkpoint of the epoch just before.', typescript: 'of the epoch 2 names a checkpoint of the epoch 2, not of the one just before!' });
+    firstRefused('epoch-first-checkpoint-previous-other-etags', 'The first checkpoint of the second epoch naming the final checkpoint of the first epoch with the ETags of the genesis of the first epoch (WWCP_POI3 names the checkpoint twice, not the ETags).',
+                 'epoch-2-checkpoint-0-previous-other-etags', withPrevious('eTags', genesis1.eTags),
+                 { csharp: `The checkpoint names the final checkpoint '${finalControlId}' of the epoch before, but this epoch starts from '${finalControlId}'!`, typescript: 'names another final checkpoint of the epoch before than this history started from!' });
+    firstRefused('epoch-checkpoint-of-another-epoch', 'The first checkpoint of the second epoch naming the epoch 1 as its own, identified with SHA-512 as the second epoch is: a checkpoint is of the epoch it names, and one of the first epoch is identified with SHA-256.',
+                 'epoch-2-checkpoint-0-of-epoch-1', checkpoint => ({ ...checkpoint, epoch: 1 }),
+                 { csharp: 'The checkpoints of the first epoch are identified with SHA-256.', typescript: 'of the first epoch is identified with SHA-256!' });
+
+    epochs.takeCheckpoint('epoch-2-checkpoint-0', firstOf2());
+    const genesis3 = epochs.nextEpoch();
 
     // The commit of a snapshot is signed in algorithms of its epoch, as every commit taken later, anchored or not (WWCP_POI
     // b43ff1a): a snapshot of the genesis of the third epoch, of Ed25519 alone, its commit signed with Ed448, which the
@@ -1640,7 +1699,24 @@ function signedHistories() {
               { op: 'takeCheckpoint', reason: `The checkpoint identification '${firstAsGiven['@id']}' is not the one of its content, '${firstAsWritten['@id']}'!` });
 
     epochs.takeCheckpoint('epoch-3-checkpoint-0', firstOfEpoch3);
-    epochs.take('epoch-3-commit-1', renamed({ en: 'Example of the third epoch' }, minute(5)));
+
+    // Every commit after the genesis of an epoch names it, is identified with its identification hash, and follows a
+    // commit of it: commits of different epochs are never one another's (11.3, 11.1).
+    const commitOf3      = (more = {}) => renamed({ en: 'Example of the third epoch' }, minute(5), more);
+    const commitControl  = epochs.keep('epoch-3-commit-1', commitOf3());
+    const commitRefused  = (id, description, basis, name, more, reason) =>
+        E.refused(id, `${description} As it is, it is taken.`, basis, name, commitOf3(more), commitControl, reasonOf(reason));
+
+    commitRefused('epoch-commit-without-epoch', 'A commit after the genesis of the third epoch not naming its epoch, identified with SHA-384 as the third epoch is: every commit after the genesis names its epoch, one naming none is of the first epoch, identified with SHA-256.', B('11.3'),
+                  'epoch-3-commit-1-without-epoch', { commitPatch: commit => without(commit, 'epoch') }, 'identified with the identification hash of its epoch');
+    commitRefused('epoch-commit-of-another-epoch', 'A commit after the genesis of the third epoch naming the epoch 2.', B('11.3'),
+                  'epoch-3-commit-1-of-epoch-2', { commitPatch: commit => ({ ...commit, epoch: 2 }) }, 'is one of the epoch 2, but this history is of the epoch 3!');
+    commitRefused('epoch-commit-identified-with-another-hash', 'A commit of the third epoch, whose identification hash is SHA-384, identified with SHA-256.', B('11.1'),
+                  'epoch-3-commit-1-sha256', { commitHash: 'sha256' }, 'identified with the same hash');
+    commitRefused('epoch-commit-parent-of-another-epoch', 'A commit of the third epoch following the genesis of the second epoch, identified with SHA-512: a commit and its parents are of one epoch, identified with its hash.', B('11.3'),
+                  'epoch-3-commit-1-after-genesis-2', { commitPatch: commit => ({ ...commit, parentIds: [ genesis2['@id'] ] }) }, 'identified with the same hash');
+
+    epochs.take('epoch-3-commit-1', commitOf3());
 
     epochs.keep('epoch-3-checkpoint-1', epochs.checkpoint({ createdAt: minute(6), signers: by(alphaParty) }));
     E.refused('epoch-later-checkpoint-algorithm-of-before', 'A later checkpoint of the third epoch, signed with ES256, an algorithm of the second epoch only: every checkpoint but the first is signed with the algorithms of its own epoch.', `${B('11.3')}; csharp-review 14`,
@@ -2454,6 +2530,106 @@ function signedHistories() {
         TPL.accepted('effective-grid-connection-point-energy-meter-templates',
                      'Updating ParkingSpaceTemplate TPL-2 advances effective ParkingSpace lastChange to minute(3), and GridConnectionPoint DE*GRD*GCP1 embeds an energyMeter inheriting manufacturerId, modelId, firmwareVersion, signatureMethods union, and lastChange from EMT-1 without adding lastChange to GridConnectionPoint itself.',
                      TPL_BASIS);
+
+        // ---- The effective parking spaces (9.2), calculated: a single value its own, else of the first of its templates
+        //      giving one; an array its own united with those of its templates in their order, of elements of the same key
+        //      the first one (texts compared without case, images by their URL), texts in ordinal order, images as given;
+        //      its lastChange the latest of its own and of its templates. Anchored on the two given above first.
+        const PS_SINGLES = [ 'roofed', 'illuminated', 'refrigerationOutlet' ];
+        const PS_UNIONS  = { parkingProductIds: 'ordinal', parkingRestrictions: 'withoutCase', images: 'url' };
+        const effectiveSpace = (space, templates) => {
+            const named  = (space.templateIds ?? []).map(id => templates.find(template => template['@id'].toLowerCase() === id.toLowerCase())).filter(Boolean);
+            const result = copyOf(space);
+            for (const single of PS_SINGLES)
+                if (result[single] === undefined) {
+                    const giving = named.find(template => template[single] !== undefined);
+                    if (giving !== undefined) result[single] = giving[single];
+                }
+            for (const [ union, rule ] of Object.entries(PS_UNIONS)) {
+                const all  = [ space, ...named ].flatMap(source => source[union] ?? []);
+                if (all.length === 0) continue;
+                const key  = rule === 'url' ? (element => element.url) : rule === 'withoutCase' ? (element => element.toLowerCase()) : (element => element);
+                const kept = all.filter((element, index) => all.findIndex(other => key(other) === key(element)) === index);
+                result[union] = rule === 'url' ? kept : kept.sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
+            }
+            result.lastChange = [ space.lastChange, ...named.map(template => template.lastChange) ].sort().at(-1);
+            return result;
+        };
+        // The energy meter of a grid connection point, of the energy meter templates of its grid operator, alike.
+        const EM_SINGLES  = [ 'role', 'manufacturerId', 'modelId', 'hardwareRevision', 'firmwareVersion' ];
+        const effectiveMeter = (meter, templates) => {
+            const named  = (meter.templateIds ?? []).map(id => templates.find(template => template['@id'].toLowerCase() === id.toLowerCase())).filter(Boolean);
+            const result = copyOf(meter);
+            for (const single of EM_SINGLES)
+                if (result[single] === undefined) {
+                    const giving = named.find(template => template[single] !== undefined);
+                    if (giving !== undefined) result[single] = giving[single];
+                }
+            const methods = [ ...new Set([ meter, ...named ].flatMap(source => source.signatureMethods ?? [])) ].sort();
+            if (methods.length > 0) result.signatureMethods = methods;
+            result.lastChange = [ meter.lastChange, ...named.map(template => template.lastChange) ].sort().at(-1);
+            return result;
+        };
+        const effectiveOf = (raw) => {
+            const effective = copyOf(raw);
+            const operator  = effective.parkingOperators[0];
+            operator.parkingSpaces = (operator.parkingSpaces ?? []).map(space => effectiveSpace(space, operator.parkingSpaceTemplates ?? []));
+            for (const grid of effective.gridOperators ?? [])
+                for (const point of grid.gridConnectionPoints ?? [])
+                    if (point.energyMeter !== undefined)
+                        point.energyMeter = effectiveMeter(point.energyMeter, grid.energyMeterTemplates ?? []);
+            return effective;
+        };
+        anchor('history-effective-templates: the effective content of its first commit',  canonical(effectiveOf(psRawAfter)),  canonical(psEffectiveAfter));
+        anchor('history-effective-templates: the effective content of its second commit', canonical(effectiveOf(gcpRawAfter)), canonical(gcpEffectiveAfter));
+
+        const PRK         = [ 'ParkingOperator', 'DE*PRK' ];
+        const tplPrepare  = (createdAt, what, changes) => {
+            const content = applied(tplHistory.head.content, changes, createdAt);
+            return tplHistory.prepare({ createdAt, description: what, changes, signers: [ prkSigning ], content, effective: effectiveOf(content) });
+        };
+
+        // The order of templateIds is content (9.1): PS-2 names TPL-2 before TPL-1, so that it takes the single values of
+        // TPL-2 first - not roofed, not illuminated - and, of the parking restrictions both give without case, the
+        // spelling of TPL-2, 'evonly'. TPL-3 is named by no parking space.
+        tplHistory.take('template-order-3', tplPrepare(minute(4), 'Add ParkingSpaceTemplate TPL-3 and ParkingSpace PS-2 naming TPL-2 before TPL-1', [
+            add('ParkingSpaceTemplate', { '@id': 'TPL-3', roofed: true, illuminated: true, parkingRestrictions: [ 'Customers' ] }, PRK),
+            add('ParkingSpace',         { '@id': 'PS-2', parkingProductIds: [ 'PROD-A' ], templateIds: [ 'TPL-2', 'TPL-1' ] }, PRK),
+        ]));
+        if (effectiveOf(tplHistory.head.content).parkingOperators[0].parkingSpaces.find(space => space['@id'] === 'PS-2').roofed !== false)
+            fail('history-effective-templates: PS-2 does not take the single values of TPL-2 first');
+        TPL.accepted('effective-template-order',
+                     'A ParkingSpace PS-2 naming TPL-2 before TPL-1: the order of templateIds is content, so that PS-2 takes the single values of TPL-2 first (roofed and illuminated false, where PS-1, naming TPL-1 first, is roofed), and of the parking restrictions both templates give without case the spelling of the first, TPL-2.',
+                     `${B('9.1')}; ${B('9.2')}`);
+
+        // A member names no template that does not exist, each at most once; a template a member names is not removed (9.1).
+        const ps3 = (templateIds) => add('ParkingSpace', { '@id': 'PS-3', templateIds }, PRK);
+        const ps3Control = tplHistory.keep('template-ps-3-naming-tpl-3', tplPrepare(minute(5), 'Add ParkingSpace PS-3 naming TPL-3', [ ps3([ 'TPL-3' ]) ]));
+        TPL.refused('template-unknown', 'A ParkingSpace PS-3 naming the template TPL-9, which does not exist: a member names no template that does not exist. Naming TPL-3, it is taken.', B('9.1'),
+                    'template-ps-3-naming-tpl-9', tplPrepare(minute(5), 'Add ParkingSpace PS-3 naming TPL-9', [ ps3([ 'TPL-9' ]) ]), ps3Control,
+                    { reason: "The template 'TPL-9' of the parking space 'PS-3' is unknown at the parking operator 'DE*PRK'!" });
+        TPL.refused('template-named-twice', 'A ParkingSpace PS-3 naming TPL-3 twice, the second time in other case: a member names each template at most once, identifications compared without case. Naming it once, it is taken.', B('9.1'),
+                    'template-ps-3-naming-tpl-3-twice', tplPrepare(minute(5), 'Add ParkingSpace PS-3 naming TPL-3 twice', [ ps3([ 'TPL-3', 'tpl-3' ]) ]), ps3Control,
+                    { reason: "A template of the parking space 'PS-3' must not be given twice!" });
+
+        const removeTemplate = (id) => remove('ParkingSpaceTemplate', id, found(tplHistory, 'ParkingSpaceTemplate', id), PRK);
+        const removeTpl3     = tplPrepare(minute(5), 'Remove ParkingSpaceTemplate TPL-3', [ removeTemplate('TPL-3') ]);
+        TPL.refused('template-named-removed', 'Removing ParkingSpaceTemplate TPL-1, which PS-1 (as tpl-1) and PS-2 name: a template a member names can not be removed. Removing TPL-3, which no member names, is taken.', B('9.1'),
+                    'template-remove-tpl-1', tplPrepare(minute(5), 'Remove ParkingSpaceTemplate TPL-1', [ removeTemplate('TPL-1') ]),
+                    tplHistory.keep('template-remove-tpl-3', removeTpl3),
+                    { reason: "The template 'tpl-1' of the parking space 'PS-1' is unknown at the parking operator 'DE*PRK'!" });
+        tplHistory.take('template-remove-tpl-3', removeTpl3);
+
+        // A group gives its members nothing (9.3): a ParkingSpaceGroup naming PS-1 and PS-2 changes neither of them.
+        const beforeGroup = effectiveOf(tplHistory.head.content).parkingOperators[0].parkingSpaces;
+        tplHistory.take('parking-space-group-5', tplPrepare(minute(6), 'Add ParkingSpaceGroup PSG-1 of PS-1 and PS-2', [
+            add('ParkingSpaceGroup', { '@id': 'PSG-1', name: { en: 'Both spaces' }, parkingSpaceIds: [ 'PS-1', 'PS-2' ] }, PRK),
+        ]));
+        if (canonical(effectiveOf(tplHistory.head.content).parkingOperators[0].parkingSpaces) !== canonical(beforeGroup))
+            fail('history-effective-templates: the group changes a parking space');
+        TPL.accepted('effective-group-gives-nothing',
+                     'TPL-3 removed, which no member names, then a ParkingSpaceGroup PSG-1 naming PS-1 and PS-2: a group gives its members nothing, neither of them changes, nor its lastChange.',
+                     `${B('9.1')}; ${B('9.3')}`);
     }
 
 

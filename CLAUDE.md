@@ -52,7 +52,11 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   anchored in a trust anchor (10.5), which the C# harness checks with WWCP_POI3's public `TryFromAnchoredSnapshot` /
   `TryFromAnchoredCheckpointSnapshot`, as its peer starts. What it calculates (CBOR, the effective tree,
   identifications, signature inputs, attestations) it anchors on the frozen run first. `history-effective-templates`
-  exercises effective `ParkingSpace` and `GridConnectionPoint.energyMeter` templates (9.2), and `history-merges`
+  exercises effective `ParkingSpace` and `GridConnectionPoint.energyMeter` templates (9.2), calculated by the generator
+  and anchored on the two given by hand: the order of `templateIds`, templates unknown, named twice or removed while
+  named (9.1), and a group giving nothing (9.3); `history-epochs` three epochs, with final checkpoints whose next epoch
+  does not follow or can not be calculated (11.1, 11.2), first checkpoints naming another epoch before, and commits of
+  another epoch or hash (11.3); and `history-merges`
   exercises deterministic three-way merges, element-by-element array merges, and merge refusals (5.3): their changes
   and conflicts calculated by `tools/lib/merge-control.mjs` (as `RevokedKeys` and `MergeChanges` of WWCP_POI3, of
   the versions alone: a key one branch removed or let expire carries no change set of the other into the merge; what
@@ -124,10 +128,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1551 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 1570 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 1508 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
+TS 1527 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
 further change set signatures of the head of a snapshot, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`.
