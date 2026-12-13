@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, fail } from '../lib/config.mjs';
+import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, deviation, fail } from '../lib/config.mjs';
 import { sha256, utf8 } from '../lib/crypto.mjs';
 import { RAW, canonical, hashOf, mth } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
@@ -464,7 +464,7 @@ export function statusVectors() {
         });
     };
 
-    const addStmtRefused = (id, description, reason, badCase, controlStmt, controlKeys = [ cpoEdStatus, cpoEsWild ]) => {
+    const addStmtRefused = (id, description, reason, badCase, controlStmt, controlKeys = [ cpoEdStatus, cpoEsWild ], more = {}) => {
         const control = {
             roamingNetworkId: 'rn1',
             operatorId:       'DE*GEF',
@@ -487,6 +487,7 @@ export function statusVectors() {
             ...(typeof reason === 'string' ? { reason } : { reasons: reason }),
             ...candidate,
             control,
+            ...more,
         });
     };
 
@@ -555,6 +556,30 @@ export function statusVectors() {
     addStmtAccepted('status-stmt-station-partial-available', 'ChargingStation partialAvailable/operational status statement.', stStationPartial);
     addStmtAccepted('status-stmt-pool-out-of-service',      'ChargingPool outOfService/outOfService status statement (usable = false).', stPoolOutOfService);
     addStmtAccepted('status-stmt-evse-door-not-closed',     'EVSE doorNotClosed status statement (EVSE-specific fault status, usable = false).', stEvseDoorOpen);
+
+    // The e-mobility provider of a reservation in its canonical form alone, DE-EMP (D32): WWCP_POI3 compares it with the
+    // form it read, so that it takes DE*EMP and DEEMP as well.
+    quoted(SPEC, 'written in canonical form (`DE-EMP`)', 'that the e-mobility provider of a reservation is written in canonical form');
+    for (const [ id, written, what ] of [ [ 'star', 'DE*EMP', 'with a star' ], [ 'without-separator', 'DEEMP', 'without a separator' ] ])
+        addStmtRefused(
+            `status-stmt-refuse-provider-id-${id}`,
+            `Refuses a reservation naming its e-mobility provider ${what}, ${written}: it is written in canonical form, DE-EMP.`,
+            'The eMobilityProviderId of a status reservation must be a canonical e-mobility provider identification!',
+            {
+                statement: makeStatusStatement({
+                    entityType:  'EVSE',
+                    entityId:    'DE*GEF*E1*1',
+                    status:      'reserved',
+                    adminStatus: 'operational',
+                    reservation: { reservationId: 'RES-2026-0042', expiresAt: '2026-10-17T18:30:00.000Z', eMobilityProviderId: written, holderCommitment },
+                    validFrom:   '2026-10-17T18:05:00.000Z',
+                    validUntil:  '2026-10-17T18:30:00.000Z',
+                    sequence:    1,
+                    previous:    stEvseAvailable.digest,
+                    key:         cpoEsWild,
+                }).text,
+            },
+            stEvseReserved, undefined, deviation('reservationProviderCanonical'));
 
     addStmtRefused(
         'status-stmt-refuse-reservation-when-not-reserved',

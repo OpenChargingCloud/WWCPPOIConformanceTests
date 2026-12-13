@@ -621,6 +621,16 @@ function ownPriceSessions() {
     documents[`${SET}/adhoc-contract-profile.chargy`] = made({ agreement: { chargingMode: 'adhoc',        pricingProfile: CONTRACT_PROFILE } });
     documents[`${SET}/subscription-mode.chargy`]      = made({ agreement: { chargingMode: 'subscription', pricingProfile: CONTRACT_PROFILE } });
 
+    // Made here alone, of no fixture: two price statements of the EVSE, of sequence 1 and 1,000,001 - or 2,000,000 - the
+    // agreement of the later one (P7): a station proof whose price statements advance by more than 1,000,000 a server
+    // would not have taken, so that no price of it is current.
+    const sequenced = (later) => made({ missingProof: true, statements: (items, key) => [ reprice(items[0], key, { sequence: later, previous: 'ff'.repeat(32) }),
+                                                                                         reprice(items[0], key, { sequence: 1, previous: 'ee'.repeat(32), validFrom: iso(START - 120_000) }) ] });
+    // Made here alone, of no fixture: contract-mode.chargy without its publication (P11), a price unsupported and unpublished.
+    documents[`${SET}/contract-mode-unpublished.chargy`] = made({ agreement: { chargingMode: 'contract' }, missingProof: true });
+    documents[`${SET}/price-sequence-advance.chargy`] = sequenced(1_000_001);
+    documents[`${SET}/price-sequence-gap.chargy`]     = sequenced(2_000_000);
+
     // Customer consent receipts (SPECIFICATION.md, section 14.9): deterministic ephemeral Ed25519 customer key (seed 171)
     // and EMSP keys (seeds 172/173), countersigned before chargingStarted by the CPO or EMSP.
     const ephemeralOf = (byte) => {
@@ -785,9 +795,38 @@ function ownPriceSessions() {
     documents[`${SET}/meter-key-vectors.json`]         = meterKeys;
     documents[`${SET}/meter-certificate-chains.json`]  = certificateChains;
 
+    // Made here alone, of no fixture (P2): policy-transition.json of POITrustTransitions, its next operator given customData
+    // of nested arrays of zeros, both quorums signing it again (Ed25519 of the seeds 41/43 and 51/53, as the run signed it,
+    // anchored first: signing the transition again gives its signatures). Within 2 MiB canonically, it exceeds 2,097,152
+    // bytes indented by two spaces - or, of fewer zeros, stays within them. Written compactly: COMPACT_DOCUMENTS.
+    {
+        const TRANSITION = 'POITrustTransitions/policy-transition.json';
+        const original   = chargyAt(TRANSITION, '');
+        const inputOf    = (value, signature) => canonical({ ...without(value, 'signatures'), side: signature.side, algorithm: signature.algorithm, keyId: signature.keyId });
+        const seedOf     = new Map(original.signatures.map(signature => [ signature.keyId, [ 41, 43, 51, 53 ].find(seed => ed(seed).sign(inputOf(original, signature)) === signature.value) ?? fail(`${TRANSITION}: a signature of ${signature.keyId} of no seed of 41, 43, 51 and 53`) ]));
+        const signed     = (value) => ({ ...value, signatures: value.signatures.map(signature => ({ ...signature, value: ed(seedOf.get(signature.keyId)).sign(inputOf(value, signature)) })) });
+        anchor(`${TRANSITION}, signed again`, canonical(signed(original)), canonical(original));
+        const LIMIT      = 2_097_152, DEPTH = 30;
+        const padded     = (zeros) => {
+            let nested = new Array(zeros).fill(0);
+            for (let level = 1; level < DEPTH; level++)
+                nested = [ nested ];
+            return signed({ ...original, toOperator: { ...original.toOperator, customData: { padding: nested } } });
+        };
+        const indented   = (value) => Buffer.byteLength(JSON.stringify(value, null, 2), 'utf8');
+        const excessive  = padded(34_000), within = padded(30_000);
+        if (!(Buffer.byteLength(canonical(excessive), 'utf8') <= LIMIT && indented(excessive) > LIMIT && indented(within) <= LIMIT))
+            fail(`P2: ${Buffer.byteLength(canonical(excessive), 'utf8')} bytes canonically, ${indented(excessive)} and ${indented(within)} indented, not within, beyond and within ${LIMIT}`);
+        documents['POIPrices/trust-transition-excessive.json'] = excessive;
+        documents['POIPrices/trust-transition-padded.json']    = within;
+    }
+
     return documents;
 
 }
+
+/** The documents made here written compactly, as their canonical JSON and a final newline: indented, they would be large. */
+const COMPACT_DOCUMENTS = new Set([ 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
 
 function buildMeterKeyVectors(archivedOriginal) {
 
@@ -1082,6 +1121,35 @@ function buildMeterKeyVectors(archivedOriginal) {
         evseMeterOf(p).publicKeys = [ mldsaCOSEEntry ];
     }).proof;
 
+    // Composite ML-DSA keys (RFC 10073) of the public seeds of WWCP_POI.TS (tests/build/composite-vectors.mjs): the ML-DSA
+    // key of the seed of the byte of the last arc of its OID, the traditional key of that byte + 64; each SubjectPublicKeyInfo
+    // anchored on the canonical identification its manifest gives (P8).
+    const COMPOSITE_MANIFEST = JSON.parse(readFileSync(join(ROOT, 'libs/WWCP_POI.TS/tests/vectors/composite/manifest.json'), 'utf8'));
+    const traditionalOf = (curve, byte) => {
+        const pkcs8 = curve === 'Ed25519' ? Buffer.concat([ Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.alloc(32, byte) ])
+                    : curve === 'Ed448'   ? Buffer.concat([ Buffer.from('3047020100300506032b6571043b0439', 'hex'), Buffer.alloc(57, byte) ])
+                    :                       Buffer.concat([ Buffer.from('304e020100301006072a8648ce3d020106052b81040022043730350201010430', 'hex'), Buffer.alloc(48, byte) ]);
+        const spki  = createPublicKey(createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' })).export({ format: 'der', type: 'spki' });
+        return spki.subarray(curve === 'Ed25519' ? -32 : curve === 'Ed448' ? -57 : -97);
+    };
+    const compositeProofs = {}, compositeIds = {};
+    for (const [ arc, algorithm, mlDsaSet, curve ] of [ [ 39, 'MLDSA44-Ed25519-SHA512', 'ML-DSA-44', 'Ed25519' ], [ 46, 'MLDSA65-ECDSA-P384-SHA512', 'ML-DSA-65', 'P-384' ],
+                                                        [ 48, 'MLDSA65-Ed25519-SHA512', 'ML-DSA-65', 'Ed25519' ], [ 49, 'MLDSA87-ECDSA-P384-SHA512', 'ML-DSA-87', 'P-384' ],
+                                                        [ 51, 'MLDSA87-Ed448-SHAKE256', 'ML-DSA-87', 'Ed448' ] ]) {
+        const oid   = { 'ML-DSA-44': 0x11, 'ML-DSA-65': 0x12, 'ML-DSA-87': 0x13 }[mlDsaSet];
+        const mlDsa = createPublicKey(createPrivateKey({ key: Buffer.concat([ Buffer.from(`3034020100300b06096086480165030403${oid.toString(16)}04228020`, 'hex'), Buffer.alloc(32, arc) ]), format: 'der', type: 'pkcs8' }))
+                          .export({ format: 'der', type: 'spki' }).subarray(-{ 'ML-DSA-44': 1312, 'ML-DSA-65': 1952, 'ML-DSA-87': 2592 }[mlDsaSet]);
+        const raw   = Buffer.concat([ mlDsa, traditionalOf(curve, arc + 64) ]);
+        const spki  = derTLV(0x30, derTLV(0x30, Buffer.from(`06082b060105050706${arc.toString(16)}`, 'hex')), derTLV(0x03, Buffer.of(0), raw));
+        const given = COMPOSITE_MANIFEST.vectors.find(item => item.algorithm === algorithm) ?? fail(`composite/manifest.json of WWCP_POI.TS: no ${algorithm}`);
+        anchor(`the composite ${algorithm} key of the seeds of WWCP_POI.TS`, sha256(spki), given.canonicalId);
+        anchor(`the OID of ${algorithm}`, `1.3.6.1.5.5.7.6.${arc}`, given.oid);
+        compositeIds[algorithm]    = sha256(spki);
+        compositeProofs[algorithm] = reattestAt(baseSessionProof, p => {
+            evseMeterOf(p).publicKeys = [ { '@id': sha256(spki), key: spki.toString('base64') } ];
+        }).proof;
+    }
+
     const rsaProof = reattestAt(baseSessionProof, p => {
         evseMeterOf(p).publicKeys = [ rsaSPKIEntry ];
     }).proof;
@@ -1217,6 +1285,8 @@ function buildMeterKeyVectors(archivedOriginal) {
         mldsaSPKIProof,
         mldsaCOSEProof,
         rsaProof,
+        compositeIds,
+        compositeProofs,
         certChainProof,
         certLeafOnlyProof,
         certExpiredProof,
@@ -1244,6 +1314,11 @@ const OWN_SAYS = {
     'contract-profile.chargy':  `A session started through an e-mobility provider (contract) of the profile of contracts (${CONTRACT_PROFILE}): the price the CPO charges the provider, bound`,
     'adhoc-contract-profile.chargy': `A session paid ad hoc (adhoc) of the profile of contracts (${CONTRACT_PROFILE}), not the one of its charging mode: unsupported`,
     'subscription-mode.chargy': `A session of another charging mode (subscription) of the profile of contracts (${CONTRACT_PROFILE}): no profile is the one of it, unsupported`,
+    'contract-mode-unpublished.chargy': 'The agreement of contract-mode.chargy, a session started through an e-mobility provider (contract) of the simple profile, its price statement not published in a checkpoint',
+    'trust-transition-excessive.json': 'policy-transition.json of POITrustTransitions, its next operator given customData of nested arrays of zeros, both quorums signing it again: within 2 MiB canonically, beyond 2,097,152 bytes indented by two spaces (written compactly)',
+    'trust-transition-padded.json':    'The same of fewer zeros: within 2,097,152 bytes indented by two spaces (written compactly)',
+    'price-sequence-advance.chargy': 'Two price statements of the EVSE, of sequence 1 and 1,000,001, the agreement of the later one: they advance by 1,000,000, as a server takes them',
+    'price-sequence-gap.chargy':     'Two price statements of the EVSE, of sequence 1 and 2,000,000, the agreement of the later one: they advance by more than 1,000,000, which a server would not have taken',
     'consent-valid.chargy':          'Pre-start bilateral customer consent receipt with a fresh ephemeral Ed25519 session key, countersigned by DE*POI before chargingStarted',
     'consent-cpo-key.chargy':        'Customer consent receipt reusing the CPO signing key as the customer ephemeral key: rejected',
     'consent-rno-key.chargy':        'Customer consent receipt reusing an RNO signing key as the customer ephemeral key: rejected',
@@ -1263,7 +1338,7 @@ function ownChargyFiles() {
 
     const files = {};
     for (const [ file, document ] of Object.entries(OWN_DOCUMENTS))
-        files[`${OWN_CHARGY}/${file}`] = serializeRaw(document);
+        files[`${OWN_CHARGY}/${file}`] = COMPACT_DOCUMENTS.has(file) ? canonical(document) + '\n' : serializeRaw(document);
 
     const SET  = 'POIPrices';
     const run  = JSON.parse(readChargy(`${SET}/provenance.json`));
@@ -1292,8 +1367,10 @@ function ownChargyFiles() {
         'deterministic: the readings of the meter are signed with a P-256 key of a seed of its own, with the nonces of RFC 6979,',
         'not with the published test key, whose ECDSA signatures differ every time. Each case is anchored first: made with the',
         'readings of its fixture, it is that fixture. `pqc-price.chargy` is not made here: node:crypto signs ML-DSA-65 with',
-        'randomness. `flat-fee.chargy`, `contract-profile.chargy`, `adhoc-contract-profile.chargy` and',
-        '`subscription-mode.chargy` are of no fixture, made here alone. What both WWCP_POI3 and WWCP_POI.TS give for each is',
+        'randomness. `flat-fee.chargy`, `contract-profile.chargy`, `adhoc-contract-profile.chargy`,',
+        '`subscription-mode.chargy`, `contract-mode-unpublished.chargy`, `price-sequence-advance.chargy` and',
+        '`price-sequence-gap.chargy` are of no fixture, made',
+        'here alone. What both WWCP_POI3 and WWCP_POI.TS give for each is',
         'in `poi-verifier.json` (`sessionPrice-*`).',
         '',
         `The fixed evaluation clock is **${run.evaluatedAt.replace('.000Z', 'Z')}**; charging starts at ${run.chargingStarted.replace('.000Z', 'Z')}.`,
@@ -1495,6 +1572,22 @@ function verifierVectors() {
                 algorithm: 'ML-DSA-65', encodings: COSE_ENC, association: 'current-snapshot',
             },
         });
+        // Composite ML-DSA keys (RFC 10073, P8, D38): a SubjectPublicKeyInfo of the five profiles of WWCP_POI.TS, identified
+        // by the SHA-256 of its DER, canonically too. WWCP_POI3 refuses their OIDs.
+        for (const [ algorithm, keyId ] of Object.entries(mkv.compositeIds))
+            accept({
+                id: `meterKey-composite-${algorithm.toLowerCase()}`, kind: 'meterKey', basis: `${B14_1}; RFC 10073`,
+                description: `A composite ${algorithm} measurement SubjectPublicKeyInfo (RFC 10073), of the public seeds of WWCP_POI.TS: identified by the SHA-256 of its DER.`,
+                trust: sessionTrust, proof: ref(MKV, `/compositeProofs/${algorithm}`),
+                request: { evseId: EVSE, meterSerialNumber: SERIAL, keyFormat: 'spki-der' },
+                result: {
+                    evseId: EVSE, chargingStationId: 'DE*POI*S1', meterSource: 'evse-meter', meterId: 'DE*POI*M1', meterSerialNumber: SERIAL,
+                    signatureMethods: [ 'OCMF' ], signatureMethod: null, certificateTrust: 'none',
+                    keyId, keyIdScheme: 'sha256-spki', canonicalKeyId: keyId,
+                    algorithm, encodings: [ 'SubjectPublicKeyInfo', 'DER', 'base64' ], association: 'current-snapshot',
+                },
+                ...deviation('compositeMeterKeys'),
+            });
         accept({
             id: 'meterKey-mldsa65-cose', kind: 'meterKey', basis: B14_1,
             description: 'Post-quantum ML-DSA-65 AKP COSE_Key sharing the exact RFC 9679 / RFC 9964 canonicalKeyId with its SubjectPublicKeyInfo form.',
@@ -1556,6 +1649,10 @@ function verifierVectors() {
                    { policy: { witnesses: ref('POIHistory/trusted-witnesses.json'), requiredWitnesses: 1 } });
         historical('historical-archived-saved-statement', ARCHIVED, 'The same, from a historical trust context of the key statement the proof of that time gives, expired today.', [ 'rno-checkpoint' ], [ archived, archived ],
                    { trust: bootstrapOf(ARCHIVED, history.evaluatedAt, 'historical', '/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement') });
+        // The clock of the operation 59.999 s after the evaluation: within the 60 s a historical context is bounded to (P1).
+        historical('historical-archived-saved-statement-within-deadline', ARCHIVED, 'The same, verified 59.999 s after its historical trust context was evaluated: within the 60 s of its operation deadline.', [ 'rno-checkpoint' ], [ archived, archived ],
+                   { trust: { ...bootstrapOf(ARCHIVED, history.evaluatedAt, 'historical', '/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement'),
+                              clock: new Date(Date.parse(history.evaluatedAt) + 59_999).toISOString() } });
         historical('historical-expired-bootstrap', 'POIHistory/expired-bootstrap-session.chargy', `${said('POIHistory', 'expired-bootstrap-session.chargy')}: a historical trust context of it.`, [ 'rno-checkpoint' ], [ archived, archived ],
                    { trust: bootstrapOf('POIHistory/expired-bootstrap-session.chargy', history.evaluatedAt, 'historical') });
         historical('historical-missing-checkpoint', 'POIHistory/missing-checkpoint.chargy', `${said('POIHistory', 'missing-checkpoint.chargy')}.`, [ 'missing' ], [ archived, archived ]);
@@ -1598,7 +1695,8 @@ function verifierVectors() {
         ({ trust: bootstrapOf(`${set}/${file}`, provenance(set).evaluatedAt ?? provenance(set).now, 'historical', undefined, frozen ? frozenRef : ref),
            evidence: (frozen ? frozenRef : ref)(`${set}/${file}`, '/poiEvidence/priceEvidence'),
            request: { evseId: EVSE, meterSerialNumber: SERIAL, chargingStarted: provenance(set).chargingStarted, startDocumentSHA256: sha256(utf8((frozen ? frozenAt : at)(`${set}/${file}`, '/ocmfBegin'))), ...request } });
-    const priceVector = (id, set, file, description, verdicts, selected, { policy, organizations = selected === null ? null : [], customerConsent = 'not-proven', request, specified, deviates, frozen = false } = {}) => {
+    const priceVector = (id, set, file, description, verdicts, selected, { policy, organizations = selected === null ? null : [], customerConsent = 'not-proven', request, specified, deviates, frozen = false,
+                                                                         requiredPublicationIncomplete = false } = {}) => {
         const [ signatures, agreement, applicability, publication, publicationBeforeStart ] = verdicts.split(' ');
         const evidence  = (frozen ? frozenAt : at)(`${set}/${file}`, '/poiEvidence/priceEvidence');
         if (selected !== null && !(evidence.priceStatements ?? []).some(statement => sha256(utf8(canonical({ '@context': CONTEXTS.priceStatement, ...without(statement, 'value') }))) === selected.digest))
@@ -1608,7 +1706,7 @@ function verifierVectors() {
                                                                      consentBasis ? 'CustomerConsentReceipt.cs' : policy === undefined ? 'SessionPriceEvidence.cs' : 'PricePublication.cs'),
                  description, ...priceCase(set, file, request, frozen),
                  ...(policy === undefined ? {} : { policy }),
-                 result: { signatures, agreement, applicability, publication, publicationBeforeStart, customerConsent, witnessedBy: [], selected, organizations },
+                 result: { signatures, agreement, applicability, publication, publicationBeforeStart, customerConsent, witnessedBy: [], selected, organizations, requiredPublicationIncomplete },
                  ...(deviates === undefined ? {} : deviation(deviates)) });
     };
     const ED      = (energyPerKWh = '0.35') => ({ digest: 'e3581482ba56a562f612a0f70fa08be468e32d74bed90072d6f4e55a746259ac', algorithm: 'Ed25519', energyPerKWh });
@@ -1702,6 +1800,27 @@ function verifierVectors() {
                     'valid valid bound valid not-proven', { digest: digestOf('flat-fee.chargy'), algorithm: 'Ed25519', energyPerKWh: '0.35' },
                     { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; WWCP_POI c4c3c5a` });
 
+        // A publication required (P11): not refused, the result names it - "Required price publication evidence is
+        // incomplete" among the diagnostics, where the checks reach their end, a price unsupported too (D36: WWCP_POI.TS
+        // names it only of a price without failure).
+        const REQUIRED = `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 14.5`;
+        priceVector('sessionPrice-publication-required-published', 'POIPrices', 'session-with-price.chargy', `${said('POIPrices', 'session-with-price.chargy')}, a publication required: it is published.`,
+                    'valid valid bound valid not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [] });
+        priceVector('sessionPrice-publication-required-missing', 'POIPrices', 'missing-publication.chargy', `${said('POIPrices', 'missing-publication.chargy')}, a publication required: the result names it missing.`,
+                    'valid valid bound missing not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [], requiredPublicationIncomplete: true });
+        priceVector('sessionPrice-publication-required-unsupported', 'POIPrices', 'contract-mode-unpublished.chargy', `${OWN_SAYS['contract-mode-unpublished.chargy']}, a publication required: the price unsupported, the publication missing.`,
+                    'valid valid unsupported missing not-proven', ED(), { policy: { requirePublication: true }, specified: REQUIRED, organizations: [], requiredPublicationIncomplete: true,
+                                                                          deviates: 'requiredPublicationDiagnosis' });
+
+        // Price statements of a station proof advancing by more than 1,000,000 (P7, D35): no price of them is current, as a
+        // server would not have taken them (12.2). By 1,000,000 they are taken. WWCP_POI3 checks no advance in a proof.
+        priceVector('sessionPrice-sequence-advance-1000000', 'POIPrices', 'price-sequence-advance.chargy', `${OWN_SAYS['price-sequence-advance.chargy']}: the later one is selected, agreed and bound.`,
+                    'valid valid bound missing not-proven', { digest: digestOf('price-sequence-advance.chargy'), algorithm: 'Ed25519', energyPerKWh: '0.35' },
+                    { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2` });
+        priceVector('sessionPrice-sequence-gap', 'POIPrices', 'price-sequence-gap.chargy', `${OWN_SAYS['price-sequence-gap.chargy']}: none of them is current, so none is selected.`,
+                    'valid missing invalid missing not-proven', null,
+                    { specified: `${basis('Session-bound prices', 'SessionPriceEvidence.cs')}; ${SPEC}, 12.2`, deviates: 'priceSequenceGap' });
+
         // The profile of contracts (WWCP_POI `b414296`, WWCP_POI.TS `f8b3992`): an agreement is bound where its profile
         // is the one of its charging mode - the simple one of `adhoc`, that of contracts of `contract` -, unsupported of any
         // other; the rates are given of either profile. contract-mode.chargy, `contract` of the simple profile, stays
@@ -1779,6 +1898,7 @@ function verifierVectors() {
     transition('trustTransition-epoch', 'POITrustTransitions/epoch-transition.json', '', 'A transition opening epoch 2: the final checkpoint of epoch 1, the deterministic genesis of epoch 2 and its first checkpoint.', 2);
     transition('trustTransition-policy-of-vectors', TT, '/policy', 'The policy transition of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.', 1);
     transition('trustTransition-epoch-of-vectors', TT, '/epoch', 'The epoch transition of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.', 2);
+    transition('trustTransition-policy-padded', 'POIPrices/trust-transition-padded.json', '', `${OWN_SAYS['trust-transition-padded.json']}: taken.`, 1);
 
     // ---- The keys a CPO signs its documents with (AuthorizedChargingDocumentKeys): of the proof of its station.
     accept({ id: 'chargingDocumentKeys-base', kind: 'chargingDocumentKeys', basis: basis('CPO envelope authority and compact trust succession', 'AuthorizedChargingDocumentKeys.cs'),
@@ -1809,7 +1929,7 @@ function verifierVectors() {
     //      otherwise, which both take - and what changes from the control to the refusal, checked here: in the case
     //      ("changes", all of it), and where a document of the run is another one, in that document ("documentChanges",
     //      prefixes covering every difference, each one at least). Where both word the refusal alike, "reason" names it.
-    const REFUSAL_FIELDS = [ 'id', 'kind', 'basis', 'description', 'expected', 'control', 'reason', 'reasons', 'changes', 'documentChanges' ];
+    const REFUSAL_FIELDS = [ 'id', 'kind', 'basis', 'description', 'expected', 'control', 'reason', 'reasons', 'changes', 'documentChanges', 'knownDeviations', 'deviation' ];
     const refuse = ({ control, changes, documentChanges, reason, ...vector }) => {
         const refused   = Object.fromEntries(Object.entries(vector).filter(([ key ]) => !REFUSAL_FIELDS.includes(key)));
         anchor(`what ${vector.id} changes`, JSON.stringify(differences(refused, control).sort()), JSON.stringify([ ...changes ].sort()));
@@ -1979,6 +2099,18 @@ function verifierVectors() {
         chained('meterKey-cert-non-critical-eku', 'A meter certificate whose extendedKeyUsage, not critical, holds clientAuth alone: a non-critical extendedKeyUsage is not evaluated.', 'nonCriticalEKU');
         chained('meterKey-cert-rsassa-pss-sha256', 'A meter certificate signed by an RSA-2048 CA with RSASSA-PSS of SHA-256 and MGF1 of SHA-256.', 'rsaPSSSHA256');
         chained('meterKey-cert-ml-dsa-65-ca', 'A meter certificate signed by an ML-DSA-65 CA, of the algorithms accepted by default.', 'mlDsa65');
+        // The validity of the certificates of the key (P13, D34): of a chain a caller-trusted CA issues, both bounds include
+        // the anchor's. WWCP_POI3 includes its notAfter alone.
+        const validity = (id, description, name, request, certificateTrust, certificateNotBefore, certificateNotAfter, deviates) => accept({
+            id, kind: 'meterKeyValidity', basis: B, description, ...chainCase(name, request), result: { certificateTrust, certificateNotBefore, certificateNotAfter },
+            ...(deviates === undefined ? {} : deviation(deviates)) });
+        validity('meterKey-cert-validity-chain', 'The validity of the certificates of a chain of the meter certificate and its root: from the later notBefore to the earlier notAfter of both.', 'valid', {},
+                 'chain-verified', '2026-01-01T00:00:00.000Z', '2028-01-01T00:00:00.000Z');
+        validity('meterKey-cert-validity-anchor-not-after', 'The meter certificate alone, issued by a caller-trusted root valid until 2027-06-01, before the meter certificate expires: the validity ends with the anchor.', 'leafOnly',
+                 { trustedCertificates: [ chains.trusted.rootUntilJune ] }, 'ca-anchored', '2026-01-01T00:00:00.000Z', '2027-06-01T00:00:00.000Z');
+        validity('meterKey-cert-validity-anchor-not-before', 'The meter certificate alone, issued by a caller-trusted root valid from 2026-06-01, after the meter certificate begins: the validity begins with the anchor.', 'leafOnly',
+                 { trustedCertificates: [ chains.trusted.rootFromJune ] }, 'ca-anchored', '2026-06-01T00:00:00.000Z', '2028-01-01T00:00:00.000Z', 'anchorNotBefore');
+
         chained('meterKey-cert-anchored-path-length', 'A chain of the meter certificate and an intermediate CA, issued by a caller-trusted root of pathLenConstraint 1.', 'intermediate',
                 { trustedCertificates: [ chains.trusted.rootPathLength1 ] }, 'ca-anchored');
 
@@ -2073,6 +2205,17 @@ function verifierVectors() {
                       histCase(ARCHIVED, { request: { evseId: OTHER_EVSE } }), histCase(ARCHIVED), 'Historical evidence belongs to another EVSE', [ '/request/evseId' ]);
         refuseHistory('historical-other-serial', 'archived-session.chargy, asked for a meter of another serial number.',
                       histCase(ARCHIVED, { request: { meterSerialNumber: 'CHARGY-POI-METER-002' } }), histCase(ARCHIVED), coverage(history.begin, NO_MATCH), [ '/request/meterSerialNumber' ]);
+        // A historical context bounds one verification operation to 60 s from its evaluation (P1, D33): the clock of the
+        // operation at 60 s, or before the evaluation, refused. WWCP_POI3 takes no clock and does not bound it.
+        quoted(SPEC, '`validUntil` is `evaluatedAt + 60 s`, bounding one verification operation', 'the operation deadline of a historical trust context');
+        const SAVED    = bootstrapOf(ARCHIVED, history.evaluatedAt, 'historical', '/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement');
+        const clocked  = (ms) => ({ ...SAVED, clock: new Date(Date.parse(history.evaluatedAt) + ms).toISOString() });
+        const DEADLINE = 'Historical authorization is outside its operation deadline';
+        refuse({ id: 'historical-operation-deadline', kind: 'historicalMeterEvidence', basis: B, description: 'archived-session.chargy, from a historical trust context of the key statement of that time, verified 60 s after the context was evaluated: at its operation deadline.',
+                 ...histCase(ARCHIVED, { trust: clocked(60_000) }), control: histCase(ARCHIVED, { trust: clocked(59_999) }), reason: DEADLINE, changes: [ '/trust/clock' ], ...deviation('historicalOperationDeadline') });
+        refuse({ id: 'historical-operation-before-evaluation', kind: 'historicalMeterEvidence', basis: B, description: 'archived-session.chargy, from a historical trust context of the key statement of that time, verified 1 ms before the context was evaluated.',
+                 ...histCase(ARCHIVED, { trust: clocked(-1) }), control: histCase(ARCHIVED, { trust: clocked(59_999) }), reason: DEADLINE, changes: [ '/trust/clock' ], ...deviation('historicalOperationDeadline') });
+
         const BEFORE = '2026-05-01T10:00:00.000Z';
         refuseHistory('historical-before-statement', 'archived-session.chargy, its first reading at a time before the key statement its first version gives was signed.',
                       histCase(ARCHIVED, { request: { measurementTimes: [ BEFORE, history.end ] } }), histCase(ARCHIVED),
@@ -2092,6 +2235,10 @@ function verifierVectors() {
                     { chargingStarted: new Date(Date.parse(provenance('POIPrices').evaluatedAt) + 1000).toISOString() }, 'Invalid original price context');
         refusePrice('sessionPrice-started-before-statement', 'The price of session-with-price.chargy, of a session started before the key statement its station proof gives was signed.',
                     { chargingStarted: '2026-05-01T10:00:00.000Z' }, statementNotValid('2026-05-01T10:00:00.000Z', at(`POIPrices/${PRICE}`, '/poiEvidence/priceEvidence/chargingStationProof/roamingNetwork/operator/keyStatement')));
+        // The operation deadline of the historical context of a price (P1, D33).
+        const priceClocked = (ms) => { const of = priceCase('POIPrices', PRICE); return { ...of, trust: { ...of.trust, clock: new Date(Date.parse(of.trust.at) + ms).toISOString() } }; };
+        refuse({ id: 'sessionPrice-operation-deadline', kind: 'sessionPrice', basis: B, description: 'The price of session-with-price.chargy, verified 60 s after its historical trust context was evaluated: at its operation deadline.',
+                 ...priceClocked(60_000), control: priceClocked(0), reason: 'Historical authorization is outside its operation deadline', changes: [ '/trust/clock' ], ...deviation('historicalOperationDeadline') });
         priceVector('sessionPrice-other-meter', 'POIPrices', PRICE, 'The price of session-with-price.chargy, asked for a meter of another serial number: the agreement binds the meter, so neither it nor the price holds.',
                     'valid invalid invalid missing not-proven', null, { request: { meterSerialNumber: 'CHARGY-POI-METER-002' } });
         priceVector('sessionPrice-other-start-document', 'POIPrices', PRICE, 'The price of session-with-price.chargy, with the SHA-256 of its end reading as the start document: the agreement binds the start, so neither it nor the price holds.',
@@ -2122,6 +2269,12 @@ function verifierVectors() {
                          ttCase(TT, '/invalidCertificate'), ttCase(TT, '/policy'), INVALID_CERTIFICATE, [ '/transition/pointer' ], [ '/toOperator/signingKeyCertificates/0/value', '/signatures' ]);
         refuseTransition('trustTransition-wrong-genesis', 'epoch-transition.json, signed again with another genesis of epoch 2.',
                          ttCase('POITrustTransitions/wrong-genesis.json'), ttCase(EPOCH), 'The next epoch must start from the exact deterministic genesis and final checkpoint', [ '/transition/file' ], [ '/epochChange/genesis', '/signatures' ]);
+        // An indented UTF-8 representation exceeding 2 MiB (P2, D37), what a transition is measured by, not its canonical
+        // JSON. WWCP_POI3 takes it.
+        quoted(SPEC, 'an indented UTF-8 representation exceeding 2 MiB', 'the size of a trust transition');
+        refuse({ id: 'trustTransition-excessive', kind: 'trustTransition', basis: B, description: `${OWN_SAYS['trust-transition-excessive.json']}.`,
+                 ...ttCase('POIPrices/trust-transition-excessive.json'), control: ttCase('POIPrices/trust-transition-padded.json'), reason: 'Unsupported or excessive trust transition',
+                 changes: [ '/transition/file' ], documentChanges: [ '/toOperator/customData/padding', '/signatures' ], ...deviation('trustTransitionIndentedSize') });
         refuseTransition('trustTransition-out-of-order', 'policy-transition.json, its sequence 0, applied as the second transition.',
                          ttCase(POLICY, '', { sequence: 1 }), ttCase(POLICY), INTERVAL, [ '/sequence' ]);
         refuseTransition('trustTransition-accepted-before-signed', 'policy-transition.json, accepted a second before it was signed.',

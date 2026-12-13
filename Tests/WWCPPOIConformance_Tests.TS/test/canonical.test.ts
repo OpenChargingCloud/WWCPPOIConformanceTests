@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { canonicalJSON, deterministicCbor, fromBase45, fromBase64, parseJSON, toBase45, toHex } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { canonicalJSON, deterministicCbor, fromBase45, fromBase64, parseJSON, parseJSONBytes, toBase45, toHex } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { canonical, deviates, encodings, expectRefusal, skipReason } from './vectors.ts';
 
@@ -51,6 +51,22 @@ describe('poi-canonical-json.json: canonical JSON and deterministic CBOR', () =>
 
             if (vector.expected.cborHex !== undefined)
                 expect(toHex(deterministicCbor(value))).toBe(vector.expected.cborHex);
+
+        });
+    }
+
+    for (const vector of canonical.invalidUTF8Inputs) {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expectedError}): ${vector.description}`, () => {
+
+            const bytes = Uint8Array.from(Buffer.from(vector.inputHex, 'hex'));
+
+            if (deviates(vector)) {
+                expect(() => parseJSONBytes(bytes)).not.toThrow();
+                return;
+            }
+
+            // Read as bytes, as a body is read: refused, before any JSON is read of them (RFC 8259, 8.1).
+            expectRefusal(() => parseJSONBytes(bytes), vector);
 
         });
     }

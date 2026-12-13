@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { SPEC, STYX_README, STYX_TESTS, anchor, fail } from '../lib/config.mjs';
+import { CSHARP, SPEC, STYX_README, STYX_TESTS, TYPESCRIPT, anchor, fail } from '../lib/config.mjs';
 import { cborOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, source, vectorFile } from '../lib/io.mjs';
 
@@ -300,10 +300,48 @@ function canonicalVectors() {
             reason:         `Invalid JSON at position 20: the property '${asRead('\uD800')}' is named twice!`,
         });
 
+    // Bytes that are no UTF-8 (P17, RFC 8259 section 8.1): refused as they are read, before any JSON is read of them, by
+    // the readers of bytes of both, POIJSON.Read(Stream) and parseJSONBytes. Each is confirmed by a strict decoder first.
+    const strict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    const invalidUTF8Inputs = [];
+    for (const [ id, hex, description ] of [
+             [ 'lone-continuation',  '5b2280225d',       'A continuation byte 0x80 in a string, with no byte before it to continue.' ],
+             [ 'overlong',           '5b22c080225d',     'U+0000 written in two bytes, C0 80: an overlong form.' ],
+             [ 'overlong-3',         '5b22e08080225d',   'U+0000 written in three bytes, E0 80 80: an overlong form.' ],
+             [ 'surrogate',          '5b22eda080225d',   'The surrogate U+D800 written in UTF-8, ED A0 80: UTF-8 carries no surrogates.' ],
+             [ 'truncated',          '5b22e282225d',     'The first two of the three bytes of U+20AC in a string, E2 82, then its closing quote.' ],
+             [ 'beyond-f4',          '5b22f5808080225d', 'A lead byte F5, of no code point UTF-8 writes.' ],
+             [ 'above-10ffff',       '5b22f4908080225d', 'F4 90 80 80, a code point above U+10FFFF.' ],
+             [ 'in-name',            '7b2280223a317d',   'A continuation byte 0x80 as the name of a property.' ],
+             [ 'truncated-at-end',   '5b2261225de282',   'A JSON text followed by the first two bytes of U+20AC, E2 82, at its very end.' ] ]) {
+        let refused = false;
+        try { strict.decode(Buffer.from(hex, 'hex')); } catch { refused = true; }
+        if (!refused)
+            fail(`canonical (invalid UTF-8) ${id}: ${hex} is UTF-8`);
+        invalidUTF8Inputs.push({
+            id:             `refuse-utf8-${id}`,
+            description,
+            source:         `RFC 8259, section 8.1; ${SPEC}, section 1`,
+            inputHex:       hex,
+            expectedError:  'utf8',
+            reasons:        { [CSHARP]: 'The encoded data was not valid for encoding utf-8', [TYPESCRIPT]: 'Invalid UTF-8 in JSON document' },
+        });
+    }
+    if (strict.decode(Buffer.from('efbbbf7b7d', 'hex')) !== '\uFEFF{}')
+        fail('canonical (invalid UTF-8): a byte order mark is not read as U+FEFF');
+    invalidUTF8Inputs.push({
+        id:             'refuse-utf8-byte-order-mark',
+        description:    'A JSON text after a byte order mark, EF BB BF: valid UTF-8, read as U+FEFF, which no JSON text begins with.',
+        source:         `RFC 8259, sections 2 and 8.1; ${SPEC}, section 1`,
+        inputHex:       'efbbbf7b7d',
+        expectedError:  'syntax',
+        reason:         "Invalid JSON at position 0: unexpected '\uFEFF'!",
+    });
+
     return vectorFile(
         'Styx canonical JSON and deterministic CBOR (libs/Styx/Styx/Illias/JSON/README.md); WWCP POI 3 SPECIFICATION.md section 1',
         'JSON text read as POI reads what it hashes (decimals as decimals, strings as strings), written as canonical JSON and as deterministic CBOR; and JSON text a reader must refuse.',
-        { vectors: ids(vectors, 'canonical'), invalidInputs: ids(invalidInputs, 'canonical (invalid)') });
+        { vectors: ids(vectors, 'canonical'), invalidInputs: ids(invalidInputs, 'canonical (invalid)'), invalidUTF8Inputs: ids(invalidUTF8Inputs, 'canonical (invalid UTF-8)') });
 
 }
 

@@ -38,6 +38,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         public static IEnumerable<TestCaseData> Vectors()        => VectorFiles.Cases(VectorFiles.CanonicalJSON, "vectors");
         public static IEnumerable<TestCaseData> InvalidInputs()  => VectorFiles.Cases(VectorFiles.CanonicalJSON, "invalidInputs");
+        public static IEnumerable<TestCaseData> InvalidUTF8()    => VectorFiles.Cases(VectorFiles.CanonicalJSON, "invalidUTF8Inputs");
 
 
         [Test]
@@ -113,6 +114,37 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             // Refused for what the vector is about, in its words: a number no decimal holds, a property named twice and
             // what RFC 8259 does not call JSON, which both implementations word alike since WWCP_POI 731f02d.
+            VectorFiles.AssertReason(Vector, error);
+
+        }
+
+
+        [TestCaseSource(nameof(InvalidUTF8))]
+        public void Refuses_bytes_that_are_no_UTF8(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var bytes = Convert.FromHexString(Vector["inputHex"]!.Value<String>()!);
+
+            if (VectorFiles.Deviates(Vector))
+            {
+                Assert.DoesNotThrow(() => POIJSON.Read(new MemoryStream(bytes)), "The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                return;
+            }
+
+            var error = (String?) null;
+            try
+            {
+                POIJSON.Read(new MemoryStream(bytes));
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+            }
+
+            // Read as bytes, as a body is read: refused, before any JSON is read of them (RFC 8259, 8.1).
+            Assert.That(error, Is.Not.Null, "Taken");
             VectorFiles.AssertReason(Vector, error);
 
         }

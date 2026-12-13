@@ -30,9 +30,13 @@ export const IMPLEMENTATION_NAME = 'wwcp-poi.ts';
 
 /**
  * The optional capabilities WWCP_POI.TS provides ("requires" of vectors). It verifies, it does not sign: vectors that
- * ask an implementation to produce a signature are the C# implementation's.
+ * ask an implementation to produce a signature are the C# implementation's. Long-term checkpoint evidence chains and
+ * trusted archive segments (P9 and P10 of its parity decisions 0.8.0) it verifies, WWCP_POI3 not yet.
  */
-export const CAPABILITIES: ReadonlySet<string> = new Set([]);
+export const CAPABILITIES: ReadonlySet<string> = new Set([
+    'evidenceChain',
+    'trustedArchive',
+]);
 
 /**
  * Every capability name the vector format knows. A vector requiring anything else means the vector files are newer
@@ -40,6 +44,8 @@ export const CAPABILITIES: ReadonlySet<string> = new Set([]);
  */
 export const KNOWN_CAPABILITIES: ReadonlySet<string> = new Set([
     'signing',
+    'evidenceChain',
+    'trustedArchive',
 ]);
 
 
@@ -134,7 +140,16 @@ export interface InvalidJSONVector extends Applicability {
     readonly reasons?:       Readonly<Record<string, string>>;
 }
 
-export const canonical = load<{ vectors: CanonicalVector[], invalidInputs: InvalidJSONVector[] }>('poi-canonical-json.json');
+export interface InvalidUTF8Vector extends Applicability {
+    readonly id:             string;
+    readonly description:    string;
+    readonly inputHex:       string;
+    readonly expectedError:  string;
+    readonly reason?:        string;
+    readonly reasons?:       Readonly<Record<string, string>>;
+}
+
+export const canonical = load<{ vectors: CanonicalVector[], invalidInputs: InvalidJSONVector[], invalidUTF8Inputs: InvalidUTF8Vector[] }>('poi-canonical-json.json');
 
 
 // ---- poi-encodings.json -------------------------------------------------------------------------------------------
@@ -612,6 +627,7 @@ export const evTaler = load<{
 
 assertLoaded('poi-canonical-json.json', 'vectors',           canonical.vectors,             50);
 assertLoaded('poi-canonical-json.json', 'invalidInputs',     canonical.invalidInputs,       20);
+assertLoaded('poi-canonical-json.json', 'invalidUTF8Inputs', canonical.invalidUTF8Inputs,    9);
 assertLoaded('poi-encodings.json',      'base64',            encodings.base64,               1);
 assertLoaded('poi-encodings.json',      'base64Invalid',     encodings.base64Invalid,        1);
 assertLoaded('poi-encodings.json',      'base45',            encodings.base45,               1);

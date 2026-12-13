@@ -21,13 +21,15 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `75c3ab5`, WWCP_POI.TS `765cb30`, Hermod
-`1afed97a`, Styx `cefafd10`); no vector holds an implementation to a known deviation (the last four, D25 to D28 of
-`docs/implementation-deviations.md`, fixed in WWCP_POI `88cc78a` and WWCP_POI.TS `9373312`), and every refusal is refused for the reason it names, as each implementation words it:
+`1afed97a`, Styx `cefafd10`); ten known deviations are open, D29 to D38 of `docs/implementation-deviations.md`, the
+parity decisions of WWCP_POI.TS 0.8.0 made into vectors before the fixes, each pinned on the implementation that
+deviates (nine of WWCP_POI3, one of WWCP_POI.TS), and every refusal is refused for the reason it names, as each
+implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1438 | 1480 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1438 | 1437 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1500 | 1518 tests | 26: the evidence chains and trusted archives of `poi-lifecycle.json`, which require `evidenceChain` and `trustedArchive`, no API of WWCP_POI3 yet |
+| TypeScript harness (vitest), WWCP_POI.TS | 1500 | 1499 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -81,10 +83,21 @@ Their vectors hold both implementations to it - see
 | D26 | ✅ WWCP_POI.TS orders a name that is an unpaired surrogate as read, not as U+FFFD, the name it writes: fixed in WWCP_POI.TS `9373312` |
 | D27 | ✅ WWCP_POI.TS takes two names read alike as U+FFFD, writing canonical JSON that names a property twice: fixed in WWCP_POI.TS `9373312` |
 | D28 | ✅ WWCP_POI.TS refuses deterministic CBOR of a string holding an unpaired surrogate, where canonical JSON writes U+FFFD: fixed in WWCP_POI.TS `9373312` |
+| D29 | WWCP_POI3 takes a precondition naming an `effectiveTree` ETag, which section 4 refuses (`precondition-effective-tree`) |
+| D30 | WWCP_POI3 takes a genesis commit of another revision than 0 (`commit-genesis-revision-not-zero`) |
+| D31 | WWCP_POI3 takes an epoch recovery renaming the operator: it leaves the whole operator out of the comparison, not only what 14.14 names (`lifecycle-recovery-refused-operator-renamed`) |
+| D32 | WWCP_POI3 takes a reserved status statement naming its e-mobility provider not in canonical form, `DE*EMP` or `DEEMP` (`status-stmt-refuse-provider-id-*`) |
+| D33 | WWCP_POI3 does not bound a historical trust context to its operation deadline, `evaluatedAt + 60 s` (`historical-operation-*`, `sessionPrice-operation-deadline`) |
+| D34 | WWCP_POI3 begins the validity of the certificates of a meter key with the meter certificate, not with a later `notBefore` of the caller-trusted CA issuing it (`meterKey-cert-validity-anchor-not-before`) |
+| D35 | WWCP_POI3 takes price statements of a station proof advancing by more than 1,000,000 (`sessionPrice-sequence-gap`) |
+| D36 | WWCP_POI.TS names a publication required and not given only of a price without failure (`sessionPrice-publication-required-unsupported`) |
+| D37 | WWCP_POI3 takes a trust transition beyond 2,097,152 bytes indented, within 2 MiB canonically (`trustTransition-excessive`) |
+| D38 | WWCP_POI3 refuses composite ML-DSA meter keys, RFC 10073 (the 5 `meterKey-composite-*`) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
-D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19, D20 and D25 to D28 are new. Which of its 23 findings the vectors
+D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19, D20 and D25 to D38 are new; D29 to D38 are open, the parity
+decisions of WWCP_POI.TS 0.8.0, made into vectors before the fixes. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other

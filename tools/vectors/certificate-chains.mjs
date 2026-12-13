@@ -135,9 +135,16 @@ function buildCertificateChains({ baseSessionProof, reattestAt, evseMeterOf, gen
     chains.negativePathLength   = [ byRoot({ extensions: [ EXTENSIONS.raw('2.5.29.19', true, Buffer.from('30060101ff0201ff', 'hex')), EXTENSIONS.keyUsage(KEY_USAGE.LEAF) ], rawX509: true }), root ];
     chains.nonCAWithPathLength  = [ byRoot({ extensions: [ EXTENSIONS.raw('2.5.29.19', true, Buffer.from('3003020100', 'hex')), EXTENSIONS.keyUsage(KEY_USAGE.LEAF) ], rawX509: true }), root ];
 
+    // The root of the same name and key, valid from 2026-06-01 or until 2027-06-01 (P13), made last so that the serial
+    // numbers above stay as they were: of a chain it issues, both bounds of the validity include the anchor's.
+    const rootFromJune   = certificate({ serial: serial++, issuer: ROOT, subject: ROOT, notBefore: '2026-06-01T00:00:00.000Z', notAfter: CA_UNTIL, spki: rootKey.spki, signer: rootKey,
+                                         extensions: [ EXTENSIONS.basicConstraints({ cA: true }), EXTENSIONS.keyUsage(KEY_USAGE.CA) ] });
+    const rootUntilJune  = certificate({ serial: serial++, issuer: ROOT, subject: ROOT, notBefore: CA_FROM, notAfter: '2027-06-01T00:00:00.000Z', spki: rootKey.spki, signer: rootKey,
+                                         extensions: [ EXTENSIONS.basicConstraints({ cA: true }), EXTENSIONS.keyUsage(KEY_USAGE.CA) ] });
+
     return {
         generatedAt,
-        trusted: { root, rootPathLength0, rootPathLength1, rootCriticalPolicies, rootRepeatedExtension },
+        trusted: { root, rootPathLength0, rootPathLength1, rootCriticalPolicies, rootRepeatedExtension, rootFromJune, rootUntilJune },
         proofs:  Object.fromEntries(Object.entries(chains).map(([ name, certificateChain ]) => [ name, reattestAt(baseSessionProof, proof => {
             evseMeterOf(proof).publicKeys = [ { '@id': meterKey['@id'], key: meterKey.key, certificateChain } ];
         }).proof ])),

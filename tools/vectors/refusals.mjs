@@ -16,11 +16,11 @@
  */
 
 import { createPublicKey, X509Certificate } from 'node:crypto';
-import { AT, CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, RUN, SPEC, TYPESCRIPT, anchor, fail, without } from '../lib/config.mjs';
+import { AT, CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, RUN, SPEC, TYPESCRIPT, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import { canonical, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { at, evTalerOfTheExample, ids, jsonRun, quoted, rawRun, readRun, vectorFile } from '../lib/io.mjs';
-import { checkpointIdOf } from '../lib/poi.mjs';
+import { checkpointIdOf, commitIdOf as identificationOf } from '../lib/poi.mjs';
 
 
 // =====================================================================================================================
@@ -567,6 +567,16 @@ function refusalVectors() {
     refuse({ id: 'commit-etag-algorithm',     kind: 'commit',
              reason: 'Unsupported ETag hash algorithm.', basis: `${SPEC}, 3.1`, description: 'An ETag of an algorithm POI does not know.',                                                            document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/eTags/0/1', value: 'sha1' } ]) });
     refuse({ id: 'commit-network',            kind: 'commit', reason: `The commit identification '${commit0['@id']}' is not the one of its content`, basis: `${SPEC}, 5.1`, description: 'Another roaming network.',                                                                               document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/roamingNetworkId', value: 'QB' } ]) });
+    // A genesis commit has revision 0 (D30): of revision 1 and identified anew by its content, so that it is refused for
+    // its revision, not its identification. WWCP_POI3 reads it, and starts a history of it at revision 1.
+    if (identificationOf(commit0, 'sha256') !== commit0['@id'])
+        fail('published/QA-genesis.json: its commit is not identified as this script identifies a genesis');
+    quoted(SPEC, '0 for a genesis commit', 'that a genesis commit has revision 0');
+    refuse({ id: 'commit-genesis-revision-not-zero', kind: 'commit', reason: 'A genesis commit must have revision 0!', basis: `${SPEC}, 5.1`,
+             description: 'The genesis commit of revision 1, identified anew by its content: a genesis commit has revision 0.',
+             document: patched('published/QA-genesis.json', '/commit', [ { op: 'replace', path: '/revision', value: 1 },
+                                                                         { op: 'replace', path: '/@id',      value: identificationOf({ ...commit0, revision: 1 }, 'sha256') } ]),
+             ...deviation('genesisRevisionZero') });
 
     // ---- Signatures of commits and checkpoints (5.4): read in one form only, its own properties, the signer a text, none
     //      of them empty, and embedded in a commit or checkpoint without a JSON-LD context (WWCP_POI b43ff1a, refused in the
@@ -1463,6 +1473,14 @@ function refusalVectors() {
     refuse({ id: 'checkpointProof-path',      kind: 'checkpointProof', reason: "The proof does not lead to the commits of the checkpoint!", basis: `${SPEC}, 10.4`, description: 'Another node on the audit path.',                                                     document: patched('published/QA-proof-revision-6.json', '', [ { op: 'replace', path: '/@auditPath/0', value: '0'.repeat(64) } ]), checkpoint: { file: 'published/QA-checkpoint-0.json', pointer: '' } });
     refuse({ id: 'checkpointProof-revision',  kind: 'checkpointProof', reason: "The proof does not lead to the commits of the checkpoint!", basis: `${SPEC}, 10.4`, description: 'Another revision in the leaf.',                                                        document: patched('published/QA-proof-revision-6.json', '', [ { op: 'replace', path: '/leaf/revision', value: proof6.leaf.revision + 1 } ]), checkpoint: { file: 'published/QA-checkpoint-0.json', pointer: '' } });
     refuse({ id: 'checkpointProof-other',     kind: 'checkpointProof', reason: "The proof is for the checkpoint", basis: `${SPEC}, 10.4`, description: 'The proof against another checkpoint.',                                               document: patched('published/QA-proof-revision-6.json', '', []), checkpoint: { file: 'published/QA-checkpoint-1.json', pointer: '' } });
+    // The commit of a leaf named by an identification of another epoch's width: no parse refuses it, both refuse it as it
+    // is verified (WWCP_POI.TS since 0d5c01c, as WWCP_POI3).
+    refuse({ id: 'checkpointProof-commit-id-of-sha512-width', kind: 'checkpointProof', reason: "The proof does not lead to the commits of the checkpoint!", basis: `${SPEC}, 10.4`,
+             description: 'The commit of the leaf named by 128 hexadecimal digits in a checkpoint of SHA-256: an identification of another width does not lead to its commits.',
+             document: patched('published/QA-proof-revision-6.json', '', [ { op: 'replace', path: '/leaf/commitId', value: proof6.leaf.commitId.repeat(2) } ]), checkpoint: { file: 'published/QA-checkpoint-0.json', pointer: '' } });
+    refuse({ id: 'checkpointProof-commit-id-of-sha384-width', kind: 'checkpointProof', reason: "The proof does not lead to the commits of the checkpoint!", basis: `${SPEC}, 10.4`,
+             description: 'The commit of the leaf named by 96 hexadecimal digits in a checkpoint of SHA-256.',
+             document: patched('published/QA-proof-revision-6.json', '', [ { op: 'replace', path: '/leaf/commitId', value: proof6.leaf.commitId + proof6.leaf.commitId.slice(0, 32) } ]), checkpoint: { file: 'published/QA-checkpoint-0.json', pointer: '' } });
 
     // ---- Station proofs (8.4, 8.5): the root, the attestations, their validity.
     const stationProof = 'published/QA-DE-GEF-E1-1-proof.json';

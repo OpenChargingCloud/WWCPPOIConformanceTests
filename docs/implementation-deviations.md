@@ -51,6 +51,16 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D26](#d26-surrogate-key-order) | ✅ A name that is an unpaired surrogate is ordered as read, not as U+FFFD, the name written: canonical JSON whose names are out of order: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `styx-lone-surrogate-key-order` | low (interop) | new |
 | [D27](#d27-surrogate-duplicate) | ✅ Two names read alike as U+FFFD are taken: canonical JSON naming a property twice: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `refuse-duplicate-lone-surrogate`, `refuse-duplicate-lone-surrogates` | low (interop) | new |
 | [D28](#d28-surrogate-cbor) | ✅ Deterministic CBOR of a string holding an unpaired surrogate is refused, where canonical JSON writes U+FFFD: **fixed** in WWCP_POI.TS `9373312` | WWCP_POI.TS | `styx-lone-surrogate-cbor` | low (interop) | new |
+| [D29](#d29-precondition-effective-tree) | A precondition naming an `effectiveTree` ETag is taken, which section 4 refuses: an entity has none | WWCP_POI3 | `precondition-effective-tree` | low | new |
+| [D30](#d30-genesis-revision) | A genesis commit of another revision than 0 is taken | WWCP_POI3 | `commit-genesis-revision-not-zero` | low | new |
+| [D31](#d31-recovery-operator-fields) | An epoch recovery whose recovery version changes the operator beyond its keys and quorum (its name) is taken: the whole operator is left out of the comparison, not only what 14.14 names | WWCP_POI3 | `lifecycle-recovery-refused-operator-renamed` | medium | new |
+| [D32](#d32-reservation-provider-canonical) | A reserved status statement naming its e-mobility provider not in canonical form (`DE*EMP`, `DEEMP`) is taken | WWCP_POI3 | `status-stmt-refuse-provider-id-star`, `status-stmt-refuse-provider-id-without-separator` | low (interop) | new |
+| [D33](#d33-historical-operation-deadline) | A historical trust context is not bounded to its operation deadline, `evaluatedAt + 60 s`: a verification 60 s after it, or before it, is taken | WWCP_POI3 | `historical-operation-deadline`, `historical-operation-before-evaluation`, `sessionPrice-operation-deadline` | medium | new |
+| [D34](#d34-anchor-not-before) | The validity of the certificates of a meter key begins with the meter certificate, not with a later `notBefore` of the caller-trusted CA issuing it | WWCP_POI3 | `meterKey-cert-validity-anchor-not-before` | low | new |
+| [D35](#d35-price-sequence-gap) | Price statements of a station proof advancing by more than 1,000,000 are taken, the later one selected | WWCP_POI3 | `sessionPrice-sequence-gap` | medium | new |
+| [D36](#d36-required-publication-diagnosis) | A publication required and not given is named among the diagnostics only of a price without failure, not of an unsupported one | WWCP_POI.TS | `sessionPrice-publication-required-unsupported` | low | new |
+| [D37](#d37-trust-transition-indented-size) | A trust transition within 2 MiB canonically but beyond 2,097,152 bytes indented is taken | WWCP_POI3 | `trustTransition-excessive` | low | new |
+| [D38](#d38-composite-meter-keys) | A composite ML-DSA meter key (RFC 10073) is refused | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -87,10 +97,16 @@ stricter than 14.13, were WWCP_POI.TS's; Achim decided 14.13 as it stands, and W
 D25 to D28 were found when WWCP_POI3 took the reader of WWCP_POI.TS over (WWCP_POI `731f02d`) and probed with both:
 D25, WWCP_POI3's, a number Newtonsoft read after POIJSON checked it, is fixed in WWCP_POI `88cc78a`, whose POIJSON
 builds every value itself; D26 to D28, WWCP_POI.TS's, an unpaired surrogate kept as read where Styx writes U+FFFD, are
-fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired surrogate as U+FFFD. Both
-implementations run every one of the 1438 vectors - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired surrogate as U+FFFD. D29 to D38 are the parity decisions
+Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` of WWCP_POI.TS): where the two
+differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's,
+D36 is WWCP_POI.TS's; all are open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+(`invalidUTF8Inputs` of `poi-canonical-json.json`, each in its own words), and the long-term evidence of checkpoints and
+the trusted archive of WWCP_POI.TS have no API in WWCP_POI3 yet, so that their vectors `require` a capability WWCP_POI3
+does not declare. Of the 1500 vectors, both
+implementations run all but these 26 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
-signatures of the head of a snapshot - and agree on every one of them (see
+signatures of the head of a snapshot - and agree on every one of them but those of D29 to D38 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1019,6 +1035,148 @@ encodes the canonical JSON, U+FFFD already written.
 json ETag is the same in both.
 
 **Fixed** in WWCP_POI.TS `9373312` with D26: the string holds U+FFFD as read, which UTF-8 carries.
+
+
+<a id="d29-precondition-effective-tree"></a>
+## D29. A precondition naming an `effectiveTree` ETag is taken
+
+**Vector:** `precondition-effective-tree` of `poi-histories.json`: a change set whose precondition names the
+`effectiveTree` ETag of the charging station operator DE*GEF, the other ETags as they are. WWCP_POI.TS refuses it,
+"Invalid precondition 0!"; WWCP_POI3 takes it.
+
+**Where:** section 4 names no `effectiveTree` ETag of an entity: an entity has none, the effective tree is the network's.
+
+**Why it matters:** low. A precondition that can not hold is no precondition; one implementation applies the change set,
+the other does not.
+
+
+<a id="d30-genesis-revision"></a>
+## D30. A genesis commit of another revision than 0 is taken
+
+**Vector:** `commit-genesis-revision-not-zero` of `poi-refusals.json`: the genesis commit of the frozen run, its
+revision 1, its `@id` calculated again. WWCP_POI.TS refuses it, "A genesis commit must have revision 0!"; WWCP_POI3
+takes it.
+
+**Where:** SPECIFICATION.md gives a genesis commit revision 0.
+
+**Why it matters:** low. A history starting at another revision numbers every later commit otherwise.
+
+
+<a id="d31-recovery-operator-fields"></a>
+## D31. An epoch recovery changing the operator beyond its keys is taken
+
+**Vector:** `lifecycle-recovery-refused-operator-renamed` of `poi-lifecycle.json`: an epoch recovery whose recovery
+version names the operator otherwise ("Recovered Operator"). WWCP_POI.TS refuses it, "RecoveryVersion alters
+non-operator network infrastructure relative to AnchorVersion!"; WWCP_POI3 takes it.
+
+**Where:** 14.14 leaves out of the comparison of the two versions only the `identityKeys`, `keyStatement`,
+`signingKeyCertificates`, `minConsensus` and `lastChange` of the operator; WWCP_POI3 leaves out the whole operator.
+`tools/lib/lifecycle-control.mjs` compares as 14.14 says.
+
+**Why it matters:** medium. A recovery is to replace the keys of the operator, nothing else of the network.
+
+
+<a id="d32-reservation-provider-canonical"></a>
+## D32. A reserved status statement naming its e-mobility provider not in canonical form is taken
+
+**Vectors:** `status-stmt-refuse-provider-id-star` (`DE*EMP`) and `status-stmt-refuse-provider-id-without-separator`
+(`DEEMP`) of `poi-status.json`. WWCP_POI.TS refuses them, "The eMobilityProviderId of a status reservation must be a
+canonical e-mobility provider identification!"; WWCP_POI3 takes them.
+
+**Where:** SPECIFICATION.md writes the identification in canonical form (`DE-EMP`); WWCP_POI3 does not compare it with
+its canonical form.
+
+**Why it matters:** low (interop): the statement is signed as written, and two forms of one provider are two texts.
+
+
+<a id="d33-historical-operation-deadline"></a>
+## D33. A historical trust context is not bounded to its operation deadline
+
+**Vectors:** `historical-operation-deadline`, `historical-operation-before-evaluation` and
+`sessionPrice-operation-deadline` of `poi-verifier.json`: the clock of the operation (`trust.clock`, `at` where not
+given) 60 s after the historical context was evaluated, or 1 ms before. WWCP_POI.TS refuses them, "Historical
+authorization is outside its operation deadline"; WWCP_POI3 takes them. `historical-archived-saved-statement-within-deadline`,
+59.999 s after, both take.
+
+**Where:** the operation deadline of a historical trust context, "`validUntil` is `evaluatedAt + 60 s`, bounding one
+verification operation". WWCP_POI3 takes no clock, its harness can not give one: `HistoricalTrustContext.TryCreate`
+takes the time of the evaluation only.
+
+**Why it matters:** medium. A historical context kept and used later verifies with trust that may have changed since.
+
+
+<a id="d34-anchor-not-before"></a>
+## D34. The validity of the certificates of a meter key begins with the meter certificate
+
+**Vector:** `meterKey-cert-validity-anchor-not-before` of `poi-verifier.json` (`kind` `meterKeyValidity`, which gives
+`certificateTrust`, `certificateNotBefore` and `certificateNotAfter` of a binding): the meter certificate alone, valid
+from 2026-01-01, issued by a caller-trusted root valid from 2026-06-01. WWCP_POI.TS gives 2026-06-01, WWCP_POI3
+2026-01-01. Of the `notAfter` of the root, earlier than the meter certificate's, both give the root's
+(`meterKey-cert-validity-anchor-not-after`).
+
+**Where:** 14.1: of a chain a caller-trusted CA issues, the validity of the key is within the anchor's too.
+
+**Why it matters:** low. A key would count as valid before the CA vouching for it was.
+
+
+<a id="d35-price-sequence-gap"></a>
+## D35. Price statements advancing by more than 1,000,000 are taken
+
+**Vector:** `sessionPrice-sequence-gap` of `poi-verifier.json`, of `chargy/POIPrices/price-sequence-gap.chargy`: two
+price statements of the EVSE of sequence 1 and 2,000,000, the agreement binding the later one. WWCP_POI.TS selects none
+(`valid missing invalid missing not-proven`); WWCP_POI3 selects the later one and binds it. Of 1 and 1,000,001
+(`sessionPrice-sequence-advance-1000000`) both bind it.
+
+**Where:** 12.2: a server takes no statement advancing the sequence by more than 1,000,000, so that a station proof
+holding such statements was not published as it is.
+
+**Why it matters:** medium. A sequence far ahead outranks every later statement of the CPO.
+
+
+<a id="d36-required-publication-diagnosis"></a>
+## D36. A publication required and not given is named only of a price without failure
+
+**Vector:** `sessionPrice-publication-required-unsupported` of `poi-verifier.json`, of
+`chargy/POIPrices/contract-mode-unpublished.chargy`: a price unsupported (a contract of the simple profile), not
+published, a publication required. Both report the price; WWCP_POI3 names "Required price publication evidence is
+incomplete" among its diagnostics (`requiredPublicationIncomplete` of the vectors), WWCP_POI.TS
+(`assessSessionPriceEvidence`) does not. Of a bound price, published or not, both agree
+(`sessionPrice-publication-required-published`, `-missing`).
+
+**Where:** P11 of the parity decisions: the diagnosis of `assessSessionPriceEvidence` is to be WWCP_POI3's, on the same
+paths. WWCP_POI.TS adds it only where no price failure is.
+
+**Why it matters:** low: a diagnosis, not a verdict.
+
+
+<a id="d37-trust-transition-indented-size"></a>
+## D37. A trust transition beyond 2,097,152 bytes indented is taken
+
+**Vector:** `trustTransition-excessive` of `poi-verifier.json`, of `chargy/POIPrices/trust-transition-excessive.json`:
+policy-transition.json of POITrustTransitions, its next operator given `customData` of nested arrays of zeros, signed
+again by both quorums - 72 kB canonically, beyond 2,097,152 bytes indented by two spaces. WWCP_POI.TS refuses it,
+"Unsupported or excessive trust transition"; WWCP_POI3 takes it. Of fewer zeros, within the limit indented
+(`trustTransition-policy-padded`), both take it.
+
+**Where:** SPECIFICATION.md measures a transition by "an indented UTF-8 representation exceeding 2 MiB", not by its
+canonical JSON.
+
+**Why it matters:** low: a limit is to be the same in both, or a transition passes in one only.
+
+
+<a id="d38-composite-meter-keys"></a>
+## D38. A composite ML-DSA meter key is refused
+
+**Vectors:** the 5 `meterKey-composite-*` of `poi-verifier.json`: composite SubjectPublicKeyInfos (RFC 10073) of
+MLDSA44-Ed25519-SHA512, MLDSA65-ECDSA-P384-SHA512, MLDSA65-Ed25519-SHA512, MLDSA87-ECDSA-P384-SHA512 and
+MLDSA87-Ed448-SHAKE256, of the public seeds of WWCP_POI.TS (`tests/build/composite-vectors.mjs`), each anchored on the
+canonical identification of its manifest. WWCP_POI.TS binds them, identified by the SHA-256 of their DER; WWCP_POI3
+refuses them, "Unsupported measurement public key algorithm '1.3.6.1.5.5.7.6.39'!".
+
+**Where:** SPECIFICATION.md names no composite keys yet; Achim decided that the specification and WWCP_POI3 follow
+WWCP_POI.TS (P8). BouncyCastle has no class of them: WWCP_POI3 is to read the SubjectPublicKeyInfo itself.
+
+**Why it matters:** medium (interop): a meter of a composite key verifies in one implementation only.
 
 
 ## What both do alike

@@ -59,7 +59,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         /// newer than this harness - fail, never skip silently.
         /// </summary>
         public static readonly IReadOnlySet<String> KnownCapabilities = new HashSet<String> {
-            "signing"
+            "signing",
+            "evidenceChain",    // long-term checkpoint evidence chains (P9 of WWCP_POI.TS 0.8.0), not yet in WWCP_POI3
+            "trustedArchive"    // trusted archive segments (P10 of WWCP_POI.TS 0.8.0), not yet in WWCP_POI3
         };
 
 

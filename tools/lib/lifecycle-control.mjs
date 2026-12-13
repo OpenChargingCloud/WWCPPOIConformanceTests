@@ -17,9 +17,9 @@
 
 import { createHash } from 'node:crypto';
 import { CONTEXT, CONTEXTS, fail, without } from './config.mjs';
-import { sha256, utf8, verifiesWith } from './crypto.mjs';
-import { canonical, eTagsOf, hashOf, mth, parseRaw } from './encoding.mjs';
-import { certificateSignatureInput, chainControlOf, checkpointAsSigned, checkpointIdOf, commitSignatureInput, digestHex, policyIdOf, roleSignatureInput } from './poi.mjs';
+import { decodeCbor, sha256, utf8, verifiesWith } from './crypto.mjs';
+import { CHILD_PARENTS, canonical, childArrays, eTagsOf, hashOf, mth, numberOf, parseRaw } from './encoding.mjs';
+import { certificateSignatureInput, chainControlOf, checkpointAsSigned, checkpointIdOf, commitIdOf, commitSignatureInput, digestHex, policyIdOf, roleSignatureInput } from './poi.mjs';
 
 
 // =====================================================================================================================
@@ -142,6 +142,27 @@ function operatorHoldersSigning(operator, anchor, signatures, inputOf, allowed, 
 /** A checkpoint evidence record of 14.13 verified: its result, or an Error in the words of WWCP_POI3. */
 export function evidenceRecordControl(vector) {
 
+    const { record, content, holders, witnessedBy, checkpoints } = evidenceRecordCheck(vector);
+
+    return {
+        recordDigest:          digestOf(record.hashAlgorithm, canonical(content)),
+        sequence:              record.sequence,
+        signedByHoldersCount:  holders.length,
+        witnessedBy,
+        verifiedCheckpointIds: checkpoints.map(checkpoint => checkpoint['@id']),
+    };
+
+}
+
+/** An Error of a quorum missed, which the policy of an evidence chain may be blamed for (P9 of WWCP_POI.TS). */
+const quorumMissed = (message) => Object.assign(new Error(message), { quorum: true });
+
+/**
+ * A checkpoint evidence record of 14.13 verified: what counted, or an Error in the words of WWCP_POI3. A constraint,
+ * where given, is asked of every signature that verified, before it counts (the algorithm policy of an evidence chain).
+ */
+function evidenceRecordCheck(vector, constraint = () => true) {
+
     const record    = JSON.parse(vector.record);
     const anchor    = JSON.parse(vector.trustAnchor);
     const operator  = vector.targetOperator === false ? undefined : JSON.parse(vector.operator);
@@ -236,13 +257,13 @@ export function evidenceRecordControl(vector) {
                 continue;
             requiredHolders = Math.max(requiredHolders, trust.requiredConsensus);
             const certified = trust.holderOf(signature.keyId);
-            if (certified !== undefined && verifies(signature.algorithm, certified.signingKey, input, signature.value))
+            if (certified !== undefined && verifies(signature.algorithm, certified.signingKey, input, signature.value) && constraint(signature, certified.signingKey.key))
                 holders.add(certified.holder);
         }
         else if (signature.role === 'witness') {
             const trusted = witnesses.find(w => w.witness === signature.signer && w.key['@id'] === signature.keyId);
             if (trusted !== undefined && validAt(trusted.key, signedAt) && maySign(trusted.key, 'party') && !witnessKeys.has(trusted.key['@id']) &&
-                verifies(signature.algorithm, trusted.key, input, signature.value)) {
+                verifies(signature.algorithm, trusted.key, input, signature.value) && constraint(signature, trusted.key.key)) {
                 witnessedBy.add(trusted.witness);
                 witnessKeys.add(trusted.key['@id']);
             }
@@ -254,17 +275,17 @@ export function evidenceRecordControl(vector) {
     const requiredWitnesses     = vector.requiredWitnesses     ?? 0;
 
     if (requireOperatorQuorum && holders.size < requiredHolders)
-        refuse(`Checkpoint evidence record carries ${holders.size} RNO holder signature(s), requiring ${requiredHolders}!`);
+        throw quorumMissed(`Checkpoint evidence record carries ${holders.size} RNO holder signature(s), requiring ${requiredHolders}!`);
 
     if (witnessedBy.size < requiredWitnesses || (!requireOperatorQuorum && requiredWitnesses === 0 && holders.size === 0 && witnessedBy.size === 0))
-        refuse(`Checkpoint evidence record is witnessed by ${witnessedBy.size} trusted witness(es), requiring ${requiredWitnesses}!`);
+        throw quorumMissed(`Checkpoint evidence record is witnessed by ${witnessedBy.size} trusted witness(es), requiring ${requiredWitnesses}!`);
 
     return {
-        recordDigest:          digestOf(record.hashAlgorithm, canonical(content)),
-        sequence:              record.sequence,
-        signedByHoldersCount:  holders.size,
-        witnessedBy:           [ ...witnessedBy ].sort(ordinal),
-        verifiedCheckpointIds: checkpoints.map(checkpoint => checkpoint['@id']),
+        record,
+        content,
+        holders:     [ ...holders ].sort(ordinal),
+        witnessedBy: [ ...witnessedBy ].sort(ordinal),
+        checkpoints,
     };
 
 }
@@ -365,7 +386,10 @@ export function epochRecoveryControl(vector) {
         refuse('recoveryVersion does not match recoveryGenesis ETags!');
     if (recoveryVersion.operator === undefined || canonical(recoveryVersion.operator) !== canonical(recovery.newOperator))
         refuse('RecoveryVersion operator does not match epoch recovery newOperator!');
-    const stripped = (version) => canonical(without(version, '@context', 'eTags', 'revision', 'lastChange', 'operator'));
+    // Only the operator's identity keys, key statement, signing key certificates, quorum and lastChange, and the root's
+    // lastChange, may differ (14.14; D31: WWCP_POI3 strips the whole operator).
+    const stripped = (version) => canonical({ ...without(version, '@context', 'eTags', 'revision', 'lastChange', 'operator'),
+                                              operator: without(version.operator ?? {}, 'identityKeys', 'keyStatement', 'signingKeyCertificates', 'minConsensus', 'lastChange') });
     if (stripped(anchorVersion) !== stripped(recoveryVersion))
         refuse('RecoveryVersion alters non-operator network infrastructure relative to AnchorVersion!');
 
@@ -444,3 +468,441 @@ export function epochRecoveryControl(vector) {
 
 }
 
+
+
+// =====================================================================================================================
+//  Long-term checkpoint evidence chains and trusted archive segments (P9 and P10 of WWCP_POI.TS 0.8.0; no part of
+//  SPECIFICATION.md yet): what WWCP_POI.TS verifies, verifyCheckpointEvidenceChain and verifyTrustedArchiveSegment,
+//  calculated again of the texts of a vector, in the order and the words of WWCP_POI.TS, the only implementation of them
+// =====================================================================================================================
+
+const iso       = (t) => new Date(t).toISOString();
+const isInstant = (text) => typeof text === 'string' && !Number.isNaN(time(text));
+const isMap     = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The hash of an identification of POI, by its length (3). */
+const identificationHashOf = (id) => ({ 64: 'sha256', 96: 'sha384', 128: 'sha512' })[id.length] ?? fail(`control: no identification ${id}`);
+
+/** The signature algorithms an evidence chain policy may name, as WWCP_POI.TS knows them (SIGNATURE_ALGORITHMS). */
+const SIGNATURE_ALGORITHMS = [ 'Ed25519', 'Ed448', 'ES256', 'ES384', 'ES512', 'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87' ];
+
+/** The bytes of a public key a signature is verified with: 04 || x || y of an EC2 key, x of an OKP key, pub of an AKP key. */
+function publicKeyBytesOf(coseKey) {
+    const map = decodeCbor(Buffer.from(coseKey, 'base64'));
+    return map[1] === 1 ? map[-2].length
+         : map[1] === 2 ? 1 + map[-2].length + map[-3].length
+         : map[1] === 7 ? map[-1].length
+         :                fail(`control: no public key bytes of a COSE key of kty ${map[1]}`);
+}
+
+/**
+ * The holders and witnesses whose signatures of a checkpoint count (authorizeCheckpoint of WWCP_POI.TS): signed between
+ * its createdAt and the time of evaluation, by a key not revoked then; an RNO holder's by a signing key the operator
+ * certified then, a witness's by its trusted key; and the constraint, where given, asked of each that verified. Refused
+ * in its words where the operator's quorum or the witnesses required are missed.
+ */
+function checkpointAuthority(anchor, operator, checkpoint, { at, witnesses, requiredWitnesses, revoked }, constraint = () => true) {
+
+    if (checkpointIdOf(checkpoint, 'sha256') !== checkpoint['@id'])
+        fail(`control: the checkpoint ${checkpoint['@id']} of a vector is not identified by its content`);
+    if (checkpoint.roamingNetworkId !== anchor['@id'] || time(checkpoint.createdAt) > at)
+        throw new Error('Foreign or future checkpoint');
+
+    const holders     = new Set();
+    const witnessedBy = new Set();
+    const witnessKeys = new Set();
+    let   required    = anchor.minConsensus ?? 1;
+
+    for (const signature of checkpoint.signatures ?? []) {
+
+        const signedAt = time(signature.signedAt);
+        if (signedAt < time(checkpoint.createdAt) || signedAt > at || revoked(signature.keyId, signedAt))
+            continue;
+
+        const input = roleSignatureInput(CONTEXTS.checkpointSignature, signature, 'checkpoint', checkpointAsSigned(checkpoint));
+
+        if (signature.role === 'roamingNetworkOperator') {
+            const trust = operatorTrustAt(anchor, operator, signedAt, revoked);
+            if (trust === undefined)
+                continue;
+            required = Math.max(required, trust.requiredConsensus);
+            const certified = trust.holderOf(signature.keyId);
+            if (certified !== undefined && verifies(signature.algorithm, certified.signingKey, input, signature.value) && constraint(signature, certified.signingKey.key))
+                holders.add(certified.holder);
+        }
+        else if (signature.role === 'witness') {
+            const trusted = witnesses.find(w => w.witness === signature.signer && w.key['@id'] === signature.keyId);
+            if (trusted !== undefined && maySign(trusted.key, 'party') && validAt(trusted.key, signedAt) && !witnessKeys.has(signature.keyId) &&
+                verifies(signature.algorithm, trusted.key, input, signature.value) && constraint(signature, trusted.key.key)) {
+                witnessedBy.add(trusted.witness);
+                witnessKeys.add(signature.keyId);
+            }
+        }
+
+    }
+
+    if (holders.size < required || witnessedBy.size < requiredWitnesses)
+        throw quorumMissed('Historical checkpoint lacks the locally required RNO/witness quorum');
+
+    return { holders: [ ...holders ].sort(ordinal), witnessedBy: [ ...witnessedBy ].sort(ordinal) };
+
+}
+
+/** A line of checkpoints (verifyCheckpointLine of WWCP_POI.TS): each following the one before, of a later revision. */
+function checkpointLineControl(checkpoints) {
+    checkpoints.forEach((checkpoint, index) => {
+        const before = checkpoints[index - 1];
+        if (before === undefined)
+            return;
+        if (checkpoint.roamingNetworkId !== before.roamingNetworkId || checkpoint.epoch !== before.epoch)
+            throw new Error(`The checkpoint '${checkpoint['@id']}' is one of another roaming network or epoch!`);
+        if (checkpoint.sequence !== before.sequence + 1 || checkpoint.previousId !== before['@id'])
+            throw new Error(`The checkpoint '${checkpoint['@id']}' does not follow the checkpoint '${before['@id']}'!`);
+        if (checkpoint.revision <= before.revision)
+            throw new Error(`The checkpoint '${checkpoint['@id']}' is of an earlier revision than the one before!`);
+    });
+}
+
+/** The witnesses, required witnesses and revocations of a policy, as a vector gives them. */
+const historicalPolicyOf = (policy, at) => ({
+    at,
+    witnesses:         (policy.witnesses ?? []).map(w => ({ witness: w.witness, key: JSON.parse(w.key) })),
+    requiredWitnesses: policy.requiredWitnesses ?? 0,
+    revoked:           (keyId, t) => (policy.revocations ?? []).some(r => r.keyId === keyId && t >= time(r.invalidFrom)),
+});
+
+
+/**
+ * A long-term checkpoint evidence chain verified (verifyCheckpointEvidenceChain of WWCP_POI.TS): its result, times as
+ * ISO 8601 and names in ordinal order, or an Error in the words of WWCP_POI.TS. Every record is an evidence record of
+ * 14.13 verified at the time it was observed, each checkpoint verified with its operator's quorum; and the local policy
+ * of the verifier bounds when a hash or signature algorithm may create evidence and until when it preserves it.
+ */
+export function evidenceChainControl(vector) {
+
+    const anchor   = JSON.parse(vector.trustAnchor);
+    const operator = JSON.parse(vector.operator);
+    const at       = time(vector.at);
+    const policy   = vector.policy;
+    const refuse   = (message) => { throw new Error(message); };
+
+    // The policy: lifetimes [from, until) of creation, renewal strictly before renewBefore, the record algorithms of it.
+    const lifetime = (rule) => isMap(rule) && isInstant(rule.from) && isInstant(rule.until) && isInstant(rule.renewBefore) &&
+                               time(rule.from) < time(rule.until) && time(rule.until) <= time(rule.renewBefore);
+    if (!isMap(policy) || typeof policy.version !== 'string' || policy.version.trim() === '' || !isMap(policy.hashes) || !isMap(policy.signatures) ||
+        !Array.isArray(policy.recordAlgorithms) || !Number.isSafeInteger(policy.requiredWitnesses ?? 0) || (policy.requiredWitnesses ?? 0) < 0 ||
+        (policy.revocations ?? []).some(r => !isInstant(r.invalidFrom) || !/^[0-9a-f]{64}$/u.test(r.keyId)) ||
+        Object.entries(policy.hashes).some(([ name, rule ]) => ![ 'sha256', 'sha384', 'sha512' ].includes(name) || !lifetime(rule)) ||
+        Object.entries(policy.signatures).some(([ name, rule ]) => !SIGNATURE_ALGORITHMS.includes(name) || !lifetime(rule) ||
+                                                                   !Number.isSafeInteger(rule.minPublicKeyBytes) || rule.minPublicKeyBytes < 1) ||
+        policy.recordAlgorithms.length === 0 || policy.recordAlgorithms.some(name => !Object.hasOwn(policy.signatures, name)))
+        refuse('Invalid long-term verification policy');
+
+    const checkpoints  = vector.checkpoints.map(text => JSON.parse(text));
+    const chain        = vector.chain.map(text => JSON.parse(text));
+    const observations = vector.observations ?? [];
+    if (checkpoints.length === 0 || chain.length === 0 || chain.length !== observations.length)
+        refuse('Expected checkpoints and one trusted observation per record');
+
+    checkpointLineControl(checkpoints);
+
+    // Every record observed independently, in sequence order: no later than the evaluation, no earlier than its
+    // creation or the observation before, of the SHA-512 of the record as given, signatures and all.
+    let lastObservation = -Infinity;
+    chain.forEach((record, index) => {
+        const observation = observations[index];
+        if (record.sequence !== index)
+            refuse(`record ${index}: Expected uninterrupted evidence starting at sequence zero`);
+        if (!isInstant(observation.observedAt) || time(observation.observedAt) > at || time(observation.observedAt) < time(record.createdAt) ||
+            time(observation.observedAt) < lastObservation || digestOf('sha512', canonical(record)) !== observation.fullRecordSHA512)
+            refuse(`record ${index}: Missing or contradictory independent observation`);
+        lastObservation = time(observation.observedAt);
+    });
+
+    const lifetimeFailure = (rule, createdAt, through) =>
+        rule === undefined || createdAt < time(rule.from) || createdAt >= time(rule.until) ? 'EVIDENCE_ALGORITHM_INVALID'
+      : through >= time(rule.renewBefore)                                                  ? 'EVIDENCE_RENEWAL_OVERDUE'
+      :                                                                                      undefined;
+
+    // The local lifetime policy applied to the signatures that verified, before they are counted; the policy blamed for a
+    // missed quorum only where the quorum is reached without it.
+    const decide = (stage, hashAlgorithm, createdAt, through, signedBy, verify) => {
+        if (lifetimeFailure(Object.hasOwn(policy.hashes, hashAlgorithm) ? policy.hashes[hashAlgorithm] : undefined, createdAt, through) !== undefined)
+            refuse(`${stage}: Hash outside its permitted lifetime`);
+        const signatures = [];
+        const constraint = (signature, coseKey) => {
+            const rule           = Object.hasOwn(policy.signatures, signature.algorithm) ? policy.signatures[signature.algorithm] : undefined;
+            const publicKeyBytes = publicKeyBytesOf(coseKey);
+            const signedAt       = time(signature.signedAt);
+            const result         = signedAt > signedBy ? 'EVIDENCE_ALGORITHM_INVALID'
+                                 : lifetimeFailure(rule, signedAt, through) ?? (rule !== undefined && publicKeyBytes < rule.minPublicKeyBytes ? 'EVIDENCE_KEY_TOO_SMALL' : 'eligible');
+            signatures.push({ algorithm: signature.algorithm, keyId: signature.keyId, signedAt: iso(signedAt), publicKeyBytes, result });
+            return result === 'eligible';
+        };
+        try {
+            const { holders, witnessedBy } = verify(constraint);
+            return { hashAlgorithm, protectedThrough: iso(through), holders, witnesses: witnessedBy, signatures };
+        }
+        catch (error) {
+            const reachedWithoutPolicy = () => { try { verify(() => true); return true; } catch (again) { if (again.quorum === true) return false; throw again; } };
+            if (signatures.some(s => s.result !== 'eligible') && error.quorum === true && reachedWithoutPolicy())
+                refuse(`${stage}: Quorum failed after algorithm policy filtering`);
+            refuse(`${stage}: ${error.message}`);
+        }
+    };
+
+    const first         = chain[0];
+    const firstObserved = time(observations[0].observedAt);
+    const historical    = historicalPolicyOf(policy, at);
+
+    const checkpointDecisions = checkpoints.map((checkpoint, index) => {
+        if (time(checkpoint.createdAt) > time(first.createdAt))
+            refuse(`checkpoint ${index}: Evidence predates the checkpoint`);
+        return {
+            checkpointId: checkpoint['@id'],
+            ...decide(`checkpoint ${index}`, identificationHashOf(checkpoint['@id']), time(checkpoint.createdAt), firstObserved, time(first.createdAt),
+                      constraint => checkpointAuthority(anchor, operator, checkpoint, historical, constraint)),
+        };
+    });
+
+    const recordDecisions = chain.map((record, index) => {
+        const observedAt = time(observations[index].observedAt);
+        const through    = index + 1 < chain.length ? time(observations[index + 1].observedAt) : at;
+        const decision   = decide(`record ${index}`, record.hashAlgorithm, time(record.createdAt), through, observedAt, constraint => evidenceRecordCheck({
+            trustAnchor:           vector.trustAnchor,
+            operator:              vector.operator,
+            record:                vector.chain[index],
+            ...(index > 0 ? { previousRecord: vector.chain[index - 1] } : {}),
+            checkpoints:           vector.checkpoints,
+            at:                    iso(observedAt),
+            requireOperatorQuorum: true,
+            acceptedAlgorithms:    policy.recordAlgorithms,
+            witnesses:             policy.witnesses ?? [],
+            requiredWitnesses:     policy.requiredWitnesses ?? 0,
+            revocations:           policy.revocations ?? [],
+        }, constraint));
+        return {
+            sequence:         record.sequence,
+            recordDigest:     digestOf(record.hashAlgorithm, canonical(without(record, 'signatures'))),
+            observedAt:       iso(observedAt),
+            fullRecordSHA512: observations[index].fullRecordSHA512,
+            ...decision,
+        };
+    });
+
+    return { policyVersion: policy.version, evaluatedAt: iso(at), checkpoints: checkpointDecisions, records: recordDecisions };
+
+}
+
+
+// ---- Trusted archive segments ---------------------------------------------------------------------------------------
+
+/** The root of a Merkle tree of RFC 9162 of a leaf hash and its audit path (2.1.3.2), or undefined where it gives none. */
+function rootOfAuditPath(hash, index, size, leafHash, path) {
+    let fn = index, sn = size - 1, r = leafHash;
+    for (const sibling of path) {
+        const p = Buffer.from(sibling, 'hex');
+        if (sn === 0)
+            return undefined;
+        if (fn % 2 === 1 || fn === sn) {
+            r = hash(Buffer.concat([ Buffer.of(1), p, r ]));
+            while (fn % 2 === 0 && fn !== 0) { fn >>= 1; sn >>= 1; }
+        }
+        else
+            r = hash(Buffer.concat([ Buffer.of(1), r, p ]));
+        fn >>= 1;
+        sn >>= 1;
+    }
+    return sn === 0 ? r.toString('hex') : undefined;
+}
+
+/**
+ * The skeleton of an entity of a pruned tree (8.2, 10.6): a child array given in full by the root of the tree of its
+ * children, one given by some of its leaves and their audit paths by the root they give, one given as a skeleton as it is.
+ */
+function prunedSkeletonOf(entity, parent, hash) {
+    const skeleton = { ...entity };
+    for (const array of childArrays()[parent] ?? []) {
+        const value = entity[array];
+        const child = CHILD_PARENTS[array];
+        if (Array.isArray(value))
+            skeleton[array] = { '@merkleRoot': mth(hash, value.map(item => utf8(canonical(prunedSkeletonOf(item, child, hash))))).toString('hex'), '@size': value.length };
+        else if (value?.['@leaves'] !== undefined) {
+            const roots = value['@leaves'].map(leaf => rootOfAuditPath(hash, numberOf(leaf['@index']), numberOf(value['@size']),
+                                                                         hash(Buffer.concat([ Buffer.of(0), utf8(canonical(prunedSkeletonOf(leaf['@entity'], child, hash))) ])), leaf['@auditPath']));
+            if (roots.length === 0 || roots.some(root => root === undefined || root !== roots[0]))
+                fail(`control: the leaves of the pruned child array ${array} of a vector give no one root`);
+            skeleton[array] = { '@merkleRoot': roots[0], '@size': value['@size'] };
+        }
+    }
+    return skeleton;
+}
+
+/**
+ * An archive segment of 10.6 checked against authenticated checkpoints, ordered by sequence (checkSegment of
+ * WWCP_POI.TS, authenticated): its base by the ETags of its root commit, its commits chained, every checkpoint's head a
+ * commit of it and its commits Merkle tree that of its slice, the first one's head the base where the segment begins
+ * later, and every archived statement batch of a checkpoint given matching its root. What the generator's own segments
+ * cannot fail, the control does not word: it stops.
+ */
+function trustedSegmentCheck(text, checkpoints) {
+
+    const segment = JSON.parse(text);
+    const raw     = parseRaw(text);
+    const info    = segment.info;
+    const root    = segment.base.commit;
+    const stop    = (what) => fail(`control: the archive segment ${info.number} of a vector ${what}`);
+
+    if (root['@id'] !== info.rootId || root.revision !== info.fromRevision || commitIdOf(raw.base.commit, 'sha256') !== root['@id'])
+        stop('has a base commit not of its info');
+
+    const rootEpoch = root.epoch ?? 1;
+    let   baseRedacted;
+    if (segment.base.roamingNetwork !== undefined && segment.base.prunedRoamingNetwork === undefined) {
+        baseRedacted = false;
+        if (canonical(eTagsOf(raw.base.roamingNetwork)) !== canonical(root.eTags))
+            stop('has a base roamingNetwork not of the ETags of its base commit');
+    }
+    else if (segment.base.roamingNetwork === undefined && segment.base.prunedRoamingNetwork !== undefined) {
+        baseRedacted    = true;
+        const algorithm = segment.base.hashAlgorithm;
+        const hash      = hashOf(algorithm);
+        const digest    = hash(Buffer.concat([ Buffer.of(0), utf8(canonical(prunedSkeletonOf(raw.base.prunedRoamingNetwork, 'roaming network', hash))) ])).toString('hex');
+        if (!root.eTags.some(eTag => eTag[0] === 'effectiveTree' && eTag[1] === algorithm && eTag[3] === digest))
+            stop('has a pruned base not of the effectiveTree ETag of its base commit');
+    }
+    else
+        stop('has no base or two');
+
+    if (segment.commits.length !== info.size)
+        stop('has not as many commits as its info');
+
+    const leaves            = new Map([ [ root['@id'], { commitId: root['@id'], eTags: root.eTags, revision: root.revision } ] ]);
+    const redactedCommitIds = [];
+    let   previous          = root;
+
+    segment.commits.forEach((commit, index) => {
+        if ((commit.epoch ?? 1) !== rootEpoch || commit['@id'] !== info.commitIds[index] || commit.roamingNetworkId !== root.roamingNetworkId ||
+            commit.revision !== previous.revision + 1 || !commit.parentIds.includes(previous['@id']))
+            stop(`has a commit ${commit['@id']} not chained`);
+        if (commit.redacted !== undefined) {
+            if (commit.changeSet !== undefined || commit.signatures !== undefined)
+                stop(`has a redacted commit ${commit['@id']} with its changeSet or signatures`);
+            redactedCommitIds.push(commit['@id']);
+        }
+        else if (commitIdOf(raw.commits[index], 'sha256') !== commit['@id'])
+            stop(`has a commit ${commit['@id']} not identified by its content`);
+        leaves.set(commit['@id'], { commitId: commit['@id'], eTags: commit.eTags, revision: commit.revision });
+        previous = commit;
+    });
+
+    if (previous['@id'] !== info.endId || previous.revision !== info.toRevision)
+        stop('does not end at its info.endId');
+
+    // Every checkpoint covers the slice since the boundary before; the first one may authenticate the base directly.
+    const proven                = new Set();
+    const verifiedCheckpointIds = [];
+    const after                 = new Map();
+    info.commitIds.forEach((id, index) => { if (!after.has(id)) after.set(id, index + 1); });
+    let boundary = info.rootId;
+
+    for (const checkpoint of checkpoints) {
+        const head = leaves.get(checkpoint.commitId);
+        if (head === undefined || checkpoint.roamingNetworkId !== root.roamingNetworkId || checkpoint.epoch !== rootEpoch ||
+            checkpoint.revision !== head.revision || canonical(checkpoint.eTags) !== canonical(head.eTags))
+            throw new Error('Authenticated checkpoint head does not match the archive segment');
+        if (checkpoint === checkpoints[0] && checkpoint.commitId === info.rootId && info.fromRevision > 0) {
+            proven.add(info.rootId);
+            continue;
+        }
+        const slice = [];
+        if (checkpoint.commitId === info.rootId)
+            slice.push(leaves.get(checkpoint.commitId));
+        else {
+            if (checkpoint.sequence === 0 && info.fromRevision === 0 && boundary === info.rootId)
+                slice.push(leaves.get(info.rootId));
+            for (let index = boundary === info.rootId ? 0 : after.get(boundary) ?? info.commitIds.length; index < info.commitIds.length; index++) {
+                slice.push(leaves.get(info.commitIds[index]));
+                if (info.commitIds[index] === checkpoint.commitId)
+                    break;
+            }
+        }
+        const hash = hashOf(identificationHashOf(checkpoint['@id']));
+        if (slice.length !== checkpoint.commits['@size'] ||
+            mth(hash, slice.map(leaf => utf8(canonical(leaf)))).toString('hex') !== checkpoint.commits['@merkleRoot'])
+            stop(`does not give the commits Merkle tree of the checkpoint ${checkpoint['@id']}`);
+        slice.forEach(leaf => proven.add(leaf.commitId));
+        verifiedCheckpointIds.push(checkpoint['@id']);
+        boundary = checkpoint.commitId;
+    }
+
+    // Every batch of archived statements read; one of a checkpoint given matching its root, one of another missing.
+    const byId     = new Map(checkpoints.map(checkpoint => [ checkpoint['@id'], checkpoint ]));
+    const coverage = (name, field) => {
+        const batches = segment[name] ?? [];
+        const missing = [];
+        batches.forEach((batch, index) => {
+            const checkpoint = byId.get(batch.checkpointId);
+            if (checkpoint === undefined) {
+                missing.push(batch.checkpointId);
+                return;
+            }
+            const algorithm = identificationHashOf(checkpoint['@id']);
+            const leafs     = raw[name][index][field].map(statement => createHash(algorithm).update(utf8(canonical(without(statement, 'value')))).digest());
+            if (leafs.length !== 1)
+                stop(`has more than one of archived ${field} of a checkpoint, whose order the control does not know`);
+            if (checkpoint[field]?.['@size'] !== leafs.length || mth(hashOf(algorithm), leafs).toString('hex') !== checkpoint[field]['@merkleRoot'])
+                stop(`has archived ${field} not of the root of the checkpoint ${checkpoint['@id']}`);
+        });
+        return { supplied: batches.length, parsed: batches.length, integrityVerified: batches.length - missing.length,
+                 authorityVerified: batches.length - missing.length, missingCheckpointIds: [ ...new Set(missing) ] };
+    };
+    const priceCoverage  = coverage('checkpointPriceStatements',  'priceStatements');
+    const statusCoverage = coverage('checkpointStatusStatements', 'statusStatements');
+
+    return {
+        segmentNumber:                 info.number,
+        baseRedacted,
+        redactedCommitIds,
+        verifiedCheckpointIds,
+        archivedPriceCheckpointCount:  priceCoverage.parsed,
+        archivedStatusCheckpointCount: statusCoverage.parsed,
+        priceCoverage,
+        statusCoverage,
+        uncoveredCommitIds:            [ ...leaves.keys() ].filter(id => !proven.has(id)),
+    };
+
+}
+
+/**
+ * A trusted archive segment verified (verifyTrustedArchiveSegment of WWCP_POI.TS): its result, or an Error in the words
+ * of WWCP_POI.TS. Every checkpoint given is verified with its operator's quorum and the witnesses required, the line of
+ * them continuous, and it covers every commit of the segment, its base, and every batch of archived statements.
+ */
+export function trustedArchiveSegmentControl(vector) {
+
+    const anchor   = JSON.parse(vector.trustAnchor);
+    const operator = JSON.parse(vector.operator);
+    const policy   = historicalPolicyOf(vector, time(vector.at));
+
+    if ((vector.evidence ?? []).length === 0)
+        throw new Error('A trusted archive requires authenticated checkpoints');
+
+    const authorities = vector.evidence.map(text => {
+        const checkpoint = JSON.parse(text);
+        const { holders, witnessedBy } = checkpointAuthority(anchor, operator, checkpoint, policy);
+        return { checkpoint, authority: { checkpointId: checkpoint['@id'], signedBy: holders, witnessedBy } };
+    }).sort((a, b) => a.checkpoint.sequence - b.checkpoint.sequence);
+
+    const checkpoints = authorities.map(item => item.checkpoint);
+    checkpointLineControl(checkpoints);
+
+    const result = trustedSegmentCheck(vector.segment, checkpoints);
+    if (result.uncoveredCommitIds.length > 0)
+        throw new Error('The authenticated checkpoint line does not cover every archive commit');
+    if (result.priceCoverage.missingCheckpointIds.length > 0 || result.statusCoverage.missingCheckpointIds.length > 0)
+        throw new Error('An archived statement batch lacks an authenticated checkpoint');
+
+    return { ...result, authorities: authorities.map(item => item.authority) };
+
+}

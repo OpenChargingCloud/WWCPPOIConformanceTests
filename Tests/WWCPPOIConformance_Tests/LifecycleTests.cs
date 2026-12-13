@@ -18,6 +18,7 @@
 #region Usings
 
 using System.Globalization;
+using System.Reflection;
 
 using Newtonsoft.Json.Linq;
 
@@ -34,7 +35,10 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
     /// poi-lifecycle.json: general proofs of absence over ordinal-sorted effectiveTree child arrays,
     /// archived checkpoint statements &amp; GDPR Art. 17 archive redaction, stronger-hash / post-quantum
     /// checkpointEvidenceRecord/v1 renewal chains, and witness-anchored emergency epochRecovery/v1 ceremonies
-    /// (SPECIFICATION.md, sections 8.4, 8.6, 10.6, 11.6, 12.7 and 14.12-14.14).
+    /// (SPECIFICATION.md, sections 8.4, 8.6, 10.6, 11.6, 12.7 and 14.12-14.14); and long-term checkpoint evidence
+    /// chains and trusted archive segments, which WWCP_POI.TS verifies and WWCP_POI3 not yet (P9 and P10 of the parity
+    /// decisions of WWCP_POI.TS 0.8.0): their vectors require the capabilities 'evidenceChain' and 'trustedArchive' and
+    /// are skipped here, until WWCP_POI3 provides them.
     /// </summary>
     [TestFixture]
     public class LifecycleTests
@@ -44,6 +48,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public static IEnumerable<TestCaseData> ArchiveSegments() => VectorFiles.Cases(VectorFiles.Lifecycle, "archiveSegments");
         public static IEnumerable<TestCaseData> EvidenceRecords() => VectorFiles.Cases(VectorFiles.Lifecycle, "evidenceRecords");
         public static IEnumerable<TestCaseData> EpochRecoveries() => VectorFiles.Cases(VectorFiles.Lifecycle, "epochRecoveries");
+        public static IEnumerable<TestCaseData> EvidenceChains()  => VectorFiles.Cases(VectorFiles.Lifecycle, "evidenceChains");
+        public static IEnumerable<TestCaseData> TrustedArchiveSegments() => VectorFiles.Cases(VectorFiles.Lifecycle, "trustedArchiveSegments");
 
 
         [Test]
@@ -53,6 +59,51 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             Assert.That(ArchiveSegments().Count(), Is.GreaterThanOrEqualTo(8));
             Assert.That(EvidenceRecords().Count(), Is.GreaterThanOrEqualTo(8));
             Assert.That(EpochRecoveries().Count(), Is.GreaterThanOrEqualTo(8));
+            Assert.That(EvidenceChains(). Count(), Is.GreaterThanOrEqualTo(12));
+            Assert.That(TrustedArchiveSegments().Count(), Is.GreaterThanOrEqualTo(8));
+        }
+
+
+        /// <summary>
+        /// WWCP_POI3 has no counterpart of verifyCheckpointEvidenceChain and verifyTrustedArchiveSegment of WWCP_POI.TS
+        /// yet, so their vectors are skipped. This guard turns red as soon as it has one, so that the capability is
+        /// added to VectorFiles.Capabilities together with an adapter, instead of the vectors staying skipped.
+        /// </summary>
+        [TestCase("evidenceChain")]
+        [TestCase("trustedArchive")]
+        public void Capabilities_WWCP_POI3_does_not_provide_yet(String Capability)
+        {
+
+            if (VectorFiles.Capabilities.Contains(Capability))
+                Assert.Pass($"WWCP_POI3 provides {Capability}: its vectors run.");
+
+            var (typeNames, owner, methodPart) = Capability switch {
+                "evidenceChain"  => (new[] { "CheckpointEvidenceChain", "VerifiedEvidenceChain", "EvidenceChainPolicy" },          typeof(CheckpointEvidenceRecord), "Chain"),
+                "trustedArchive" => (new[] { "TrustedArchiveSegment",   "VerifiedTrustedArchiveSegment", "TrustedArchivePolicy" }, typeof(ArchiveSegmentRedactor),   "Trusted"),
+                _                => throw new ArgumentException($"No probe of the capability '{Capability}'!")
+            };
+
+            Type?[] types;
+            try
+            {
+                types = owner.Assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException e)
+            {
+                types = e.Types;
+            }
+
+            var found = types.OfType<Type>().
+                              Where (type   => type.Namespace == "cloud.charging.open.protocols.WWCP.POI" && typeNames.Contains(type.Name)).
+                              Select(type   => type.FullName ?? type.Name).
+                              Concat(owner.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).
+                                           Where (method => method.Name.Contains(methodPart, StringComparison.Ordinal)).
+                                           Select(method => $"{owner.Name}.{method.Name}")).
+                              Distinct().
+                              ToArray();
+
+            Assert.That(found, Is.Empty, $"WWCP_POI3 now provides {Capability}: add the capability and an adapter ({String.Join(", ", found)})");
+
         }
 
 
@@ -71,6 +122,14 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         [TestCaseSource(nameof(EpochRecoveries))]
         public void Emergency_epoch_recoveries(JObject Vector)
             => RunCase(Vector, TryRunRecovery);
+
+        [TestCaseSource(nameof(EvidenceChains))]
+        public void Long_term_checkpoint_evidence_chains(JObject Vector)
+            => RunCase(Vector, TryRunEvidenceChain);
+
+        [TestCaseSource(nameof(TrustedArchiveSegments))]
+        public void Trusted_archive_segments(JObject Vector)
+            => RunCase(Vector, TryRunTrustedArchive);
 
 
         private delegate Boolean CaseRunner(JObject Case, out JObject? Actual, out String? Error);
@@ -434,6 +493,30 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             );
             return true;
 
+        }
+
+
+        // Skipped while WWCP_POI3 does not provide 'evidenceChain' and 'trustedArchive' (SkipUnlessApplicable): reached only
+        // where a capability is claimed without its adapter.
+
+        private static Boolean TryRunEvidenceChain(JObject      Case,
+                                                   out JObject? Actual,
+                                                   out String?  Error)
+        {
+            Actual = null;
+            Error  = null;
+            Assert.Fail("WWCP_POI3 claims the capability 'evidenceChain', but this harness has no adapter of it!");
+            return false;
+        }
+
+        private static Boolean TryRunTrustedArchive(JObject      Case,
+                                                    out JObject? Actual,
+                                                    out String?  Error)
+        {
+            Actual = null;
+            Error  = null;
+            Assert.Fail("WWCP_POI3 claims the capability 'trustedArchive', but this harness has no adapter of it!");
+            return false;
         }
 
     }

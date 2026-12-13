@@ -19,7 +19,7 @@ import { CSHARP, TYPESCRIPT, fail } from './config.mjs';
 
 
 const KNOWN_IMPLEMENTATIONS = new Set([ CSHARP, TYPESCRIPT ]);
-const KNOWN_CAPABILITIES    = new Set([ 'signing' ]);
+const KNOWN_CAPABILITIES    = new Set([ 'signing', 'evidenceChain', 'trustedArchive' ]);
 
 /**
  * Expected top-level arrays, minimum entry counts, and optional `expected` enum for each golden vector file.
@@ -30,6 +30,7 @@ const FILE_SCHEMAS = {
         lists: {
             vectors:            { min: 50 },
             invalidInputs:      { min: 20 },
+            invalidUTF8Inputs:  { min: 9 },
         },
     },
     'poi-encodings.json': {
@@ -135,6 +136,8 @@ const FILE_SCHEMAS = {
             archiveSegments:    { min: 8,  expected: [ 'accepted', 'refused' ], control: true },
             evidenceRecords:    { min: 8,  expected: [ 'accepted', 'refused' ], control: true },
             epochRecoveries:    { min: 8,  expected: [ 'accepted', 'refused' ], control: true },
+            evidenceChains:     { min: 12, expected: [ 'accepted', 'refused' ], control: true },
+            trustedArchiveSegments: { min: 8, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
 };

@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { ChargingStationProof, CustomerConsentReceipt, historicalOperatorContext, HistoricalTrustContext, initialTrustEpoch, isArray, isObject, KeyStatement,
          parseCustomerConsentPolicy, parseJSON, parseTrustedWitnesses, parseWitnessPublicationPolicy, pricePublicationOfferHashes, PricePublicationReceipt,
          PriceStatement, TrustAnchor, TrustContext, TrustTransition, trustPolicyId, trustStatementDigest, verifyChargingDocumentKeys, verifyChargingStation,
-         verifyCustomerConsentReceipt, verifyHistoricalMeterEvidence, verifyMeterKey, verifySessionPriceEvidence, VerifiedTrustTransition,
+         verifyCustomerConsentReceipt, verifyHistoricalMeterEvidence, verifyMeterKey, assessSessionPriceEvidence, VerifiedTrustTransition,
          type CustomerConsentPolicy, type HistoricalMeterPolicy, type JSONObject, type JSONValue, type MeasurementKeySource, type WitnessPublicationPolicy } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { assertLoaded, type Applicability } from './vectors.ts';
@@ -44,6 +44,8 @@ export interface TrustCase {
     readonly at:            string;
     /** A context of now, or a historical one of a key statement saved before (HistoricalTrustContext). */
     readonly context:       'current' | 'historical';
+    /** The clock of the operation a historical context bounds to 60 s from `at`: `at` where not given. */
+    readonly clock?:        string;
 }
 
 export interface VerifierRequest {
@@ -95,7 +97,7 @@ export interface VerifierCase {
 
 export interface VerifierVector extends Applicability, VerifierCase {
     readonly id:           string;
-    readonly kind:         'meterKey' | 'historicalMeterEvidence' | 'sessionPrice' | 'trustTransition' | 'chargingDocumentKeys' | 'trustPolicyId' | 'keyStatementDigest' | 'offerHashes'
+    readonly kind:         'meterKey' | 'meterKeyValidity' | 'historicalMeterEvidence' | 'sessionPrice' | 'trustTransition' | 'chargingDocumentKeys' | 'trustPolicyId' | 'keyStatementDigest' | 'offerHashes'
                          | 'publicationReceipt' | 'customerConsentReceipt' | 'customerConsentVerification';
     readonly basis:        string;
     readonly description:  string;
@@ -147,11 +149,11 @@ const given = <T>(value: T | undefined, what: string): T => { if (value === unde
 
 /** The local trust of a case: every identity key of its trust anchor trusted. */
 function trustOf(trust: TrustCase | undefined): TrustContext | HistoricalTrustContext {
-    const { anchor, keyStatement, at, context } = given(trust, 'trust');
+    const { anchor, keyStatement, at, context, clock } = given(trust, 'trust');
     const trustAnchor  = TrustAnchor.parse(text(anchor));
     const statement    = KeyStatement.parse(chargyDocument(keyStatement));
     return context === 'historical'
-               ? HistoricalTrustContext.create(trustAnchor, statement, { trustedIdentityKeyIds: trustAnchor.keys, now: time(at) })
+               ? HistoricalTrustContext.create(trustAnchor, statement, { trustedIdentityKeyIds: trustAnchor.keys, now: time(at), clock: () => time(clock ?? at) })
                : TrustContext.create(trustAnchor, statement, { trustedIdentityKeyIds: trustAnchor.keys, at: time(at) });
 }
 
@@ -173,7 +175,8 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
 
     switch (kind) {
 
-        case 'meterKey': {
+        case 'meterKey':
+        case 'meterKeyValidity': {
             const current = trustOf(check.trust);
             if (!(current instanceof TrustContext))
                 throw new Error('A meter key is bound with a current trust context');
@@ -189,6 +192,13 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
                 ...(request.requireCertificateChain === undefined ? {} : { requireCertificateChain: request.requireCertificateChain }),
                 ...(request.acceptedCertificateAlgorithms === undefined ? {} : { acceptedCertificateAlgorithms: request.acceptedCertificateAlgorithms }),
             });
+            // The validity of the certificates of the key, the anchor issuing the chain within it (14.1).
+            if (kind === 'meterKeyValidity')
+                return {
+                    certificateTrust:     binding.certificateTrust,
+                    certificateNotBefore: binding.key.certificateNotBefore === undefined ? null : new Date(binding.key.certificateNotBefore).toISOString(),
+                    certificateNotAfter:  binding.key.certificateNotAfter  === undefined ? null : new Date(binding.key.certificateNotAfter).toISOString(),
+                };
             return {
                 evseId:            binding.evseId,
                 chargingStationId: binding.chargingStationId,
@@ -227,7 +237,9 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
         }
 
         case 'sessionPrice': {
-            const result = verifySessionPriceEvidence(trustOf(check.trust), chargyDocument(given(check.evidence, 'evidence')), {
+            // The report, as WWCP_POI3 gives it: assessSessionPriceEvidence, which does not refuse a publication required
+            // and not given, but names it in its diagnostics (P11).
+            const result = assessSessionPriceEvidence(trustOf(check.trust), chargyDocument(given(check.evidence, 'evidence')), {
                                evseId: given(request.evseId, 'EVSE'), meterSerialNumber: given(request.meterSerialNumber, 'serial number'),
                                chargingStarted: time(request.chargingStarted), startDocumentSHA256: given(request.startDocumentSHA256, 'start document') },
                                policyOf(check.policy));
@@ -235,7 +247,8 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
                      publicationBeforeStart: result.publicationBeforeStart, customerConsent: result.customerConsent, witnessedBy: [ ...result.witnessedBy ],
                      selected: result.selected === undefined ? null : { digest: result.selected.digest, algorithm: String(result.selected.statement['algorithm']),
                                                                          energyPerKWh: result.selected.rates?.energyPerKWh ?? null },
-                     organizations: result.publicationWitnesses === undefined ? null : [ ...result.publicationWitnesses.organizations ] };
+                     organizations: result.publicationWitnesses === undefined ? null : [ ...result.publicationWitnesses.organizations ],
+                     requiredPublicationIncomplete: result.diagnostics.includes('Required price publication evidence is incomplete') };
         }
 
         case 'trustTransition': {

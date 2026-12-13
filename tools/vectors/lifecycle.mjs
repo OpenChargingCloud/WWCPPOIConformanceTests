@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { CSHARP, SPEC, TYPESCRIPT, fail, without } from '../lib/config.mjs';
+import { CSHARP, SPEC, TYPESCRIPT, deviation, fail, without } from '../lib/config.mjs';
 import { sha256, sha512, utf8 } from '../lib/crypto.mjs';
 import {
     CHILD_PARENTS,
@@ -32,7 +32,7 @@ import {
     skeletonOf,
 } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
-import { epochRecoveryControl, evidenceRecordControl } from '../lib/lifecycle-control.mjs';
+import { epochRecoveryControl, evidenceChainControl, evidenceRecordControl, trustedArchiveSegmentControl } from '../lib/lifecycle-control.mjs';
 import { changeSetIdOf, checkAgainstControl, commitIdOf, commitSignatureInput, keyOf, policyIdOf, seedOf } from '../lib/poi.mjs';
 
 
@@ -144,6 +144,8 @@ export function lifecycleVectors() {
     quoted('libs/WWCP_POI.TS/src/verifier/archiveRedaction.ts', 'export function verifyArchiveSegment(', 'verifyArchiveSegment in WWCP_POI.TS');
     quoted('libs/WWCP_POI.TS/src/verifier/checkpointEvidenceRecord.ts', 'export function verifyCheckpointEvidenceRecord(', 'verifyCheckpointEvidenceRecord in WWCP_POI.TS');
     quoted('libs/WWCP_POI.TS/src/verifier/epochRecovery.ts', 'export function verifyEpochRecovery(', 'verifyEpochRecovery in WWCP_POI.TS');
+    quoted('libs/WWCP_POI.TS/src/verifier/longTermEvidence.ts', 'export function verifyCheckpointEvidenceChain(', 'verifyCheckpointEvidenceChain in WWCP_POI.TS');
+    quoted('libs/WWCP_POI.TS/src/verifier/archiveRedaction.ts', 'export function verifyTrustedArchiveSegment(', 'verifyTrustedArchiveSegment in WWCP_POI.TS');
 
     const BASIS_ABSENCE  = `${SPEC}, 8.4, 8.8 p. 5 & 14.12; WWCP_POI3 VerifiedAbsenceProof; WWCP_POI.TS verifyAbsenceProof`;
     const BASIS_ARCHIVE  = `${SPEC}, 10.6, 10.7 p. 1 & 12.7 p. 1; WWCP_POI3 ArchiveSegmentRedactor; WWCP_POI.TS redactArchiveSegment & verifyArchiveSegment`;
@@ -1547,11 +1549,11 @@ export function lifecycleVectors() {
      * signed by those of ksSigners, its signing keys certified by the identity keys given; newAnchor, and the version of
      * the recovery genesis, the anchor version with this operator.
      */
-    const newOperatorOf = ({ identityKeys, ksSigners = identityKeys, certified, minConsensus = 2 }) => {
+    const newOperatorOf = ({ identityKeys, ksSigners = identityKeys, certified, minConsensus = 2, name = { en: 'Lifecycle Operator' } }) => {
         const ordered  = [ ...identityKeys ].sort((a, b) => ordinal(a.id, b.id));
         const operator = {
             '@id':                  'DE*RNO',
-            name:                   { en: 'Lifecycle Operator' },
+            name,
             created:                T_CREATED,
             lastChange:             recSignedAt,
             minConsensus,
@@ -1747,6 +1749,11 @@ export function lifecycleVectors() {
     const recTamperedGenesis = makeEpoch2Genesis(eTagsOf(recNetTampered));
     const recTamperedInfra   = buildRecoveryDoc({ recoveryGenesis: recTamperedGenesis });
 
+    // A new operator named otherwise than in the anchor version (D31), in newOperator and the recovery version alike: a
+    // recovery changes only the keys, the quorum and lastChange of the operator.
+    const newRenamed         = newOperatorOf({ identityKeys: [ alphaId, gammaId ], certified: [ [ alphaSig, alphaId ], [ gammaSig, gammaId ] ], name: { en: 'Recovered Operator' } });
+    const recOperatorRenamed = buildRecoveryDoc({ newOf: newRenamed });
+
     const oldHolder0Index = trustAnchorJson.keys.findIndex(k => (Array.isArray(k) ? k.includes(alphaId.id) : k === alphaId.id));
 
     const baseRecoveryCase = {
@@ -1880,6 +1887,18 @@ export function lifecycleVectors() {
             recovery:        canonical(recTamperedInfra.full),
             recoveryVersion: canonical(recNetTampered),
             control:         baseRecoveryCase,
+        },
+        {
+            id:              'lifecycle-recovery-refused-operator-renamed',
+            description:     'Refuses epochRecovery/v1 whose new operator, in newOperator and the recovery version alike, is named otherwise than in the anchor version: a recovery changes only the identity keys, the key statement, the signing key certificates, the quorum and lastChange of the operator.',
+            basis:           BASIS_RECOVERY,
+            expected:        'refused',
+            reason:          'RecoveryVersion alters non-operator network infrastructure relative to AnchorVersion!',
+            ...baseRecoveryCase,
+            recovery:        canonical(recOperatorRenamed.full),
+            recoveryVersion: canonical(newRenamed.network),
+            control:         baseRecoveryCase,
+            ...deviation('recoveryOperatorFields'),
         },
         {
             id:          'lifecycle-recovery-refused-wrong-new-epoch-number',
@@ -2107,9 +2126,484 @@ export function lifecycleVectors() {
         },
     ];
 
-    // Each evidence record and epoch recovery verified a second time, of the texts of its vector alone.
+    // ---- 5. evidenceChains (16 vectors) -----------------------------------------------------------------------------
+    // Long-term checkpoint evidence (P9 of WWCP_POI.TS 0.8.0, verifyCheckpointEvidenceChain; no part of
+    // SPECIFICATION.md yet, WWCP_POI3 to follow): the evidence records of section 3 replayed as a chain, each verified
+    // at the time an independent observation of it gives, the checkpoints of section 2 with the quorum of DE*RNO, and a
+    // local policy bounding when a hash or signature algorithm may create evidence and until when it preserves it. The
+    // policy of examples/long-term-evidence.ts of WWCP_POI.TS: sha384 creates until 12:14 and preserves until 12:16.
+
+    const BASIS_CHAIN = `WWCP_POI.TS verifyCheckpointEvidenceChain (P9 of its parity decisions 0.8.0); ${SPEC}, 14.13; no part of SPECIFICATION.md yet`;
+
+    const LIFETIME    = { from: '2026-01-01T00:00:00.000Z', until: '2027-01-01T00:00:00.000Z', renewBefore: '2028-01-01T00:00:00.000Z' };
+    const chainPolicy = {
+        version:          'example-1',
+        hashes: {
+            sha256: LIFETIME,
+            sha384: { ...LIFETIME, until: '2026-10-20T12:14:00.000Z', renewBefore: '2026-10-20T12:16:00.000Z' },
+            sha512: LIFETIME,
+        },
+        signatures: {
+            'Ed25519':   { ...LIFETIME, minPublicKeyBytes: 32 },
+            'ES256':     { ...LIFETIME, minPublicKeyBytes: 65 },
+            'ML-DSA-65': { ...LIFETIME, minPublicKeyBytes: 1952 },
+            'ML-DSA-87': { ...LIFETIME, minPublicKeyBytes: 2592 },
+        },
+        recordAlgorithms: [ 'ML-DSA-65', 'ML-DSA-87' ],
+        witnesses:        [ { witness: 'WITNESS-1', key: canonical(witPq1.json) } ],
+    };
+    const CHAIN_AT       = '2026-10-20T12:20:00.000Z';
+    const OBSERVED_FIRST = '2026-10-20T12:13:00.000Z';
+    const OBSERVED_NEXT  = '2026-10-20T12:15:00.000Z';
+
+    /** An independent observation of a record, signatures and all, at a time. */
+    const observationOf = (full, observedAt) => ({ observedAt, fullRecordSHA512: sha512(utf8(canonical(full))) });
+    const chainCaseOf   = (records, observedAts) => ({
+        trustAnchor:  trustAnchorText,
+        operator:     canonical(evidenceOperatorJson),
+        at:           CHAIN_AT,
+        checkpoints:  [ canonical(cp0Json), canonical(cp1Json) ],
+        chain:        records.map(full => canonical(full)),
+        observations: records.map((full, index) => observationOf(full, observedAts[index])),
+        policy:       chainPolicy,
+    });
+
+    // What each signature that verified is decided: its algorithm, key, time and the bytes of its public key.
+    const PUBLIC_KEY_BYTES = { 'Ed25519': 32, 'ES256': 65, 'ML-DSA-65': 1952, 'ML-DSA-87': 2592 };
+    const signedBy         = (key, signedAt, result = 'eligible') => ({ algorithm: key.algorithm, keyId: key.id, signedAt, publicKeyBytes: PUBLIC_KEY_BYTES[key.algorithm], result });
+    // A checkpoint of section 2 is signed by Alpha (Ed25519) and Beta (ES256) when created; its witnesses of Ed25519 are not trusted here.
+    const checkpointDecisionOf = (cp, protectedThrough) => ({
+        checkpointId:     cp['@id'],
+        hashAlgorithm:    'sha256',
+        protectedThrough,
+        holders:          [ 'Alpha', 'Beta' ],
+        witnesses:        [],
+        signatures:       [ signedBy(alphaSig, cp.createdAt), signedBy(betaSig, cp.createdAt) ],
+    });
+    // A record of section 3 is signed by Alpha (ML-DSA-65), Beta (ML-DSA-87) and WITNESS-1 (ML-DSA-65) when created.
+    const recordDecisionOf = (er, sequence, observedAt, protectedThrough) => ({
+        sequence,
+        recordDigest:     er.digest,
+        observedAt,
+        fullRecordSHA512: sha512(utf8(canonical(er.full))),
+        hashAlgorithm:    er.unsigned.hashAlgorithm,
+        protectedThrough,
+        holders:          [ 'Alpha', 'Beta' ],
+        witnesses:        [ 'WITNESS-1' ],
+        signatures:       [ signedBy(alphaPq, er.unsigned.createdAt), signedBy(betaPq, er.unsigned.createdAt), signedBy(witPq1, er.unsigned.createdAt) ],
+    });
+    const chainResultOf = (records) => ({
+        policyVersion: chainPolicy.version,
+        evaluatedAt:   CHAIN_AT,
+        checkpoints:   [ checkpointDecisionOf(cp0Json, OBSERVED_FIRST), checkpointDecisionOf(cp1Json, OBSERVED_FIRST) ],
+        records:       records.map((er, index) => recordDecisionOf(er, index, [ OBSERVED_FIRST, OBSERVED_NEXT ][index], index + 1 < records.length ? OBSERVED_NEXT : CHAIN_AT)),
+    });
+
+    const renewalChainCase = chainCaseOf([ erSha384.full, erSha512OfSha384.full ], [ OBSERVED_FIRST, OBSERVED_NEXT ]);
+    const sha512ChainCase  = chainCaseOf([ er0.full, er1Renewal.full ],            [ OBSERVED_FIRST, OBSERVED_NEXT ]);
+
+    // The sha384 record with the signature of Alpha of the sha512 record: well formed, and not a signature of it.
+    const erSha384Tampered = { ...erSha384.full, signatures: erSha384.full.signatures.map((signature, index) => index === 0 ? { ...signature, value: er0.full.signatures[0].value } : signature) };
+    if (erSha384.full.signatures[0].keyId !== alphaPq.id || er0.full.signatures[0].keyId !== alphaPq.id)
+        fail('lifecycle: the first signature of an evidence record is no longer the one of Alpha');
+
+    const withSignatureRule = (algorithm, minPublicKeyBytes) => ({ ...chainPolicy, signatures: { ...chainPolicy.signatures, [algorithm]: { ...chainPolicy.signatures[algorithm], minPublicKeyBytes } } });
+    const EVIDENCE_CHAIN = [ 'evidenceChain' ];
+
+    const evidenceChains = [
+        {
+            id:          'lifecycle-evidence-chain-renewal-sha384-to-sha512',
+            description: 'Verifies a chain of a sha384 evidence record observed at 12:13 and its sha512 renewal observed at 12:15, against the policy of examples/long-term-evidence.ts of WWCP_POI.TS: sha384 creates until 12:14 and preserves until 12:16, so the renewal observed at 12:15 keeps it.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'accepted',
+            ...renewalChainCase,
+            result:      chainResultOf([ erSha384, erSha512OfSha384 ]),
+        },
+        {
+            id:          'lifecycle-evidence-chain-single-sha512',
+            description: 'Verifies a chain of a single sha512 evidence record observed at 12:13, preserving the checkpoints until the evaluation at 12:20.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'accepted',
+            ...chainCaseOf([ er0.full ], [ OBSERVED_FIRST ]),
+            result:      chainResultOf([ er0 ]),
+        },
+        {
+            id:          'lifecycle-evidence-chain-renewal-sha512-seq1',
+            description: 'Verifies a chain of a sha512 evidence record and its sha512 renewal of sequence 1, observed at 12:13 and 12:15.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'accepted',
+            ...sha512ChainCase,
+            result:      chainResultOf([ er0, er1Renewal ]),
+        },
+        {
+            id:          'lifecycle-evidence-chain-revoked-after-signing',
+            description: 'Verifies the sha384 to sha512 renewal chain with the ML-DSA-87 key of Beta revoked a millisecond after it signed the renewal: a revocation applies from its instant on, not to what was signed before.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'accepted',
+            ...renewalChainCase,
+            policy:      { ...chainPolicy, revocations: [ { keyId: betaPq.id, invalidFrom: '2026-10-20T12:14:00.001Z' } ] },
+            result:      chainResultOf([ erSha384, erSha512OfSha384 ]),
+        },
+        {
+            id:           'lifecycle-evidence-chain-refused-late-observation',
+            description:  'Refuses the sha384 to sha512 renewal chain whose renewal is observed at 12:16, the renewBefore of sha384: renewal must be observed strictly before it, however early it was signed.',
+            basis:        BASIS_CHAIN,
+            requires:     EVIDENCE_CHAIN,
+            expected:     'refused',
+            reason:       'record 0: Hash outside its permitted lifetime',
+            ...renewalChainCase,
+            observations: [ renewalChainCase.observations[0], { ...renewalChainCase.observations[1], observedAt: chainPolicy.hashes.sha384.renewBefore } ],
+            control:      renewalChainCase,
+        },
+        {
+            id:          'lifecycle-evidence-chain-refused-hash-not-in-policy',
+            description: 'Refuses the sha384 to sha512 renewal chain against a policy that names no lifetime of sha512: the renewal is created in a hash algorithm the verifier does not permit.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'refused',
+            reason:      'record 1: Hash outside its permitted lifetime',
+            ...renewalChainCase,
+            policy:      { ...chainPolicy, hashes: without(chainPolicy.hashes, 'sha512') },
+            control:     renewalChainCase,
+        },
+        {
+            id:           'lifecycle-evidence-chain-refused-no-observations',
+            description:  'Refuses the sha384 to sha512 renewal chain without observations: every record needs one independent observation.',
+            basis:        BASIS_CHAIN,
+            requires:     EVIDENCE_CHAIN,
+            expected:     'refused',
+            reason:       'Expected checkpoints and one trusted observation per record',
+            ...renewalChainCase,
+            observations: [],
+            control:      renewalChainCase,
+        },
+        {
+            id:          'lifecycle-evidence-chain-refused-reversed-chain',
+            description: 'Refuses the sha384 to sha512 renewal chain given renewal first: the chain is in sequence order, starting at sequence 0.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'refused',
+            reason:      'record 0: Expected uninterrupted evidence starting at sequence zero',
+            ...renewalChainCase,
+            chain:       [ ...renewalChainCase.chain ].reverse(),
+            control:     renewalChainCase,
+        },
+        {
+            id:          'lifecycle-evidence-chain-refused-reversed-checkpoints',
+            description: 'Refuses the sha384 to sha512 renewal chain whose checkpoints are given in reverse: they form a line, each following the one before.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'refused',
+            reason:      `The checkpoint '${cp0Json['@id']}' does not follow the checkpoint '${cp1Json['@id']}'!`,
+            ...renewalChainCase,
+            checkpoints: [ ...renewalChainCase.checkpoints ].reverse(),
+            control:     renewalChainCase,
+        },
+        {
+            id:           'lifecycle-evidence-chain-refused-observation-digest',
+            description:  'Refuses the sha384 to sha512 renewal chain whose first observation names the SHA-512 of the record without its signatures: an observation is of the full record.',
+            basis:        BASIS_CHAIN,
+            requires:     EVIDENCE_CHAIN,
+            expected:     'refused',
+            reason:       'record 0: Missing or contradictory independent observation',
+            ...renewalChainCase,
+            observations: [ { ...renewalChainCase.observations[0], fullRecordSHA512: sha512(utf8(canonical(erSha384.unsigned))) }, renewalChainCase.observations[1] ],
+            control:      renewalChainCase,
+        },
+        {
+            id:          'lifecycle-evidence-chain-refused-ml-dsa-87-key-too-small',
+            description: 'Refuses the sha384 to sha512 renewal chain against a policy requiring ML-DSA-87 keys of 2593 bytes: the record signature of Beta (2592 bytes) is denied, and without it the quorum of DE*RNO is missed, which it would reach otherwise.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'refused',
+            reason:      'record 0: Quorum failed after algorithm policy filtering',
+            ...renewalChainCase,
+            policy:      withSignatureRule('ML-DSA-87', 2593),
+            control:     renewalChainCase,
+        },
+        {
+            id:          'lifecycle-evidence-chain-refused-ed25519-key-too-small',
+            description: 'Refuses the sha384 to sha512 renewal chain against a policy requiring Ed25519 keys of 33 bytes: the checkpoint signature of Alpha (32 bytes) is denied, and without it the quorum of DE*RNO is missed, which it would reach otherwise.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'refused',
+            reason:      'checkpoint 0: Quorum failed after algorithm policy filtering',
+            ...renewalChainCase,
+            policy:      withSignatureRule('Ed25519', 33),
+            control:     renewalChainCase,
+        },
+        {
+            id:          'lifecycle-evidence-chain-refused-empty-policy-version',
+            description: 'Refuses the sha384 to sha512 renewal chain against a policy whose version is empty: a result names the policy it was decided by.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'refused',
+            reason:      'Invalid long-term verification policy',
+            ...renewalChainCase,
+            policy:      { ...chainPolicy, version: '' },
+            control:     renewalChainCase,
+        },
+        {
+            id:          'lifecycle-evidence-chain-refused-witness-required-none-trusted',
+            description: 'Refuses the sha384 to sha512 renewal chain against a policy requiring one witness and trusting none: the first checkpoint misses it.',
+            basis:       BASIS_CHAIN,
+            requires:    EVIDENCE_CHAIN,
+            expected:    'refused',
+            reason:      'checkpoint 0: Historical checkpoint lacks the locally required RNO/witness quorum',
+            ...renewalChainCase,
+            policy:      { ...without(chainPolicy, 'witnesses'), requiredWitnesses: 1 },
+            control:     renewalChainCase,
+        },
+        {
+            id:           'lifecycle-evidence-chain-refused-wrong-predecessor',
+            description:  'Refuses a chain of a sha512 evidence record and a renewal of sequence 1, signed as it is, whose previousRecordDigest is not the digest of the record before; its observation names it as it is.',
+            basis:        BASIS_CHAIN,
+            requires:     EVIDENCE_CHAIN,
+            expected:     'refused',
+            reason:       'record 1: Renewal evidence record does not validly chain from previous evidence record!',
+            ...sha512ChainCase,
+            chain:        [ sha512ChainCase.chain[0], canonical(erBadPrev.full) ],
+            observations: [ sha512ChainCase.observations[0], observationOf(erBadPrev.full, OBSERVED_NEXT) ],
+            control:      sha512ChainCase,
+        },
+        {
+            id:           'lifecycle-evidence-chain-refused-tampered-record-signature',
+            description:  'Refuses the sha384 to sha512 renewal chain whose sha384 record carries, for Alpha, the signature of Alpha of another record; its observation names it as it is: an observation proves the record existed, not that its signatures hold.',
+            basis:        BASIS_CHAIN,
+            requires:     EVIDENCE_CHAIN,
+            expected:     'refused',
+            reason:       'record 0: Checkpoint evidence record carries 1 RNO holder signature(s), requiring 2!',
+            ...renewalChainCase,
+            chain:        [ canonical(erSha384Tampered), renewalChainCase.chain[1] ],
+            observations: [ observationOf(erSha384Tampered, OBSERVED_FIRST), renewalChainCase.observations[1] ],
+            control:      renewalChainCase,
+        },
+    ];
+
+
+    // ---- 6. trustedArchiveSegments (10 vectors) ---------------------------------------------------------------------
+    // Trusted archive segments (P10 of WWCP_POI.TS 0.8.0, verifyTrustedArchiveSegment; no part of SPECIFICATION.md yet,
+    // WWCP_POI3 to follow): the segments of section 2 verified against checkpoints whose signatures are verified with
+    // the quorum of DE*RNO and the witnesses required, forming a continuous line that covers the base, every commit and
+    // every batch of archived statements. A later segment may begin at the signed head of a checkpoint: it authenticates
+    // its base, whose earlier Merkle tree is not rebuilt.
+
+    const BASIS_TRUSTED = `WWCP_POI.TS verifyTrustedArchiveSegment (P10 of its parity decisions 0.8.0); ${SPEC}, 10.6 & 12.7; no part of SPECIFICATION.md yet`;
+
+    // A checkpoint of revision 3, at a commit after the segment: signed as cp0 and cp1, deterministically (Ed25519, ES256 of RFC 6979).
+    const net3      = { ...copyOf(net2), dataSource: 'step-3' };
+    const net3ETags = eTagsOf(net3);
+    const cs3Body   = {
+        roamingNetworkId: 'rn-life',
+        createdAt:        '2026-10-20T12:06:00.000Z',
+        beforeETags:      net2ETags.slice(0, 2),
+        afterETags:       net3ETags.slice(0, 2),
+        changes:          [ { kind: 'UpdateProperty', entityType: 'RoamingNetwork', entityId: 'rn-life', propertyName: 'dataSource', newValue: 'step-3' } ],
+    };
+    const c3Body = {
+        '@context':       COMMIT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        revision:         3,
+        eTags:            net3ETags,
+        parentIds:        [ c2Id ],
+        changeSet:        { '@id': changeSetIdOf(cs3Body), ...cs3Body },
+    };
+    const c3Id    = commitIdOf(c3Body, 'sha256');
+    const cp2Json = signCheckpoint({
+        '@context':       CHECKPOINT_CONTEXT,
+        roamingNetworkId: 'rn-life',
+        epoch:            1,
+        sequence:         2,
+        previousId:       cp1Json['@id'],
+        commitId:         c3Id,
+        revision:         3,
+        eTags:            net3ETags,
+        commits: {
+            '@merkleRoot': mth(sha256Fn, [ commitLeafBytes(c3Id, net3ETags, 3) ]).toString('hex'),
+            '@size':       1,
+        },
+        createdAt: '2026-10-20T12:07:00.000Z',
+    }, '2026-10-20T12:07:00.000Z');
+
+    // Segment 2, beginning at commit 1, the head cp0 signed: cp0 authenticates its base, cp1 its commit 2.
+    const boundarySegment = {
+        '@context': ARCHIVE_SEGMENT_CONTEXT,
+        info: {
+            '@context':   ARCHIVE_SEGMENT_INFO_CONTEXT,
+            number:       2,
+            rootId:       c1Id,
+            endId:        c2Id,
+            fromRevision: 1,
+            toRevision:   2,
+            size:         1,
+            archivedAt:   '2026-10-20T12:06:00.000Z',
+            commitIds:    [ c2Id ],
+        },
+        base: {
+            commit:         c1Json,
+            roamingNetwork: net1,
+        },
+        commits: [ c2Json ],
+    };
+
+    const TRUSTED_ARCHIVE = [ 'trustedArchive' ];
+    const trustedCase = {
+        trustAnchor:       trustAnchorText,
+        operator:          canonical(operatorJson),
+        at:                CHAIN_AT,
+        segment:           canonical(unredactedSegment),
+        evidence:          [ canonical(cp0Json), canonical(cp1Json) ],
+        witnesses:         [],
+        requiredWitnesses: 0,
+    };
+    const coverageOf       = (batches) => ({ supplied: batches, parsed: batches, integrityVerified: batches, authorityVerified: batches, missingCheckpointIds: [] });
+    const authorityOf      = (cp, witnessedBy = []) => ({ checkpointId: cp['@id'], signedBy: [ 'Alpha', 'Beta' ], witnessedBy });
+    const segment1ResultOf = (redacted, witnessedBy) => ({
+        segmentNumber:                 1,
+        baseRedacted:                  redacted,
+        redactedCommitIds:             redacted ? [ c1Id ] : [],
+        verifiedCheckpointIds:         [ cp0Json['@id'], cp1Json['@id'] ],
+        archivedPriceCheckpointCount:  1,
+        archivedStatusCheckpointCount: 1,
+        priceCoverage:                 coverageOf(1),
+        statusCoverage:                coverageOf(1),
+        uncoveredCommitIds:            [],
+        authorities:                   [ authorityOf(cp0Json, witnessedBy), authorityOf(cp1Json, witnessedBy) ],
+    });
+
+    const trustedArchiveSegments = [
+        {
+            id:          'lifecycle-trusted-archive-unredacted',
+            description: 'Verifies the unredacted segment 1 with its archived statements of cp0 against cp0 and cp1, each signed by the quorum of DE*RNO: they cover its base, both commits and both batches.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'accepted',
+            ...trustedCase,
+            result:      segment1ResultOf(false, []),
+        },
+        {
+            id:          'lifecycle-trusted-archive-pre-redacted',
+            description: 'Verifies the GDPR-redacted segment 1, its base pruned and commit 1 redacted, against cp0 and cp1, each signed by the quorum of DE*RNO.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'accepted',
+            ...trustedCase,
+            segment:     canonical(preRedactedSegment),
+            result:      segment1ResultOf(true, []),
+        },
+        {
+            id:                'lifecycle-trusted-archive-witnessed',
+            description:       'Verifies the unredacted segment 1 against cp0 and cp1, trusting WITNESS-1 and WITNESS-2 and requiring both: every checkpoint is witnessed by them.',
+            basis:             BASIS_TRUSTED,
+            requires:          TRUSTED_ARCHIVE,
+            expected:          'accepted',
+            ...trustedCase,
+            witnesses:         [ { witness: 'WITNESS-1', key: canonical(wit1.json) }, { witness: 'WITNESS-2', key: canonical(wit2.json) } ],
+            requiredWitnesses: 2,
+            result:            segment1ResultOf(false, [ 'WITNESS-1', 'WITNESS-2' ]),
+        },
+        {
+            id:          'lifecycle-trusted-archive-boundary-base',
+            description: 'Verifies segment 2, beginning at commit 1, against cp0 and cp1: the signed head of cp0 authenticates its base, whose earlier commits Merkle tree is not rebuilt (cp0 stands among the authorities, not among the verified checkpoints), and cp1 covers commit 2.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'accepted',
+            ...trustedCase,
+            segment:     canonical(boundarySegment),
+            result: {
+                segmentNumber:                 2,
+                baseRedacted:                  false,
+                redactedCommitIds:             [],
+                verifiedCheckpointIds:         [ cp1Json['@id'] ],
+                archivedPriceCheckpointCount:  0,
+                archivedStatusCheckpointCount: 0,
+                priceCoverage:                 coverageOf(0),
+                statusCoverage:                coverageOf(0),
+                uncoveredCommitIds:            [],
+                authorities:                   [ authorityOf(cp0Json), authorityOf(cp1Json) ],
+            },
+        },
+        {
+            id:          'lifecycle-trusted-archive-refused-no-checkpoints',
+            description: 'Refuses the unredacted segment 1 given no checkpoint: a trusted archive is proven only by authenticated checkpoints.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'refused',
+            reason:      'A trusted archive requires authenticated checkpoints',
+            ...trustedCase,
+            evidence:    [],
+            control:     trustedCase,
+        },
+        {
+            id:          'lifecycle-trusted-archive-refused-uncovered-commit',
+            description: 'Refuses the unredacted segment 1 given cp0 alone: commit 2 is covered by no authenticated checkpoint.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'refused',
+            reason:      'The authenticated checkpoint line does not cover every archive commit',
+            ...trustedCase,
+            evidence:    [ canonical(cp0Json) ],
+            control:     trustedCase,
+        },
+        {
+            id:          'lifecycle-trusted-archive-refused-batch-without-checkpoint',
+            description: 'Refuses the unredacted segment 1 carrying, besides the status statements of cp0, a batch of them naming cp2, which is not given: every archived batch needs an authenticated checkpoint.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'refused',
+            reason:      'An archived statement batch lacks an authenticated checkpoint',
+            ...trustedCase,
+            segment:     canonical({
+                ...unredactedSegment,
+                checkpointStatusStatements: [ ...unredactedSegment.checkpointStatusStatements, { checkpointId: cp2Json['@id'], statusStatements: [ ssJson ] } ],
+            }),
+            control:     trustedCase,
+        },
+        {
+            id:          'lifecycle-trusted-archive-refused-head-outside-segment',
+            description: 'Refuses the unredacted segment 1 given cp0, cp1 and cp2, which follows cp1, is signed by the quorum of DE*RNO, and names commit 3, which the segment does not hold: every authenticated checkpoint is one of the segment.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'refused',
+            reason:      'Authenticated checkpoint head does not match the archive segment',
+            ...trustedCase,
+            evidence:    [ canonical(cp0Json), canonical(cp1Json), canonical(cp2Json) ],
+            control:     trustedCase,
+        },
+        {
+            id:                'lifecycle-trusted-archive-refused-witness-required-none-trusted',
+            description:       'Refuses the unredacted segment 1 against cp0 and cp1 requiring one witness and trusting none.',
+            basis:             BASIS_TRUSTED,
+            requires:          TRUSTED_ARCHIVE,
+            expected:          'refused',
+            reason:            'Historical checkpoint lacks the locally required RNO/witness quorum',
+            ...trustedCase,
+            requiredWitnesses: 1,
+            control:           trustedCase,
+        },
+        {
+            id:          'lifecycle-trusted-archive-refused-duplicate-checkpoints',
+            description: 'Refuses the unredacted segment 1 given cp0 and cp1 twice: the checkpoints form a line, each following the one before.',
+            basis:       BASIS_TRUSTED,
+            requires:    TRUSTED_ARCHIVE,
+            expected:    'refused',
+            reason:      `The checkpoint '${cp0Json['@id']}' does not follow the checkpoint '${cp0Json['@id']}'!`,
+            ...trustedCase,
+            evidence:    [ ...trustedCase.evidence, ...trustedCase.evidence ],
+            control:     trustedCase,
+        },
+    ];
+
+    // Each evidence record, epoch recovery, evidence chain and trusted archive segment verified a second time, of the
+    // texts of its vector alone.
     checkAgainstControl('the evidence record', evidenceRecords, evidenceRecordControl);
     checkAgainstControl('the epoch recovery',  epochRecoveries, epochRecoveryControl);
+    checkAgainstControl('the evidence chain',  evidenceChains,  evidenceChainControl);
+    checkAgainstControl('the trusted archive segment', trustedArchiveSegments, trustedArchiveSegmentControl);
 
     void childArrays;
 
@@ -2121,6 +2615,8 @@ export function lifecycleVectors() {
             archiveSegments: ids(archiveSegments, 'poi-lifecycle.json/archiveSegments'),
             evidenceRecords: ids(evidenceRecords, 'poi-lifecycle.json/evidenceRecords'),
             epochRecoveries: ids(epochRecoveries, 'poi-lifecycle.json/epochRecoveries'),
+            evidenceChains:  ids(evidenceChains,  'poi-lifecycle.json/evidenceChains'),
+            trustedArchiveSegments: ids(trustedArchiveSegments, 'poi-lifecycle.json/trustedArchiveSegments'),
         }
     );
 

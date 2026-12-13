@@ -53,8 +53,16 @@ describe('poi-verifier.json: the verifier extensions of WWCP_POI.TS 0.2.0, of th
             if (vector.expected === 'accepted') {
 
                 if (deviates(vector)) {
-                    // Pinned: the known deviation still holds. Once it gives the result, remove the marker in the generator.
-                    expect(results(vector.kind, vector), 'The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs').not.toEqual(vector.result);
+                    // Pinned: the known deviation still holds - another result, or refused. Once it gives the result,
+                    // remove the marker in the generator.
+                    let given: unknown;
+                    try {
+                        given = results(vector.kind, vector);
+                    }
+                    catch {
+                        return;
+                    }
+                    expect(given, 'The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs').not.toEqual(vector.result);
                     return;
                 }
 

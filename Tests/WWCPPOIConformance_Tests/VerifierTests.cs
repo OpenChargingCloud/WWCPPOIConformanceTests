@@ -108,6 +108,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             var anchor     = Ok(RoamingNetworkTrustAnchor.TryParse(Text(trust["anchor"]), out var a, out var error), a, error);
             var statement  = Ok(RoamingNetworkKeyStatement.TryParse((JObject) ChargyDocument(trust["keyStatement"]), out var s, out error), s, error);
 
+            // The clock of the operation (trust.clock, at when not given) WWCP_POI3 does not take: it does not bound a
+            // historical context to its operation deadline (D33).
             return trust["context"]?.Value<String>() == "historical"
                        ? Ok(HistoricalTrustContext.TryCreate(anchor, statement, anchor.Keys, out var historical, out error, Now: Time(trust["at"])), historical, error)
                        : Ok(RoamingNetworkTrustContext.TryCreate(anchor, statement, anchor.Keys, out var current, out error, At: Time(trust["at"])), current, error);
@@ -160,6 +162,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
 
                 case "meterKey":
+                case "meterKeyValidity":
                 {
                     var proof = Ok(RoamingNetworkProof.TryParse((JObject) ChargyDocument(Check["proof"]), out var p, out var error), p, error);
                     var format = Given(request["keyFormat"], "key format") == "cose-key" ? MeasurementKeyFormat.COSEKey : MeasurementKeyFormat.SPKIDER;
@@ -183,6 +186,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                                                        TrustedCertificates:     trustedCerts,
                                                                        RequireCertificateChain: requireChain,
                                                                        AcceptedCertificateAlgorithms: acceptedAlgs), b, error);
+                    // The validity of the certificates of the key, the anchor issuing the chain within it (14.1).
+                    if (Kind == "meterKeyValidity")
+                        return new JObject(new JProperty("certificateTrust",      binding.CertificateTrust),
+                                           new JProperty("certificateNotBefore",  binding.Key.CertificateNotBefore is DateTimeOffset notBefore ? new JValue(notBefore.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture)) : JValue.CreateNull()),
+                                           new JProperty("certificateNotAfter",   binding.Key.CertificateNotAfter  is DateTimeOffset notAfter  ? new JValue(notAfter. UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture)) : JValue.CreateNull()));
                     return new JObject(new JProperty("evseId",             binding.EVSEId),
                                        new JProperty("chargingStationId",  binding.ChargingStationId),
                                        new JProperty("meterSource",        binding.MeterSource.ToText()),
@@ -251,7 +259,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                                                                                   new JProperty("energyPerKWh",  result.Selected.Rates?.EnergyPerKWh))),
                                        new JProperty("organizations",           result.PublicationWitnesses is null
                                                                                     ? JValue.CreateNull()
-                                                                                    : new JArray(result.PublicationWitnesses.Organizations)));
+                                                                                    : new JArray(result.PublicationWitnesses.Organizations)),
+                                       // The diagnosis of a publication required and not given (P11).
+                                       new JProperty("requiredPublicationIncomplete", result.Diagnostics.Contains("Required price publication evidence is incomplete")));
                 }
 
                 case "trustTransition":
@@ -371,14 +381,24 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             if (Vector["expected"]!.Value<String>() == "accepted")
             {
 
-                var result = Results(kind, Vector);
-
                 if (VectorFiles.Deviates(Vector))
                 {
-                    // Pinned: the known deviation still holds. Once it gives the result, remove the marker in the generator.
-                    Assert.That(JToken.DeepEquals(result, Vector["result"]), Is.False, "The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                    // Pinned: the known deviation still holds - another result, or refused. Once it gives the result,
+                    // remove the marker in the generator.
+                    JToken? given;
+                    try
+                    {
+                        given = Results(kind, Vector);
+                    }
+                    catch (VerifierRefusal)
+                    {
+                        return;
+                    }
+                    Assert.That(JToken.DeepEquals(given, Vector["result"]), Is.False, "The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
                     return;
                 }
+
+                var result = Results(kind, Vector);
 
                 Assert.That(JToken.DeepEquals(result, Vector["result"]), Is.True, $"WWCP_POI3 gives {result.ToString(Newtonsoft.Json.Formatting.None)}");
                 return;
