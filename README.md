@@ -20,7 +20,7 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `62ca911`, WWCP_POI.TS `765cb30`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `62ca911`, WWCP_POI.TS `487d9b9`, Hermod
 `1afed97a`, Styx `cefafd10`); one known deviation is open, D38 of WWCP_POI3
 (`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
 vectors before the fixes (D29 to D37 and D39 are fixed), and every refusal is refused for the reason it names, as each
@@ -93,7 +93,7 @@ Their vectors hold both implementations to it - see
 | D36 | ✅ WWCP_POI.TS named a publication required and not given only of a price without failure (`sessionPrice-publication-required-unsupported`): fixed in WWCP_POI.TS `d9bccbd` |
 | D37 | ✅ WWCP_POI3 took a trust transition beyond 2,097,152 bytes indented, within 2 MiB canonically (`trustTransition-excessive`): fixed in WWCP_POI `62ca911` |
 | D38 | WWCP_POI3 refuses composite ML-DSA meter keys, RFC 10073 (the 5 `meterKey-composite-*`) |
-| D39 | ✅ WWCP_POI.TS took a measurement key declaring an `algorithm` other than its own, which WWCP_POI3 refuses since the specification names the algorithms (the 4 `meterKey-declared-algorithm-*`): fixed in WWCP_POI.TS, not pinned yet |
+| D39 | ✅ WWCP_POI.TS took a measurement key declaring an `algorithm` other than its own, which WWCP_POI3 refuses since the specification names the algorithms (the 4 `meterKey-declared-algorithm-*`): fixed in WWCP_POI.TS `487d9b9` |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
