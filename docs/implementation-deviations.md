@@ -1207,7 +1207,7 @@ WWCP_POI.TS (P8). BouncyCastle has no class of them: WWCP_POI3 is to read the Su
 **Why it matters:** medium (interop): a meter of a composite key verifies in one implementation only.
 
 **Fixed** in WWCP_POI `aa474ac`: `VerifiedMeterKeyBinding` reads the composite SubjectPublicKeyInfo itself and binds it
-as WWCP_POI.TS does, identified by the SHA-256 of its DER; SPECIFICATION.md 14.1 names the five (a draft).
+as WWCP_POI.TS does, identified by the SHA-256 of its DER; SPECIFICATION.md 14.1 names the five, as Achim approved it (WWCP_POI `c688bcc`).
 
 
 <a id="d39-declared-measurement-key-algorithm"></a>
