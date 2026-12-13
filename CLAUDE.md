@@ -124,10 +124,9 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1523 passed / 26 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
-WWCP_POI.TS: a copy missing or drifted is red; the 26 skipped are the evidence chains and trusted archives of
-`poi-lifecycle.json`, which require `evidenceChain` and `trustedArchive`, no API of WWCP_POI3 yet - a guard test turns
-red once it has one),
+Expected: C# 1547 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
+require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
 TS 1504 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
 further change set signatures of the head of a snapshot, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:

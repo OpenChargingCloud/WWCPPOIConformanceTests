@@ -36,9 +36,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
     /// archived checkpoint statements &amp; GDPR Art. 17 archive redaction, stronger-hash / post-quantum
     /// checkpointEvidenceRecord/v1 renewal chains, and witness-anchored emergency epochRecovery/v1 ceremonies
     /// (SPECIFICATION.md, sections 8.4, 8.6, 10.6, 11.6, 12.7 and 14.12-14.14); and long-term checkpoint evidence
-    /// chains and trusted archive segments, which WWCP_POI.TS verifies and WWCP_POI3 not yet (P9 and P10 of the parity
-    /// decisions of WWCP_POI.TS 0.8.0): their vectors require the capabilities 'evidenceChain' and 'trustedArchive' and
-    /// are skipped here, until WWCP_POI3 provides them.
+    /// chains and trusted archive segments (P9 and P10 of the parity decisions of WWCP_POI.TS 0.8.0, in WWCP_POI3 since
+    /// WWCP_POI `aa474ac`): their vectors require the capabilities 'evidenceChain' and 'trustedArchive'.
     /// </summary>
     [TestFixture]
     public class LifecycleTests
@@ -61,49 +60,6 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             Assert.That(EpochRecoveries().Count(), Is.GreaterThanOrEqualTo(8));
             Assert.That(EvidenceChains(). Count(), Is.GreaterThanOrEqualTo(12));
             Assert.That(TrustedArchiveSegments().Count(), Is.GreaterThanOrEqualTo(8));
-        }
-
-
-        /// <summary>
-        /// WWCP_POI3 has no counterpart of verifyCheckpointEvidenceChain and verifyTrustedArchiveSegment of WWCP_POI.TS
-        /// yet, so their vectors are skipped. This guard turns red as soon as it has one, so that the capability is
-        /// added to VectorFiles.Capabilities together with an adapter, instead of the vectors staying skipped.
-        /// </summary>
-        [TestCase("evidenceChain")]
-        [TestCase("trustedArchive")]
-        public void Capabilities_WWCP_POI3_does_not_provide_yet(String Capability)
-        {
-
-            if (VectorFiles.Capabilities.Contains(Capability))
-                Assert.Pass($"WWCP_POI3 provides {Capability}: its vectors run.");
-
-            var (typeNames, owner, methodPart) = Capability switch {
-                "evidenceChain"  => (new[] { "CheckpointEvidenceChain", "VerifiedEvidenceChain", "EvidenceChainPolicy" },          typeof(CheckpointEvidenceRecord), "Chain"),
-                "trustedArchive" => (new[] { "TrustedArchiveSegment",   "VerifiedTrustedArchiveSegment", "TrustedArchivePolicy" }, typeof(ArchiveSegmentRedactor),   "Trusted"),
-                _                => throw new ArgumentException($"No probe of the capability '{Capability}'!")
-            };
-
-            Type?[] types;
-            try
-            {
-                types = owner.Assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException e)
-            {
-                types = e.Types;
-            }
-
-            var found = types.OfType<Type>().
-                              Where (type   => type.Namespace == "cloud.charging.open.protocols.WWCP.POI" && typeNames.Contains(type.Name)).
-                              Select(type   => type.FullName ?? type.Name).
-                              Concat(owner.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).
-                                           Where (method => method.Name.Contains(methodPart, StringComparison.Ordinal)).
-                                           Select(method => $"{owner.Name}.{method.Name}")).
-                              Distinct().
-                              ToArray();
-
-            Assert.That(found, Is.Empty, $"WWCP_POI3 now provides {Capability}: add the capability and an adapter ({String.Join(", ", found)})");
-
         }
 
 
@@ -496,27 +452,119 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         }
 
 
-        // Skipped while WWCP_POI3 does not provide 'evidenceChain' and 'trustedArchive' (SkipUnlessApplicable): reached only
-        // where a capability is claimed without its adapter.
+        // The trust context of a case of the long-term evidence: every identity key of its trust anchor trusted, at its time,
+        // the operator of the case the operator of every checkpoint and record (as trustContextOf of the TS harness).
+        private static Boolean TryTrustOf(JObject                                     Case,
+                                          out RoamingNetworkTrustContext?             Context,
+                                          out JObject?                                Operator,
+                                          out String?                                 Error)
+        {
+
+            Context   = null;
+            Operator  = null;
+            Error     = null;
+
+            if (POIJSON.Read(Case["trustAnchor"]!.Value<String>()!) is not JObject anchorObj ||
+                !RoamingNetworkTrustAnchor.TryParse(anchorObj, out var anchor, out Error) || anchor is null)
+            {
+                Error ??= "Invalid trustAnchor in the vector!";
+                return false;
+            }
+
+            if (POIJSON.Read(Case["operator"]!.Value<String>()!) is not JObject opObj ||
+                !RoamingNetworkOperator.TryParse(opObj, out var parsedOp, out Error) || parsedOp?.KeyStatement is null)
+            {
+                Error ??= "Invalid operator in the vector!";
+                return false;
+            }
+
+            var at = DateTimeOffset.Parse(Case["at"]!.Value<String>()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+            if (!RoamingNetworkTrustContext.TryCreate(anchor, parsedOp.KeyStatement, anchor.Keys, out Context, out Error,
+                                                      OtherIdentityKeys: parsedOp.IdentityKeys, At: at) || Context is null)
+            {
+                return false;
+            }
+
+            Operator = opObj;
+            return true;
+
+        }
+
+        // Witnesses as the vectors give them, their keys as JSON text, made the JSON a policy of WWCP_POI3 reads.
+        private static JArray WitnessesOf(JToken? Witnesses)
+            => new (((Witnesses as JArray) ?? []).OfType<JObject>().Select(witness => new JObject(
+                       new JProperty("witness", witness["witness"]!.Value<String>()),
+                       new JProperty("key",     POIJSON.Read(witness["key"]!.Value<String>()!)))));
 
         private static Boolean TryRunEvidenceChain(JObject      Case,
                                                    out JObject? Actual,
                                                    out String?  Error)
         {
+
             Actual = null;
-            Error  = null;
-            Assert.Fail("WWCP_POI3 claims the capability 'evidenceChain', but this harness has no adapter of it!");
-            return false;
+
+            if (!TryTrustOf(Case, out var trust, out var op, out Error))
+                return false;
+
+            var policyJSON = (JObject) Case["policy"]!.DeepClone();
+            if (policyJSON["witnesses"] is not null)
+                policyJSON["witnesses"] = WitnessesOf(policyJSON["witnesses"]);
+
+            if (!EvidenceChainPolicy.TryParse(policyJSON, out var policy, out Error))
+                return false;
+
+            var checkpoints  = ((JArray) Case["checkpoints"]!).Select(text => new ArchiveCheckpointEvidence(POIJSON.Read(text.Value<String>()!), op)).ToArray();
+            var chain        = ((JArray) Case["chain"]!).      Select(text => new EvidenceChainEntry       (POIJSON.Read(text.Value<String>()!), op)).ToArray();
+            var observations = ((JArray) Case["observations"]!).OfType<JObject>().
+                                   Select(observation => new EvidenceObservation(DateTimeOffset.Parse(observation["observedAt"]!.Value<String>()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
+                                                                                 observation["fullRecordSHA512"]!.Value<String>()!)).ToArray();
+
+            if (!CheckpointEvidenceChain.TryVerify(trust!, checkpoints, chain, observations, policy, out var verified, out Error))
+                return false;
+
+            Actual = verified.ToJSON();
+            return true;
+
         }
+
+        // The keys of a verified trusted archive segment the vectors give (WWCP_POI3 gives more, its commits and revisions).
+        private static readonly String[] TrustedArchiveKeys = [ "segmentNumber", "baseRedacted", "redactedCommitIds", "verifiedCheckpointIds",
+                                                                 "archivedPriceCheckpointCount", "archivedStatusCheckpointCount", "priceCoverage",
+                                                                 "statusCoverage", "uncoveredCommitIds", "authorities" ];
 
         private static Boolean TryRunTrustedArchive(JObject      Case,
                                                     out JObject? Actual,
                                                     out String?  Error)
         {
+
             Actual = null;
-            Error  = null;
-            Assert.Fail("WWCP_POI3 claims the capability 'trustedArchive', but this harness has no adapter of it!");
-            return false;
+
+            if (!TryTrustOf(Case, out var trust, out var op, out Error))
+                return false;
+
+            var policyJSON = new JObject(new JProperty("witnesses",         WitnessesOf(Case["witnesses"])),
+                                         new JProperty("requiredWitnesses", Case["requiredWitnesses"]?.Value<Int64>() ?? 0));
+            if (Case["revocations"] is JToken revocations)
+                policyJSON["revocations"] = revocations.DeepClone();
+
+            if (!TrustedArchivePolicy.TryParse(policyJSON, out var policy, out Error))
+                return false;
+
+            if (POIJSON.Read(Case["segment"]!.Value<String>()!) is not JObject segment)
+            {
+                Error = "Invalid segment in the vector!";
+                return false;
+            }
+
+            var evidence = ((JArray) Case["evidence"]!).Select(text => new ArchiveCheckpointEvidence(POIJSON.Read(text.Value<String>()!), op)).ToArray();
+
+            if (!TrustedArchiveSegment.TryVerify(trust!, segment, evidence, policy, out var verified, out Error))
+                return false;
+
+            var json = verified.ToJSON();
+            Actual = new JObject(TrustedArchiveKeys.Select(key => new JProperty(key, json[key] ?? throw new InvalidOperationException($"WWCP_POI3 gives no '{key}' of a trusted archive segment!"))));
+            return true;
+
         }
 
     }

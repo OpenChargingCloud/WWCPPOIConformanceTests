@@ -162,8 +162,7 @@ calculates both and stops where a vector claims otherwise, so a refusal cannot b
 - `notApplicable`: implementations the vector does not apply to; their harness skips it.
 - `requires`: capabilities an implementation needs to run the vector: `signing` (the C# implementation signs,
   the TypeScript port only verifies), `evidenceChain` and `trustedArchive` (long-term checkpoint evidence chains and
-  trusted archive segments of `poi-lifecycle.json`, which WWCP_POI.TS verifies and WWCP_POI3 not yet; a guard test of
-  the C# harness turns red once WWCP_POI3 has them, so the capability and an adapter are added). A harness skips a
+  trusted archive segments of `poi-lifecycle.json`, which both verify, WWCP_POI3 since WWCP_POI `aa474ac`). A harness skips a
   vector requiring a capability it lacks, and fails on a capability it does not know: the vector files are then newer
   than the harness.
 

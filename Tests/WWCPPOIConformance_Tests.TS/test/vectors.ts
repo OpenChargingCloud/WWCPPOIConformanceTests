@@ -31,7 +31,7 @@ export const IMPLEMENTATION_NAME = 'wwcp-poi.ts';
 /**
  * The optional capabilities WWCP_POI.TS provides ("requires" of vectors). It verifies, it does not sign: vectors that
  * ask an implementation to produce a signature are the C# implementation's. Long-term checkpoint evidence chains and
- * trusted archive segments (P9 and P10 of its parity decisions 0.8.0) it verifies, WWCP_POI3 not yet.
+ * trusted archive segments (P9 and P10 of its parity decisions 0.8.0) it verifies, as WWCP_POI3 does since `aa474ac`.
  */
 export const CAPABILITIES: ReadonlySet<string> = new Set([
     'evidenceChain',

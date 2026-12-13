@@ -62,7 +62,6 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    compositeMeterKeys:          { implementations: [ CSHARP ],     anchor: 'd38-composite-meter-keys' },
 };
 
 export function fail(message) {

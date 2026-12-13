@@ -60,7 +60,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D35](#d35-price-sequence-gap) | ✅ Price statements of a station proof advancing by more than 1,000,000 are taken, the later one bound: **fixed** in WWCP_POI `62ca911` | WWCP_POI3 | `sessionPrice-sequence-gap` | medium | new |
 | [D36](#d36-required-publication-diagnosis) | ✅ A publication required and not given is named among the diagnostics only of a price without failure, not of an unsupported one: **fixed** in WWCP_POI.TS `d9bccbd` | WWCP_POI.TS | `sessionPrice-publication-required-unsupported` | low | new |
 | [D37](#d37-trust-transition-indented-size) | ✅ A trust transition within 2 MiB canonically but beyond 2,097,152 bytes indented is taken: **fixed** in WWCP_POI `62ca911` | WWCP_POI3 | `trustTransition-excessive` | low | new |
-| [D38](#d38-composite-meter-keys) | A composite ML-DSA meter key (RFC 10073) is refused | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
+| [D38](#d38-composite-meter-keys) | ✅ A composite ML-DSA meter key (RFC 10073) is refused: **fixed** in WWCP_POI `aa474ac` | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 | [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS `487d9b9` | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
@@ -101,15 +101,16 @@ builds every value itself; D26 to D28, WWCP_POI.TS's, an unpaired surrogate kept
 fixed in WWCP_POI.TS `9373312`, Achim's decision: its reader takes an unpaired surrogate as U+FFFD. D29 to D39 are the parity decisions
 Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` of WWCP_POI.TS): where the two
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
-all but D38 are fixed in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
+all are fixed, D38 in WWCP_POI `aa474ac`, the others in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D38 is open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. None is open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
-the trusted archive of WWCP_POI.TS have no API in WWCP_POI3 yet, so that their vectors `require` a capability WWCP_POI3
-does not declare. Of the 1505 vectors, both
-implementations run all but these 26 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
+(`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
+`trustedArchive`, which both harnesses declare. Of the 1505 vectors, WWCP_POI3 runs all,
+WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
-signatures of the head of a snapshot - and agree on every one of them but those of D38 (see
+signatures of the head of a snapshot - and both agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1192,7 +1193,7 @@ canonical JSON.
 
 
 <a id="d38-composite-meter-keys"></a>
-## D38. A composite ML-DSA meter key is refused
+## D38. ✅ A composite ML-DSA meter key is refused
 
 **Vectors:** the 5 `meterKey-composite-*` of `poi-verifier.json`: composite SubjectPublicKeyInfos (RFC 10073) of
 MLDSA44-Ed25519-SHA512, MLDSA65-ECDSA-P384-SHA512, MLDSA65-Ed25519-SHA512, MLDSA87-ECDSA-P384-SHA512 and
@@ -1204,6 +1205,9 @@ refuses them, "Unsupported measurement public key algorithm '1.3.6.1.5.5.7.6.39'
 WWCP_POI.TS (P8). BouncyCastle has no class of them: WWCP_POI3 is to read the SubjectPublicKeyInfo itself.
 
 **Why it matters:** medium (interop): a meter of a composite key verifies in one implementation only.
+
+**Fixed** in WWCP_POI `aa474ac`: `VerifiedMeterKeyBinding` reads the composite SubjectPublicKeyInfo itself and binds it
+as WWCP_POI.TS does, identified by the SHA-256 of its DER; SPECIFICATION.md 14.1 names the five (a draft).
 
 
 <a id="d39-declared-measurement-key-algorithm"></a>

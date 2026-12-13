@@ -1594,7 +1594,7 @@ function verifierVectors() {
             },
         });
         // Composite ML-DSA keys (RFC 10073, P8, D38): a SubjectPublicKeyInfo of the five profiles of WWCP_POI.TS, identified
-        // by the SHA-256 of its DER, canonically too. WWCP_POI3 refuses their OIDs.
+        // by the SHA-256 of its DER, canonically too.
         for (const [ algorithm, keyId ] of Object.entries(mkv.compositeIds))
             accept({
                 id: `meterKey-composite-${algorithm.toLowerCase()}`, kind: 'meterKey', basis: `${B14_1}; RFC 10073`,
@@ -1607,7 +1607,6 @@ function verifierVectors() {
                     keyId, keyIdScheme: 'sha256-spki', canonicalKeyId: keyId,
                     algorithm, encodings: [ 'SubjectPublicKeyInfo', 'DER', 'base64' ], association: 'current-snapshot',
                 },
-                ...deviation('compositeMeterKeys'),
             });
         accept({
             id: 'meterKey-mldsa65-cose', kind: 'meterKey', basis: B14_1,
