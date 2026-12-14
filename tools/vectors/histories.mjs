@@ -3173,6 +3173,86 @@ function signedHistories() {
 
 
     // =================================================================================================================
+    //  history-checkpoint-price-statement-algorithms: price statements of a checkpoint signed with RSA and the composite
+    //  ML-DSA-44-Ed25519 of section 4, through an epoch of every algorithm and one of ML-DSA-44-Ed25519 and PS384 alone,
+    //  identified with SHA-384 (12.3, 11.1)
+    // =================================================================================================================
+    {
+        const praIdentity  = keyOf('Ed25519',           seedOf('DE*PRA, identity'));
+        const praRS256     = keyOf('RS256',             seedOf('DE*PRA, price statements, RS256'),             { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+        const praPS384     = keyOf('PS384',             seedOf('DE*PRA, price statements, PS384'),             { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+        const praComposite = keyOf('ML-DSA-44-Ed25519', seedOf('DE*PRA, price statements, ML-DSA-44-Ed25519', 64), { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+
+        const pra = generatedHistory(
+            'history-checkpoint-price-statement-algorithms',
+            'The roaming network rn1 of DE*RNO and the charging station operator DE*PRA, whose price statements are signed with an RS256, a PS384 and an ML-DSA-44-Ed25519 key, through two epochs: the first of every algorithm, the second of ML-DSA-44-Ed25519 and PS384 alone, identified with SHA-384. Its checkpoints name price statements, given along with them (12.3).',
+            { ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+              chargingStationOperators: [ { ...party('DE*PRA', { en: 'Price Algorithms Charging' }, [ praIdentity ], [ praRS256, praPS384, praComposite ]), created: T0, lastChange: T0 } ] },
+            leader);
+        histories.push(pra);
+        const PRA = replaysOf(pra);
+        const AB  = `${B('4')}, ${B('12.3')}, ${B('11.1')}`;
+
+        /** The unsigned price statement of an EVSE of DE*PRA, of the given key. */
+        const unsignedOf = (key, entityId, signedAt) => ({ '@context': CONTEXTS.priceStatement, roamingNetworkId: 'rn1', entityType: 'EVSE', entityId,
+                                                           priceStatus: parseRaw('{"prices":[{"chargingTariffId":"DE*PRA*T1","elements":[{"priceComponents":[{"type":"ENERGY","price":0.42,"stepSize":1}]}]}]}'),
+                                                           validFrom: signedAt, sequence: 0, role: 'chargingStationOperator', signer: 'DE*PRA', signedAt, algorithm: key.algorithm, keyId: key.id });
+
+        /** A price statement of an EVSE of DE*PRA, signed with the given key: verified by node:crypto as it is made. */
+        const statementOf = (key, entityId, signedAt) => {
+            const unsigned  = unsignedOf(key, entityId, signedAt);
+            const statement = { ...unsigned, value: key.sign(canonical(unsigned)) };
+            if (verifiesWith(key.algorithm, key.json.key, canonical(unsigned), statement.value) !== true)
+                fail(`${pra.id}: node:crypto does not verify the price statement of ${entityId}`);
+            return statement;
+        };
+
+        pra.take('pra-epoch-1-commit-1', pra.prepare({ createdAt: minute(1), description: 'rn1: Example of the algorithms of price statements', signers: [ alphaParty, betaParty ],
+                                                       changes: [ update('RoamingNetwork', 'rn1', 'name', found(pra, 'RoamingNetwork', 'rn1', 'name'), { en: 'Example of the algorithms of price statements' }) ] }));
+
+        const statements1 = [ statementOf(praRS256, 'DE*PRA*E1*1', minute(1)), statementOf(praPS384, 'DE*PRA*E1*2', minute(1)), statementOf(praComposite, 'DE*PRA*E1*3', minute(1)) ];
+        pra.takeCheckpoint('pra-epoch-1-checkpoint-0', pra.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaParty), priceStatements: statements1 }),
+                           { priceStatements: pra.keepDocument('pra-epoch-1-checkpoint-0-price-statements', statements1) });
+        PRA.accepted('checkpoint-price-statements-RS256-PS384-ML-DSA-44-Ed25519', 'A checkpoint of the first epoch, of every algorithm, naming price statements signed with RS256, PS384 and ML-DSA-44-Ed25519, given along with it: taken, each signature verified.', AB);
+
+        pra.takeCheckpoint('pra-epoch-1-checkpoint-1', pra.checkpoint({ createdAt: minute(3), signers: by(alphaParty, betaParty), final: true,
+                                                                        next: { epoch: 2, profiles: profiles('sha384', [ 'ML-DSA-44-Ed25519', 'PS384' ]) } }));
+        pra.nextEpoch();
+
+        // The first checkpoint of the second epoch, signed by Alpha and Beta with Ed25519, of the epoch before (11.3).
+        const firstOf2   = (statements) => pra.checkpoint({ createdAt: minute(5), signers: by(alphaParty, betaParty), priceStatements: statements });
+        const statements2 = [ statementOf(praPS384, 'DE*PRA*E1*4', minute(4)), statementOf(praComposite, 'DE*PRA*E1*5', minute(4)) ];
+        const control    = { document: pra.keep('pra-epoch-2-checkpoint-0', firstOf2(statements2)),
+                             priceStatements: pra.keepDocument('pra-epoch-2-checkpoint-0-price-statements', statements2) };
+
+        const refusedOf2 = (id, description, name, statements, reasonOf) => {
+            const checkpoint = firstOf2(statements);
+            replay(id, pra, 'refused', description, AB,
+                   { steps:   pra.steps({ op: 'takeCheckpoint', document: pra.keep(`pra-epoch-2-checkpoint-0-${name}`, checkpoint),
+                                          priceStatements: pra.keepDocument(`pra-epoch-2-checkpoint-0-${name}-price-statements`, statements) }),
+                     control, reason: reasonOf(checkpoint['@id']) });
+        };
+
+        const rs256 = statementOf(praRS256, 'DE*PRA*E1*4', minute(4));
+        refusedOf2('checkpoint-price-statement-RS256-the-epoch-refuses', 'The first checkpoint of the second epoch, of ML-DSA-44-Ed25519 and PS384 alone, naming a price statement signed with RS256: refused. Signed with PS384, it is taken.',
+                   'RS256', [ rs256, statements2[1] ],
+                   (checkpointId) => `The signature algorithm 'RS256' of the price statement ${statementDigestOf(rs256)} of the checkpoint '${checkpointId}' is not one of the epoch 2, ML-DSA-44-Ed25519, PS384!`);
+
+        // The ML-DSA-44 component of the signature the statement of the control carries (held, so deterministic), the
+        // Ed25519 one of another input: the statement is the same, its digest too, its signature not.
+        const composite  = statements2[1];
+        const halfSigned = { ...composite, value: Buffer.concat([ Buffer.from(composite.value, 'base64').subarray(0, 2420),
+                                                                  praComposite.pair.parts(`${canonical(unsignedOf(praComposite, 'DE*PRA*E1*5', minute(4)))} `)[1] ]).toString('base64') };
+        refusedOf2('checkpoint-price-statement-ML-DSA-44-Ed25519-Ed25519-invalid', 'The first checkpoint of the second epoch naming a price statement signed with ML-DSA-44-Ed25519, its ML-DSA-44 component valid, its Ed25519 one of another input: refused, a composite signature is valid only where both components are. Signed as it is, it is taken.',
+                   'composite-half', [ statements2[0], halfSigned ],
+                   (checkpointId) => `The price statement ${statementDigestOf(halfSigned)} of the checkpoint '${checkpointId}' is invalid: The signature of the price statement is invalid: The signature is invalid!`);
+
+        pra.takeCheckpoint(control.document, firstOf2(statements2), { priceStatements: control.priceStatements });
+        PRA.accepted('checkpoint-price-statements-of-the-algorithms-of-the-epoch', 'The first checkpoint of the second epoch, of ML-DSA-44-Ed25519 and PS384 alone and identified with SHA-384, naming a price statement signed with PS384 and one signed with ML-DSA-44-Ed25519: taken.', AB);
+    }
+
+
+    // =================================================================================================================
     //  history-merges: deterministic three-way merges, element-by-element array merges, and merge refusals (5.3, 5.4)
     // =================================================================================================================
     {

@@ -423,6 +423,23 @@ function trustVectors() {
         const halfOf = (input) => Buffer.concat([ Buffer.from(composite.sign(input), 'base64').subarray(0, 2420), composite.pair.parts(`${input} `)[1] ]).toString('base64');
         chain('algorithm-ML-DSA-44-Ed25519-Ed25519-invalid', 'refused', 'Gamma signs with its ML-DSA-44-Ed25519 key, the ML-DSA-44 component valid, the Ed25519 one of another input: a composite signature is valid only where both components are.', `${SA}; RFC 10073, 3.3`,
               joining(composite, { signer: { ...composite, sign: halfOf } }), [ [ A ] ], { reason: `${FOLLOWS}The signature is invalid!` });
+
+        for (const algorithm of [ 'PS384', 'RS384', 'RS512' ])
+            chain(`algorithm-${algorithm}`, 'accepted', `Gamma joins with an identity key of ${algorithm}, an RSA key of 2048 bits, and signs the statement naming it with that key, next to Alpha.`, SA,
+                  joining(gammaOf(algorithm)), [ [ A ] ]);
+
+        // The ML-DSA-44 signature of the input as the composite key signs it (held, so deterministic), one of its bytes
+        // changed; the Ed25519 one of the input.
+        const mldsaBroken = (input) => { const value = Buffer.from(composite.sign(input), 'base64'); value[100] ^= 0x01; return value.toString('base64'); };
+        chain('algorithm-ML-DSA-44-Ed25519-ML-DSA-44-invalid', 'refused', 'Gamma signs with its ML-DSA-44-Ed25519 key, the Ed25519 component valid, one byte of the ML-DSA-44 one changed: a composite signature is valid only where both components are.', `${SA}; RFC 10073, 3.3`,
+              joining(composite, { signer: { ...composite, sign: mldsaBroken } }), [ [ A ] ], { reason: `${FOLLOWS}The signature is invalid!` });
+
+        // An Ed25519 key, its signature naming RS256: the algorithm of a signature is one its key can verify.
+        const gammaEd25519 = gammaOf('Ed25519');
+        chain('algorithm-RS256-of-an-Ed25519-key', 'refused', 'Gamma joins with an Ed25519 identity key and signs with it, its signature naming the algorithm RS256: an Ed25519 key verifies no RSA signature.', SA,
+              joining(gammaEd25519, { signer: { ...gammaEd25519, algorithm: 'RS256' } }), [ [ A ] ],
+              { reasons: { [CSHARP]:     `${FOLLOWS}The COSE algorithm 'RS256' needs an RSA key, but was given a Ed25519PublicKeyParameters!`,
+                           [TYPESCRIPT]: `${FOLLOWS}The algorithm 'RS256' needs an RSA key with n and e!` } });
     }
 
     // A single statement in a proof: the same rule, 8.6, Verification.
