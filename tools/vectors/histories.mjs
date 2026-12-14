@@ -3278,7 +3278,7 @@ function signedHistories() {
 
         const sts = generatedHistory(
             'history-checkpoint-status-statements',
-            'The roaming network rn1 of DE*RNO and the charging station operator DE*STS, whose status statements are signed with an Ed25519 and an ES256 key. Its checkpoints name status statements, given along with them (12.6).',
+            'The roaming network rn1 of DE*RNO and the charging station operator DE*STS, whose status statements are signed with an Ed25519 and an ES256 key, through two epochs: the first of every algorithm, the second of Ed25519 alone. Its checkpoints name status statements, given along with them (12.6).',
             { ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
               chargingStationOperators: [ { ...party('DE*STS', { en: 'Status Charging' }, [ stsIdentity ], [ stsEd25519, stsES256, stsPrices ]), created: T0, lastChange: T0 } ] },
             leader);
@@ -3286,6 +3286,7 @@ function signedHistories() {
         const STS = replaysOf(sts);
         const SB  = `${B('12.6')}, ${B('12.2')}`;
         quoted(SPEC, 'of status statements taken since the previous checkpoint (`signedAt` ≤ `createdAt`), ordered by `(entityType,', 'that a checkpoint names the status statements signed until it was made');
+        quoted(SPEC, 'with an algorithm of the epoch of the checkpoint (11.1), and MUST refuse the checkpoint with them otherwise.', 'that the status statements a checkpoint names are signed with an algorithm of its epoch');
 
         /** A status statement of an EVSE of DE*STS, signed with the given key: verified by node:crypto as it is made. */
         const statusOf = (key, entityId, signedAt, status, { roamingNetworkId = 'rn1', sequence = 0, previous } = {}) => {
@@ -3376,6 +3377,29 @@ function signedHistories() {
 
         sts.takeCheckpoint(control.document, naming(statusesEd), { statusStatements: control.statusStatements });
         STS.accepted('checkpoint-status-statements-of-Ed25519', 'A checkpoint naming a status statement signed with Ed25519, given along with it: taken.', SB);
+
+        // The second epoch, of Ed25519 alone: the status statements its first checkpoint names are signed with Ed25519 (11.1).
+        const SA = `${SB}, ${B('11.1')}`;
+        sts.take('sts-commit-3', renamedSts(minute(7), 'Example of status statements in two epochs'));
+        sts.takeCheckpoint('sts-checkpoint-2', sts.checkpoint({ createdAt: minute(8), signers: by(alphaParty, betaParty), final: true,
+                                                                next: { epoch: 2, profiles: profiles('sha256', [ 'Ed25519' ]) } }));
+        sts.nextEpoch();
+
+        const firstOf2  = (statements) => sts.checkpoint({ createdAt: minute(10), signers: by(alphaParty, betaParty), statusStatements: statements });
+        const statusEd2 = [ statusOf(stsEd25519, 'DE*STS*E1*3', minute(9), 'available', { sequence: 1, previous: statementDigestOf(statusesEd[0]) }) ];
+        const control2  = { document: sts.keep('sts-epoch-2-checkpoint-0', firstOf2(statusEd2)),
+                            statusStatements: sts.keepDocument('sts-epoch-2-checkpoint-0-status-statements', statusEd2) };
+
+        const statusES2  = [ statusOf(stsES256, 'DE*STS*E1*3', minute(9), 'available', { sequence: 1, previous: statementDigestOf(statusesEd[0]) }) ];
+        const refusedES2 = firstOf2(statusES2);
+        replay('checkpoint-status-statement-of-an-algorithm-the-epoch-refuses', sts, 'refused', 'The first checkpoint of the second epoch, of Ed25519 alone, naming a status statement signed with ES256, given along with it: refused, every statement a checkpoint names is signed with an algorithm of its epoch. Signed with Ed25519, it is taken.', SA,
+               { steps:   sts.steps({ op: 'takeCheckpoint', document: sts.keep('sts-epoch-2-checkpoint-0-ES256', refusedES2),
+                                      statusStatements: sts.keepDocument('sts-epoch-2-checkpoint-0-ES256-status-statements', statusES2) }),
+                 control: control2,
+                 reason:  `The signature algorithm 'ES256' of the status statement ${statementDigestOf(statusES2[0])} of the checkpoint '${refusedES2['@id']}' is not one of the epoch 2, Ed25519!` });
+
+        sts.takeCheckpoint(control2.document, firstOf2(statusEd2), { statusStatements: control2.statusStatements });
+        STS.accepted('checkpoint-status-statements-of-the-algorithm-of-the-epoch', 'The first checkpoint of the second epoch, of Ed25519 alone, naming a status statement signed with Ed25519, given along with it: taken.', SA);
     }
 
 
