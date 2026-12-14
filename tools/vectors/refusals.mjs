@@ -1608,7 +1608,8 @@ function refusalVectors() {
     //      taken along with the checkpoint by a history started from the snapshot of checkpoint 4, commit and checkpoint
     //      signatures unchecked (WWCP_POI3), and checked against the checkpoint (WWCP_POI.TS). The second statement of a
     //      split view is never signed: both refuse it before they look at its signature.
-    quoted(SPEC, 'valid at `signedAt`, and no two of one entity (12.1) and sequence differ.', 'that a checkpoint names no two statements of one entity and sequence that differ');
+    quoted(SPEC, 'and no two of one entity (12.1) and', 'that a checkpoint names no two statements of one entity and sequence that differ');
+    quoted(SPEC, 'sequence differ; it MUST refuse the checkpoint with them otherwise.', 'that a checkpoint names no two statements of one entity and sequence that differ');
     quoted(SPEC, 'identifications, then of their sequences; a leaf is the 32 bytes of the digest of a statement. It is part', 'the leaves of the tree of the price statements of a checkpoint');
 
     const digestOf     = (statement) => sha256(utf8(canonical({ '@context': CONTEXTS.priceStatement, ...without(statement, 'value') })));

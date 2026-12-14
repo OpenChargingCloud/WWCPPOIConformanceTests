@@ -266,7 +266,7 @@ export interface HistoryVectors {
 export type ReplayStep =
     | { op: 'fromSnapshot',    file?: string, document?: string }
     | { op: 'append',          file?: string, document?: string }
-    | { op: 'takeCheckpoint',  file?: string, document?: string }
+    | { op: 'takeCheckpoint',  file?: string, document?: string, priceStatements?: string }
     | { op: 'startNextEpoch',  genesisCommitId: string }
     | { op: 'expectHead',      epoch: number, revision: number, commitId: string, eTags?: string[] };
 
@@ -323,10 +323,13 @@ export interface HistoryReplayVector extends Applicability {
     readonly expected:     'accepted' | 'refused';
     /** Every one taken; of a refused replay every one but the last, which is refused. */
     readonly steps:        ReplayStep[];
-    /** Of a refused replay: the document taken in place of the last one, refused but for what the replay is about. */
     /** The roles every commit appended must be signed in, by a key the version it leads to lets sign in it (S24). */
     readonly requiredSignatureRoles?: readonly string[];
-    readonly control?:     string;
+    /**
+     * Of a refused replay: the document taken in place of the last one, refused but for what the replay is about; or
+     * the fields of the last step it gives otherwise, e.g. a checkpoint and the price statements it names (12.3).
+     */
+    readonly control?:     string | { readonly document?: string, readonly priceStatements?: string };
     /** What the refusal names, as both implementations word it. */
     readonly reason?:      string;
 }

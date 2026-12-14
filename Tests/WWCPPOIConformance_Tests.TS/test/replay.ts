@@ -59,7 +59,9 @@ export function replayStep(current: History | undefined, step: ReplayStep, docum
         }
 
         case 'takeCheckpoint':
-            now().takeCheckpoint(documentOf(step));
+            // The price statements it names, given along with it as GET …/checkpoints/{checkpointId}/priceStatements gives
+            // them (12.3): a document of its own, named by the step.
+            now().takeCheckpoint(documentOf(step), step.priceStatements === undefined ? undefined : { priceStatements: documentOf({ op: 'takeCheckpoint', document: step.priceStatements }) });
             return now();
 
         case 'startNextEpoch': {

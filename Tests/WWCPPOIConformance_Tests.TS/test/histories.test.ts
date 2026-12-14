@@ -130,8 +130,9 @@ describe('poi-histories.json: histories the generator signed, what they take and
             if (last === undefined || vector.control === undefined)
                 throw new Error(`The refusal ${vector.id} names no step to refuse, or no control`);
 
-            // The control: in place of the refused document, the one refused but for what the replay is about is taken.
-            const controlStep = { ...last, document: vector.control } as ReplayStep;
+            // The control: in place of the refused document, the one refused but for what the replay is about is taken, or
+            // the step with the fields it gives otherwise.
+            const controlStep = (typeof vector.control === 'string' ? { ...last, document: vector.control } : { ...last, ...vector.control }) as ReplayStep;
             const controlKey  = JSON.stringify([ vector.history, options.requiredSignatureRoles ?? null, before, controlStep ]);
             let controlOutcome = controlOutcomes.get(controlKey);
 

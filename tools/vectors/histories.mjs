@@ -17,7 +17,7 @@
 
 import { CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, SPEC, TYPESCRIPT, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
-import { RAW, canonical, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, skeletonOf } from '../lib/encoding.mjs';
+import { RAW, canonical, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw, skeletonOf } from '../lib/encoding.mjs';
 import { headSelectionControl } from '../lib/head-selection-control.mjs';
 import { flatten, mergeControl } from '../lib/merge-control.mjs';
 import { evTalerOfTheExample, ids, quoted, vectorFile } from '../lib/io.mjs';
@@ -230,6 +230,14 @@ function checkEffective(content) {
  * take them, its head. `prepare` makes a commit of the head, `take` takes one, `checkpoint` makes the next checkpoint of
  * the head, `nextEpoch` starts the epoch its final checkpoint names.
  */
+/** The digest of a price statement (12.1): SHA-256 of the canonical JSON of it without its value, in hex. */
+const statementDigestOf = (statement) => sha256(utf8(canonical(without(statement, 'value'))));
+
+/** Price statements in the order a checkpoint names them (12.3): of their entity types and identifications, then sequences. */
+const inStatementOrder = (statements) => [ ...statements ].sort((left, right) =>
+    left.entityType < right.entityType ? -1 : left.entityType > right.entityType ? 1 :
+    left.entityId   < right.entityId   ? -1 : left.entityId   > right.entityId   ? 1 : left.sequence - right.sequence);
+
 function generatedHistory(id, description, genesis, leader) {
 
     const documents  = {};
@@ -352,7 +360,9 @@ function generatedHistory(id, description, genesis, leader) {
         // `patch`, the content changed before it is identified and signed: the checkpoint as a server making it so would.
         // `givenAs`, the checkpoint given otherwise than written, e.g. its profiles out of order: identified and signed as
         // written, as WWCP_POI3 writes it again, or as given if identifiedAsGiven.
-        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false, patch, givenAs }) => {
+        // `priceStatements`, the price statements it names (12.3): the tree of their digests in the ordinal order of their
+        // entity types and identifications, then of their sequences, of the identification hash of the epoch.
+        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false, patch, givenAs, priceStatements }) => {
             const latest   = head.checkpoints.at(-1);
             const all      = head.versions.map(version => version.commit);
             const until    = all.findIndex(commit => commit['@id'] === commitId);
@@ -362,6 +372,8 @@ function generatedHistory(id, description, genesis, leader) {
             const content  = { roamingNetworkId: genesis['@id'], epoch: epoch.number, sequence: latest === undefined ? 0 : latest.sequence + 1,
                                ...(latest === undefined ? {} : { previousId: latest['@id'] }), commitId, revision: commit.revision, eTags: commit.eTags,
                                commits: { '@merkleRoot': mth(hashOf(epoch.hash), commits.map(commitLeafOf)).toString('hex'), '@size': commits.length },
+                               ...(priceStatements === undefined ? {} : { priceStatements: { '@merkleRoot': mth(hashOf(epoch.hash), inStatementOrder(priceStatements).map(statement => Buffer.from(statementDigestOf(statement), 'hex'))).toString('hex'),
+                                                                                             '@size': priceStatements.length } }),
                                createdAt, ...(final ? { final: true, next } : {}),
                                ...(latest === undefined && epoch.previous !== undefined ? { previous: epoch.previous } : {}) };
             if (previousAs !== undefined && content.previous === undefined)
@@ -378,10 +390,10 @@ function generatedHistory(id, description, genesis, leader) {
             return { '@id': checkpointId, ...given, signatures: signedInRole(CONTEXTS.checkpointSignature, 'checkpoint', checkpointAsSigned({ '@id': checkpointId, ...over }), signers, createdAt) };
         },
 
-        /** Takes a checkpoint. */
-        takeCheckpoint: (name, checkpoint) => {
+        /** Takes a checkpoint, with the price statements it names given along with it, kept under their name, if any. */
+        takeCheckpoint: (name, checkpoint, { priceStatements } = {}) => {
             history.keep(name, checkpoint);
-            steps.push({ op: 'takeCheckpoint', document: name });
+            steps.push({ op: 'takeCheckpoint', document: name, ...(priceStatements === undefined ? {} : { priceStatements }) });
             head = { ...head, checkpoints: [ ...head.checkpoints, checkpoint ] };
             return checkpoint;
         },
@@ -2958,6 +2970,94 @@ function signedHistories() {
 
 
     // =================================================================================================================
+    //  history-checkpoint-price-statements: the price statements a checkpoint names, given along with it (12.3), each
+    //  signed with an algorithm of the epoch of the checkpoint (11.1, 11.4)
+    // =================================================================================================================
+    {
+        const prcIdentity  = keyOf('Ed25519', seedOf('DE*PRC, identity'));
+        const prcEd25519   = keyOf('Ed25519', seedOf('DE*PRC, price statements, Ed25519'), { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+        const prcES256     = keyOf('ES256',   seedOf('DE*PRC, price statements, ES256'),   { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+
+        const prc = generatedHistory(
+            'history-checkpoint-price-statements',
+            'The roaming network rn1 of DE*RNO and the charging station operator DE*PRC, whose price statements are signed with an Ed25519 and an ES256 key, through two epochs: the first of every algorithm, the second of Ed25519 alone. Its checkpoints name price statements, given along with them (12.3).',
+            { ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+              chargingStationOperators: [ { ...party('DE*PRC', { en: 'Price Charging' }, [ prcIdentity ], [ prcEd25519, prcES256 ]), created: T0, lastChange: T0 } ] },
+            leader);
+        histories.push(prc);
+        const PRC = replaysOf(prc);
+        const PB  = `${B('12.3')}, ${B('11.1')}, ${B('11.4')}`;
+        quoted(SPEC, 'valid at `signedAt`, with an algorithm of the epoch of the checkpoint (11.1), and no two of one entity (12.1) and', 'that the price statements a checkpoint names are signed with an algorithm of its epoch');
+
+        /** The prices of DE*PRC*T1, an energy price as written (its text matters to canonical JSON). */
+        const priceStatusOf = (price) => parseRaw(`{"prices":[{"chargingTariffId":"DE*PRC*T1","elements":[{"priceComponents":[{"type":"ENERGY","price":${price},"stepSize":1}]}]}]}`);
+
+        /** A price statement of an EVSE of DE*PRC, signed with the given key: verified by node:crypto as it is made. */
+        const statementOf = (key, entityId, signedAt, price) => {
+            const unsigned  = { '@context': CONTEXTS.priceStatement, roamingNetworkId: 'rn1', entityType: 'EVSE', entityId,
+                                priceStatus: priceStatusOf(price),
+                                validFrom: signedAt, sequence: 0, role: 'chargingStationOperator', signer: 'DE*PRC', signedAt, algorithm: key.algorithm, keyId: key.id };
+            const statement = { ...unsigned, value: key.sign(canonical(unsigned)) };
+            if (verifiesWith(key.algorithm, key.json.key, canonical(unsigned), statement.value) !== true)
+                fail(`${prc.id}: node:crypto does not verify the price statement of ${entityId}`);
+            return statement;
+        };
+
+        const renamedPrc = (at, en) => prc.prepare({ createdAt: at, description: `rn1: ${en}`, signers: [ alphaParty, betaParty ],
+                                                     changes: [ update('RoamingNetwork', 'rn1', 'name', found(prc, 'RoamingNetwork', 'rn1', 'name'), { en }) ] });
+
+        // The first epoch, of every algorithm: its checkpoint names a statement signed with ES256 and one with Ed25519.
+        prc.take('prc-epoch-1-commit-1', renamedPrc(minute(1), 'Example of price statements'));
+        const statements1 = [ statementOf(prcES256, 'DE*PRC*E1*1', minute(1), '0.42'), statementOf(prcEd25519, 'DE*PRC*E1*2', minute(1), '0.39') ];
+        prc.takeCheckpoint('prc-epoch-1-checkpoint-0', prc.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaParty), priceStatements: statements1 }),
+                           { priceStatements: prc.keepDocument('prc-epoch-1-checkpoint-0-price-statements', statements1) });
+        PRC.accepted('checkpoint-price-statements-of-every-algorithm', 'A checkpoint of the first epoch, of every algorithm, naming a price statement signed with ES256 and one signed with Ed25519, given along with it: taken.', PB);
+
+        // The second epoch, of Ed25519 alone.
+        prc.take('prc-epoch-1-commit-2', renamedPrc(minute(3), 'Example of price statements in two epochs'));
+        prc.takeCheckpoint('prc-epoch-1-checkpoint-1', prc.checkpoint({ createdAt: minute(4), signers: by(alphaParty, betaParty), final: true,
+                                                                        next: { epoch: 2, profiles: profiles('sha256', [ 'Ed25519' ]) } }));
+        prc.nextEpoch();
+
+        const firstOf2      = (statements) => prc.checkpoint({ createdAt: minute(6), signers: by(alphaParty, betaParty), priceStatements: statements });
+        const statementsEd  = [ statementOf(prcEd25519, 'DE*PRC*E1*3', minute(5), '0.44') ];
+        const control       = { document: prc.keep('prc-epoch-2-checkpoint-0', firstOf2(statementsEd)),
+                                priceStatements: prc.keepDocument('prc-epoch-2-checkpoint-0-price-statements', statementsEd) };
+
+        /** The first checkpoint of the second epoch naming the given statements, or naming the ones of the control and given others, refused. */
+        const refusedOf2 = (id, description, name, statements, reasonOf, { named = statements } = {}) => {
+            const checkpoint = firstOf2(named);
+            replay(id, prc, 'refused', description, PB,
+                   { steps:   prc.steps({ op: 'takeCheckpoint', document: prc.keep(`prc-epoch-2-checkpoint-0-${name}`, checkpoint),
+                                          priceStatements: prc.keepDocument(`prc-epoch-2-checkpoint-0-${name}-price-statements`, statements) }),
+                     control, reason: reasonOf(checkpoint['@id']) });
+        };
+
+        const statementES   = statementOf(prcES256, 'DE*PRC*E1*3', minute(5), '0.44');
+        refusedOf2('checkpoint-price-statement-of-an-algorithm-the-epoch-refuses', 'The first checkpoint of the second epoch, of Ed25519 alone, naming a price statement signed with ES256, given along with it: refused, every statement a checkpoint names is signed with an algorithm of its epoch. Signed with Ed25519, it is taken.',
+                   'ES256', [ statementES ],
+                   (checkpointId) => `The signature algorithm 'ES256' of the price statement ${statementDigestOf(statementES)} of the checkpoint '${checkpointId}' is not one of the epoch 2, Ed25519!`);
+
+        const late = statementOf(prcEd25519, 'DE*PRC*E1*3', minute(7), '0.44');
+        refusedOf2('checkpoint-price-statement-signed-after-it', 'The first checkpoint of the second epoch naming a price statement signed a minute after it was made: refused. Signed before, it is taken.',
+                   'signed-after', [ late ],
+                   (checkpointId) => `The price statement ${statementDigestOf(late)} was signed after the checkpoint '${checkpointId}' was made!`);
+
+        refusedOf2('checkpoint-price-statements-not-those-it-names', 'The first checkpoint of the second epoch naming a price statement, given along with it another one, of another price: refused. Given the one it names, it is taken.',
+                   'others', [ statementOf(prcEd25519, 'DE*PRC*E1*3', minute(5), '0.45') ],
+                   (checkpointId) => `The price statements are not those the checkpoint '${checkpointId}' names!`, { named: statementsEd });
+
+        const forged = { ...statementsEd[0], priceStatus: priceStatusOf('0.04') };
+        refusedOf2('checkpoint-price-statement-signature', 'The first checkpoint of the second epoch naming a price statement of another price, its signature that of the price before: refused. Of the price signed, it is taken.',
+                   'forged', [ forged ],
+                   (checkpointId) => `The price statement ${statementDigestOf(forged)} of the checkpoint '${checkpointId}' is invalid: The signature of the price statement is invalid: The signature is invalid!`);
+
+        prc.takeCheckpoint(control.document, firstOf2(statementsEd), { priceStatements: control.priceStatements });
+        PRC.accepted('checkpoint-price-statements-of-the-algorithm-of-the-epoch', 'The first checkpoint of the second epoch, of Ed25519 alone, naming a price statement signed with Ed25519, given along with it: taken.', PB);
+    }
+
+
+    // =================================================================================================================
     //  history-merges: deterministic three-way merges, element-by-element array merges, and merge refusals (5.3, 5.4)
     // =================================================================================================================
     {
@@ -3304,11 +3404,15 @@ function signedHistories() {
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.
     for (const vector of replays) {
         const documents = histories.find(history => history.id === vector.history).documents;
-        for (const name of [ ...vector.steps.map(step => step.document).filter(Boolean), ...(vector.control === undefined ? [] : [ vector.control ]) ])
-            if (documents[name] === undefined)
-                fail(`${vector.id}: no document ${name} in ${vector.history}`);
-        if (vector.control !== undefined && documents[vector.control] === documents[vector.steps.at(-1).document])
-            fail(`${vector.id}: the refused document is its control`);
+        const controlStep = vector.control === undefined ? undefined
+                          : typeof vector.control === 'string' ? { ...vector.steps.at(-1), document: vector.control } : { ...vector.steps.at(-1), ...vector.control };
+        for (const step of [ ...vector.steps, ...(controlStep === undefined ? [] : [ controlStep ]) ])
+            for (const name of [ step.document, step.priceStatements ].filter(Boolean))
+                if (documents[name] === undefined)
+                    fail(`${vector.id}: no document ${name} in ${vector.history}`);
+        const takes = (step) => [ step.document, step.priceStatements ].map(name => name === undefined ? undefined : documents[name]);
+        if (controlStep !== undefined && takes(controlStep).every((document, index) => document === takes(vector.steps.at(-1))[index]))
+            fail(`${vector.id}: the refused step is its control`);
     }
 
     for (const vector of anchoredSnapshots)
@@ -3332,7 +3436,7 @@ function signedHistories() {
 
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 4, 5, 7, 8.5, 10 and 11 (libs/WWCP_POI/SPECIFICATION.md)',
-        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about. Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise. Head selections: branching DAGs with conflicting tips evaluated at "at" (5.3, Conflicting tips and quorum-anchored head selection).',
+        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about (or, an object, the fields of the last step it gives otherwise, e.g. a checkpoint and the "priceStatements" given along with it, 12.3). Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise. Head selections: branching DAGs with conflicting tips evaluated at "at" (5.3, Conflicting tips and quorum-anchored head selection).',
         { histories:          ids(histories.map(history => ({ id: history.id, description: history.description, documents: history.documents })), 'histories'),
           replays:            ids(replays, 'replays'),
           anchoredSnapshots:  ids(anchoredSnapshots, 'anchoredSnapshots'),

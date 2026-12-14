@@ -101,7 +101,20 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 case "takeCheckpoint":
                     if (!RoamingNetworkCheckpoint.TryParse((JObject) DocumentOf(Step), out var checkpoint, out Error))
                         return false;
-                    if (!History!.TryAddCheckpoint(checkpoint, out Error, VerifyCheckpointSignature: (_, _) => true))
+                    // The price statements it names, given along with it as GET …/checkpoints/{checkpointId}/priceStatements
+                    // gives them (12.3): a document of its own, named by the step.
+                    List<RoamingNetworkPriceStatement>? priceStatements = null;
+                    if (Step["priceStatements"] is JToken statementsName)
+                    {
+                        priceStatements = [];
+                        foreach (var json in ((JArray) DocumentOf(new JObject { ["document"] = statementsName.DeepClone() })).Cast<JObject>())
+                        {
+                            if (!RoamingNetworkPriceStatement.TryParse(json, out var priceStatement, out Error))
+                                return false;
+                            priceStatements.Add(priceStatement);
+                        }
+                    }
+                    if (!History!.TryAddCheckpoint(checkpoint, out Error, VerifyCheckpointSignature: (_, _) => true, PriceStatements: priceStatements))
                     {
                         Error = $"Checkpoint {checkpoint.Sequence}: {Error}";
                         return false;

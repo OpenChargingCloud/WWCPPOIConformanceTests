@@ -212,7 +212,18 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             var before   = steps[..^1];
             var last     = steps[^1];
             var control  = (JObject) last.DeepClone();
-            control["document"] = Vector["control"] ?? throw new InvalidOperationException($"The refusal {Vector["id"]} names no control!");
+            // The control the name of a document in place of the refused one, or the fields of the step it gives otherwise,
+            // e.g. a checkpoint and the price statements it names (12.3).
+            switch (Vector["control"] ?? throw new InvalidOperationException($"The refusal {Vector["id"]} names no control!"))
+            {
+                case JObject fields:
+                    foreach (var field in fields.Properties())
+                        control[field.Name] = field.Value.DeepClone();
+                    break;
+                case var document:
+                    control["document"] = document;
+                    break;
+            }
 
             // The control: in place of the refused document, the one refused but for what the replay is about is taken
             // (memoized across refusals sharing the same prefix and control document).
