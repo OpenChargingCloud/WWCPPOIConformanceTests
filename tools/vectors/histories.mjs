@@ -2993,8 +2993,8 @@ function signedHistories() {
         const priceStatusOf = (price) => parseRaw(`{"prices":[{"chargingTariffId":"DE*PRC*T1","elements":[{"priceComponents":[{"type":"ENERGY","price":${price},"stepSize":1}]}]}]}`);
 
         /** A price statement of an EVSE of DE*PRC, signed with the given key: verified by node:crypto as it is made. */
-        const statementOf = (key, entityId, signedAt, price) => {
-            const unsigned  = { '@context': CONTEXTS.priceStatement, roamingNetworkId: 'rn1', entityType: 'EVSE', entityId,
+        const statementOf = (key, entityId, signedAt, price, roamingNetworkId = 'rn1') => {
+            const unsigned  = { '@context': CONTEXTS.priceStatement, roamingNetworkId, entityType: 'EVSE', entityId,
                                 priceStatus: priceStatusOf(price),
                                 validFrom: signedAt, sequence: 0, role: 'chargingStationOperator', signer: 'DE*PRC', signedAt, algorithm: key.algorithm, keyId: key.id };
             const statement = { ...unsigned, value: key.sign(canonical(unsigned)) };
@@ -3051,6 +3051,28 @@ function signedHistories() {
         refusedOf2('checkpoint-price-statement-signature', 'The first checkpoint of the second epoch naming a price statement of another price, its signature that of the price before: refused. Of the price signed, it is taken.',
                    'forged', [ forged ],
                    (checkpointId) => `The price statement ${statementDigestOf(forged)} of the checkpoint '${checkpointId}' is invalid: The signature of the price statement is invalid: The signature is invalid!`);
+
+        // Two statements of one entity and sequence that differ: a split view, which a checkpoint does not name (12.1, 12.3).
+        const otherPrice = statementOf(prcEd25519, 'DE*PRC*E1*3', minute(5), '0.45');
+        const split      = inStatementOrder([ statementsEd[0], otherPrice ]);
+        refusedOf2('checkpoint-price-statements-split-view', 'The first checkpoint of the second epoch naming two price statements of the EVSE E1*3, both of the sequence 0, of 0.44 and 0.45 EUR per kWh, both signed: refused, a split view. Naming the one of 0.44, it is taken.',
+                   'split-view', split,
+                   (checkpointId) => `The checkpoint '${checkpointId}' names two price statements 0 of the EVSE 'DE*PRC*E1*3', ${statementDigestOf(split[0])} and ${statementDigestOf(split[1])}: a split view!`);
+
+        const ofRn2 = statementOf(prcEd25519, 'DE*PRC*E1*3', minute(5), '0.44', 'rn2');
+        refusedOf2('checkpoint-price-statement-of-another-network', 'The first checkpoint of the second epoch of rn1 naming a price statement of the roaming network rn2, signed by DE*PRC: refused. Of rn1, it is taken.',
+                   'rn2', [ ofRn2 ],
+                   () => `The price statement ${statementDigestOf(ofRn2)} is one of the roaming network 'rn2'!`);
+
+        // A server that does not get the statements takes the checkpoint all the same (12.3).
+        replay('checkpoint-price-statements-not-given', prc, 'accepted', 'The first checkpoint of the second epoch naming a price statement, not given along with it: taken all the same, its statements unchecked.', PB,
+               { steps: prc.steps({ op: 'takeCheckpoint', document: control.document }, prc.expectHead()) });
+
+        // Given in another order than the one the checkpoint names them in: a server orders them itself (12.3).
+        const two      = inStatementOrder([ statementsEd[0], statementOf(prcEd25519, 'DE*PRC*E1*4', minute(5), '0.49') ]);
+        replay('checkpoint-price-statements-given-in-another-order', prc, 'accepted', 'The first checkpoint of the second epoch naming the price statements of E1*3 and E1*4, given along with it the one of E1*4 first: taken, the tree is of the statements in the order of their entities.', PB,
+               { steps: prc.steps({ op: 'takeCheckpoint', document: prc.keep('prc-epoch-2-checkpoint-0-two', firstOf2(two)),
+                                    priceStatements: prc.keepDocument('prc-epoch-2-checkpoint-0-two-price-statements-reversed', [ ...two ].reverse()) }, prc.expectHead()) });
 
         prc.takeCheckpoint(control.document, firstOf2(statementsEd), { priceStatements: control.priceStatements });
         PRC.accepted('checkpoint-price-statements-of-the-algorithm-of-the-epoch', 'The first checkpoint of the second epoch, of Ed25519 alone, naming a price statement signed with Ed25519, given along with it: taken.', PB);
