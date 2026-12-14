@@ -116,6 +116,12 @@ function placeOf(content, change) {
     const operator = (content.chargingStationOperators ?? []).filter(candidate => named.startsWith(candidate['@id'] + '*')).sort((left, right) => right['@id'].length - left['@id'].length)[0]
                          ?? fail(`section 7: no charging station operator of the ${type} ${id}`);
 
+    // Templates and charging tariffs of a charging station operator (9.1), named by their identification as a pool is.
+    const ofOperator = { EVSETemplate: 'EVSETemplates', ChargingStationTemplate: 'chargingStationTemplates', ChargingPoolTemplate: 'chargingPoolTemplates',
+                         ChargingTariffTemplate: 'chargingTariffTemplates', ChargingTariff: 'chargingTariffs' }[type];
+    if (ofOperator !== undefined)
+        return { holder: operator, property: ofOperator, entity: byId(operator[ofOperator], named), embedding: [ operator ], timestamps: true };
+
     if (type === 'EVSEGroup' || type === 'ChargingPool') {
         const property = type === 'EVSEGroup' ? 'EVSEGroups' : 'chargingPools';
         return { holder: operator, property, entity: byId(operator[property], named), embedding: [ operator ], timestamps: true };
@@ -2724,6 +2730,230 @@ function signedHistories() {
         TPL.accepted('effective-group-gives-nothing',
                      'TPL-3 removed, which no member names, then a ParkingSpaceGroup PSG-1 naming PS-1 and PS-2: a group gives its members nothing, neither of them changes, nor its lastChange.',
                      `${B('9.1')}; ${B('9.3')}`);
+    }
+
+
+    // =================================================================================================================
+    //  history-effective-operator-templates: effective EVSEs, charging stations, charging pools and charging tariffs of
+    //  the templates of a charging station operator (9.1, 9.2)
+    // =================================================================================================================
+    {
+        const tplIdentity = keyOf('Ed25519', seedOf('DE*TPL, identity'));
+        const tplSigning  = keyOf('Ed25519', seedOf('DE*TPL, signing'), { notAfter: NOT_AFTER, usages: [ 'infrastructure', 'party', 'tariffs' ] });
+
+        const opGenesis = {
+            ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+            chargingStationOperators: [ {
+                ...party('DE*TPL', { en: 'Template Charging' }, [ tplIdentity ], [ tplSigning ]),
+                created:     T0,
+                lastChange:  T0,
+            } ],
+        };
+
+        const opHistory = generatedHistory(
+            'history-effective-operator-templates',
+            'Effective EVSEs, charging stations, charging pools and charging tariffs of the EVSE, charging station, charging pool and charging tariff templates of a charging station operator (9.1, 9.2).',
+            opGenesis,
+            leader
+        );
+        histories.push(opHistory);
+        const OPT = replaysOf(opHistory);
+
+        // ---- The effective members of a charging station operator (9.2), calculated as WWCP_POI3 and WWCP_POI.TS calculate
+        //      them: a single value its own, else of the first of its templates giving one; an array its own united with
+        //      those of its templates in their order, of elements of the same key the first, then in the ordinal order of
+        //      their keys, but images, kept as given; the elements of a charging tariff its own, else those of the first
+        //      template giving them, as a whole; the charging tariffs of an EVSE its own, else the chargingTariffId of the
+        //      first of its templates giving one, else of its charging station's, else of its charging pool's. Its lastChange
+        //      the latest of its own, of its templates, of the template its charging tariff is of and, for a charging station
+        //      and pool, of what it embeds. Anchored on the effective content given by hand below.
+        const ordinal   = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+        const templates = (all, ids) => (ids ?? []).map(id => (all ?? []).find(template => template['@id'].toLowerCase() === id.toLowerCase())).filter(Boolean);
+        const latest    = (...times) => times.filter(Boolean).sort().at(-1);
+        const SINGLES   = {
+            evse:     [ 'physicalReference', 'currentTypes', 'chargingModes', 'maxVoltage', 'maxCurrent', 'maxPower', 'geoLocation', 'maxReservationDuration',
+                        'reachDistance', 'operationTimeout', 'extendedOperationTimeout', 'floorLevel' ],
+            station:  [ 'physicalReference', 'address', 'geoLocation', 'hotline', 'webPaymentURL', 'manufacturerId', 'modelId', 'modelURL', 'hardwareRevision',
+                        'firmwareVersion', 'openingTimes', 'accessibility', 'calibrationInfo', 'certificationInfo', 'maxPower' ],
+            pool:     [ 'address', 'geoLocation', 'parkingType', 'accessibility', 'hotline', 'webPaymentURL', 'gridConnectionPointId', 'openingTimes', 'energyMix',
+                        'timeZone', 'entranceAddress', 'entranceLocation', 'exitAddress', 'exitLocation', 'arrivalInstructions', 'chargingWhenClosed',
+                        'assistanceServiceDetails' ],
+            tariff:   [ 'currency', 'tariffURL', 'energyMix', 'tariffType', 'minPrice', 'maxPrice', 'validFrom', 'validUntil' ],
+        };
+        const byKey     = (key) => ({ key, sorted: true });
+        const UNIONS    = {
+            evse:     { chargingConnectors: byKey(element => element['@id']), brands: byKey(element => element['@id']), images: { key: element => element.url, sorted: false },
+                        standards: byKey(element => element), acceptedEMobilityProviderIds: byKey(element => element) },
+            station:  { brands: byKey(element => element['@id']), images: { key: element => element.url, sorted: false }, vehicleTypes: byKey(element => element),
+                        euVehicleCategories: byKey(element => element), features: byKey(element => element), parkingSpaceIds: byKey(element => element),
+                        certificateIds: byKey(element => element), signatureMethods: byKey(element => element),
+                        transparencySoftwareStatus: byKey(element => element.transparencySoftwareId) },
+            pool:     { dataLicenses: byKey(element => element['@id']), brands: byKey(element => element['@id']), images: { key: element => element.url, sorted: false },
+                        authenticationModes: byKey(element => element.type), facilities: byKey(element => element), uiFeatures: byKey(element => element),
+                        features: byKey(element => element), parkingRestrictions: byKey(element => element), services: byKey(element => element),
+                        standards: byKey(element => element), nutsCodes: byKey(element => element) },
+            tariff:   { paymentMeans: byKey(element => element), paymentBrands: byKey(element => element) },
+        };
+        const takeTemplates = (member, named, level) => {
+            const result = copyOf(member);
+            for (const single of SINGLES[level])
+                if (result[single] === undefined) {
+                    const giving = named.find(template => template[single] !== undefined);
+                    if (giving !== undefined) result[single] = copyOf(giving[single]);
+                }
+            for (const [ union, { key, sorted } ] of Object.entries(UNIONS[level])) {
+                const all = [ member, ...named ].flatMap(source => source[union] ?? []);
+                if (all.length === 0) continue;
+                const kept = all.filter((element, index) => all.findIndex(other => key(other) === key(element)) === index).map(copyOf);
+                result[union] = sorted ? kept.sort((left, right) => ordinal(key(left), key(right))) : kept;
+            }
+            return result;
+        };
+        const tariffOf = (named) => named.find(template => template.chargingTariffId !== undefined);
+        const effectiveOf = (raw) => {
+            const effective = copyOf(raw);
+            for (const operator of effective.chargingStationOperators ?? []) {
+                operator.chargingTariffs = operator.chargingTariffs?.map(tariff => {
+                    if ((tariff.templateIds ?? []).length === 0) return tariff;
+                    const named  = templates(operator.chargingTariffTemplates, tariff.templateIds);
+                    const result = takeTemplates(tariff, named, 'tariff');
+                    if ((tariff.elements ?? []).length === 0) {
+                        const giving = named.find(template => (template.elements ?? []).length > 0);
+                        if (giving !== undefined) result.elements = copyOf(giving.elements);
+                    }
+                    result.lastChange = latest(tariff.lastChange, ...named.map(template => template.lastChange));
+                    return result;
+                });
+                operator.chargingPools = operator.chargingPools?.map(pool => {
+                    const poolTemplates = templates(operator.chargingPoolTemplates, pool.templateIds);
+                    let anyStation = false;
+                    const stations = pool.chargingStations?.map(station => {
+                        const stationTemplates = templates(operator.chargingStationTemplates, station.templateIds);
+                        let anyEVSE = false;
+                        const evses = station.EVSEs?.map(evse => {
+                            const evseTemplates = templates(operator.EVSETemplates, evse.templateIds);
+                            const source        = (evse.chargingTariffIds ?? []).length > 0 ? undefined
+                                                : tariffOf(evseTemplates) ?? tariffOf(stationTemplates) ?? tariffOf(poolTemplates);
+                            if (evseTemplates.length === 0 && source === undefined) return evse;
+                            anyEVSE = true;
+                            const result = takeTemplates(evse, evseTemplates, 'evse');
+                            if (source !== undefined) result.chargingTariffIds = [ source.chargingTariffId ];
+                            result.lastChange = latest(evse.lastChange, ...evseTemplates.map(template => template.lastChange), source?.lastChange);
+                            return result;
+                        });
+                        if (stationTemplates.length === 0 && !anyEVSE) return station;
+                        anyStation = true;
+                        const result = takeTemplates(station, stationTemplates, 'station');
+                        if (evses !== undefined) result.EVSEs = evses;
+                        result.lastChange = latest(station.lastChange, ...stationTemplates.map(template => template.lastChange), ...(evses ?? []).map(evse => evse.lastChange));
+                        return result;
+                    });
+                    if (poolTemplates.length === 0 && !anyStation) return pool;
+                    const result = takeTemplates(pool, poolTemplates, 'pool');
+                    if (stations !== undefined) result.chargingStations = stations;
+                    result.lastChange = latest(pool.lastChange, ...poolTemplates.map(template => template.lastChange), ...(stations ?? []).map(station => station.lastChange));
+                    return result;
+                });
+            }
+            return effective;
+        };
+
+        const TPL_OP  = [ 'ChargingStationOperator', 'DE*TPL' ];
+        const opPrepare = (createdAt, what, changes) => {
+            const content = applied(opHistory.head.content, changes, createdAt);
+            return opHistory.prepare({ createdAt, description: what, changes, signers: [ tplSigning ], content, effective: effectiveOf(content) });
+        };
+
+        // Two DC EVSE templates, ET1 and ET2, the second giving two connectors, one of them of the key of the one of ET1,
+        // and a charging tariff; a charging station template giving its maximum power and a charging tariff, a charging
+        // pool template its time zone and one; a charging tariff given whole, T1, and one of a charging tariff template, T2.
+        // The EVSE E1*1 names ET2 before ET1 and has a maximum power of its own, E1*2 names ET1, which gives no charging
+        // tariff, so that it takes the one of the station template, and E1*3 names no template, but takes that charging
+        // tariff all the same.
+        const image   = (name) => ({ url: `https://tpl.example/${name}.png`, category: 'LOCATION', type: 'image/png' });
+        const energy  = (price) => [ { priceComponents: [ { type: 'ENERGY', price: { [RAW]: price }, stepSize: 1 } ] } ];
+        const opChanges = [
+            add('ChargingTariff',          { '@id': 'DE*TPL*T1', name: { en: 'Station' }, currency: 'EUR', elements: energy('0.59') }),
+            add('ChargingTariffTemplate',  { '@id': 'DE*TPL*TT1', name: { en: 'Standard' }, currency: 'EUR', tariffURL: 'https://tpl.example/tariffs/standard', elements: energy('0.49') }),
+            add('ChargingTariff',          { '@id': 'DE*TPL*T2', name: { en: 'Standard' }, templateIds: [ 'DE*TPL*TT1' ] }),
+            add('EVSETemplate',            { '@id': 'DE*TPL*ET1', name: { en: 'DC 150' }, currentTypes: [ 'DC' ], maxPower: 150000,
+                                             chargingConnectors: [ { '@id': '1', type: 'IEC_62196_T2_COMBO', format: 'CABLE' } ], images: [ image('dc') ] }),
+            add('EVSETemplate',            { '@id': 'DE*TPL*ET2', name: { en: 'DC 50, two connectors' }, maxPower: 50000, chargingTariffId: 'DE*TPL*T2',
+                                             chargingConnectors: [ { '@id': '1', type: 'CHADEMO', format: 'CABLE' }, { '@id': '2', type: 'IEC_62196_T2_COMBO', format: 'CABLE' } ],
+                                             images: [ image('chademo'), image('dc') ] }),
+            add('ChargingStationTemplate', { '@id': 'DE*TPL*ST1', name: { en: 'Three EVSEs' }, maxPower: 250000, chargingTariffId: 'DE*TPL*T1' }),
+            add('ChargingPoolTemplate',    { '@id': 'DE*TPL*PT1', name: { en: 'Jena' }, timeZone: 'Europe/Berlin', chargingTariffId: 'DE*TPL*T2' }),
+            add('ChargingPool',            { '@id': 'DE*TPL*P1', name: { en: 'Templates' }, templateIds: [ 'DE*TPL*PT1' ], chargingStations: [ {
+                                                 '@id': 'DE*TPL*S1', templateIds: [ 'DE*TPL*ST1' ], EVSEs: [
+                                                     { '@id': 'DE*TPL*E1*1', maxPower: 100000, templateIds: [ 'DE*TPL*ET2', 'DE*TPL*ET1' ], created: minute(1), lastChange: minute(1) },
+                                                     { '@id': 'DE*TPL*E1*2', templateIds: [ 'DE*TPL*ET1' ], created: minute(1), lastChange: minute(1) },
+                                                     { '@id': 'DE*TPL*E1*3', maxPower: 22000, created: minute(1), lastChange: minute(1) },
+                                                 ], created: minute(1), lastChange: minute(1) } ] }),
+        ];
+        const opRaw1 = applied(opHistory.head.content, opChanges, minute(1));
+
+        // By hand: what each takes.
+        const opEffective1 = copyOf(opRaw1);
+        const op1          = opEffective1.chargingStationOperators[0];
+        op1.chargingTariffs = [
+            op1.chargingTariffs[0],
+            { '@id': 'DE*TPL*T2', name: { en: 'Standard' }, currency: 'EUR', tariffURL: 'https://tpl.example/tariffs/standard', elements: energy('0.49'),
+              templateIds: [ 'DE*TPL*TT1' ], created: minute(1), lastChange: minute(1) },
+        ];
+        op1.chargingPools = [ { '@id': 'DE*TPL*P1', name: { en: 'Templates' }, timeZone: 'Europe/Berlin', templateIds: [ 'DE*TPL*PT1' ], chargingStations: [ {
+            '@id': 'DE*TPL*S1', maxPower: 250000, templateIds: [ 'DE*TPL*ST1' ], EVSEs: [
+                { '@id': 'DE*TPL*E1*1', maxPower: 100000, currentTypes: [ 'DC' ],
+                  chargingConnectors: [ { '@id': '1', type: 'CHADEMO', format: 'CABLE' }, { '@id': '2', type: 'IEC_62196_T2_COMBO', format: 'CABLE' } ],
+                  images: [ image('chademo'), image('dc') ], chargingTariffIds: [ 'DE*TPL*T2' ], templateIds: [ 'DE*TPL*ET2', 'DE*TPL*ET1' ], created: minute(1), lastChange: minute(1) },
+                { '@id': 'DE*TPL*E1*2', currentTypes: [ 'DC' ], maxPower: 150000, chargingConnectors: [ { '@id': '1', type: 'IEC_62196_T2_COMBO', format: 'CABLE' } ],
+                  images: [ image('dc') ], chargingTariffIds: [ 'DE*TPL*T1' ], templateIds: [ 'DE*TPL*ET1' ], created: minute(1), lastChange: minute(1) },
+                { '@id': 'DE*TPL*E1*3', maxPower: 22000, chargingTariffIds: [ 'DE*TPL*T1' ], created: minute(1), lastChange: minute(1) },
+            ], created: minute(1), lastChange: minute(1) } ], created: minute(1), lastChange: minute(1) } ];
+        anchor('history-effective-operator-templates: the effective content of its first commit', canonical(effectiveOf(opRaw1)), canonical(opEffective1));
+
+        opHistory.take('operator-templates-1', opPrepare(minute(1), 'Add EVSE, charging station, charging pool and charging tariff templates, two charging tariffs and a charging pool naming the templates', opChanges));
+        OPT.accepted('effective-operator-templates',
+                     'A charging station operator adds EVSE templates ET1 and ET2, a charging station template, a charging pool template, a charging tariff template, charging tariffs T1 and T2 (of the template) and a pool of a station with three EVSEs: E1*1 names ET2 before ET1 and has a maxPower of its own, so that it takes the currentTypes of ET1, the connectors of ET2 (the one of ET1 of a key ET2 gives is not taken), the images of ET2 and the charging tariff of ET2; E1*2 names ET1, which names no charging tariff, and takes the one of the station template; E1*3 names no template, and takes that charging tariff as well. Both calculate the same effectiveTree ETag.',
+                     `${B('9.1')}; ${B('9.2')}`);
+
+        // A change of a template changes every member naming it (9.2): ET1 rated 160 kW, E1*1 keeps its own maxPower, E1*2
+        // takes the new one, and every lastChange naming ET1, and of the station and the pool, is the one of ET1.
+        const et1Power = opPrepare(minute(2), 'ET1 rated 160 kW', [ update('EVSETemplate', 'DE*TPL*ET1', 'maxPower', 150000, 160000) ]);
+        const et1Station = effectiveOf(et1Power.content).chargingStationOperators[0].chargingPools[0].chargingStations[0];
+        if (et1Station.EVSEs[1].maxPower !== 160000 || et1Station.EVSEs[0].maxPower !== 100000 || et1Station.lastChange !== minute(2) || et1Station.EVSEs[2].lastChange !== minute(1))
+            fail('history-effective-operator-templates: the change of ET1 does not change what names it alone');
+        opHistory.take('operator-template-changed-2', et1Power);
+        OPT.accepted('effective-operator-template-changed',
+                     'The EVSE template ET1 rated 160 kW: E1*2, naming it, takes the new maxPower, E1*1 keeps its own; the lastChange of both, of the station and of the pool is the one of ET1, that of E1*3, naming no template of it, stays.',
+                     B('9.2'));
+
+        // What is invalid as it is effective (9.2): a station rated above its effective EVSEs together, a charging tariff of
+        // a template without a currency; a member naming a template that does not exist, and a template naming a charging
+        // tariff that does not exist (9.1). Each against the change that is valid.
+        const powerOf = (maxPower) => opPrepare(minute(3), `ST1 rated ${maxPower / 1000} kW`, [ update('ChargingStationTemplate', 'DE*TPL*ST1', 'maxPower', 250000, maxPower) ]);
+        OPT.refused('effective-station-above-its-evses', 'The charging station template ST1 rated 300 kW, above the 282 kW of the effective EVSEs of S1 together (100 kW of its own, 160 kW of ET1, 22 kW of its own): a charging station is invalid as it is effective. Rated 282 kW, it is taken.', B('9.2'),
+                    'operator-st1-300kw', powerOf(300000), opHistory.keep('operator-st1-282kw', powerOf(282000)),
+                    { reason: "Change 0: The given JSON representation of a charging station operator is invalid: The charging station 'DE*TPL*S1' with the properties of its templates 'DE*TPL*ST1' is invalid: The maximum power of the charging station 'DE*TPL*S1', 300000 W, must not exceed the 282000 W of all its EVSEs together! (Parameter 'MaxPower')" });
+
+        const tariffOfTT2 = (tt2) => opPrepare(minute(3), 'Add the charging tariff template TT2 and the charging tariff T3 of it', [
+            add('ChargingTariffTemplate', { '@id': 'DE*TPL*TT2', name: { en: 'Night' }, ...tt2, elements: energy('0.39') }),
+            add('ChargingTariff',         { '@id': 'DE*TPL*T3', name: { en: 'Night' }, templateIds: [ 'DE*TPL*TT2' ] }),
+        ]);
+        OPT.refused('effective-tariff-without-currency', 'A charging tariff T3 of a template TT2 giving its elements, but no currency, neither T3 giving one: a charging tariff has a currency as it is effective. TT2 giving one, it is taken.', B('9.2'),
+                    'operator-tt2-without-currency', tariffOfTT2({}), opHistory.keep('operator-tt2-eur', tariffOfTT2({ currency: 'EUR' })),
+                    { reason: "Change 1: The given JSON representation of a charging station operator is invalid: The charging tariff 'DE*TPL*T3' with the properties of its templates 'DE*TPL*TT2' is invalid: it has no currency, neither of its own nor of its templates!" });
+
+        const e13Templates = (templateIds) => opPrepare(minute(3), `E1*3 naming ${templateIds.join(', ')}`, [ update('EVSE', 'DE*TPL*E1*3', 'templateIds', undefined, templateIds) ]);
+        OPT.refused('effective-evse-template-unknown', 'The EVSE E1*3 naming the EVSE template ET9, which does not exist: a member names no template that does not exist. Naming ET2, it is taken.', B('9.1'),
+                    'operator-e13-naming-et9', e13Templates([ 'DE*TPL*ET9' ]), opHistory.keep('operator-e13-naming-et2', e13Templates([ 'DE*TPL*ET2' ])),
+                    { reason: "Change 0: The given JSON representation of a charging station operator is invalid: The template 'DE*TPL*ET9' of the EVSE 'DE*TPL*E1*3' is unknown at the operator 'DE*TPL'! (Parameter 'EVSETemplates')" });
+
+        const et3Tariff = (chargingTariffId) => opPrepare(minute(3), `Add the EVSE template ET3 naming ${chargingTariffId}`, [
+            add('EVSETemplate', { '@id': 'DE*TPL*ET3', name: { en: 'AC 22' }, currentTypes: [ 'AC_ThreePhases' ], maxPower: 22000, chargingTariffId }),
+        ]);
+        OPT.refused('effective-template-tariff-unknown', 'An EVSE template ET3 naming the charging tariff T9, which does not exist: a template names no charging tariff that does not exist. Naming T1, it is taken.', B('9.1'),
+                    'operator-et3-naming-t9', et3Tariff('DE*TPL*T9'), opHistory.keep('operator-et3-naming-t1', et3Tariff('DE*TPL*T1')),
+                    { reason: "Change 0: The given JSON representation of a charging station operator is invalid: The charging tariff 'DE*TPL*T9' of the template 'DE*TPL*ET3' is unknown at the operator 'DE*TPL'! (Parameter 'EVSETemplates')" });
     }
 
 

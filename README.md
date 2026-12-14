@@ -20,7 +20,7 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `21d915f`, WWCP_POI.TS `233ef74`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `04e3eb7`, WWCP_POI.TS `233ef74`, Hermod
 `258364b4`, Styx `952cbad5`); no known deviation is open
 (`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
 vectors before the fixes (D29 to D39 are fixed), and every refusal is refused for the reason it names, as each
@@ -28,8 +28,8 @@ implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1546 | 1588 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1546 | 1545 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1552 | 1594 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1552 | 1551 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
