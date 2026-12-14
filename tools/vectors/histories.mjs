@@ -1709,6 +1709,16 @@ function signedHistories() {
                     'epoch-2-snapshot-profile-extra', { epochOf: { epoch: 2, profiles: { ...profilesOf2, extra: true } } }, "Invalid epoch of the snapshot: Unknown profile 'extra' of an epoch!");
     snapshotRefused('epoch-snapshot-property-unknown', "A history started from a snapshot of the genesis of the second epoch, the snapshot naming its epoch with a property 'comment' besides its number and profiles: an epoch names nothing else.",
                     'epoch-2-snapshot-epoch-comment', { epochOf: { epoch: 2, profiles: profilesOf2, comment: 'more' } }, "Invalid epoch of the snapshot: An epoch must not name the property 'comment'!");
+
+    // The epoch of a snapshot naming the final checkpoint of the epoch before (10.5, 11.3): { epoch, checkpointId, eTags },
+    // nothing else.
+    const previousOf2           = epochs.epoch.previous;
+    const snapshot2WithPrevious = snapshotOfGenesis2('epoch-2-snapshot-previous', { epochOf: { epoch: 2, profiles: profilesOf2, previous: previousOf2 } });
+    replay('epoch-snapshot-previous', epochs, 'accepted', 'A history started from a snapshot of the genesis of the second epoch, the snapshot naming with its epoch the final checkpoint of the epoch before: taken, its head the genesis.', `${B('11.3')}; ${B('10.5')}`,
+           { steps: [ { op: 'fromSnapshot', document: snapshot2WithPrevious }, atGenesis2 ] });
+    replay('epoch-snapshot-previous-property-unknown', epochs, 'refused', "A history started from a snapshot of the genesis of the second epoch, the snapshot naming the epoch before with a property 'comment' besides its number, final checkpoint and ETags: the epoch before names nothing else. As it is, it is taken.", `${B('11.3')}; ${B('10.5')}`,
+           { steps: [ { op: 'fromSnapshot', document: snapshotOfGenesis2('epoch-2-snapshot-previous-comment', { epochOf: { epoch: 2, profiles: profilesOf2, previous: { ...previousOf2, comment: 'more' } } }) } ],
+             control: snapshot2WithPrevious, reason: "Invalid epoch of the snapshot: The epoch before must not name the property 'comment'!" });
     snapshotRefused('epoch-genesis-profile-unknown', "A history started from a snapshot of the genesis of the second epoch, its commit naming a profile 'extra' of the epoch, identified and signed so: a server refuses profiles it can not calculate.",
                     'epoch-2-snapshot-genesis-profile-extra', { commitProfiles: { ...profilesOf2, extra: true }, epochOf: { epoch: 2, profiles: profilesOf2 }, identifiedAsGiven: true }, "Invalid commit of the snapshot: Invalid profiles of the epoch: Unknown profile 'extra' of an epoch!");
     snapshotRefused('epoch-genesis-canonicalization-unknown', "A history started from a snapshot of the genesis of the second epoch, its commit and its epoch naming the canonicalization 'styx-canonical-json-v2', the commit identified and signed so: a server refuses profiles it can not calculate.",
@@ -1725,6 +1735,8 @@ function signedHistories() {
 
     firstRefused('epoch-first-checkpoint-without-previous', 'The first checkpoint of the second epoch without the epoch before: it names the final checkpoint of the first epoch.',
                  'epoch-2-checkpoint-0-without-previous', withoutPrevious, `The first checkpoint of an epoch after the first one names the final checkpoint of the one before, no other checkpoint does: '${firstOf2({ patch: withoutPrevious })['@id']}'!`);
+    firstRefused('epoch-first-checkpoint-previous-property-unknown', "The first checkpoint of the second epoch naming the epoch before with a property 'comment' besides its number, final checkpoint and ETags: the epoch before names nothing else.",
+                 'epoch-2-checkpoint-0-previous-comment', withPrevious('comment', 'more'), "The epoch before must not name the property 'comment'!");
     firstRefused('epoch-first-checkpoint-previous-other-checkpoint', 'The first checkpoint of the second epoch naming another checkpoint of the first epoch as its final one.',
                  'epoch-2-checkpoint-0-previous-other-checkpoint', withPrevious('checkpointId', 'ab'.repeat(32)),
                  `The checkpoint names the final checkpoint '${'ab'.repeat(32)}' of the epoch before, but this epoch starts from '${finalControlId}'!`);
