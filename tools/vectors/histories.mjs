@@ -3080,6 +3080,99 @@ function signedHistories() {
 
 
     // =================================================================================================================
+    //  history-checkpoint-price-statement-keys: the keys the price statements a checkpoint names are signed with (12.3):
+    //  a signing key of their operator for price statements, valid at signedAt, in the version of the commit of the
+    //  checkpoint or of the checkpoint before
+    // =================================================================================================================
+    {
+        const prkIdentity  = keyOf('Ed25519', seedOf('DE*PRK, identity'));
+        const prkParty     = keyOf('Ed25519', seedOf('DE*PRK, party'),                 { notAfter: NOT_AFTER, usages: [ 'party' ] });
+        const prkOld       = keyOf('Ed25519', seedOf('DE*PRK, price statements, old'), { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+        const prkNew       = keyOf('Ed25519', seedOf('DE*PRK, price statements, new'), { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+        const prkTariffs   = keyOf('Ed25519', seedOf('DE*PRK, tariffs'),               { notAfter: NOT_AFTER, usages: [ 'tariffs' ] });
+        const prkShort     = keyOf('Ed25519', seedOf('DE*PRK, price statements, short'), { notAfter: minute(2), usages: [ 'priceStatements' ] });
+        const prkOutsider  = keyOf('Ed25519', seedOf('DE*PRK, price statements, of nobody'));
+
+        const prk = generatedHistory(
+            'history-checkpoint-price-statement-keys',
+            'The roaming network rn1 of DE*RNO and the charging station operator DE*PRK, which signs price statements with an old key it replaces by a new one in revision 2, with a key it lets sign tariffs alone, and with a key valid until two minutes after T0. Its checkpoints name price statements, given along with them (12.3).',
+            { ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+              chargingStationOperators: [ { ...party('DE*PRK', { en: 'Price Keys Charging' }, [ prkIdentity ], [ prkParty, prkOld, prkTariffs, prkShort ]), created: T0, lastChange: T0 } ] },
+            leader);
+        histories.push(prk);
+        const KB = B('12.3');
+
+        /** A price statement of an EVSE of DE*PRK, signed with the given key: verified by node:crypto as it is made. */
+        const statementOf = (key, entityId, signedAt) => {
+            const unsigned  = { '@context': CONTEXTS.priceStatement, roamingNetworkId: 'rn1', entityType: 'EVSE', entityId,
+                                priceStatus: parseRaw('{"prices":[{"chargingTariffId":"DE*PRK*T1","elements":[{"priceComponents":[{"type":"ENERGY","price":0.42,"stepSize":1}]}]}]}'),
+                                validFrom: signedAt, sequence: 0, role: 'chargingStationOperator', signer: 'DE*PRK', signedAt, algorithm: key.algorithm, keyId: key.id };
+            const statement = { ...unsigned, value: key.sign(canonical(unsigned)) };
+            if (verifiesWith(key.algorithm, key.json.key, canonical(unsigned), statement.value) !== true)
+                fail(`${prk.id}: node:crypto does not verify the price statement of ${entityId}`);
+            return statement;
+        };
+
+        const renamedPrk = (at, en) => prk.prepare({ createdAt: at, description: `rn1: ${en}`, signers: [ alphaParty, betaParty ],
+                                                     changes: [ update('RoamingNetwork', 'rn1', 'name', found(prk, 'RoamingNetwork', 'rn1', 'name'), { en }) ] });
+
+        prk.take('prk-commit-1', renamedPrk(minute(1), 'Example of the keys of price statements'));
+        prk.takeCheckpoint('prk-checkpoint-0', prk.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaParty) }));
+
+        // DE*PRK replaces its old key for price statements by a new one.
+        prk.take('prk-commit-2', prk.prepare({ createdAt: minute(3), description: 'DE*PRK replaces its key for price statements', signers: [ prkParty ],
+                                               changes: [ update('ChargingStationOperator', 'DE*PRK', 'signingKeys', found(prk, 'ChargingStationOperator', 'DE*PRK', 'signingKeys'),
+                                                                 inOrder([ prkParty, prkNew, prkTariffs, prkShort ])) ] }));
+
+        /** The checkpoint of the head naming the given statements, at the given time. */
+        const naming = (at, statements) => prk.checkpoint({ createdAt: at, signers: by(alphaParty, betaParty), priceStatements: statements });
+
+        /** A refusal of the next checkpoint naming the given statements, against the one naming the control statements. */
+        const refusedNaming = (id, description, at, name, statements, control, reasonOf) => {
+            const checkpoint = naming(at, statements);
+            replay(id, prk, 'refused', description, KB,
+                   { steps:   prk.steps({ op: 'takeCheckpoint', document: prk.keep(`prk-${name}`, checkpoint),
+                                          priceStatements: prk.keepDocument(`prk-${name}-price-statements`, statements) }),
+                     control, reason: reasonOf(checkpoint['@id']) });
+        };
+
+        // The checkpoint 1, of revision 2: the old key is in the version of the checkpoint before, the new one in its own.
+        const old1  = statementOf(prkOld, 'DE*PRK*E1*1', minute(4));
+        const new1  = statementOf(prkNew, 'DE*PRK*E1*2', minute(4));
+        const both  = [ old1, new1 ];
+        const control1 = { document: prk.keep('prk-checkpoint-1', naming(minute(5), both)), priceStatements: prk.keepDocument('prk-checkpoint-1-price-statements', both) };
+
+        const byOutsider = statementOf(prkOutsider, 'DE*PRK*E1*1', minute(4));
+        refusedNaming('checkpoint-price-statement-key-unknown', 'A checkpoint naming a price statement signed by a key DE*PRK never had: refused. Signed with its old key, it is taken.',
+                      minute(5), 'checkpoint-1-outsider', [ byOutsider, new1 ], control1,
+                      (checkpointId) => `The price statement ${statementDigestOf(byOutsider)} of the checkpoint '${checkpointId}' is invalid: The key '${prkOutsider.id}' of the price statement is no signing key of the charging station operator 'DE*PRK'!`);
+
+        const byTariffs = statementOf(prkTariffs, 'DE*PRK*E1*1', minute(4));
+        refusedNaming('checkpoint-price-statement-key-of-another-usage', 'A checkpoint naming a price statement signed by a key DE*PRK lets sign charging tariffs alone: refused. Signed with its key for price statements, it is taken.',
+                      minute(5), 'checkpoint-1-tariffs', [ byTariffs, new1 ], control1,
+                      (checkpointId) => `The price statement ${statementDigestOf(byTariffs)} of the checkpoint '${checkpointId}' is invalid: The signing key '${prkTariffs.id}' of the charging station operator 'DE*PRK' may not sign 'priceStatements', only 'tariffs'!`);
+
+        const byShort = statementOf(prkShort, 'DE*PRK*E1*1', minute(4));
+        refusedNaming('checkpoint-price-statement-key-expired', 'A checkpoint naming a price statement signed by a key of DE*PRK two minutes after the key was valid until: refused. Signed with a key valid then, it is taken.',
+                      minute(5), 'checkpoint-1-expired', [ byShort, new1 ], control1,
+                      (checkpointId) => `The price statement ${statementDigestOf(byShort)} of the checkpoint '${checkpointId}' is invalid: The signing key '${prkShort.id}' of the charging station operator 'DE*PRK' is not valid at ${minute(4)}, when the price statement was signed!`);
+
+        prk.takeCheckpoint(control1.document, naming(minute(5), both), { priceStatements: control1.priceStatements });
+        replay('checkpoint-price-statement-key-of-the-checkpoint-before', prk, 'accepted', 'A checkpoint of revision 2 naming a price statement signed with the old key of DE*PRK, which revision 2 replaced, and one signed with the new key: taken, the old key is one of the version of the checkpoint before.', KB,
+               { steps: prk.steps(prk.expectHead()) });
+
+        // The checkpoint 2, of revision 3: the old key is in neither its version nor that of the checkpoint before.
+        prk.take('prk-commit-3', renamedPrk(minute(6), 'Example of the keys of price statements, renamed'));
+        const old2 = statementOf(prkOld, 'DE*PRK*E1*3', minute(7));
+        const new2 = statementOf(prkNew, 'DE*PRK*E1*3', minute(7));
+        const control2 = { document: prk.keep('prk-checkpoint-2', naming(minute(8), [ new2 ])), priceStatements: prk.keepDocument('prk-checkpoint-2-price-statements', [ new2 ]) };
+        refusedNaming('checkpoint-price-statement-key-two-checkpoints-before', 'A checkpoint of revision 3 naming a price statement signed with the old key of DE*PRK, which revision 2 replaced: refused, the key is in neither the version of the checkpoint nor that of the checkpoint before. Signed with the new key, it is taken.',
+                      minute(8), 'checkpoint-2-old', [ old2 ], control2,
+                      (checkpointId) => `The price statement ${statementDigestOf(old2)} of the checkpoint '${checkpointId}' is invalid: The key '${prkOld.id}' of the price statement is no signing key of the charging station operator 'DE*PRK'!`);
+    }
+
+
+    // =================================================================================================================
     //  history-merges: deterministic three-way merges, element-by-element array merges, and merge refusals (5.3, 5.4)
     // =================================================================================================================
     {
