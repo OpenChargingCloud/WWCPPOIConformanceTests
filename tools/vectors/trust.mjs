@@ -16,10 +16,10 @@
  */
 
 import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, anchor, fail } from '../lib/config.mjs';
-import { coseKeyOf, ed25519, ed25519Verify, sha256, utf8 } from '../lib/crypto.mjs';
+import { coseKeyOf, ed25519, ed25519Verify, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, childArrays, effectiveTreeOf, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
-import { INVALID_SIGNATURE, chainControlOf } from '../lib/poi.mjs';
+import { INVALID_SIGNATURE, chainControlOf, keyOf, seedOf } from '../lib/poi.mjs';
 
 
 // =====================================================================================================================
@@ -74,8 +74,9 @@ function trustVectors() {
 
     /** A signed object of POI: its fields, signed as the canonical JSON of them with its context, algorithm and keyId. */
     const signedBy = (signer, context, fields) => {
-        const input = canonical({ '@context': context, algorithm: 'Ed25519', keyId: signer.id, ...fields });
-        return { algorithm: 'Ed25519', keyId: signer.id, value: signer.sign(input) };
+        const algorithm = signer.algorithm ?? 'Ed25519';
+        const input     = canonical({ '@context': context, algorithm, keyId: signer.id, ...fields });
+        return { algorithm, keyId: signer.id, value: signer.sign(input) };
     };
 
     const keyStatement = ({ operatorId = 'DE*RNO', signers = [ alphaIdentity, betaIdentity ], identityKeys = [ alphaIdentity, betaIdentity ] } = {}) => {
@@ -263,6 +264,7 @@ function trustVectors() {
     const gammaIdentity = key(seeds.gammaIdentity, { holder: 'Gamma' });
     const identities    = [ alphaIdentity, betaIdentity, gammaIdentity, alphaIdentity2, outsider ];
     const publicKeyOf   = (id) => identities.find(identity => identity.id === id)?.publicKey ?? fail(`no identity key ${id}`);
+    const ofSection6    = (id) => identities.some(identity => identity.id === id);
 
     const UNTIL = '2027-10-17T00:00:00.000Z';
 
@@ -271,12 +273,15 @@ function trustVectors() {
         return { ...fields, signatures: signers.map(signer => signedBy(signer, CONTEXT + 'keyStatement/v3', fields)) };
     };
 
-    const chainControl = chainControlOf((identityKey, signature, input) => ed25519Verify(publicKeyOf(identityKey['@id']), input, signature.value));
+    // The Ed25519 keys of section 6 by their raw public keys, the others of the 24 algorithms of section 4 by their COSE keys.
+    const chainControl = chainControlOf((identityKey, signature, input) => ofSection6(identityKey['@id'])
+                                                                              ? ed25519Verify(publicKeyOf(identityKey['@id']), input, signature.value)
+                                                                              : verifiesWith(signature.algorithm, identityKey.key, input, signature.value) === true);
 
     const chains = [];
 
     /** A chain of key statements against the identity keys trusted per holder: taken with the holders of the last one, or refused for the reason the control gives. */
-    const chain = (id, expected, description, basis, statements, trusted, { at = '2026-10-21T00:00:00.000Z', minConsensus, otherIdentityKeys, ...more } = {}) => {
+    const chain = (id, expected, description, basis, statements, trusted, { at = '2026-10-21T00:00:00.000Z', minConsensus, otherIdentityKeys, reason, reasons, ...more } = {}) => {
 
         let holderOf, error;
 
@@ -286,9 +291,15 @@ function trustVectors() {
         if ((error === undefined) !== (expected === 'accepted'))
             fail(`trust chain-${id}: expected ${expected}, the control ${error === undefined ? 'takes it' : `refuses it: ${error}`}`);
 
+        // What both implementations say; a signature that does not verify each words its own way, unless given as both
+        // say it (reason) or as each does (reasons), after what the control says.
+        const said = error?.replace(INVALID_SIGNATURE, '').trimEnd();
+        for (const given of [ reason, ...Object.values(reasons ?? {}) ].filter(given => given !== undefined))
+            if (error === undefined || !given.startsWith(said))
+                fail(`trust chain-${id}: the reason "${given}" does not follow the one of the control, "${said}"`);
+
         chains.push({ id: `chain-${id}`, description, basis, expected,
-                      // What both implementations say; a signature that does not verify each words its own way.
-                      ...(error === undefined ? {} : { reason: error.replace(INVALID_SIGNATURE, '').trimEnd() }),
+                      ...(error === undefined ? {} : reasons !== undefined ? { reasons } : { reason: reason ?? said }),
                       keyStatements:  canonical({ keyStatements: statements }),
                       trustedHolders: trusted.map(holder => holder.map(identity => identity.id)),
                       ...(minConsensus      === undefined ? {} : { minConsensus }),
@@ -376,6 +387,42 @@ function trustVectors() {
               [ first, joined ], [ [ A, A2 ] ]);
         chain('holder-split-in-two',     'refused',  'Alpha holds two identity keys and names the second as one of Beta in a statement of a quorum of two, signed with both: the statement before names both as keys of one holder, the statement names their holders otherwise.', `${C}; csharp-review 1`,
               [ first, split ], [ [ A, A2 ] ]);
+    }
+
+    // Gamma joins with an identity key of another of the 24 algorithms of section 4, signing its statement with it: RSA
+    // (RSASSA-PKCS1-v1_5 and RSASSA-PSS, a salt of zero bytes as long as the hash, as WWCP_POI3 signs deterministically)
+    // and the composite ML-DSA-44-Ed25519 of RFC 10073. node:crypto verifies each first (crypto.mjs); a signature of
+    // an RSA key of 1024 bits, a PSS signature of another salt length and a composite one of which a component does not
+    // verify are refused.
+    {
+        const SA = `${B('4')}; ${C}`;
+        const joining = (keyOfGamma, { signer = keyOfGamma } = {}) => {
+            const first  = statementOf({ keys: [ A ],             minConsensus: 1, signedAt: '2026-10-17T00:00:00.000Z', signers: [ A ] });
+            const joined = statementOf({ keys: [ A, keyOfGamma ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, signer ] });
+            return [ first, joined ];
+        };
+        const gammaOf = (algorithm, more = {}) => keyOf(algorithm, seedOf(`Gamma, identity, ${algorithm}${more.bits === undefined ? '' : `, ${more.bits} bits`}`, algorithm === 'ML-DSA-44-Ed25519' ? 64 : 32),
+                                                         { holder: 'Gamma', ...more });
+
+        for (const algorithm of [ 'RS256', 'PS256', 'PS512', 'ML-DSA-44-Ed25519' ])
+            chain(`algorithm-${algorithm}`, 'accepted', `Gamma joins with an identity key of ${algorithm}${algorithm.startsWith('ML-DSA') ? ', the composite MLDSA44-Ed25519-SHA512 of RFC 10073' : ', an RSA key of 2048 bits'}, and signs the statement naming it with that key, next to Alpha.`, SA,
+                  joining(gammaOf(algorithm)), [ [ A ] ]);
+
+        const FOLLOWS = 'The key statement 2 of 2 does not follow the one before: ';
+        chain('algorithm-RS256-1024-bits', 'refused', 'Gamma joins with an RSA identity key of 1024 bits and signs with it (RS256): an RSA key is at least 2048 bits wide.', `${SA}; RFC 8230, 6.1`,
+              joining(gammaOf('RS256', { bits: 1024 })), [ [ A ] ],
+              { reasons: { [CSHARP]:     `${FOLLOWS}The COSE algorithm 'RS256' needs an RSA key of at least 2048 bits [RFC 8230, Section 6.1], but the given key has 1024 bits!`,
+                           [TYPESCRIPT]: `${FOLLOWS}The signature is invalid: An RSA key must have a modulus of at least 2048 bits [RFC 8230, Section 6.1], but this one has 1024 bits!` } });
+
+        const pss = gammaOf('PS256');
+        chain('algorithm-PS256-salt-20', 'refused', 'Gamma signs with its PS256 key, with a salt of 20 bytes, not of 32 as the hash: a verifier refuses another salt length.', SA,
+              joining(pss, { signer: { ...pss, sign: (input) => pss.pair.signPss(input, 20) } }), [ [ A ] ], { reason: `${FOLLOWS}The signature is invalid!` });
+
+        const composite = gammaOf('ML-DSA-44-Ed25519');
+        // The ML-DSA-44 signature of the input as the composite key signs it (held, so deterministic), the Ed25519 one of another input.
+        const halfOf = (input) => Buffer.concat([ Buffer.from(composite.sign(input), 'base64').subarray(0, 2420), composite.pair.parts(`${input} `)[1] ]).toString('base64');
+        chain('algorithm-ML-DSA-44-Ed25519-Ed25519-invalid', 'refused', 'Gamma signs with its ML-DSA-44-Ed25519 key, the ML-DSA-44 component valid, the Ed25519 one of another input: a composite signature is valid only where both components are.', `${SA}; RFC 10073, 3.3`,
+              joining(composite, { signer: { ...composite, sign: halfOf } }), [ [ A ] ], { reason: `${FOLLOWS}The signature is invalid!` });
     }
 
     // A single statement in a proof: the same rule, 8.6, Verification.

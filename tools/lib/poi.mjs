@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONTEXT, CONTEXTS, CSHARP, OUT, RUN_DIR, anchor, fail, without } from './config.mjs';
-import { ML_DSA, coseKeyOf, decodeCbor, ed25519, ed448, es256, es256Of, fromBase45, mlDsa, sha256, utf8, verifiesWith } from './crypto.mjs';
+import { ML_DSA, RSA_HASHES, coseKeyOf, decodeCbor, ed25519, ed448, es256, es256Of, fromBase45, mlDsa, mlDsa44Ed25519, rsa, sha256, utf8, verifiesWith } from './crypto.mjs';
 import { RAW, canonical, cborOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from './encoding.mjs';
 import { at, rawRun, readRun, runFile, walk } from './io.mjs';
 
@@ -368,7 +368,7 @@ function heldSignaturesOf(keyId) {
             else if (Array.isArray(value))
                 value.forEach(collect);
             else if (value !== null && typeof value === 'object') {
-                if (typeof value.algorithm === 'string' && ML_DSA[value.algorithm] !== undefined && typeof value.keyId === 'string' && typeof value.value === 'string')
+                if (typeof value.algorithm === 'string' && HEDGED(value.algorithm) && typeof value.keyId === 'string' && typeof value.value === 'string')
                     heldSignatures.set(value.keyId, new Set([ ...(heldSignatures.get(value.keyId) ?? []), value.value ]));
                 Object.values(value).forEach(collect);
             }
@@ -379,19 +379,27 @@ function heldSignaturesOf(keyId) {
     return heldSignatures.get(keyId) ?? new Set();
 }
 
-/** A key of POI (4.1): its COSE key, its @id (the RFC 9679 thumbprint), its JSON with what it names, and its signatures. */
-const keyOf = (algorithm, seed, more = {}) => {
-    const pair = algorithm === 'Ed25519' ? (() => { const ed = ed25519(seed); return { coseKey: coseKeyOf(ed.publicKey), sign: ed.sign }; })()
-               : algorithm === 'Ed448'   ? ed448(seed)
-               : algorithm === 'ES256'   ? es256(seed)
-               : ML_DSA[algorithm]       ? mlDsa(algorithm, seed)
-               :                           fail(`no keys of ${algorithm}`);
+/** Whether node:crypto signs an algorithm hedged, so that a signature the vector files hold is taken again: ML-DSA, and the composite of it. */
+const HEDGED = (algorithm) => ML_DSA[algorithm] !== undefined || algorithm === 'ML-DSA-44-Ed25519';
+
+/**
+ * A key of POI (4.1): its COSE key, its @id (the RFC 9679 thumbprint), its JSON with what it names, and its signatures.
+ * An RSA key is 2048 bits wide but where `bits` says otherwise; a composite one takes a seed of 64 bytes.
+ */
+const keyOf = (algorithm, seed, { bits, ...more } = {}) => {
+    const pair = algorithm === 'Ed25519'            ? (() => { const ed = ed25519(seed); return { coseKey: coseKeyOf(ed.publicKey), sign: ed.sign }; })()
+               : algorithm === 'Ed448'              ? ed448(seed)
+               : algorithm === 'ES256'              ? es256(seed)
+               : ML_DSA[algorithm]                  ? mlDsa(algorithm, seed)
+               : algorithm === 'ML-DSA-44-Ed25519'  ? mlDsa44Ed25519(seed)
+               : RSA_HASHES[algorithm]              ? rsa(algorithm, seed, bits)
+               :                                      fail(`no keys of ${algorithm}`);
     const id   = sha256(Buffer.from(pair.coseKey, 'base64'));
-    if (verifiesWith(algorithm, pair.coseKey, id, pair.sign(id)) !== true)
-        fail(`anchor: node:crypto does not verify a signature of the ${algorithm} key ${id}`);
-    const sign = ML_DSA[algorithm] === undefined ? pair.sign
+    if (verifiesWith(algorithm, pair.coseKey, id, pair.sign(id)) !== (bits === undefined || bits >= 2048))
+        fail(`anchor: node:crypto does not verify a signature of the ${algorithm} key ${id} as it should`);
+    const sign = !HEDGED(algorithm) ? pair.sign
                : (text) => [ ...heldSignaturesOf(id) ].find(value => verifiesWith(algorithm, pair.coseKey, text, value) === true) ?? pair.sign(text);
-    return { algorithm, id, sign, json: { '@id': id, key: pair.coseKey, ...more } };
+    return { algorithm, id, sign, pair, json: { '@id': id, key: pair.coseKey, ...more } };
 };
 
 // ---- The controls of the generator: what a vector claims, calculated a second time of its own texts ----------------
