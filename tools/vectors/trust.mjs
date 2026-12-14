@@ -438,7 +438,7 @@ function trustVectors() {
         const gammaEd25519 = gammaOf('Ed25519');
         chain('algorithm-RS256-of-an-Ed25519-key', 'refused', 'Gamma joins with an Ed25519 identity key and signs with it, its signature naming the algorithm RS256: an Ed25519 key verifies no RSA signature.', SA,
               joining(gammaEd25519, { signer: { ...gammaEd25519, algorithm: 'RS256' } }), [ [ A ] ],
-              { reasons: { [CSHARP]:     `${FOLLOWS}The COSE algorithm 'RS256' needs an RSA key, but was given a Ed25519PublicKeyParameters!`,
+              { reasons: { [CSHARP]:     `${FOLLOWS}The COSE algorithm 'RS256' needs an RSA key, but was given a public OKP key of Ed25519!`,
                            [TYPESCRIPT]: `${FOLLOWS}The algorithm 'RS256' needs an RSA key with n and e!` } });
     }
 
