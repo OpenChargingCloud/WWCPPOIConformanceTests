@@ -1637,6 +1637,8 @@ function signedHistories() {
                  "Invalid next epoch of the final checkpoint: 'RS1' is no signature algorithm this implementation signs with!");
     finalRefused('epoch-final-profile-unknown', "The final checkpoint of the first epoch naming a profile 'extra' of the next one: a server refuses profiles it can not calculate.", B('11.1'),
                  'epoch-1-checkpoint-0-profile-extra', withProfile('extra', true), "Invalid next epoch of the final checkpoint: Unknown profile 'extra' of an epoch!");
+    finalRefused('epoch-final-next-property-unknown', "The final checkpoint of the first epoch naming the next epoch with a property 'comment' besides its number and profiles: an epoch names nothing else, what else it names is calculated by nobody.", B('11.1'),
+                 'epoch-1-checkpoint-0-next-comment', withNext(next => ({ ...next, comment: 'more' })), "Invalid next epoch of the final checkpoint: The next epoch must not name the property 'comment'!");
 
     // The signature algorithms of an epoch are kept and written each once, in their ordinal order (11.1): the next epoch of
     // a final checkpoint giving them otherwise is the same epoch, the checkpoint identified and signed over them as
@@ -1705,6 +1707,8 @@ function signedHistories() {
                     'epoch-2-snapshot-epoch-0', { epochOf: { epoch: 0, profiles: profilesOf2 } }, 'Invalid epoch of the snapshot: An epoch must be { epoch, profiles }, its number from 1 on!');
     snapshotRefused('epoch-snapshot-profile-unknown', "A history started from a snapshot of the genesis of the second epoch, the snapshot naming a profile 'extra' of its epoch: a server refuses profiles it can not calculate.",
                     'epoch-2-snapshot-profile-extra', { epochOf: { epoch: 2, profiles: { ...profilesOf2, extra: true } } }, "Invalid epoch of the snapshot: Unknown profile 'extra' of an epoch!");
+    snapshotRefused('epoch-snapshot-property-unknown', "A history started from a snapshot of the genesis of the second epoch, the snapshot naming its epoch with a property 'comment' besides its number and profiles: an epoch names nothing else.",
+                    'epoch-2-snapshot-epoch-comment', { epochOf: { epoch: 2, profiles: profilesOf2, comment: 'more' } }, "Invalid epoch of the snapshot: An epoch must not name the property 'comment'!");
     snapshotRefused('epoch-genesis-profile-unknown', "A history started from a snapshot of the genesis of the second epoch, its commit naming a profile 'extra' of the epoch, identified and signed so: a server refuses profiles it can not calculate.",
                     'epoch-2-snapshot-genesis-profile-extra', { commitProfiles: { ...profilesOf2, extra: true }, epochOf: { epoch: 2, profiles: profilesOf2 }, identifiedAsGiven: true }, "Invalid commit of the snapshot: Invalid profiles of the epoch: Unknown profile 'extra' of an epoch!");
     snapshotRefused('epoch-genesis-canonicalization-unknown', "A history started from a snapshot of the genesis of the second epoch, its commit and its epoch naming the canonicalization 'styx-canonical-json-v2', the commit identified and signed so: a server refuses profiles it can not calculate.",
@@ -1717,9 +1721,10 @@ function signedHistories() {
     const firstRefused   = (id, description, name, patch, reason) =>
         E.refused(id, `${description} Naming it as it is, it is taken.`, B('11.3'), name, firstOf2({ patch }), firstControl, { op: 'takeCheckpoint', ...reasonOf(reason) });
     const withPrevious   = (name, value) => checkpoint => ({ ...checkpoint, previous: { ...checkpoint.previous, [name]: value } });
+    const withoutPrevious = checkpoint => without(checkpoint, 'previous');
 
     firstRefused('epoch-first-checkpoint-without-previous', 'The first checkpoint of the second epoch without the epoch before: it names the final checkpoint of the first epoch.',
-                 'epoch-2-checkpoint-0-without-previous', checkpoint => without(checkpoint, 'previous'), 'The first checkpoint of an epoch after the first one names the final checkpoint of the one before, no other checkpoint does');
+                 'epoch-2-checkpoint-0-without-previous', withoutPrevious, `The first checkpoint of an epoch after the first one names the final checkpoint of the one before, no other checkpoint does: '${firstOf2({ patch: withoutPrevious })['@id']}'!`);
     firstRefused('epoch-first-checkpoint-previous-other-checkpoint', 'The first checkpoint of the second epoch naming another checkpoint of the first epoch as its final one.',
                  'epoch-2-checkpoint-0-previous-other-checkpoint', withPrevious('checkpointId', 'ab'.repeat(32)),
                  `The checkpoint names the final checkpoint '${'ab'.repeat(32)}' of the epoch before, but this epoch starts from '${finalControlId}'!`);
@@ -1782,9 +1787,10 @@ function signedHistories() {
     const commitControl  = epochs.keep('epoch-3-commit-1', commitOf3());
     const commitRefused  = (id, description, basis, name, more, reason) =>
         E.refused(id, `${description} As it is, it is taken.`, basis, name, commitOf3(more), commitControl, reasonOf(reason));
+    const withoutEpoch   = commit => without(commit, 'epoch');
 
     commitRefused('epoch-commit-without-epoch', 'A commit after the genesis of the third epoch not naming its epoch, identified with SHA-384 as the third epoch is: every commit after the genesis names its epoch, one naming none is of the first epoch, identified with SHA-256.', B('11.3'),
-                  'epoch-3-commit-1-without-epoch', { commitPatch: commit => without(commit, 'epoch') }, 'identified with the identification hash of its epoch');
+                  'epoch-3-commit-1-without-epoch', { commitPatch: withoutEpoch }, `The commit '${commitOf3({ commitPatch: withoutEpoch }).commit['@id']}' is not identified with the identification hash of its epoch!`);
     commitRefused('epoch-commit-of-another-epoch', 'A commit after the genesis of the third epoch naming the epoch 2.', B('11.3'),
                   'epoch-3-commit-1-of-epoch-2', { commitPatch: commit => ({ ...commit, epoch: 2 }) }, 'is one of the epoch 2, but this history is of the epoch 3!');
     commitRefused('epoch-commit-identified-with-another-hash', 'A commit of the third epoch, whose identification hash is SHA-384, identified with SHA-256.', B('11.1'),
