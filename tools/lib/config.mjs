@@ -53,6 +53,7 @@ export const CONTEXTS = {
     keyStatement:         CONTEXT + 'keyStatement/v3',
     certificate:          CONTEXT + 'signingKeyCertificate/v2',
     priceStatement:       CONTEXT + 'priceStatement/v1',
+    statusStatement:      CONTEXT + 'statusStatement/v1',
     attestation:          CONTEXT + 'attestation/v1',
 };
 

@@ -60,8 +60,10 @@ export function replayStep(current: History | undefined, step: ReplayStep, docum
 
         case 'takeCheckpoint':
             // The price statements it names, given along with it as GET …/checkpoints/{checkpointId}/priceStatements gives
-            // them (12.3): a document of its own, named by the step.
-            now().takeCheckpoint(documentOf(step), step.priceStatements === undefined ? undefined : { priceStatements: documentOf({ op: 'takeCheckpoint', document: step.priceStatements }) });
+            // them (12.3): a document of its own, named by the step; the status statements it names likewise (12.6).
+            now().takeCheckpoint(documentOf(step), step.priceStatements === undefined && step.statusStatements === undefined ? undefined : {
+                ...(step.priceStatements  === undefined ? {} : { priceStatements:  documentOf({ op: 'takeCheckpoint', document: step.priceStatements }) }),
+                ...(step.statusStatements === undefined ? {} : { statusStatements: documentOf({ op: 'takeCheckpoint', document: step.statusStatements }) }) });
             return now();
 
         case 'startNextEpoch': {

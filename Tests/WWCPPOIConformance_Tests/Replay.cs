@@ -114,7 +114,19 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                             priceStatements.Add(priceStatement);
                         }
                     }
-                    if (!History!.TryAddCheckpoint(checkpoint, out Error, VerifyCheckpointSignature: (_, _) => true, PriceStatements: priceStatements))
+                    // The status statements it names, likewise (12.6).
+                    List<RoamingNetworkStatusStatement>? statusStatements = null;
+                    if (Step["statusStatements"] is JToken statusName)
+                    {
+                        statusStatements = [];
+                        foreach (var json in ((JArray) DocumentOf(new JObject { ["document"] = statusName.DeepClone() })).Cast<JObject>())
+                        {
+                            if (!RoamingNetworkStatusStatement.TryParse(json, out var statusStatement, out Error))
+                                return false;
+                            statusStatements.Add(statusStatement);
+                        }
+                    }
+                    if (!History!.TryAddCheckpoint(checkpoint, out Error, VerifyCheckpointSignature: (_, _) => true, PriceStatements: priceStatements, StatusStatements: statusStatements))
                     {
                         Error = $"Checkpoint {checkpoint.Sequence}: {Error}";
                         return false;

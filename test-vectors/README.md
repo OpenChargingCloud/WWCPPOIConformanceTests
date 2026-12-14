@@ -210,7 +210,7 @@ first calculates of the frozen run and of RFC 6979, against what is written ther
 - `replays`: `history` names the history, `steps` its documents, as the replay of `poi-history.json` names files of the
   run: `fromSnapshot`, `append`, `takeCheckpoint` with `document` (and `priceStatements`, the document of the price
   statements the checkpoint names, given along with it as `GET …/checkpoints/{checkpointId}/priceStatements` gives
-  them, checked against it, 12.3), `startNextEpoch` with the `genesisCommitId` every
+  them, checked against it, 12.3; `statusStatements` likewise, the status statements it names, 12.6), `startNextEpoch` with the `genesisCommitId` every
   implementation makes of the final checkpoint, `expectHead`. Commit and checkpoint signatures are taken unchecked
   (`commitAndCheckpointSignatures`); the signatures of change sets are their owners' and checked, and the algorithms of
   every signature are checked against the profiles of the epoch. `requiredSignatureRoles`, where given, are the roles
@@ -220,7 +220,7 @@ first calculates of the frozen run and of RFC 6979, against what is written ther
 - `expected`: `accepted` takes every step. `refused` takes every step but the last, which it refuses; and takes
   `control` in place of the last one, a document of the history refused but for what the replay is about, so that the
   refusal is that document's doing; or, an object, the fields of the last step it gives otherwise (`{document,
-  priceStatements}`). `reason` (or `reasons`) is a text the refusal names: as both implementations word
+  priceStatements}`, `{document, statusStatements}`). `reason` (or `reasons`) is a text the refusal names: as both implementations word
   it, or, of a replay one implementation does not apply to (`notApplicable`), as the one it applies to words it.
 - `anchoredSnapshots`: a server or client starting a history from another server (SPECIFICATION.md 10.5, Anchored).
   `document` names a snapshot among the documents of `history`: of the head (`snapshot: "head"`, `{commit,

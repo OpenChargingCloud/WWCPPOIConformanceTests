@@ -266,7 +266,7 @@ export interface HistoryVectors {
 export type ReplayStep =
     | { op: 'fromSnapshot',    file?: string, document?: string }
     | { op: 'append',          file?: string, document?: string }
-    | { op: 'takeCheckpoint',  file?: string, document?: string, priceStatements?: string }
+    | { op: 'takeCheckpoint',  file?: string, document?: string, priceStatements?: string, statusStatements?: string }
     | { op: 'startNextEpoch',  genesisCommitId: string }
     | { op: 'expectHead',      epoch: number, revision: number, commitId: string, eTags?: string[] };
 
@@ -329,7 +329,7 @@ export interface HistoryReplayVector extends Applicability {
      * Of a refused replay: the document taken in place of the last one, refused but for what the replay is about; or
      * the fields of the last step it gives otherwise, e.g. a checkpoint and the price statements it names (12.3).
      */
-    readonly control?:     string | { readonly document?: string, readonly priceStatements?: string };
+    readonly control?:     string | { readonly document?: string, readonly priceStatements?: string, readonly statusStatements?: string };
     /** What the refusal names, as both implementations word it. */
     readonly reason?:      string;
 }

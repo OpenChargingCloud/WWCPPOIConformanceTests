@@ -238,6 +238,14 @@ const inStatementOrder = (statements) => [ ...statements ].sort((left, right) =>
     left.entityType < right.entityType ? -1 : left.entityType > right.entityType ? 1 :
     left.entityId   < right.entityId   ? -1 : left.entityId   > right.entityId   ? 1 : left.sequence - right.sequence);
 
+/** Status statements in the order a checkpoint names them (12.6): of their entity types and identifications, then
+ *  sequences, then digests. */
+const inStatusOrder = (statements) => [ ...statements ].sort((left, right) =>
+    left.entityType < right.entityType ? -1 : left.entityType > right.entityType ? 1 :
+    left.entityId   < right.entityId   ? -1 : left.entityId   > right.entityId   ? 1 :
+    left.sequence !== right.sequence ? left.sequence - right.sequence :
+    statementDigestOf(left) < statementDigestOf(right) ? -1 : statementDigestOf(left) > statementDigestOf(right) ? 1 : 0);
+
 function generatedHistory(id, description, genesis, leader) {
 
     const documents  = {};
@@ -362,7 +370,8 @@ function generatedHistory(id, description, genesis, leader) {
         // written, as WWCP_POI3 writes it again, or as given if identifiedAsGiven.
         // `priceStatements`, the price statements it names (12.3): the tree of their digests in the ordinal order of their
         // entity types and identifications, then of their sequences, of the identification hash of the epoch.
-        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false, patch, givenAs, priceStatements }) => {
+        // `statusStatements`, the status statements it names (12.6): likewise, then of their digests.
+        checkpoint: ({ createdAt, signers, final, next, commitId = head.commit['@id'], previousAs, identifiedAsGiven = false, patch, givenAs, priceStatements, statusStatements }) => {
             const latest   = head.checkpoints.at(-1);
             const all      = head.versions.map(version => version.commit);
             const until    = all.findIndex(commit => commit['@id'] === commitId);
@@ -374,6 +383,8 @@ function generatedHistory(id, description, genesis, leader) {
                                commits: { '@merkleRoot': mth(hashOf(epoch.hash), commits.map(commitLeafOf)).toString('hex'), '@size': commits.length },
                                ...(priceStatements === undefined ? {} : { priceStatements: { '@merkleRoot': mth(hashOf(epoch.hash), inStatementOrder(priceStatements).map(statement => Buffer.from(statementDigestOf(statement), 'hex'))).toString('hex'),
                                                                                              '@size': priceStatements.length } }),
+                               ...(statusStatements === undefined ? {} : { statusStatements: { '@merkleRoot': mth(hashOf(epoch.hash), inStatusOrder(statusStatements).map(statement => Buffer.from(statementDigestOf(statement), 'hex'))).toString('hex'),
+                                                                                               '@size': statusStatements.length } }),
                                createdAt, ...(final ? { final: true, next } : {}),
                                ...(latest === undefined && epoch.previous !== undefined ? { previous: epoch.previous } : {}) };
             if (previousAs !== undefined && content.previous === undefined)
@@ -390,10 +401,11 @@ function generatedHistory(id, description, genesis, leader) {
             return { '@id': checkpointId, ...given, signatures: signedInRole(CONTEXTS.checkpointSignature, 'checkpoint', checkpointAsSigned({ '@id': checkpointId, ...over }), signers, createdAt) };
         },
 
-        /** Takes a checkpoint, with the price statements it names given along with it, kept under their name, if any. */
-        takeCheckpoint: (name, checkpoint, { priceStatements } = {}) => {
+        /** Takes a checkpoint, with the price and status statements it names given along with it, kept under their names, if any. */
+        takeCheckpoint: (name, checkpoint, { priceStatements, statusStatements } = {}) => {
             history.keep(name, checkpoint);
-            steps.push({ op: 'takeCheckpoint', document: name, ...(priceStatements === undefined ? {} : { priceStatements }) });
+            steps.push({ op: 'takeCheckpoint', document: name, ...(priceStatements === undefined ? {} : { priceStatements }),
+                                                               ...(statusStatements === undefined ? {} : { statusStatements }) });
             head = { ...head, checkpoints: [ ...head.checkpoints, checkpoint ] };
             return checkpoint;
         },
@@ -3253,6 +3265,121 @@ function signedHistories() {
 
 
     // =================================================================================================================
+    //  history-checkpoint-status-statements: the status statements a checkpoint names, given along with it (12.6):
+    //  the tree of their digests, their network, chains, times and signatures by a key of their operator for status
+    //  statements
+    // =================================================================================================================
+    {
+        const stsIdentity = keyOf('Ed25519', seedOf('DE*STS, identity'));
+        const stsEd25519  = keyOf('Ed25519', seedOf('DE*STS, status statements, Ed25519'), { notAfter: NOT_AFTER, usages: [ 'statusStatements' ] });
+        const stsES256    = keyOf('ES256',   seedOf('DE*STS, status statements, ES256'),   { notAfter: NOT_AFTER, usages: [ 'statusStatements' ] });
+        const stsPrices   = keyOf('Ed25519', seedOf('DE*STS, price statements'),           { notAfter: NOT_AFTER, usages: [ 'priceStatements' ] });
+        const stsNobody   = keyOf('Ed25519', seedOf('DE*STS, status statements, of nobody'), { notAfter: NOT_AFTER, usages: [ 'statusStatements' ] });
+
+        const sts = generatedHistory(
+            'history-checkpoint-status-statements',
+            'The roaming network rn1 of DE*RNO and the charging station operator DE*STS, whose status statements are signed with an Ed25519 and an ES256 key. Its checkpoints name status statements, given along with them (12.6).',
+            { ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+              chargingStationOperators: [ { ...party('DE*STS', { en: 'Status Charging' }, [ stsIdentity ], [ stsEd25519, stsES256, stsPrices ]), created: T0, lastChange: T0 } ] },
+            leader);
+        histories.push(sts);
+        const STS = replaysOf(sts);
+        const SB  = `${B('12.6')}, ${B('12.2')}`;
+        quoted(SPEC, 'of status statements taken since the previous checkpoint (`signedAt` ≤ `createdAt`), ordered by `(entityType,', 'that a checkpoint names the status statements signed until it was made');
+
+        /** A status statement of an EVSE of DE*STS, signed with the given key: verified by node:crypto as it is made. */
+        const statusOf = (key, entityId, signedAt, status, { roamingNetworkId = 'rn1', sequence = 0, previous } = {}) => {
+            const unsigned  = { '@context': CONTEXTS.statusStatement, roamingNetworkId, entityType: 'EVSE', entityId, status,
+                                validFrom: signedAt, sequence, ...(previous === undefined ? {} : { previous }), role: 'chargingStationOperator', signer: 'DE*STS', signedAt, algorithm: key.algorithm, keyId: key.id };
+            const statement = { ...unsigned, value: key.sign(canonical(unsigned)) };
+            if (verifiesWith(key.algorithm, key.json.key, canonical(unsigned), statement.value) !== true)
+                fail(`${sts.id}: node:crypto does not verify the status statement of ${entityId}`);
+            return statement;
+        };
+
+        const renamedSts = (at, en) => sts.prepare({ createdAt: at, description: `rn1: ${en}`, signers: [ alphaParty, betaParty ],
+                                                     changes: [ update('RoamingNetwork', 'rn1', 'name', found(sts, 'RoamingNetwork', 'rn1', 'name'), { en }) ] });
+
+        sts.take('sts-commit-1', renamedSts(minute(1), 'Example of status statements'));
+        const statements0 = [ statusOf(stsES256, 'DE*STS*E1*1', minute(1), 'available'), statusOf(stsEd25519, 'DE*STS*E1*2', minute(1), 'charging') ];
+        sts.takeCheckpoint('sts-checkpoint-0', sts.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaParty), statusStatements: statements0 }),
+                           { statusStatements: sts.keepDocument('sts-checkpoint-0-status-statements', statements0) });
+        STS.accepted('checkpoint-status-statements-of-Ed25519-and-ES256', 'A checkpoint naming a status statement signed with ES256 and one signed with Ed25519, given along with it: taken, each signature verified.', SB);
+
+        sts.take('sts-commit-2', renamedSts(minute(3), 'Example of status statements, continued'));
+
+        const naming     = (statements) => sts.checkpoint({ createdAt: minute(6), signers: by(alphaParty, betaParty), statusStatements: statements });
+        const statusesEd = [ statusOf(stsEd25519, 'DE*STS*E1*3', minute(5), 'charging') ];
+        const control    = { document: sts.keep('sts-checkpoint-1', naming(statusesEd)),
+                             statusStatements: sts.keepDocument('sts-checkpoint-1-status-statements', statusesEd) };
+
+        /** The checkpoint 1 naming the given statements, or naming the ones of the control and given others, refused. */
+        const refused1 = (id, description, name, statements, reasonOf, { named = statements } = {}) => {
+            const checkpoint = naming(named);
+            replay(id, sts, 'refused', description, SB,
+                   { steps:   sts.steps({ op: 'takeCheckpoint', document: sts.keep(`sts-checkpoint-1-${name}`, checkpoint),
+                                          statusStatements: sts.keepDocument(`sts-checkpoint-1-${name}-status-statements`, statements) }),
+                     control, reason: reasonOf(checkpoint['@id']) });
+        };
+
+        refused1('checkpoint-status-statements-not-those-it-names', 'A checkpoint naming a status statement, given along with it another one, of another status: refused. Given the one it names, it is taken.',
+                 'others', [ statusOf(stsEd25519, 'DE*STS*E1*3', minute(5), 'available') ],
+                 (checkpointId) => `The status statements are not those the checkpoint '${checkpointId}' names!`, { named: statusesEd });
+
+        const forged = { ...statusesEd[0], status: 'available' };
+        refused1('checkpoint-status-statement-signature', 'A checkpoint naming a status statement of another status, its signature that of the status before: refused. Of the status signed, it is taken.',
+                 'forged', [ forged ],
+                 (checkpointId) => `The status statement ${statementDigestOf(forged)} of the checkpoint '${checkpointId}' is invalid: The signature of the status statement is invalid: The signature is invalid!`);
+
+        // Two statements of one entity and sequence that differ: a split view, which a checkpoint does not name (12.2, 12.6).
+        const split = inStatusOrder([ statusesEd[0], statusOf(stsEd25519, 'DE*STS*E1*3', minute(5), 'available') ]);
+        refused1('checkpoint-status-statements-split-view', 'A checkpoint naming two status statements of the EVSE E1*3, both of the sequence 0, charging and available, both signed: refused, a split view. Naming the one of charging, it is taken.',
+                 'split-view', split,
+                 (checkpointId) => `The checkpoint '${checkpointId}' names two status statements 0 of the EVSE 'DE*STS*E1*3', ${statementDigestOf(split[0])} and ${statementDigestOf(split[1])}: a split view!`);
+
+        const ofRn2 = statusOf(stsEd25519, 'DE*STS*E1*3', minute(5), 'charging', { roamingNetworkId: 'rn2' });
+        refused1('checkpoint-status-statement-of-another-network', 'A checkpoint of rn1 naming a status statement of the roaming network rn2, signed by DE*STS: refused. Of rn1, it is taken.',
+                 'rn2', [ ofRn2 ],
+                 () => `The status statement ${statementDigestOf(ofRn2)} is one of the roaming network 'rn2'!`);
+
+        const late = statusOf(stsEd25519, 'DE*STS*E1*3', minute(7), 'charging');
+        refused1('checkpoint-status-statement-signed-after-it', 'A checkpoint naming a status statement signed a minute after it was made: refused, a checkpoint names the status statements signed until it was made. Signed before, it is taken.',
+                 'signed-after', [ late ],
+                 (checkpointId) => `The status statement ${statementDigestOf(late)} was signed after the checkpoint '${checkpointId}' was made!`);
+
+        const byPrices = statusOf(stsPrices, 'DE*STS*E1*3', minute(5), 'charging');
+        refused1('checkpoint-status-statement-key-of-another-usage', 'A checkpoint naming a status statement signed with a key of DE*STS for price statements alone: refused, its key is one that may sign status statements. Signed with one, it is taken.',
+                 'key-of-another-usage', [ byPrices ],
+                 (checkpointId) => `The status statement ${statementDigestOf(byPrices)} of the checkpoint '${checkpointId}' is invalid: The signing key '${stsPrices.id}' of the charging station operator 'DE*STS' may not sign 'statusStatements', only 'priceStatements'!`);
+
+        const byNobody = statusOf(stsNobody, 'DE*STS*E1*3', minute(5), 'charging');
+        refused1('checkpoint-status-statement-key-unknown', 'A checkpoint naming a status statement signed with a key DE*STS does not name: refused. Signed with a key of DE*STS, it is taken.',
+                 'key-unknown', [ byNobody ],
+                 (checkpointId) => `The status statement ${statementDigestOf(byNobody)} of the checkpoint '${checkpointId}' is invalid: The key '${stsNobody.id}' of the status statement is no signing key of the charging station operator 'DE*STS'!`);
+
+        // A server that does not get the statements takes the checkpoint all the same (12.6, as 12.3).
+        replay('checkpoint-status-statements-not-given', sts, 'accepted', 'A checkpoint naming a status statement, not given along with it: taken all the same, its statements unchecked.', SB,
+               { steps: sts.steps({ op: 'takeCheckpoint', document: control.document }, sts.expectHead()) });
+
+        // Given in another order than the one the checkpoint names them in: a server orders them itself.
+        const two = inStatusOrder([ statusesEd[0], statusOf(stsES256, 'DE*STS*E1*4', minute(5), 'available') ]);
+        replay('checkpoint-status-statements-given-in-another-order', sts, 'accepted', 'A checkpoint naming the status statements of E1*3 and E1*4, given along with it the one of E1*4 first: taken, the tree is of the statements in the order of their entities.', SB,
+               { steps: sts.steps({ op: 'takeCheckpoint', document: sts.keep('sts-checkpoint-1-two', naming(two)),
+                                    statusStatements: sts.keepDocument('sts-checkpoint-1-two-status-statements-reversed', [ ...two ].reverse()) }, sts.expectHead()) });
+
+        // Of one entity, two sequences: ordered by their sequences.
+        const first = statusOf(stsEd25519, 'DE*STS*E1*3', minute(4), 'available');
+        const chain = [ statusOf(stsEd25519, 'DE*STS*E1*3', minute(5), 'charging', { sequence: 1, previous: statementDigestOf(first) }), first ];
+        replay('checkpoint-status-statements-of-one-entity', sts, 'accepted', 'A checkpoint naming two status statements of the EVSE E1*3, of the sequences 0 and 1, the second naming the first as previous, given along with it the one of 1 first: taken, the tree is of the statements in the order of their sequences.', SB,
+               { steps: sts.steps({ op: 'takeCheckpoint', document: sts.keep('sts-checkpoint-1-chain', naming(chain)),
+                                    statusStatements: sts.keepDocument('sts-checkpoint-1-chain-status-statements', chain) }, sts.expectHead()) });
+
+        sts.takeCheckpoint(control.document, naming(statusesEd), { statusStatements: control.statusStatements });
+        STS.accepted('checkpoint-status-statements-of-Ed25519', 'A checkpoint naming a status statement signed with Ed25519, given along with it: taken.', SB);
+    }
+
+
+    // =================================================================================================================
     //  history-merges: deterministic three-way merges, element-by-element array merges, and merge refusals (5.3, 5.4)
     // =================================================================================================================
     {
@@ -3602,10 +3729,10 @@ function signedHistories() {
         const controlStep = vector.control === undefined ? undefined
                           : typeof vector.control === 'string' ? { ...vector.steps.at(-1), document: vector.control } : { ...vector.steps.at(-1), ...vector.control };
         for (const step of [ ...vector.steps, ...(controlStep === undefined ? [] : [ controlStep ]) ])
-            for (const name of [ step.document, step.priceStatements ].filter(Boolean))
+            for (const name of [ step.document, step.priceStatements, step.statusStatements ].filter(Boolean))
                 if (documents[name] === undefined)
                     fail(`${vector.id}: no document ${name} in ${vector.history}`);
-        const takes = (step) => [ step.document, step.priceStatements ].map(name => name === undefined ? undefined : documents[name]);
+        const takes = (step) => [ step.document, step.priceStatements, step.statusStatements ].map(name => name === undefined ? undefined : documents[name]);
         if (controlStep !== undefined && takes(controlStep).every((document, index) => document === takes(vector.steps.at(-1))[index]))
             fail(`${vector.id}: the refused step is its control`);
     }
@@ -3631,7 +3758,7 @@ function signedHistories() {
 
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 4, 5, 7, 8.5, 10 and 11 (libs/WWCP_POI/SPECIFICATION.md)',
-        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about (or, an object, the fields of the last step it gives otherwise, e.g. a checkpoint and the "priceStatements" given along with it, 12.3). Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise. Head selections: branching DAGs with conflicting tips evaluated at "at" (5.3, Conflicting tips and quorum-anchored head selection).',
+        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about (or, an object, the fields of the last step it gives otherwise, e.g. a checkpoint and the "priceStatements" or "statusStatements" given along with it, 12.3, 12.6). Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise. Head selections: branching DAGs with conflicting tips evaluated at "at" (5.3, Conflicting tips and quorum-anchored head selection).',
         { histories:          ids(histories.map(history => ({ id: history.id, description: history.description, documents: history.documents })), 'histories'),
           replays:            ids(replays, 'replays'),
           anchoredSnapshots:  ids(anchoredSnapshots, 'anchoredSnapshots'),
