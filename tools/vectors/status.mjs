@@ -711,6 +711,140 @@ export function statusVectors() {
         stEvseAvailable
     );
 
+    // ---- The chain of an entity (12.6, 12.1): previous absent iff sequence == 0, else 64 lowercase hex digits;
+    //      sequence 0..2^53 − 1.
+    quoted(SPEC, '`sequence` (`0`..`2^53 − 1`), `previous` (absent iff `sequence == 0`, else 64', 'the sequence and previous of a status statement');
+
+    const chainedTo = (fields) => makeStatusStatement({ validFrom: '2026-10-17T18:05:00.000Z', sequence: 1, previous: stEvseAvailable.digest, ...fields });
+    const stEvseCharging = chainedTo({ status: 'charging', adminStatus: 'operational' });
+    addStmtAccepted('status-stmt-evse-charging-after-available', 'EVSE charging status statement of the sequence 1, naming the digest of the available statement of the sequence 0 as previous.', stEvseCharging);
+
+    addStmtRefused(
+        'status-stmt-refuse-previous-at-sequence-0',
+        'Refuses the first status statement of an entity, of the sequence 0, naming a previous digest. Without one, it is taken.',
+        'A status statement names the digest of the one before it, unless it is the first one of its entity!',
+        { statement: makeStatusStatement({ adminStatus: 'operational', previous: stEvseDoorOpen.digest }).text },
+        stEvseAvailable
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-missing-previous',
+        'Refuses a status statement of the sequence 1 naming no previous digest. Naming the one of the sequence 0, it is taken.',
+        'A status statement names the digest of the one before it, unless it is the first one of its entity!',
+        { statement: chainedTo({ status: 'charging', adminStatus: 'operational', previous: undefined }).text },
+        stEvseCharging
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-previous-uppercase',
+        'Refuses a status statement naming its previous digest in uppercase hexadecimal digits. In lowercase, it is taken.',
+        'The digest of the statement before must be 64 lowercase hexadecimal digits!',
+        { statement: chainedTo({ status: 'charging', adminStatus: 'operational', previous: stEvseAvailable.digest.toUpperCase() }).text },
+        stEvseCharging
+    );
+
+    for (const [ id, sequence, what ] of [ [ 'negative', -1, 'of the sequence -1' ], [ 'above-2-53', { [RAW]: '9007199254740992' }, 'of the sequence 2^53, one above the greatest, 2^53 − 1' ] ])
+        addStmtRefused(
+            `status-stmt-refuse-sequence-${id}`,
+            `Refuses a status statement ${what}. Of the sequence 1, it is taken.`,
+            { [CSHARP]: "Missing or invalid sequence!", [TYPESCRIPT]: "The sequence of a status statement must be a whole number from 0 to 9007199254740991!" },
+            { statement: chainedTo({ status: 'charging', adminStatus: 'operational', sequence }).text },
+            stEvseCharging
+        );
+
+    // ---- What a status statement and its reservation are (12.6): exact properties, entity types, administrative
+    //      statuses by entity type, the role, `after` a checkpoint identification.
+    quoted(SPEC, '`"outOfService"`, `"planned"`, `"unknown"`, `"unspecified"` (and `"blocked"` for', 'that blocked is an administrative status of an EVSE alone');
+
+    const stEvseBlocked = makeStatusStatement({ status: 'blocked', adminStatus: 'blocked', validFrom: '2026-10-17T18:20:00.000Z' });
+    addStmtAccepted('status-stmt-evse-blocked-admin-status', 'EVSE blocked/blocked status statement: blocked is an administrative status of an EVSE (usable = false).', stEvseBlocked);
+
+    addStmtRefused(
+        'status-stmt-refuse-blocked-admin-status-on-station',
+        'Refuses a ChargingStation status statement of the administrative status blocked, which only an EVSE has. Of operational, it is taken.',
+        { [CSHARP]: "Invalid administrative status of the ChargingStation status statement!", [TYPESCRIPT]: "Invalid administrative status 'blocked' of the ChargingStation status statement!" },
+        { statement: makeStatusStatement({ entityType: 'ChargingStation', entityId: 'DE*GEF*S1', status: 'partialAvailable', adminStatus: 'blocked' }).text },
+        stStationPartial
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-unknown-admin-status',
+        'Refuses an EVSE status statement of the administrative status closed, which is none. Of operational, it is taken.',
+        { [CSHARP]: "Invalid administrative status of the EVSE status statement!", [TYPESCRIPT]: "Invalid administrative status 'closed' of the EVSE status statement!" },
+        { statement: makeStatusStatement({ adminStatus: 'closed' }).text },
+        stEvseAvailable
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-entity-type-operator',
+        'Refuses a status statement of the entity type ChargingStationOperator: a status statement is one of a charging pool, a charging station or an EVSE.',
+        { [CSHARP]: "The entity type of a status statement must be ChargingPool, ChargingStation or EVSE!", [TYPESCRIPT]: "A status statement is one of a ChargingPool, a ChargingStation or an EVSE, not of a 'ChargingStationOperator'!" },
+        { statement: makeStatusStatement({ entityType: 'ChargingStationOperator', entityId: 'DE*GEF', adminStatus: 'operational' }).text },
+        stEvseAvailable
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-unknown-property',
+        'Refuses a status statement carrying a property it does not have, location. Without it, it is taken.',
+        { [CSHARP]: "Unknown property 'location' of a status statement!", [TYPESCRIPT]: "A status statement must not name the property 'location'!" },
+        { statement: (() => { const { value, ...rest } = stEvseAvailable.json; return canonical({ ...rest, location: 'Jena', value }); })() },
+        stEvseAvailable
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-after-not-a-checkpoint',
+        "Refuses a status statement made after the checkpoint 'latest', which is no checkpoint identification. Made after one, it is taken.",
+        'The checkpoint a status statement was made after must be a checkpoint identification!',
+        { statement: makeStatusStatement({ adminStatus: 'operational', after: 'latest' }).text },
+        stEvseAvailable
+    );
+
+    const stEvseReservedMinimal = chainedTo({ status: 'reserved', adminStatus: 'operational', reservation: { reservationId: 'RES-2026-0043' }, validUntil: '2026-10-17T18:30:00.000Z', after: sha256(utf8('a checkpoint of rn1')) });
+    addStmtAccepted('status-stmt-evse-reserved-minimal-after-checkpoint', 'EVSE reserved status statement whose reservation names its reservationId alone, made after a checkpoint it names.', stEvseReservedMinimal);
+
+    const reservedWith = (reservation) => chainedTo({ status: 'reserved', adminStatus: 'operational', reservation, validUntil: '2026-10-17T18:30:00.000Z', after: sha256(utf8('a checkpoint of rn1')) }).text;
+
+    for (const [ id, reservationId, what ] of [ [ 'empty', '', 'empty' ], [ 'whitespace', ' RES-2026-0043', 'beginning with a space' ] ])
+        addStmtRefused(
+            `status-stmt-refuse-reservation-id-${id}`,
+            `Refuses a reservation whose reservationId is ${what}. Of RES-2026-0043, it is taken.`,
+            'A status reservation requires a non-empty reservationId without leading or trailing whitespace!',
+            { statement: reservedWith({ reservationId }) },
+            stEvseReservedMinimal
+        );
+
+    addStmtRefused(
+        'status-stmt-refuse-reservation-unknown-property',
+        'Refuses a reservation carrying a property it does not have, contractId. Without it, it is taken.',
+        { [CSHARP]: "Invalid reservation of the status statement: Unknown property 'contractId' of a status reservation!", [TYPESCRIPT]: "A status reservation must not name the property 'contractId'!" },
+        { statement: reservedWith({ reservationId: 'RES-2026-0043', contractId: 'DE-EMP-C1234567' }) },
+        stEvseReservedMinimal
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-reservation-expires-before-valid-from',
+        'Refuses a reservation expiring a minute before the statement is valid from. Naming no expiresAt, it is taken.',
+        'The reservation expiresAt must not be before validFrom!',
+        { statement: reservedWith({ reservationId: 'RES-2026-0043', expiresAt: '2026-10-17T18:04:00.000Z' }) },
+        stEvseReservedMinimal
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-reservation-expires-at-without-milliseconds',
+        'Refuses a reservation whose expiresAt is written without milliseconds. Naming no expiresAt, it is taken.',
+        'The expiresAt of a status reservation must be written as yyyy-MM-ddTHH:mm:ss.fffZ',
+        { statement: reservedWith({ reservationId: 'RES-2026-0043', expiresAt: '2026-10-17T18:30:00Z' }) },
+        stEvseReservedMinimal
+    );
+
+    addStmtRefused(
+        'status-stmt-refuse-role',
+        'Refuses a status statement signed in the role eMobilityProvider: a status statement is signed in the role chargingStationOperator.',
+        "A status statement is signed in the role 'chargingStationOperator'",
+        { statement: makeStatusStatement({ adminStatus: 'operational', role: 'eMobilityProvider' }).text },
+        stEvseAvailable
+    );
+
 
     // =================================================================================================================
     //  12b. Point-in-time station status verification (verifyStatusStatements / TryVerifyStatusStatements)
