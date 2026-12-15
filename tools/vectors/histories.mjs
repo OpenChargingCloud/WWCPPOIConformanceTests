@@ -3404,6 +3404,90 @@ function signedHistories() {
 
 
     // =================================================================================================================
+    //  history-checkpoint-status-statement-keys: the keys the status statements a checkpoint names are signed with
+    //  (12.6, as 12.3): a signing key of their operator for status statements, valid at signedAt, in the version of the
+    //  commit of the checkpoint or of the checkpoint before; of RS256, ML-DSA-44-Ed25519 and PS256 (4)
+    // =================================================================================================================
+    {
+        const sksIdentity  = keyOf('Ed25519',           seedOf('DE*SKS, identity'));
+        const sksParty     = keyOf('Ed25519',           seedOf('DE*SKS, party'),                                     { notAfter: NOT_AFTER, usages: [ 'party' ] });
+        const sksOld       = keyOf('RS256',             seedOf('DE*SKS, status statements, old, RS256'),             { notAfter: NOT_AFTER, usages: [ 'statusStatements' ] });
+        const sksNew       = keyOf('ML-DSA-44-Ed25519', seedOf('DE*SKS, status statements, new, ML-DSA-44-Ed25519', 64), { notAfter: NOT_AFTER, usages: [ 'statusStatements' ] });
+        const sksShort     = keyOf('PS256',             seedOf('DE*SKS, status statements, short, PS256'),           { notAfter: minute(2), usages: [ 'statusStatements' ] });
+
+        const sks = generatedHistory(
+            'history-checkpoint-status-statement-keys',
+            'The roaming network rn1 of DE*RNO and the charging station operator DE*SKS, which signs status statements with an old RS256 key it replaces by a new ML-DSA-44-Ed25519 key in revision 2, and with a PS256 key valid until two minutes after T0. Its checkpoints name status statements, given along with them (12.6).',
+            { ...networkOf(rnoOf([ [ alphaParty, alphaIdentity ], [ betaParty, betaIdentity ] ])),
+              chargingStationOperators: [ { ...party('DE*SKS', { en: 'Status Keys Charging' }, [ sksIdentity ], [ sksParty, sksOld, sksShort ]), created: T0, lastChange: T0 } ] },
+            leader);
+        histories.push(sks);
+        const KB = `${B('12.6')}, ${B('12.3')}, ${B('4')}`;
+
+        /** A status statement of an EVSE of DE*SKS, signed with the given key: verified by node:crypto as it is made. */
+        const statusOf = (key, entityId, signedAt, status) => {
+            const unsigned  = { '@context': CONTEXTS.statusStatement, roamingNetworkId: 'rn1', entityType: 'EVSE', entityId, status,
+                                validFrom: signedAt, sequence: 0, role: 'chargingStationOperator', signer: 'DE*SKS', signedAt, algorithm: key.algorithm, keyId: key.id };
+            const statement = { ...unsigned, value: key.sign(canonical(unsigned)) };
+            if (verifiesWith(key.algorithm, key.json.key, canonical(unsigned), statement.value) !== true)
+                fail(`${sks.id}: node:crypto does not verify the status statement of ${entityId}`);
+            return statement;
+        };
+
+        const renamedSks = (at, en) => sks.prepare({ createdAt: at, description: `rn1: ${en}`, signers: [ alphaParty, betaParty ],
+                                                     changes: [ update('RoamingNetwork', 'rn1', 'name', found(sks, 'RoamingNetwork', 'rn1', 'name'), { en }) ] });
+
+        sks.take('sks-commit-1', renamedSks(minute(1), 'Example of the keys of status statements'));
+        sks.takeCheckpoint('sks-checkpoint-0', sks.checkpoint({ createdAt: minute(2), signers: by(alphaParty, betaParty) }));
+
+        // DE*SKS replaces its old RS256 key for status statements by a new ML-DSA-44-Ed25519 one.
+        sks.take('sks-commit-2', sks.prepare({ createdAt: minute(3), description: 'DE*SKS replaces its key for status statements', signers: [ sksParty ],
+                                               changes: [ update('ChargingStationOperator', 'DE*SKS', 'signingKeys', found(sks, 'ChargingStationOperator', 'DE*SKS', 'signingKeys'),
+                                                                 inOrder([ sksParty, sksNew, sksShort ])) ] }));
+
+        /** The checkpoint of the head naming the given statements, at the given time. */
+        const naming = (at, statements) => sks.checkpoint({ createdAt: at, signers: by(alphaParty, betaParty), statusStatements: statements });
+
+        /** A refusal of the next checkpoint naming the given statements, against the one naming the control statements. */
+        const refusedNaming = (id, description, at, name, statements, control, reasonOf) => {
+            const checkpoint = naming(at, statements);
+            replay(id, sks, 'refused', description, KB,
+                   { steps:   sks.steps({ op: 'takeCheckpoint', document: sks.keep(`sks-${name}`, checkpoint),
+                                          statusStatements: sks.keepDocument(`sks-${name}-status-statements`, statements) }),
+                     control, reason: reasonOf(checkpoint['@id']) });
+        };
+
+        // The checkpoint 1, of revision 2: the old key is in the version of the checkpoint before, the new one in its own.
+        const old1  = statusOf(sksOld, 'DE*SKS*E1*1', minute(4), 'available');
+        const new1  = statusOf(sksNew, 'DE*SKS*E1*2', minute(4), 'charging');
+        const both  = [ old1, new1 ];
+        const control1 = { document: sks.keep('sks-checkpoint-1', naming(minute(5), both)), statusStatements: sks.keepDocument('sks-checkpoint-1-status-statements', both) };
+
+        const byShort = statusOf(sksShort, 'DE*SKS*E1*1', minute(4), 'available');
+        refusedNaming('checkpoint-status-statement-key-expired', 'A checkpoint naming a status statement signed with a PS256 key of DE*SKS two minutes after the key was valid until: refused. Signed with a key valid then, it is taken.',
+                      minute(5), 'checkpoint-1-expired', [ byShort, new1 ], control1,
+                      (checkpointId) => `The status statement ${statementDigestOf(byShort)} of the checkpoint '${checkpointId}' is invalid: The signing key '${sksShort.id}' of the charging station operator 'DE*SKS' is not valid at ${minute(4)}, when the status statement was signed!`);
+
+        sks.takeCheckpoint(control1.document, naming(minute(5), both), { statusStatements: control1.statusStatements });
+        replay('checkpoint-status-statement-key-of-the-checkpoint-before', sks, 'accepted', 'A checkpoint of revision 2 naming a status statement signed with the old RS256 key of DE*SKS, which revision 2 replaced, and one signed with the new ML-DSA-44-Ed25519 key: taken, the old key is one of the version of the checkpoint before.', KB,
+               { steps: sks.steps(sks.expectHead()) });
+
+        // The checkpoint 2, of revision 3: the old key is in neither its version nor that of the checkpoint before.
+        sks.take('sks-commit-3', renamedSks(minute(6), 'Example of the keys of status statements, renamed'));
+        const old2 = statusOf(sksOld, 'DE*SKS*E1*3', minute(7), 'available');
+        const new2 = statusOf(sksNew, 'DE*SKS*E1*3', minute(7), 'available');
+        const control2 = { document: sks.keep('sks-checkpoint-2', naming(minute(8), [ new2 ])), statusStatements: sks.keepDocument('sks-checkpoint-2-status-statements', [ new2 ]) };
+        refusedNaming('checkpoint-status-statement-key-two-checkpoints-before', 'A checkpoint of revision 3 naming a status statement signed with the old RS256 key of DE*SKS, which revision 2 replaced: refused, the key is in neither the version of the checkpoint nor that of the checkpoint before. Signed with the new key, it is taken.',
+                      minute(8), 'checkpoint-2-old', [ old2 ], control2,
+                      (checkpointId) => `The status statement ${statementDigestOf(old2)} of the checkpoint '${checkpointId}' is invalid: The key '${sksOld.id}' of the status statement is no signing key of the charging station operator 'DE*SKS'!`);
+
+        sks.takeCheckpoint(control2.document, naming(minute(8), [ new2 ]), { statusStatements: control2.statusStatements });
+        replay('checkpoint-status-statement-key-new', sks, 'accepted', 'A checkpoint of revision 3 naming a status statement signed with the new ML-DSA-44-Ed25519 key of DE*SKS: taken.', KB,
+               { steps: sks.steps(sks.expectHead()) });
+    }
+
+
+    // =================================================================================================================
     //  history-merges: deterministic three-way merges, element-by-element array merges, and merge refusals (5.3, 5.4)
     // =================================================================================================================
     {
