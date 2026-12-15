@@ -840,7 +840,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-role',
         'Refuses a status statement signed in the role eMobilityProvider: a status statement is signed in the role chargingStationOperator.',
-        "A status statement is signed in the role 'chargingStationOperator'",
+        "A status statement is signed in the role 'chargingStationOperator'!",
         { statement: makeStatusStatement({ adminStatus: 'operational', role: 'eMobilityProvider' }).text },
         stEvseAvailable
     );
