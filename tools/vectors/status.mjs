@@ -747,7 +747,7 @@ export function statusVectors() {
         addStmtRefused(
             `status-stmt-refuse-sequence-${id}`,
             `Refuses a status statement ${what}. Of the sequence 1, it is taken.`,
-            { [CSHARP]: "Missing or invalid sequence!", [TYPESCRIPT]: "The sequence of a status statement must be a whole number from 0 to 9007199254740991!" },
+            'Missing or invalid sequence!',
             { statement: chainedTo({ status: 'charging', adminStatus: 'operational', sequence }).text },
             stEvseCharging
         );
@@ -762,7 +762,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-blocked-admin-status-on-station',
         'Refuses a ChargingStation status statement of the administrative status blocked, which only an EVSE has. Of operational, it is taken.',
-        { [CSHARP]: "Invalid administrative status of the ChargingStation status statement!", [TYPESCRIPT]: "Invalid administrative status 'blocked' of the ChargingStation status statement!" },
+        'Invalid administrative status of the ChargingStation status statement!',
         { statement: makeStatusStatement({ entityType: 'ChargingStation', entityId: 'DE*GEF*S1', status: 'partialAvailable', adminStatus: 'blocked' }).text },
         stStationPartial
     );
@@ -770,7 +770,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-unknown-admin-status',
         'Refuses an EVSE status statement of the administrative status closed, which is none. Of operational, it is taken.',
-        { [CSHARP]: "Invalid administrative status of the EVSE status statement!", [TYPESCRIPT]: "Invalid administrative status 'closed' of the EVSE status statement!" },
+        'Invalid administrative status of the EVSE status statement!',
         { statement: makeStatusStatement({ adminStatus: 'closed' }).text },
         stEvseAvailable
     );
@@ -778,7 +778,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-entity-type-operator',
         'Refuses a status statement of the entity type ChargingStationOperator: a status statement is one of a charging pool, a charging station or an EVSE.',
-        { [CSHARP]: "The entity type of a status statement must be ChargingPool, ChargingStation or EVSE!", [TYPESCRIPT]: "A status statement is one of a ChargingPool, a ChargingStation or an EVSE, not of a 'ChargingStationOperator'!" },
+        'The entity type of a status statement must be ChargingPool, ChargingStation or EVSE!',
         { statement: makeStatusStatement({ entityType: 'ChargingStationOperator', entityId: 'DE*GEF', adminStatus: 'operational' }).text },
         stEvseAvailable
     );
@@ -786,7 +786,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-unknown-property',
         'Refuses a status statement carrying a property it does not have, location. Without it, it is taken.',
-        { [CSHARP]: "Unknown property 'location' of a status statement!", [TYPESCRIPT]: "A status statement must not name the property 'location'!" },
+        "Unknown property 'location' of a status statement!",
         { statement: (() => { const { value, ...rest } = stEvseAvailable.json; return canonical({ ...rest, location: 'Jena', value }); })() },
         stEvseAvailable
     );
@@ -808,7 +808,7 @@ export function statusVectors() {
         addStmtRefused(
             `status-stmt-refuse-reservation-id-${id}`,
             `Refuses a reservation whose reservationId is ${what}. Of RES-2026-0043, it is taken.`,
-            'A status reservation requires a non-empty reservationId without leading or trailing whitespace!',
+            'Invalid reservation of the status statement: A status reservation requires a non-empty reservationId without leading or trailing whitespace!',
             { statement: reservedWith({ reservationId }) },
             stEvseReservedMinimal
         );
@@ -816,7 +816,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-reservation-unknown-property',
         'Refuses a reservation carrying a property it does not have, contractId. Without it, it is taken.',
-        { [CSHARP]: "Invalid reservation of the status statement: Unknown property 'contractId' of a status reservation!", [TYPESCRIPT]: "A status reservation must not name the property 'contractId'!" },
+        "Invalid reservation of the status statement: Unknown property 'contractId' of a status reservation!",
         { statement: reservedWith({ reservationId: 'RES-2026-0043', contractId: 'DE-EMP-C1234567' }) },
         stEvseReservedMinimal
     );
@@ -832,7 +832,7 @@ export function statusVectors() {
     addStmtRefused(
         'status-stmt-refuse-reservation-expires-at-without-milliseconds',
         'Refuses a reservation whose expiresAt is written without milliseconds. Naming no expiresAt, it is taken.',
-        'The expiresAt of a status reservation must be written as yyyy-MM-ddTHH:mm:ss.fffZ',
+        'Invalid reservation of the status statement: The expiresAt of a status reservation must be written as yyyy-MM-ddTHH:mm:ss.fffZ!',
         { statement: reservedWith({ reservationId: 'RES-2026-0043', expiresAt: '2026-10-17T18:30:00Z' }) },
         stEvseReservedMinimal
     );

@@ -487,10 +487,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a status statement of the sequence -1. Of the sequence 1, it is taken.",
-      "reasons": {
-        "wwcp-poi3": "Missing or invalid sequence!",
-        "wwcp-poi.ts": "The sequence of a status statement must be a whole number from 0 to 9007199254740991!"
-      },
+      "reason": "Missing or invalid sequence!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"previous\":\"593cfd0c15cf72fc67e01f8fc526021504508aed7909e9e53179b02657098cc6\",\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":-1,\"signedAt\":\"2026-10-17T18:05:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"charging\",\"validFrom\":\"2026-10-17T18:05:00.000Z\",\"value\":\"iNw1Wq4hS4Yh8qdlY30c5DapSLotMmLSJZ+Q9GRHsM8bSPNLUzEVepGRfV9/ScdwSMhrcuCCCcaMzPLISopqCQ==\"}",
@@ -513,10 +510,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a status statement of the sequence 2^53, one above the greatest, 2^53 − 1. Of the sequence 1, it is taken.",
-      "reasons": {
-        "wwcp-poi3": "Missing or invalid sequence!",
-        "wwcp-poi.ts": "The sequence of a status statement must be a whole number from 0 to 9007199254740991!"
-      },
+      "reason": "Missing or invalid sequence!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"previous\":\"593cfd0c15cf72fc67e01f8fc526021504508aed7909e9e53179b02657098cc6\",\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":9007199254740992,\"signedAt\":\"2026-10-17T18:05:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"charging\",\"validFrom\":\"2026-10-17T18:05:00.000Z\",\"value\":\"QK5hYG1WrcXnyo3n78a/EEMph8Rc4RmpROK0MVfaLQzd45jjHPApIGPuldzqY36zq+wUSTBe/alYb7a1kn5nCw==\"}",
@@ -561,10 +555,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a ChargingStation status statement of the administrative status blocked, which only an EVSE has. Of operational, it is taken.",
-      "reasons": {
-        "wwcp-poi3": "Invalid administrative status of the ChargingStation status statement!",
-        "wwcp-poi.ts": "Invalid administrative status 'blocked' of the ChargingStation status statement!"
-      },
+      "reason": "Invalid administrative status of the ChargingStation status statement!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"blocked\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*S1\",\"entityType\":\"ChargingStation\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":0,\"signedAt\":\"2026-10-17T18:00:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"partialAvailable\",\"validFrom\":\"2026-10-17T18:00:00.000Z\",\"value\":\"JeKSlFsq0WcO75mbg1iPKFMKY9QfogdErvrQKOQ9lV+WZEtVWo+IKm77tYNzyR/S4Mn6X4qzwA9QUhvb7PpvBQ==\"}",
@@ -587,10 +578,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses an EVSE status statement of the administrative status closed, which is none. Of operational, it is taken.",
-      "reasons": {
-        "wwcp-poi3": "Invalid administrative status of the EVSE status statement!",
-        "wwcp-poi.ts": "Invalid administrative status 'closed' of the EVSE status statement!"
-      },
+      "reason": "Invalid administrative status of the EVSE status statement!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"closed\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":0,\"signedAt\":\"2026-10-17T18:00:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"available\",\"validFrom\":\"2026-10-17T18:00:00.000Z\",\"value\":\"6tdSJUcwKUi9D2r4JPCaAkl2JcBs6k0Fkgjn0Z6b+1XqmHdBXn7vHXSuDpGTM9w7Lzu40oBRztlleCyXInRdBw==\"}",
@@ -613,10 +601,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a status statement of the entity type ChargingStationOperator: a status statement is one of a charging pool, a charging station or an EVSE.",
-      "reasons": {
-        "wwcp-poi3": "The entity type of a status statement must be ChargingPool, ChargingStation or EVSE!",
-        "wwcp-poi.ts": "A status statement is one of a ChargingPool, a ChargingStation or an EVSE, not of a 'ChargingStationOperator'!"
-      },
+      "reason": "The entity type of a status statement must be ChargingPool, ChargingStation or EVSE!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF\",\"entityType\":\"ChargingStationOperator\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":0,\"signedAt\":\"2026-10-17T18:00:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"available\",\"validFrom\":\"2026-10-17T18:00:00.000Z\",\"value\":\"DIGc/tS5E9obPDSBvx0iq/Xyfe9nkGVdOANMhib7/ZGR5TMpq2RE6IayuNs3Hrsv4x7LW5BY7hpL/8czoK//BA==\"}",
@@ -639,10 +624,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a status statement carrying a property it does not have, location. Without it, it is taken.",
-      "reasons": {
-        "wwcp-poi3": "Unknown property 'location' of a status statement!",
-        "wwcp-poi.ts": "A status statement must not name the property 'location'!"
-      },
+      "reason": "Unknown property 'location' of a status statement!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"location\":\"Jena\",\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":0,\"signedAt\":\"2026-10-17T18:00:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"available\",\"validFrom\":\"2026-10-17T18:00:00.000Z\",\"value\":\"PbWdRhPn4ypyX7q0j3mO8DB8e5UTUnq22mptTuYfmdcW8rCy5dJce919YVPZ5sMdd+lRFN7A7443mcd30xlcCw==\"}",
@@ -711,7 +693,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a reservation whose reservationId is empty. Of RES-2026-0043, it is taken.",
-      "reason": "A status reservation requires a non-empty reservationId without leading or trailing whitespace!",
+      "reason": "Invalid reservation of the status statement: A status reservation requires a non-empty reservationId without leading or trailing whitespace!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"after\":\"50c9583a4eed30e2876c69174061c53554f04e5e125eedb824c7e598d67697fd\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"previous\":\"593cfd0c15cf72fc67e01f8fc526021504508aed7909e9e53179b02657098cc6\",\"reservation\":{\"reservationId\":\"\"},\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":1,\"signedAt\":\"2026-10-17T18:05:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"reserved\",\"validFrom\":\"2026-10-17T18:05:00.000Z\",\"validUntil\":\"2026-10-17T18:30:00.000Z\",\"value\":\"ebKIssvkUepSa1tNKUwwFU6GMe5fImVF+8fb+LwOpCRiVB1NT0QsGRvYcUIEBp91DfznEf7f8+5K1pN2Z8URCw==\"}",
@@ -734,7 +716,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a reservation whose reservationId is beginning with a space. Of RES-2026-0043, it is taken.",
-      "reason": "A status reservation requires a non-empty reservationId without leading or trailing whitespace!",
+      "reason": "Invalid reservation of the status statement: A status reservation requires a non-empty reservationId without leading or trailing whitespace!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"after\":\"50c9583a4eed30e2876c69174061c53554f04e5e125eedb824c7e598d67697fd\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"previous\":\"593cfd0c15cf72fc67e01f8fc526021504508aed7909e9e53179b02657098cc6\",\"reservation\":{\"reservationId\":\" RES-2026-0043\"},\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":1,\"signedAt\":\"2026-10-17T18:05:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"reserved\",\"validFrom\":\"2026-10-17T18:05:00.000Z\",\"validUntil\":\"2026-10-17T18:30:00.000Z\",\"value\":\"NZNxN6wN8gSINbTfeWoQmIv+SCEhZ7Kf6Mq90UIPv3vFJlTvNIDvQkIjezqrrhArRJu4WpXUdDTv3fvZWpruDQ==\"}",
@@ -757,10 +739,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a reservation carrying a property it does not have, contractId. Without it, it is taken.",
-      "reasons": {
-        "wwcp-poi3": "Invalid reservation of the status statement: Unknown property 'contractId' of a status reservation!",
-        "wwcp-poi.ts": "A status reservation must not name the property 'contractId'!"
-      },
+      "reason": "Invalid reservation of the status statement: Unknown property 'contractId' of a status reservation!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"after\":\"50c9583a4eed30e2876c69174061c53554f04e5e125eedb824c7e598d67697fd\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"previous\":\"593cfd0c15cf72fc67e01f8fc526021504508aed7909e9e53179b02657098cc6\",\"reservation\":{\"contractId\":\"DE-EMP-C1234567\",\"reservationId\":\"RES-2026-0043\"},\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":1,\"signedAt\":\"2026-10-17T18:05:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"reserved\",\"validFrom\":\"2026-10-17T18:05:00.000Z\",\"validUntil\":\"2026-10-17T18:30:00.000Z\",\"value\":\"HwXwus84BAH+Np9TgRLxI/9bFUE89ozXQ0OGxhQ3mu/U3SbSOiQ2QDp3diqbLNu2dfIRHJzH5nbrsi3WzxkyDA==\"}",
@@ -806,7 +785,7 @@
       "expected": "refused",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement",
       "description": "Refuses a reservation whose expiresAt is written without milliseconds. Naming no expiresAt, it is taken.",
-      "reason": "The expiresAt of a status reservation must be written as yyyy-MM-ddTHH:mm:ss.fffZ",
+      "reason": "Invalid reservation of the status statement: The expiresAt of a status reservation must be written as yyyy-MM-ddTHH:mm:ss.fffZ!",
       "roamingNetworkId": "rn1",
       "operatorId": "DE*GEF",
       "statement": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1\",\"adminStatus\":\"operational\",\"after\":\"50c9583a4eed30e2876c69174061c53554f04e5e125eedb824c7e598d67697fd\",\"algorithm\":\"Ed25519\",\"entityId\":\"DE*GEF*E1*1\",\"entityType\":\"EVSE\",\"keyId\":\"317520b2ada79e989961e2a67aa9eb15c1fa4426fd0d65b4b64ecbae5137ff5f\",\"previous\":\"593cfd0c15cf72fc67e01f8fc526021504508aed7909e9e53179b02657098cc6\",\"reservation\":{\"expiresAt\":\"2026-10-17T18:30:00Z\",\"reservationId\":\"RES-2026-0043\"},\"roamingNetworkId\":\"rn1\",\"role\":\"chargingStationOperator\",\"sequence\":1,\"signedAt\":\"2026-10-17T18:05:00.000Z\",\"signer\":\"DE*GEF\",\"status\":\"reserved\",\"validFrom\":\"2026-10-17T18:05:00.000Z\",\"validUntil\":\"2026-10-17T18:30:00.000Z\",\"value\":\"OO0k2i6PLICz0Bmu/VZtbveGpn7FOI3sv5WMpMYmq6OAbnnLx6pN/UVmC15DMYVVQ5x0Q2xN4O0Y5u50VEG0Dg==\"}",
