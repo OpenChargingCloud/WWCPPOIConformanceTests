@@ -19240,6 +19240,64 @@
     },
     {
       "expected": "refused",
+      "id": "priceStatement-entity-spelling-case",
+      "kind": "entityPriceStatement",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 12.1",
+      "description": "The price statement of the evidence naming its EVSE DE*GEF*E1*1 as de*gef*E1*1, equal to it without case: one entity, named as the roaming network names it.",
+      "reason": "The price statement names the EVSE 'DE*GEF*E1*1' as 'de*gef*E1*1': it has to name it as the roaming network does!",
+      "document": {
+        "file": "driver/evidence-DE_GEF_E1_1.json",
+        "pointer": "/priceStatements/0",
+        "patch": [
+          {
+            "op": "replace",
+            "path": "/entityId",
+            "value": "de*gef*E1*1"
+          }
+        ]
+      },
+      "snapshot": {
+        "file": "published/QA-checkpoint-4-snapshot.json",
+        "pointer": ""
+      },
+      "stationProof": {
+        "file": "driver/evidence-DE_GEF_E1_1.json",
+        "pointer": "/chargingStationProof"
+      },
+      "trustAnchor": "published/QA-trustAnchor.txt",
+      "at": "2026-11-27T01:28:05.940Z"
+    },
+    {
+      "expected": "refused",
+      "id": "priceStatement-entity-marker-lowercase",
+      "kind": "entityPriceStatement",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 12.1",
+      "description": "The price statement of the evidence naming its EVSE de*gef*e1*1: the marker of an EVSE, E, in lowercase, which no identification of an EVSE has - refused as it is read.",
+      "reason": "Missing or invalid identification of the EVSE of the price statement!",
+      "document": {
+        "file": "driver/evidence-DE_GEF_E1_1.json",
+        "pointer": "/priceStatements/0",
+        "patch": [
+          {
+            "op": "replace",
+            "path": "/entityId",
+            "value": "de*gef*e1*1"
+          }
+        ]
+      },
+      "snapshot": {
+        "file": "published/QA-checkpoint-4-snapshot.json",
+        "pointer": ""
+      },
+      "stationProof": {
+        "file": "driver/evidence-DE_GEF_E1_1.json",
+        "pointer": "/chargingStationProof"
+      },
+      "trustAnchor": "published/QA-trustAnchor.txt",
+      "at": "2026-11-27T01:28:05.940Z"
+    },
+    {
+      "expected": "refused",
       "id": "checkpoint-price-statements-spelling",
       "kind": "checkpointPriceStatements",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 12.3",

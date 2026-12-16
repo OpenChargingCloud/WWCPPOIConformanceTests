@@ -1653,6 +1653,12 @@ function refusalVectors() {
     refuse({ id: 'priceStatement-entity-spelling', kind: 'entityPriceStatement', basis: `${SPEC}, 12.1`, description: 'The price statement of the evidence naming its EVSE DE*GEF*E1*1 as DE*GEF*E11, equal to it without "*": one entity, named as the roaming network names it.',
              reason: "The price statement names the EVSE 'DE*GEF*E1*1' as 'DE*GEF*E11': it has to name it as the roaming network does!",
              document: patched(EVIDENCE, '/priceStatements/0', [ { op: 'replace', path: '/entityId', value: 'DE*GEF*E11' } ]), ...ofEntity });
+    refuse({ id: 'priceStatement-entity-spelling-case', kind: 'entityPriceStatement', basis: `${SPEC}, 12.1`, description: 'The price statement of the evidence naming its EVSE DE*GEF*E1*1 as de*gef*E1*1, equal to it without case: one entity, named as the roaming network names it.',
+             reason: "The price statement names the EVSE 'DE*GEF*E1*1' as 'de*gef*E1*1': it has to name it as the roaming network does!",
+             document: patched(EVIDENCE, '/priceStatements/0', [ { op: 'replace', path: '/entityId', value: 'de*gef*E1*1' } ]), ...ofEntity });
+    refuse({ id: 'priceStatement-entity-marker-lowercase', kind: 'entityPriceStatement', basis: `${SPEC}, 12.1`, description: 'The price statement of the evidence naming its EVSE de*gef*e1*1: the marker of an EVSE, E, in lowercase, which no identification of an EVSE has - refused as it is read.',
+             reason: 'Missing or invalid identification of the EVSE of the price statement!',
+             document: patched(EVIDENCE, '/priceStatements/0', [ { op: 'replace', path: '/entityId', value: 'de*gef*e1*1' } ]), ...ofEntity });
 
     // ---- The price statements a checkpoint names (12.3): no two of one entity, in any spelling, and sequence that differ.
     //      Checkpoint 4 of the run, its tree of statements calculated anew over its three and one more - the first of
