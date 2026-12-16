@@ -638,6 +638,21 @@ function evTalerVectors() {
     // 3. EVTalerSignedMeterValue (verified against the stationProof of the run with an OCMF verifier)
     const tamperedOcmfText = Buffer.from(settled.meterValues[0].signedMeterData, 'base64').toString('utf8').replace('1234.567', '1234.568');
     const tamperedOcmfB64  = Buffer.from(tamperedOcmfText, 'utf8').toString('base64');
+
+    // The publicKey as OCPP stations send it after the application note of the Open Charge Alliance: the Base64 of the
+    // text "oca:base16:asn1:" followed by the DER in Base16 (5.6, WWCP_POI bceb020). It is not signed: the OCMF signature
+    // covers the signed meter data alone, so the value of the run with its key so written is verified as it is.
+    const OCA_PREFIX = quoted('libs/WWCP_POI/concepts/EVTaler.md', 'of the text `oca:base16:asn1:` followed by that DER in Base16', 'the publicKey of a signed meter value in the form of the OCA') && 'oca:base16:asn1:';
+    const ocaKey     = (text) => Buffer.from(`${OCA_PREFIX}${text}`, 'ascii').toString('base64');
+    const meterDER   = Buffer.from(settled.meterValues[0].publicKey, 'base64');
+    if (createPublicKey({ key: meterDER, format: 'der', type: 'spki' }).asymmetricKeyType !== 'ec')
+        fail('the publicKey of the signed meter value at the start of the run is no longer the DER of an EC key');
+    const OCA_INVALID = 'The public key of a signed meter value in the form "oca:base16:asn1:" must give its DER in Base16!';
+    const ocaVector  = (id, description, publicKey, outcome) => ({
+        id, description, basis: EVIDENCE_BASIS, evidenceFile: EVIDENCE, trustAnchor: TRUST_ANCHOR, at: EVIDENCE_AT, evseId: EVSE_ID,
+        document: stepRef('/settlement/meterValues/0', [ { op: 'replace', path: '/publicKey', value: publicKey } ]),
+        ...outcome,
+    });
     const signedMeterValues = [
         {
             id: 'evtaler-meter-start-of-the-run',
@@ -723,6 +738,18 @@ function evTalerVectors() {
             expected: 'refused',
             reason: "The proof gives no measurement public key of the meter of the EVSE 'DE*GEF*E1*1' or of its station that is the one of the signed meter value!",
         },
+        ocaVector('evtaler-meter-oca-key',           'The signed meter value at the start of the run naming its key as the OCA writes it, "oca:base16:asn1:" and the DER in lowercase Base16: the same key.',
+                  ocaKey(meterDER.toString('hex')),               { expected: 'accepted', verified: { keyId: meterKeyId, signedBy: 'DE*GEF*M1*1', ...startReading } }),
+        ocaVector('evtaler-meter-oca-key-uppercase', 'The signed meter value at the start of the run naming its key as the OCA writes it, the DER in uppercase Base16: the same key.',
+                  ocaKey(meterDER.toString('hex').toUpperCase()), { expected: 'accepted', verified: { keyId: meterKeyId, signedBy: 'DE*GEF*M1*1', ...startReading } }),
+        ocaVector('evtaler-meter-oca-key-other',     'The signed meter value at the start of the run naming, as the OCA writes it, the bytes 01 02 03 04, a key the proof does not give.',
+                  ocaKey('01020304'),                             { expected: 'refused', reason: "The proof gives no measurement public key of the meter of the EVSE 'DE*GEF*E1*1' or of its station that is the one of the signed meter value!" }),
+        ocaVector('evtaler-meter-oca-key-empty',     'A publicKey of "oca:base16:asn1:" alone, without a DER.',
+                  ocaKey(''),                                     { expected: 'refused', reason: OCA_INVALID }),
+        ocaVector('evtaler-meter-oca-key-odd',       'A publicKey of "oca:base16:asn1:" and the DER in Base16 without its last digit: an odd number of digits.',
+                  ocaKey(meterDER.toString('hex').slice(0, -1)),  { expected: 'refused', reason: OCA_INVALID }),
+        ocaVector('evtaler-meter-oca-key-not-hex',   'A publicKey of "oca:base16:asn1:" and the DER in Base16 whose first two digits are "zz".',
+                  ocaKey(`zz${meterDER.toString('hex').slice(2)}`), { expected: 'refused', reason: OCA_INVALID }),
         {
             id: 'evtaler-meter-tampered-signature',
             description: 'A signed meter value whose OCMF payload was altered after signing is refused by the verifier.',
