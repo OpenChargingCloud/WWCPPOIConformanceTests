@@ -1511,6 +1511,56 @@ function refusalVectors() {
     refuse({ id: 'priceStatement-role',        kind: 'priceStatement',
              reason: "A price statement is signed in the role 'chargingStationOperator'!", basis: `${SPEC}, 12.1`, description: 'Signed in the role eMobilityProvider: a price statement is signed in the role chargingStationOperator, refused before its signature is looked at.', document: patched('published/QA-checkpoint-4-priceStatements.json', '/0', [ { op: 'replace', path: '/role', value: 'eMobilityProvider' } ]), keysFrom: { file: 'published/QA-checkpoint-4-snapshot.json', pointer: '/roamingNetwork' } });
 
+    // ---- What a price statement is (12.1), read before its signature is looked at: each a statement of the run with
+    //      one property not as 12.1 writes it, refused in the words both give.
+    {
+        const STATEMENTS = 'published/QA-checkpoint-4-priceStatements.json';
+        const statement  = at(jsonRun(STATEMENTS), '/0');
+        if (statement.entityType !== 'EVSE' || statement.entityId !== 'DE*GEF*E1*1' || statement.sequence !== 0 || 'previous' in statement ||
+            typeof statement.after !== 'string' || statement.signedAt !== statement.validFrom || typeof statement.validUntil !== 'string')
+            fail(`${STATEMENTS}/0: no longer the first statement of DE*GEF*E1*1, made after a checkpoint, valid from when it was signed until a later time`);
+        const CONTEXT      = quoted(SPEC, 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/priceStatement/v1', 'the JSON-LD context of a price statement');
+        const STATUS_CTX   = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1';
+        const DIGEST       = sha256(utf8('the statement before'));
+        const msBefore     = (iso, ms) => new Date(Date.parse(iso) - ms).toISOString();
+        const statementVector = (id, description, reason, patch) =>
+            refuse({ id, kind: 'priceStatement', basis: `${SPEC}, 12.1`, description, reason, document: patched(STATEMENTS, '/0', patch), keysFrom: { file: 'published/QA-checkpoint-4-snapshot.json', pointer: '/roamingNetwork' } });
+
+        statementVector('priceStatement-unknown-property',            'Naming a location, which a price statement does not hold.',
+                        "Unknown property 'location' of a price statement!",                                                    [ { op: 'add',     path: '/location', value: 'Jena' } ]);
+        statementVector('priceStatement-context',                     'Naming the JSON-LD context of a status statement.',
+                        `The JSON-LD context of the price statement must be '${CONTEXT}'!`,                                     [ { op: 'replace', path: '/@context', value: STATUS_CTX } ]);
+        statementVector('priceStatement-entity-type-operator',        'Of the charging station operator DE*GEF, which is no charging pool, station or EVSE.',
+                        'The entity type of a price statement must be ChargingPool, ChargingStation or EVSE!',                 [ { op: 'replace', path: '/entityType', value: 'ChargingStationOperator' }, { op: 'replace', path: '/entityId', value: 'DE*GEF' } ]);
+        statementVector('priceStatement-entity-id-of-no-evse',        'Of the EVSE DE*GEF: an identification of an operator, no EVSE.',
+                        'Missing or invalid identification of the EVSE of the price statement!',                               [ { op: 'replace', path: '/entityId', value: 'DE*GEF' } ]);
+        statementVector('priceStatement-valid-from-without-milliseconds', 'Valid from a time written without milliseconds.',
+                        'The beginning of the validity must be written as yyyy-MM-ddTHH:mm:ss.fffZ!',                          [ { op: 'replace', path: '/validFrom', value: statement.validFrom.replace(/\.\d{3}Z$/, 'Z') } ]);
+        statementVector('priceStatement-valid-until-offset',          'Valid until the same time written with the offset +00:00.',
+                        'The end of the validity must be written as yyyy-MM-ddTHH:mm:ss.fffZ!',                                [ { op: 'replace', path: '/validUntil', value: statement.validUntil.replace('Z', '+00:00') } ]);
+        statementVector('priceStatement-sequence-negative',           'Of the sequence -1.',
+                        'Missing or invalid sequence!',                                                                         [ { op: 'replace', path: '/sequence', value: -1 } ]);
+        statementVector('priceStatement-sequence-text',               'Of the sequence "0", a text.',
+                        'Missing or invalid sequence!',                                                                         [ { op: 'replace', path: '/sequence', value: '0' } ]);
+        statementVector('priceStatement-previous-at-sequence-0',      'Of the sequence 0, naming the digest of a statement before it.',
+                        'A price statement names the digest of the one before it, unless it is the first one of its entity!',  [ { op: 'add',     path: '/previous', value: DIGEST } ]);
+        statementVector('priceStatement-previous-uppercase',          'Of the sequence 1, naming the digest of the statement before in uppercase hexadecimal digits.',
+                        'The digest of the statement before must be 64 lowercase hexadecimal digits!',                         [ { op: 'replace', path: '/sequence', value: 1 }, { op: 'add', path: '/previous', value: DIGEST.toUpperCase() } ]);
+        statementVector('priceStatement-after-not-a-checkpoint',      'Made after "checkpoint 4", which is no identification of a checkpoint.',
+                        'The checkpoint a price statement was made after must be a checkpoint identification!',                [ { op: 'replace', path: '/after', value: 'checkpoint 4' } ]);
+        statementVector('priceStatement-signed-at-without-milliseconds', 'Signed at a time written without milliseconds.',
+                        'The signing timestamp must be written as yyyy-MM-ddTHH:mm:ss.fffZ!',                                  [ { op: 'replace', path: '/signedAt', value: statement.signedAt.replace(/\.\d{3}Z$/, 'Z') } ]);
+        statementVector('priceStatement-without-value',               'Without the value of its signature.',
+                        'A price statement requires an algorithm, a key identification and a value!',                          [ { op: 'remove',  path: '/value' } ]);
+        statementVector('priceStatement-valid-from-before-signed',    'Valid from one millisecond before it was signed.',
+                        'A price statement is not valid before it was signed!',                                                 [ { op: 'replace', path: '/validFrom', value: msBefore(statement.signedAt, 1) } ]);
+        statementVector('priceStatement-valid-until-before-valid-from', 'Valid until one millisecond before it is valid from.',
+                        'A price statement must be valid until after it is valid from!',                                       [ { op: 'replace', path: '/validUntil', value: msBefore(statement.validFrom, 1) } ]);
+        quoted(SPEC, 'optional `validUntil` (> `validFrom`)', 'that a statement is valid until after it is valid from');
+        statementVector('priceStatement-valid-until-at-valid-from',   'Valid until the instant it is valid from: valid for no time at all.',
+                        'A price statement must be valid until after it is valid from!',                                       [ { op: 'replace', path: '/validUntil', value: statement.validFrom } ]);
+    }
+
     // ---- A price status is read before the signature is looked at (12.1): a statement whose price status is none is no
     //      price statement. No patch here leaves the signature valid, so each vector names the words both refuse it in,
     //      those of WWCP_POI3's ChargingPrices and ChargingTariffPrices, as WWCP_POI.TS reads it since 80afec7.
