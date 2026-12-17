@@ -1542,6 +1542,18 @@ function refusalVectors() {
                         'Missing or invalid sequence!',                                                                         [ { op: 'replace', path: '/sequence', value: -1 } ]);
         statementVector('priceStatement-sequence-text',               'Of the sequence "0", a text.',
                         'Missing or invalid sequence!',                                                                         [ { op: 'replace', path: '/sequence', value: '0' } ]);
+        // Beyond the highest sequence, 2^53 - 1, the highest integer every JSON reader holds exactly: one integer beyond
+        // it, one beyond 2^63 - 1 (no Int64 any more) and one beyond 2^64 - 1 (no UInt64 any more), each as the vector
+        // file writes it, a double printed as JSON.stringify prints it.
+        quoted(SPEC, '`sequence` (`0`..`2^53 − 1`)', 'the highest sequence of a price statement');
+        for (const [ id, value, written, description ] of [
+            [ 'priceStatement-sequence-beyond-2-53', 2 ** 53, '9007199254740992',     'Of the sequence 2^53, one beyond the highest, 2^53 − 1.' ],
+            [ 'priceStatement-sequence-beyond-2-63', 2 ** 63, '9223372036854776000',  'Of the sequence 9223372036854776000, beyond 2^63 − 1: no 64-bit signed integer.' ],
+            [ 'priceStatement-sequence-beyond-2-64', 2 ** 64, '18446744073709552000', 'Of the sequence 18446744073709552000, beyond 2^64 − 1: no 64-bit unsigned integer.' ] ]) {
+            if (JSON.stringify(value) !== written)
+                fail(`${id}: the sequence is written as ${JSON.stringify(value)}, not as ${written}`);
+            statementVector(id, description, 'Missing or invalid sequence!', [ { op: 'replace', path: '/sequence', value } ]);
+        }
         statementVector('priceStatement-previous-at-sequence-0',      'Of the sequence 0, naming the digest of a statement before it.',
                         'A price statement names the digest of the one before it, unless it is the first one of its entity!',  [ { op: 'add',     path: '/previous', value: DIGEST } ]);
         statementVector('priceStatement-previous-uppercase',          'Of the sequence 1, naming the digest of the statement before in uppercase hexadecimal digits.',
