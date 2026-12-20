@@ -16,9 +16,12 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   WWCP_POI3; a refusal by its `reason`, its `control` accepted), validates global ID uniqueness and schemas, and
   refuses to write on a mismatch; `--check` is the CI guard and `--check-mirror <dir>` verifies a vendored copy
   read-only. The format is in `test-vectors/README.md`.
-- **The frozen run** `test-vectors/runs/csharp-c94c762/` is what the C# examples A1 to A16 and MakeProofs of WWCP_POI
-  `c94c762` published. Every run of the examples makes new keys: it is frozen, not regenerated - replaced only when the
-  specification or the examples change what a run publishes (`c94c762`: example A15 gives the EV Taler merchant of
+- **The frozen run** `test-vectors/runs/csharp-9634070/` is what the C# examples A1 to A17 and MakeProofs of WWCP_POI
+  `9634070` published, built beside the masters of Styx, Hermod, COSE.NET, DCC.NET and MetrologicalCBOR.NET its CI
+  built with. Every run of the examples makes new keys: it is frozen, not regenerated - replaced only when the
+  specification or the examples change what a run publishes (`9634070`: calibration laboratories a party of their own,
+  EM-LAB in `calibrationLaboratories` of QA with its accreditation, example A17 the calibration certificate of the PTB
+  as XML, `published/EM-LAB-DCC-2026-0815.xml`; `csharp-c94c762` before, example A15 gives the EV Taler merchant of
   DE*GEF its `offersURL`, and DE*GEF and its pool P1 a `webPaymentURL`, in revision 10 of epoch 2; `csharp-039303b`
   before, the same documents as `csharp-c1b641b`, of the WWCP_POI
   whose key statements pass over a signature by a key they do not name, `5219653`, and whose example A1 tries what it
@@ -34,7 +37,7 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   versions, certificates for station and meter models with their components, `csharp-80e4ccc` before with new values
   given as the content holds them, `csharp-bc3b1bd` before with change sets identified by their content,
   `csharp-dbf39b0` before with the digests of price statements, `csharp-801bbce` before that).
-- **WWCP_POI.TS vendors everything** in `tests/vectors` (the runs as `csharp-c94c762` and `chargy-fc513cd`, the
+- **WWCP_POI.TS vendors everything** in `tests/vectors` (the runs as `csharp-9634070` and `chargy-fc513cd`, the
   documents the generator makes as `chargy`, next to the `poi-*.json`) and runs
   the golden vectors in its own suite, `tests/conformance.test.ts` with its loader `tests/conformance.ts`.
   `VendoredCopiesTests` fails on drift; `--mirror libs/WWCP_POI.TS/tests/vectors` refreshes the copy. A change of the
@@ -94,7 +97,14 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   generator signs with a key of its own that QA patched gives EM-LAB; the generator verifies each document's signature
   (ML-DSA-65, ES256, Ed25519) over its input as WWCP_POI3 writes it first. A document whose number text matters is
   given as `{ text }`: TS reads the vector files with `JSON.parse`, which would carry a patched 2^63 as
-  9223372036854776000.
+  9223372036854776000. A calibration certificate is signed by a key of its calibration laboratory (4.1,
+  `calibrationCertificates`) and names the number of an accreditation of it for its item valid when signed
+  (`qid-calibration-accreditation-*`; bundles under `requireAccreditedCalibration`, `requiredLaboratoryIds`). The
+  calibration certificate of the PTB as XML (`ptbCalibrationCertificate`, concepts/QIDigital.md 3.4, `requires`
+  the capability of the same name; `tools/vectors/ptb-calibration.mjs`): the one of example A17 as a file of the run,
+  patched as text, or signed anew as DCC.NET signs (Exclusive C14N of `tools/lib/xml.mjs`, ES256 after RFC 6979, RSA,
+  ML-DSA-65, two signatures of XPath Filter 2.0) with keys of its own QA patched gives EM-LAB; its `reason`s are the
+  sentences of 3.4, in its order.
 - **Session, meter and price publication verification** (`poi-verifier.json`, its section 9; `SPECIFICATION.md`
   sections 13 and 14, introduced in WWCP_POI.TS 0.2.0 and `WWCP_POI3/Verifier`): meter keys, historical meter
   evidence, session prices, receipts of witnesses, trust transitions, document keys of a CPO. Their documents are the fixtures of
@@ -154,13 +164,14 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1695 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 1788 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 1652 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
+TS 1745 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
 further change set signatures of the head of a snapshot, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
-WWCP_POI builds for `net11.0` since `50f772a`.
+WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET
+beside it (`libs/`, MetrologicalCBOR.NET a submodule of Styx and COSE.NET as well: `--recursive`).
 
 ## Ground rules
 
@@ -179,7 +190,7 @@ WWCP_POI builds for `net11.0` since `50f772a`.
 - The C# harness runs WWCP_POI3 with ICU, in the invariant culture (`Directory.Build.props`, `VectorFiles.cs`): under
   invariant globalization .NET on Windows finds no time zone by its IANA name, and offers in `Europe/Berlin` would be
   compared in UTC (O5 of `docs/implementation-deviations.md`).
-- CI gates the pinned submodules; `nightly.yml` advances all four to upstream HEADs (`branch = master` in
+- CI gates the pinned submodules; `nightly.yml` advances all seven to upstream HEADs (`branch = master` in
   `.gitmodules`) and runs the C# examples of WWCP_POI master against WWCP_POI.TS (informational).
 - Commands handed to the user are Windows PowerShell 5.1: no `&&`, Windows paths, tool directory flags
   (`npm --prefix`, `git -C`) instead of `cd`.

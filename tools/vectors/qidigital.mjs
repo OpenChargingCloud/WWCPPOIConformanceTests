@@ -20,6 +20,7 @@ import { coseKeyOf, ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mj
 import { CHILD_PARENTS, canonical, effectiveTreeOf, hashOf, mth, parseRaw, skeletonOf } from '../lib/encoding.mjs';
 import { applyPatch, at, ids, jsonRun, quoted, readRun, vectorFile } from '../lib/io.mjs';
 import { keyOf, seedOf } from '../lib/poi.mjs';
+import { ptbCalibrationVectors } from './ptb-calibration.mjs';
 
 
 // =====================================================================================================================
@@ -53,7 +54,7 @@ function qiDigitalVectors() {
 
     // The anchor: each document signed by a key of its issuer in QA, over its signature input as WWCP_POI3 writes it
     // (AQIDigitalDocument): its JSON-LD context, its content and its signature without its value, in canonical JSON.
-    const signingKeys = new Map([ ...qa.conformityAssessmentBodies, ...qa.energyMeterManufacturers ].flatMap(party => (party.signingKeys ?? []).map(key => [ key['@id'], { party: party['@id'], key } ])));
+    const signingKeys = new Map([ ...qa.conformityAssessmentBodies, ...qa.calibrationLaboratories, ...qa.energyMeterManufacturers ].flatMap(party => (party.signingKeys ?? []).map(key => [ key['@id'], { party: party['@id'], key } ])));
     for (const file of Object.keys(KINDS)) {
         const document  = parseRaw(readRun(file));
         const signing   = signingKeys.get(document.signature?.keyId) ?? fail(`${file}: signed by no signing key of QA`);
@@ -65,13 +66,13 @@ function qiDigitalVectors() {
 
     quoted(EXAMPLE_A14, 'each of a conformity assessment body of `QA` with its number, notified for its', 'what a certificate of conformity is checked against');
     quoted(EXAMPLE_A14, 'signed by a key of the manufacturer of its model that may sign `models`; each notified body it names', 'what a declaration of conformity is checked against');
-    quoted(EXAMPLE_A14, 'signed by a key of its laboratory that may sign `certificates`; its item the meter of', 'what a calibration certificate is checked against');
+    quoted(EXAMPLE_A14, 'of a calibration laboratory of `QA`, signed by its key that may sign\n  `calibrationCertificates`; the laboratory accredited when it signed for the type of its item, an energy meter, and\n  its code, if it names one, the number of that accreditation', 'what a calibration certificate is checked against');
     quoted(EXAMPLE_A14, 'A certificate of module D, D1, E, E1, H or H1 names a manufacturer, one of module B, F, F1 or G a model:', 'which certificates name a manufacturer');
 
     // Where the vectors patch QA and the documents, each guarded: a pointer that names another thing fails here.
     const named   = (document, pointer, id, what) => at(document, `${pointer}/@id`) === id ? pointer : fail(`${what}#${pointer} is not ${id}`);
-    const emLab   = named(qa, '/conformityAssessmentBodies/1', 'EM-LAB', QA);
-    const ptb     = named(qa, '/conformityAssessmentBodies/2', 'PTB', QA);
+    const emLab   = named(qa, '/calibrationLaboratories/0', 'EM-LAB', QA);
+    const ptb     = named(qa, '/conformityAssessmentBodies/1', 'PTB', QA);
     const saale   = named(qa, '/energyMeterManufacturers/1', 'SAALE', QA);
     const sm3     = named(qa, `${saale}/energyMeterModels/0`, 'SM-3', QA);
     const acMeter = named(qa, '/chargingStationOperators/0/energyMeterTemplates/0', 'DE*GEF*EMT_AC', QA);
@@ -151,15 +152,46 @@ function qiDigitalVectors() {
     refuse('qid-type-examination-other-number',  'verify', B,    'QA naming the PTB the notified body 0103: the certificate is of the notified body 0102.', "is the notified body '0103', not '0102'", { network: [ { op: 'replace', path: `${ptb}/notifiedBodyNumber`, value: '0103' } ] });
     refuse('qid-type-examination-firmware-of-no-model', 'verify', B, 'QA with the SM-3 on the firmware 1.0.8 alone, and the template of the AC meter with it: the certificate is for the firmware 1.0.7, which the model no longer has.', "The firmware version '1.0.7' is none of the model 'SM-3' of 'SAALE'!", { network: [ { op: 'replace', path: `${sm3}/firmwareVersions`, value: [ '1.0.8' ] }, { op: 'replace', path: `${acMeter}/firmwareVersion`, value: '1.0.8' } ] });
     refuse('qid-calibration-meter-updated',      'verify', DCC,  'QA with the meter of DE*GEF*E2*1 on the firmware 1.0.8 since, a version of the SM-3 as well: a meter changed since is no longer the one calibrated.', "runs the firmware version '1.0.8', not '1.0.7'!", { network: [ { op: 'replace', path: `${sm3}/firmwareVersions`, value: [ '1.0.7', '1.0.8' ] }, { op: 'replace', path: `${acMeter}/firmwareVersion`, value: '1.0.8' } ] });
-    refuse('qid-calibration-without-laboratory', 'verify', DCC,  'QA without EM-LAB: the laboratory of a calibration certificate is a conformity assessment body of the roaming network.', "The calibration laboratory 'EM-LAB' of the digital calibration certificate 'DCC-2026-0815' is no conformity assessment body of the roaming network 'QA'!", { network: [ { op: 'remove', path: emLab } ] });
-    refuse('qid-calibration-key-for-party',      'verify', DCC,  'QA with the key EM-LAB signed with for its own properties only: a calibration certificate is signed by a key that may sign certificates.', "may not sign 'certificates', only 'party'", { network: [ { op: 'replace', path: `${labKey}/usages`, value: [ 'party' ] } ] });
-    refuse('qid-calibration-key-ended-before',   'verify', DCC,  'QA with the key EM-LAB signed with ended before it signed.', ", when the digital calibration certificate 'DCC-2026-0815' was signed!", { network: [ { op: 'replace', path: `${labKey}/notAfter`, value: '2026-11-27T01:28:10.470Z' } ] });
+    refuse('qid-calibration-without-laboratory', 'verify', DCC,  'QA without its calibration laboratories: the laboratory of a calibration certificate is a calibration laboratory of the roaming network.', "The calibration laboratory 'EM-LAB' of the digital calibration certificate 'DCC-2026-0815' is not one of the roaming network 'QA'!", { network: [ { op: 'remove', path: '/calibrationLaboratories' } ] });
+    refuse('qid-calibration-key-for-party',      'verify', DCC,  'QA with the key EM-LAB signed with for its own properties only: a calibration certificate is signed by a key that may sign calibration certificates.', "may not sign 'calibrationCertificates', only 'party'", { network: [ { op: 'replace', path: `${labKey}/usages`, value: [ 'party' ] } ] });
+    refuse('qid-calibration-key-ended-before',   'verify', DCC,  'QA with the key EM-LAB signed with ended before it signed.', ", when the digital calibration certificate 'DCC-2026-0815' was signed!", { network: [ { op: 'replace', path: `${labKey}/notAfter`, value: '2026-12-20T20:11:55.243Z' } ] });
+    // ---- Refused: the laboratory not accredited for the item of the certificate when it signed (concepts/QIDigital.md
+    //      3.3, SPECIFICATION.md 4.1 and 14.10): its code names no accreditation for an energy meter valid at signedAt.
+    //      The accreditations are the roaming network operator's, the certificate stays as signed; each checked after
+    //      its signature.
+
+    const accreditation = `${emLab}/accreditations/0`;
+    const dccSignedAt   = documents[DCC].signature.signedAt;
+    const millisecond   = (instant, by) => new Date(Date.parse(instant) + by).toISOString();
+    if (JSON.stringify(at(qa, emLab).accreditations?.map(a => [ a.accreditationBody, a.number, a.itemTypes.join() ])) !== JSON.stringify([ [ 'DAkkS', documents[DCC].calibrationLaboratoryCode, 'EnergyMeter' ] ]))
+        fail(`${QA}#${emLab}: no longer accredited by the DAkkS for energy meters alone, under the code of the certificate`);
+    const noAccreditation = `The calibration laboratory code '${documents[DCC].calibrationLaboratoryCode}' of the digital calibration certificate 'DCC-2026-0815' is no accreditation of the calibration laboratory 'EM-LAB' for an energy meter valid at ${dccSignedAt}!`;
+
+    refuse('qid-calibration-accreditation-other-item',   'verify', DCC, 'QA with the accreditation of EM-LAB for charging stations alone: the certificate is of an energy meter.', noAccreditation,
+           { network: [ { op: 'replace', path: `${accreditation}/itemTypes`, value: [ 'ChargingStation' ] } ] });
+    refuse('qid-calibration-accreditation-ended-before', 'verify', DCC, 'QA with the accreditation of EM-LAB ended a millisecond before the certificate was signed.', noAccreditation,
+           { network: [ { op: 'replace', path: `${accreditation}/validUntil`, value: millisecond(dccSignedAt, -1) } ] });
+    refuse('qid-calibration-accreditation-not-yet',      'verify', DCC, 'QA with the accreditation of EM-LAB beginning a millisecond after the certificate was signed.', noAccreditation,
+           { network: [ { op: 'replace', path: `${accreditation}/validFrom`, value: millisecond(dccSignedAt, 1) } ] });
+    refuse('qid-calibration-accreditation-other-number', 'verify', DCC, 'QA with the accreditation of EM-LAB under another number, D-K-99999-01-00: the code of the certificate names none of its accreditations.', noAccreditation,
+           { network: [ { op: 'replace', path: `${accreditation}/number`, value: 'D-K-99999-01-00' } ] });
+    refuse('qid-calibration-accreditation-none',         'verify', DCC, 'QA with EM-LAB without accreditations: a laboratory without them is one, but the code of its certificate names none (checked whatever the policy).', noAccreditation,
+           { network: [ { op: 'remove', path: `${emLab}/accreditations` } ] });
+    take('qid-calibration-accreditation-ends-as-signed', 'verify', DCC, 'QA with the accreditation of EM-LAB ending at the very millisecond the certificate was signed: valid from validFrom to validUntil, both included.',
+         { network: [ { op: 'replace', path: `${accreditation}/validUntil`, value: dccSignedAt } ] });
+    take('qid-calibration-accreditation-begins-as-signed', 'verify', DCC, 'QA with the accreditation of EM-LAB beginning at the very millisecond the certificate was signed.',
+         { network: [ { op: 'replace', path: `${accreditation}/validFrom`, value: dccSignedAt } ] });
+    take('qid-calibration-accreditation-after-ended',    'verify', DCC, 'At a time after the accreditation of EM-LAB ended, but its key still valid: an accreditation that ended since does not withdraw a certificate signed while it held.',
+         { network: [ { op: 'replace', path: `${accreditation}/validUntil`, value: millisecond(dccSignedAt, 1000) } ] });
+    take('qid-calibration-accreditation-number-in-lower-case', 'verify', DCC, 'QA with the number of the accreditation of EM-LAB written in lower case, d-k-12345-01-00: the code is compared without case.',
+         { network: [ { op: 'replace', path: `${accreditation}/number`, value: documents[DCC].calibrationLaboratoryCode.toLowerCase() } ] });
+
     refuse('qid-declaration-key-of-no-manufacturer', 'verify', DDOC, 'QA without the key SAALE signed with for its models: a declaration is signed by a key of the manufacturer of its model.', "is no signing key of the energy meter manufacturer 'SAALE'", { network: [ { op: 'remove', path: ddocKey } ] });
 
     // ---- Refused: at another time.
 
-    refuse('qid-quality-system-expired',         'verify', D,    'After the approval of the quality system ended (validUntil, three years).', "'DE-26-QS-PTB-0042' is not valid at 2029-11-28T00:00:00.000Z!", { at: '2029-11-28T00:00:00.000Z' });
-    refuse('qid-calibration-key-ended',          'verify', DCC,  'After the key EM-LAB signed with ended (notAfter, a year): the key is valid when it signed and when the certificate is checked.', "of the calibration laboratory 'EM-LAB' is not valid at 2027-11-28T00:00:00.000Z!", { at: '2027-11-28T00:00:00.000Z' });
+    refuse('qid-quality-system-expired',         'verify', D,    'After the approval of the quality system ended (validUntil, three years).', "'DE-26-QS-PTB-0042' is not valid at 2029-12-21T00:00:00.000Z!", { at: '2029-12-21T00:00:00.000Z' });
+    refuse('qid-calibration-key-ended',          'verify', DCC,  'After the key EM-LAB signed with ended (notAfter, a year): the key is valid when it signed and when the certificate is checked.', "of the calibration laboratory 'EM-LAB' is not valid at 2027-12-21T00:00:00.000Z!", { at: '2027-12-21T00:00:00.000Z' });
 
     // ---- Refused: the declaration against a certificate it does not name as it is. No signature is looked at here, the
     //      certificate's own check tells whether it is valid.
@@ -230,14 +262,14 @@ function qiDigitalVectors() {
         fail(`${QA}#${stationOf}: not a station of the template DE*GEF*ST_AC alone`);
 
     const SERIAL    = 'GD-AC44-2026-0002';
-    const labCerts  = keyOf('Ed25519', seedOf('EM-LAB, certificates'), { notAfter: at(qa, `${labKey}/notAfter`), usages: [ 'certificates' ] });
+    const labCerts  = keyOf('Ed25519', seedOf('EM-LAB, certificates'), { notAfter: at(qa, `${labKey}/notAfter`), usages: [ 'calibrationCertificates' ] });
     const labKeys   = at(qa, `${emLab}/signingKeys`);
     const keyAt     = labKeys.filter(key => key['@id'] < labCerts.id).length;
 
     const item      = { type: 'ChargingStation', id: station['@id'], manufacturerId: template.manufacturerId, modelId: template.modelId, serialNumber: SERIAL,
                         hardwareRevision: template.hardwareRevision, firmwareVersion: template.firmwareVersion };
     const raw       = parseRaw(readRun(DCC));
-    const unsigned  = { signedAt: '2026-11-27T01:28:20.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
+    const unsigned  = { signedAt: '2026-12-20T20:12:05.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
     const signature = { ...unsigned, value: labCerts.sign(canonical({ ...raw, '@id': 'DCC-2026-0816', item, signature: unsigned })) };
 
     if (verifiesWith(signature.algorithm, labCerts.json.key, canonical({ ...raw, '@id': 'DCC-2026-0816', item, signature: unsigned }), signature.value) !== true)
@@ -246,22 +278,26 @@ function qiDigitalVectors() {
     const ofStation   = [ { op: 'replace', path: '/@id', value: 'DCC-2026-0816' }, { op: 'replace', path: '/item', value: item }, { op: 'replace', path: '/signature', value: signature } ];
     const withKey     = { op: 'add', path: `${emLab}/signingKeys/${keyAt}`, value: labCerts.json };
     const serialOf    = (serialNumber) => ({ op: 'add', path: `${stationOf}/serialNumber`, value: serialNumber });
-    const atStation   = caseOf('verify', DCC, { document: ofStation, network: [ withKey, serialOf(SERIAL) ] });
+    // EM-LAB accredited for charging stations as well: QA names its accreditation for energy meters alone.
+    const forStations = { op: 'replace', path: `${emLab}/accreditations/0/itemTypes`, value: [ 'ChargingStation', 'EnergyMeter' ] };
+    const atStation   = caseOf('verify', DCC, { document: ofStation, network: [ withKey, serialOf(SERIAL), forStations ] });
 
     // Refused but for what it is about: its control the certificate against QA with the key and the serial number.
     const refuseOfStation = (id, description, reason, network, more = {}) =>
         vectors.push({ id, kind: KINDS[DCC], check: 'verify', expected: 'refused', basis: BASIS, description, reason, ...caseOf('verify', DCC, { document: ofStation, network }), control: atStation, ...more });
 
     vectors.push({ id: 'qid-calibration-station', kind: KINDS[DCC], check: 'verify', expected: 'accepted', basis: BASIS,
-                   description: `A calibration certificate of the charging station DE*GEF*S2, signed by a key of EM-LAB for certificates, against QA with that key and the station with the serial number ${SERIAL}: its item the station as QA names it at runtime, with its serial number.`,
+                   description: `A calibration certificate of the charging station DE*GEF*S2, signed by a key of EM-LAB for calibration certificates, against QA with that key, EM-LAB accredited for charging stations as well, and the station with the serial number ${SERIAL}: its item the station as QA names it at runtime, with its serial number.`,
                    ...atStation });
 
     refuseOfStation('qid-calibration-station-key-of-no-laboratory', 'The calibration certificate of the station against QA without the key it was signed with: a calibration certificate is signed by a key of its laboratory.',
-                    "is no signing key of the calibration laboratory 'EM-LAB'", [ serialOf(SERIAL) ]);
+                    "is no signing key of the calibration laboratory 'EM-LAB'", [ serialOf(SERIAL), forStations ]);
     refuseOfStation('qid-calibration-station-replaced', 'The calibration certificate of the station against QA with the station of another serial number, replaced by another one of the same model and versions: it is not the one calibrated.',
-                    `has the serial number 'GD-AC44-2026-0003', not '${SERIAL}'!`, [ withKey, serialOf('GD-AC44-2026-0003') ]);
+                    `has the serial number 'GD-AC44-2026-0003', not '${SERIAL}'!`, [ withKey, serialOf('GD-AC44-2026-0003'), forStations ]);
     refuseOfStation('qid-calibration-station-without-serial-number', 'The calibration certificate of the station against QA naming no serial number of the station: the station of the certificate is one of a serial number.',
-                    `has the serial number '', not '${SERIAL}'!`, [ withKey ]);
+                    `has the serial number '', not '${SERIAL}'!`, [ withKey, forStations ]);
+    refuseOfStation('qid-calibration-station-not-accredited', 'The calibration certificate of the station against QA with EM-LAB accredited for energy meters alone, as published: its code names no accreditation for a charging station.',
+                    `The calibration laboratory code '${documents[DCC].calibrationLaboratoryCode}' of the digital calibration certificate 'DCC-2026-0816' is no accreditation of the calibration laboratory 'EM-LAB' for a charging station valid at ${signature.signedAt}!`, [ withKey, serialOf(SERIAL) ]);
 
     const PROFILE_DOC = 'libs/WWCP_POI/concepts/QIDigital.md';
     quoted(SPEC,        '### 14.10 QI-Digital metrological documents and bundle verification', 'section 14.10 of SPECIFICATION.md');
@@ -318,8 +354,8 @@ function qiDigitalVectors() {
     };
     const alphaId   = rnoKey('alpha-id',   { holder: 'Alpha' });
     const betaId    = rnoKey('beta-id',    { holder: 'Beta' });
-    const alphaSign = rnoKey('alpha-sign', { notAfter: '2027-11-27T00:00:00.000Z', holder: 'Alpha', usages: [ 'party' ] });
-    const betaSign  = rnoKey('beta-sign',  { notAfter: '2027-11-27T00:00:00.000Z', holder: 'Beta',  usages: [ 'party' ] });
+    const alphaSign = rnoKey('alpha-sign', { notAfter: '2027-12-20T00:00:00.000Z', holder: 'Alpha', usages: [ 'party' ] });
+    const betaSign  = rnoKey('beta-sign',  { notAfter: '2027-12-20T00:00:00.000Z', holder: 'Beta',  usages: [ 'party' ] });
     const idKeys    = [ alphaId, betaId ].sort((a, b) => a.id < b.id ? -1 : 1);
 
     const signRno = (signer, ctx, fields) => ({
@@ -334,7 +370,7 @@ function qiDigitalVectors() {
         identityKeys:             idKeys.map(k => k.json),
         minConsensus:             2,
         signedAt:                 '2026-10-20T00:00:00.000Z',
-        validUntil:               '2026-12-20T00:00:00.000Z',
+        validUntil:               '2027-01-20T00:00:00.000Z',
     };
     const rnoKeyStatement = {
         ...stmtFields,
@@ -350,7 +386,7 @@ function qiDigitalVectors() {
     const rawQa       = parseRaw(readRun(QA));
     const emtAcObj    = at(rawQa, acMeter);
     const rawTemplate = at(rawQa, stAC);
-    const s2Meta      = { created: '2026-11-27T01:27:58.325Z', lastChange: '2026-11-27T01:27:58.325Z' };
+    const s2Meta      = { created: '2026-12-20T20:11:43.646Z', lastChange: '2026-12-20T20:11:43.646Z' };
     const s2Meter1    = {
         '@id':              'DE*GEF*M2*1',
         role:               emtAcObj.role,
@@ -411,12 +447,13 @@ function qiDigitalVectors() {
         chargingStationManufacturers: rawQa.chargingStationManufacturers,
         energyMeterManufacturers:     rawQa.energyMeterManufacturers,
         conformityAssessmentBodies:   rawQa.conformityAssessmentBodies,
+        calibrationLaboratories:      rawQa.calibrationLaboratories,
         ...s2Meta,
     };
 
     const s2Root       = effectiveTreeOf(effNetwork, 'sha256');
     const s2CommitId   = sha256(utf8('qidigital-s2-proof-commit'));
-    const ATTEST_UNTIL = '2026-11-27T01:35:00.000Z';
+    const ATTEST_UNTIL = '2026-12-20T20:18:45.000Z';
     const s2TrustAnchor = canonical({
         '@id':          'QA',
         '@context':     CONTEXT + 'trustAnchor/v2',
@@ -425,7 +462,7 @@ function qiDigitalVectors() {
         minConsensus:   2,
     });
 
-    const buildS2StationProof = (includeBodyIds) => {
+    const buildS2StationProof = (includeBodyIds, includeLaboratoryIds = []) => {
         const hash      = hashOf('sha256');
         const rootSkel  = skeletonOf(effNetwork, 'roaming network', hash);
 
@@ -465,6 +502,12 @@ function qiDigitalVectors() {
         if (bodyIndices.length > 0)
             rootSkel.conformityAssessmentBodies = partialLeaves(bodies, 'conformity assessment body', bodyIndices);
 
+        // The calibration laboratories asked for (?calibrationLaboratoryIds=), each completely: none has child arrays.
+        const laboratories      = effNetwork.calibrationLaboratories;
+        const laboratoryIndices = includeLaboratoryIds.map(id => laboratories.findIndex(l => l['@id'] === id)).filter(i => i >= 0);
+        if (laboratoryIndices.length > 0)
+            rootSkel.calibrationLaboratories = partialLeaves(laboratories, 'calibration laboratory', laboratoryIndices);
+
         const attestOf = (sk) => {
             const fields = {
                 roamingNetworkId: 'QA',
@@ -473,7 +516,7 @@ function qiDigitalVectors() {
                 eTag:             [ 'effectiveTree', 'sha256', 'hex', s2Root ],
                 role:             'roamingNetworkOperator',
                 signer:           'OCC',
-                signedAt:         '2026-11-27T01:20:00.000Z',
+                signedAt:         '2026-12-20T20:04:00.000Z',
                 validUntil:       ATTEST_UNTIL,
             };
             return { ...fields, ...signRno(sk, CONTEXT + 'attestation/v1', fields) };
@@ -493,7 +536,7 @@ function qiDigitalVectors() {
     const resignDcc = (mutator) => {
         const cloneDcc = parseRaw(readRun(DCC));
         mutator(cloneDcc);
-        const sigHead  = { signedAt: '2026-11-27T01:28:20.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
+        const sigHead  = { signedAt: '2026-12-20T20:12:05.000Z', algorithm: labCerts.algorithm, keyId: labCerts.id };
         cloneDcc.signature = { ...sigHead, value: labCerts.sign(canonical({ ...cloneDcc, signature: sigHead })) };
         anchor('re-signed DCC variant', verifiesWith(sigHead.algorithm, labCerts.json.key, canonical({ ...cloneDcc, signature: sigHead }), cloneDcc.signature.value), true);
         return { text: canonical(cloneDcc) };
@@ -503,10 +546,24 @@ function qiDigitalVectors() {
     const dueDccDoc     = resignDcc(doc => { doc.recalibrationDue = AT; });
     const validLabCertsDccDoc = resignDcc(() => {});
 
+    // ---- A calibration certificate naming no code, signed anew: accredited all the same where its laboratory names an
+    //      accreditation for its item valid when it was signed (concepts/QIDigital.md 3.3, step 2), else refused unless the
+    //      verifier does not require an accredited calibration (requireAccreditedCalibration, bundles below).
+    const withoutCodeDoc  = resignDcc(doc => { delete doc.calibrationLaboratoryCode; });
+    const withoutCode     = caseOf('verify', DCC, { text: withoutCodeDoc.text, network: [ withKey ] });
+    const unaccredited    = [ withKey, { op: 'remove', path: `${emLab}/accreditations` } ];
+    vectors.push({ id: 'qid-calibration-without-code', kind: KINDS[DCC], check: 'verify', expected: 'accepted', basis: BASIS,
+                   description: 'The calibration certificate of the meter naming no calibration laboratory code, signed anew by a key of EM-LAB for calibration certificates: EM-LAB accredited for energy meters when it signed.',
+                   ...withoutCode });
+    vectors.push({ id: 'qid-calibration-without-code-unaccredited', kind: KINDS[DCC], check: 'verify', expected: 'refused', basis: BASIS,
+                   description: 'The calibration certificate naming no code against QA with EM-LAB without accreditations: an accredited calibration is required unless told otherwise.',
+                   reason: `The calibration laboratory 'EM-LAB' names no accreditation for an energy meter valid at ${JSON.parse(withoutCodeDoc.text).signature.signedAt}!`,
+                   ...caseOf('verify', DCC, { text: withoutCodeDoc.text, network: unaccredited }), control: withoutCode });
+
     const BUNDLE_BASIS    = `${SPEC}, 14.10; ${PROFILE_DOC}`;
-    const fullProof       = buildS2StationProof([ 'EM-LAB', 'PTB' ]);
+    const fullProof       = buildS2StationProof([ 'PTB' ], [ 'EM-LAB' ]);
     const ptbOnlyProof    = buildS2StationProof([ 'PTB' ]);
-    const labOnlyProof    = buildS2StationProof([ 'EM-LAB' ]);
+    const labOnlyProof    = buildS2StationProof([], [ 'EM-LAB' ]);
     const noBodiesProof   = buildS2StationProof([]);
     const fullDocs        = [ run(B), run(D), run(DDOC), run(DCC) ];
     const conformityDocs  = [ run(B), run(D), run(DDOC) ];
@@ -552,10 +609,11 @@ function qiDigitalVectors() {
                  targetItemId:     'DE*GEF*M2*1',
                  validUntil:       minChainValidUntil,
                  documentIds:      [ 'DE-26-M-PTB-0108', 'DE-26-QS-PTB-0042', 'DoC-SM-3-2026-01', 'DCC-2026-0815' ],
-                 requiredBodyIds:  [ 'EM-LAB', 'PTB' ] });
+                 requiredBodyIds:  [ 'PTB' ],
+                 requiredLaboratoryIds: [ 'EM-LAB' ] });
 
     takeBundle('qid-bundle-proof-full-chain',
-               'Full metrological chain verified offline against an RNO-quorum-attested ChargingStationProof (?conformityAssessmentBodyIds=EM-LAB,PTB) and TrustAnchor.',
+               'Full metrological chain verified offline against an RNO-quorum-attested ChargingStationProof (?conformityAssessmentBodyIds=PTB&calibrationLaboratoryIds=EM-LAB) and TrustAnchor.',
                fullProofControl,
                { trustSource:      'station-proof',
                  complianceLevel:  'full-metrological-chain',
@@ -563,7 +621,8 @@ function qiDigitalVectors() {
                  targetItemId:     'DE*GEF*M2*1',
                  validUntil:       ATTEST_UNTIL,
                  documentIds:      [ 'DE-26-M-PTB-0108', 'DE-26-QS-PTB-0042', 'DoC-SM-3-2026-01', 'DCC-2026-0815' ],
-                 requiredBodyIds:  [ 'EM-LAB', 'PTB' ] });
+                 requiredBodyIds:  [ 'PTB' ],
+                 requiredLaboratoryIds: [ 'EM-LAB' ] });
 
     takeBundle('qid-bundle-proof-conformity-only',
                'Module B D-CoC, Module D D-CoC and DDoC (without a DCC) verified against a station proof including PTB -> conformity-assessed.',
@@ -574,10 +633,11 @@ function qiDigitalVectors() {
                  targetItemId:     'DE*GEF*M2*1',
                  validUntil:       ATTEST_UNTIL,
                  documentIds:      [ 'DE-26-M-PTB-0108', 'DE-26-QS-PTB-0042', 'DoC-SM-3-2026-01' ],
-                 requiredBodyIds:  [ 'PTB' ] });
+                 requiredBodyIds:  [ 'PTB' ],
+                 requiredLaboratoryIds: [] });
 
     takeBundle('qid-bundle-proof-calibrated-only',
-               'Standalone DCC verified against a station proof including EM-LAB without an explicit selector: target item resolves from DCC.item -> calibrated.',
+               'Standalone DCC verified against a station proof including the calibration laboratory EM-LAB (?calibrationLaboratoryIds=EM-LAB) without an explicit selector: target item resolves from DCC.item -> calibrated.',
                { trustAnchor: s2TrustAnchor, stationProof: labOnlyProof, documents: [ run(DCC) ], at: AT },
                { trustSource:      'station-proof',
                  complianceLevel:  'calibrated',
@@ -585,7 +645,8 @@ function qiDigitalVectors() {
                  targetItemId:     'DE*GEF*M2*1',
                  validUntil:       ATTEST_UNTIL,
                  documentIds:      [ 'DCC-2026-0815' ],
-                 requiredBodyIds:  [ 'EM-LAB' ] });
+                 requiredBodyIds:  [],
+                 requiredLaboratoryIds: [ 'EM-LAB' ] });
 
     takeBundle('qid-bundle-proof-incomplete-declaration-allowed',
                'Module B D-CoC and DDoC (omitting Module D D-CoC) accepted when requireCompleteDeclarationCertificates is explicitly disabled.',
@@ -601,11 +662,12 @@ function qiDigitalVectors() {
                  targetItemId:     'DE*GEF*M2*1',
                  validUntil:       ATTEST_UNTIL,
                  documentIds:      [ 'DE-26-M-PTB-0108', 'DoC-SM-3-2026-01' ],
-                 requiredBodyIds:  [ 'PTB' ] });
+                 requiredBodyIds:  [ 'PTB' ],
+                 requiredLaboratoryIds: [] });
 
     takeBundle('qid-bundle-station-calibration',
-               'Charging-station DCC verified with meterSource "charging-station" against QA carrying station serial number GD-AC44-2026-0002.',
-               { network:           network([ withKey, serialOf(SERIAL) ]),
+               'Charging-station DCC verified with meterSource "charging-station" against QA carrying station serial number GD-AC44-2026-0002, EM-LAB accredited for charging stations as well.',
+               { network:           network([ withKey, serialOf(SERIAL), forStations ]),
                  documents:         [ run(DCC, ofStation) ],
                  at:                AT,
                  chargingStationId: 'DE*GEF*S2',
@@ -616,7 +678,26 @@ function qiDigitalVectors() {
                  targetItemId:     'DE*GEF*S2',
                  validUntil:       new Date(Date.parse(at(qa, `${labKey}/notAfter`))).toISOString(),
                  documentIds:      [ 'DCC-2026-0816' ],
-                 requiredBodyIds:  [ 'EM-LAB' ] });
+                 requiredBodyIds:  [],
+                 requiredLaboratoryIds: [ 'EM-LAB' ] });
+
+    const unaccreditedControl = {
+        network:      network(unaccredited),
+        documents:    [ withoutCodeDoc ],
+        at:           AT,
+        policy:       { requireAccreditedCalibration: false },
+    };
+    takeBundle('qid-bundle-calibration-not-accredited-allowed',
+               'A DCC naming no code of EM-LAB without accreditations, accepted where requireAccreditedCalibration is disabled: its laboratory a calibration laboratory of QA all the same.',
+               unaccreditedControl,
+               { trustSource:      'roaming-network',
+                 complianceLevel:  'calibrated',
+                 targetItemType:   'EnergyMeter',
+                 targetItemId:     'DE*GEF*M2*1',
+                 validUntil:       new Date(Date.parse(at(qa, `${labKey}/notAfter`))).toISOString(),
+                 documentIds:      [ 'DCC-2026-0815' ],
+                 requiredBodyIds:  [],
+                 requiredLaboratoryIds: [ 'EM-LAB' ] });
 
     // Refused bundle vectors (10)
     refuseBundle('qid-bundle-empty',
@@ -638,7 +719,7 @@ function qiDigitalVectors() {
                  fullProofControl);
 
     refuseBundle('qid-bundle-proof-missing-bodies',
-                 'A plain ChargingStationProof without ?conformityAssessmentBodyIds= omits PTB and EM-LAB, refusing the QI-Digital bundle.',
+                 'A plain ChargingStationProof without ?conformityAssessmentBodyIds= and ?calibrationLaboratoryIds= omits PTB and EM-LAB, refusing the QI-Digital bundle.',
                  "The conformity assessment body 'PTB' of the digital certificate of conformity 'DE-26-M-PTB-0108' is none of the roaming network 'QA'!",
                  { ...fullProofControl, stationProof: noBodiesProof },
                  fullProofControl);
@@ -657,7 +738,7 @@ function qiDigitalVectors() {
 
     refuseBundle('qid-bundle-recalibration-due',
                  'A validly signed DCC whose recalibrationDue equals the evaluation timestamp AT is refused when requireNotDueForRecalibration is true.',
-                 "The digital calibration certificate 'DCC-2026-0815' is due for recalibration at 2026-11-27T01:29:00.000Z!",
+                 "The digital calibration certificate 'DCC-2026-0815' is due for recalibration at 2026-12-20T20:12:45.000Z!",
                  { ...labCertsNetControl, documents: [ run(B), run(D), run(DDOC), dueDccDoc ] },
                  labCertsNetControl);
 
@@ -680,9 +761,24 @@ function qiDigitalVectors() {
                    policy: { requireCalibrationCertificate: true } },
                  { trustAnchor: s2TrustAnchor, stationProof: ptbOnlyProof, documents: conformityDocs, at: AT, evseId: 'DE*GEF*E2*1' });
 
+    refuseBundle('qid-bundle-calibration-not-accredited',
+                 'The DCC naming no code of EM-LAB without accreditations, refused by default (requireAccreditedCalibration = true).',
+                 `The calibration laboratory 'EM-LAB' names no accreditation for an energy meter valid at ${JSON.parse(withoutCodeDoc.text).signature.signedAt}!`,
+                 { ...unaccreditedControl, policy: {} },
+                 unaccreditedControl);
+
+    refuseBundle('qid-bundle-proof-missing-laboratory',
+                 'A ChargingStationProof asked for the PTB alone (?conformityAssessmentBodyIds=PTB), without ?calibrationLaboratoryIds=EM-LAB: the laboratory of the DCC is not in it.',
+                 "The calibration laboratory 'EM-LAB' of the digital calibration certificate 'DCC-2026-0815' is not one of the roaming network 'QA'!",
+                 { ...fullProofControl, stationProof: ptbOnlyProof },
+                 fullProofControl);
+
+    // ---- The calibration certificate of the PTB as XML, example A17 (concepts/QIDigital.md 3.4).
+    ptbCalibrationVectors({ qa, emLab, network, takeBundle, refuseBundle, vectors, fullDocs, minChainValidUntil, s2TrustAnchor, buildS2StationProof, ATTEST_UNTIL });
+
     return vectorFile(
         `WWCP POI 3: the QI-Digital companion profile (${PROFILE_DOC}; ${SPEC}, 14.10; ${QI_DIGITAL}), as example A14 (${EXAMPLE_A14}) published them in one run: test-vectors/runs/${RUN}`,
-        'The papers of the meter of DE*GEF*E2*1 as their issuers signed them: the digital certificates of conformity of the PTB, the digital declaration of conformity of SAALE and the digital calibration certificate of EM-LAB. "vectors" checks individual documents ("verify", "certificate", "cover"); "bundles" checks complete and partial QI-Digital document bundles against both QA ("network") and RNO-quorum-attested ChargingStationProofs ("stationProof" + "trustAnchor", ?conformityAssessmentBodyIds=). Every refusal verifies its positive "control" first and names its "reason" where both implementations word it alike.',
+        'The papers of the meter of DE*GEF*E2*1 as their issuers signed them: the digital certificates of conformity of the PTB, the digital declaration of conformity of SAALE and the digital calibration certificate of EM-LAB. "vectors" checks individual documents ("verify", "certificate", "cover"); "bundles" checks complete and partial QI-Digital document bundles against both QA ("network") and RNO-quorum-attested ChargingStationProofs ("stationProof" + "trustAnchor", ?conformityAssessmentBodyIds= and ?calibrationLaboratoryIds=); the "result" of a bundle names the conformity assessment bodies and the calibration laboratories a verifier asks a station proof for. Every refusal verifies its positive "control" first and names its "reason" where both implementations word it alike.',
         { run: `runs/${RUN}`, at: AT, vectors: ids(vectors, 'poi-qidigital.json'), bundles: ids(bundles, 'poi-qidigital.json#bundles') });
 
 }

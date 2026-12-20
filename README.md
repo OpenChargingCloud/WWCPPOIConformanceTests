@@ -20,16 +20,16 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `6510cb3`, WWCP_POI.TS `e6b743b`, Hermod
-`258364b4`, Styx `a438b125`); no known deviation is open
-(`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
-vectors before the fixes (D29 to D39 are fixed), and every refusal is refused for the reason it names, as each
+Both harnesses run every vector against the pinned submodules (WWCP_POI `9634070`, WWCP_POI.TS `e6b743b`, Hermod
+`60bc12ab`, Styx `4d5a165f`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`); no known
+deviation is open (`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
+vectors before the fixes (D29 to D39 are fixed, and D40, identifications compared without case beyond ASCII), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1653 | 1695 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1653 | 1652 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1746 | 1788 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1746 | 1745 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -109,7 +109,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | Directory | Content |
 |---|---|
 | [`test-vectors/`](test-vectors/README.md) | **The golden vectors**, generated: canonical JSON and CBOR, encodings, the examples of SPECIFICATION.md section 6 and its content with custom data, signed trust scenarios, the documents of the frozen run with what to calculate of them, refusals, histories the generator signs, replayed step by step, the QI-Digital documents of example A14, checked as it checks them, session, meter, price publication and customer consent verification (SPECIFICATION.md sections 13 and 14), deterministic session cost calculation (`poi-tariffs.json`, section 14.8), CPO-signed operational status statements and AFIR availability verification (`poi-status.json`, sections 12.6 and 14.11), curator-signed trust-anchor and witness discovery lists (`poi-discovery.json`, section 13.4), and retention, GDPR archive redaction, post-quantum checkpoint evidence records, emergency epoch recovery and general proofs of absence (`poi-lifecycle.json`, sections 8.4, 10.6 and 14.12–14.14). Their format is in the [README](test-vectors/README.md) there. |
-| `test-vectors/runs/csharp-c94c762/` | **The frozen run**: what the C# examples A1 to A16 of WWCP_POI `c94c762` published and MakeProofs made of the same history, public data only (WWCP_POI.TS keeps a vendored copy, next to its copy of the golden vectors). |
+| `test-vectors/runs/csharp-9634070/` | **The frozen run**: what the C# examples A1 to A17 of WWCP_POI `9634070` published and MakeProofs made of the same history, public data only (WWCP_POI.TS keeps a vendored copy, next to its copy of the golden vectors). |
 | `test-vectors/runs/chargy-fc513cd/` | **The fixtures of ChargyWebApp** `fc513cd` of the verifier extensions - meter keys, historical meter evidence, session prices, receipts of witnesses, trust transitions -, frozen; the generator checks every signature, root and digest of them first (WWCP_POI.TS keeps a vendored copy). |
 | `test-vectors/chargy/` | **The documents the generator makes** of the verifier extensions, generated, not frozen: `POIPrices`, the price evidence of sessions as ChargyWebApp made it, every signature deterministic, each case anchored on its fixture, and the two counterexamples as their README means them. Apps vendor them (WWCP_POI.TS does), instead of freezing what each makes. |
 | [`tools/generate-test-vectors.mjs`](tools/generate-test-vectors.mjs) | The generator CLI (plus its zero-dependency modules under `tools/lib/` and `tools/vectors/`). Takes every value verbatim from its source, re-derives the anchors with `node:crypto` alone (identifications, ETags of canonical JSON and deterministic CBOR, tree digests, thumbprints, signatures, the digests chaining price statements), signs the trust scenarios and the histories deterministically (Ed25519, Ed448, ES256 after RFC 6979), validates global ID uniqueness and output schemas, and refuses to write on any mismatch (`--help`, `--check`, `--mirror <dir>`, `--check-mirror <dir>`). |
@@ -118,7 +118,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`docs/implementation-deviations.md`](docs/implementation-deviations.md) | Where the two differ, why it matters, how to fix it; what both do alike; the findings of the C# review and the vectors holding them. |
 | [`docs/csharp-review.md`](docs/csharp-review.md) | The review WWCP_POI.TS made of the C# implementation while porting it, cited as *csharp-review N*: each finding, how it was established, and where it was fixed. |
 | [`docs/roadmap.md`](docs/roadmap.md) | Conformance tracking overview of the ecosystem roadmap ([`ROADMAP.md` of WWCP_POI](https://github.com/OpenChargingCloud/WWCP_POI/blob/master/ROADMAP.md)). |
-| `libs/` | Git submodules: the two implementations, and Hermod and Styx below the C# one. |
+| `libs/` | Git submodules: the two implementations, and Hermod, Styx, COSE.NET, DCC.NET and MetrologicalCBOR.NET below the C# one. |
 
 ## Submodules
 
@@ -127,16 +127,18 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`libs/WWCP_POI`](https://github.com/OpenChargingCloud/WWCP_POI) | Implementation under test #1, `WWCP_POI3` (C#), and the specification `SPECIFICATION.md` |
 | [`libs/WWCP_POI.TS`](https://github.com/OpenChargingCloud/WWCP_POI.TS) | Implementation under test #2 (TypeScript) |
 | [`libs/Hermod`](https://github.com/Vanaheimr/Hermod) | Below WWCP_POI3 |
-| [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON, deterministic CBOR, COSE - and its README, a source of vectors |
+| [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON - and its README, a source of vectors; with its submodule MetrologicalCBOR.NET |
+| [`libs/COSE.NET`](https://github.com/Vanaheimr/COSE.NET) | Below WWCP_POI3: COSE keys and signatures, moved out of Styx; with its submodule MetrologicalCBOR.NET |
+| [`libs/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) | Below WWCP_POI3: the digital calibration certificate of the PTB as XML and its XML signatures (`ptbCalibrationCertificate`) |
+| [`libs/MetrologicalCBOR.NET`](https://github.com/Vanaheimr/MetrologicalCBOR.NET) | Below DCC.NET: deterministic CBOR, moved out of Styx |
 
-Hermod and Styx are pinned at `11a33bab` and `e1b3feee`, their heads when they were raised last. The frozen run, of
-WWCP_POI `c94c762`, whose WWCP_POI3 is the one of `039303b` (`b1d4113` only takes two checks that could not
-fail out of `TryVerifyChain`, and the pinned `f5b3dfd` changes no example since), was made with those the RoamingHubCLI pins together with
-WWCP_POI (`233c482`, with WWCP_POI `039303b`: Hermod `c46c8045`, Styx `ff807a46`); WWCP_POI3 with the later ones takes
-and refuses every vector as before. WWCP_POI since
-`7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`). Styx keeps custom data as
-given since `06b592d3` (findings 20 and 21 of the review WWCP_POI.TS made of the C# implementation), which the vectors
-`spec-2-custom-data-*` cover.
+Since WWCP_POI `9634070` WWCP_POI3 builds with COSE.NET, DCC.NET and MetrologicalCBOR.NET beside it, and Styx and
+COSE.NET each with MetrologicalCBOR.NET as a submodule of their own (`git submodule update --init --recursive`). All
+are pinned at the masters the CI of WWCP_POI built `9634070` with, and so was the frozen run made, of the examples
+A1 to A17 (with WWCP_Node `8ab6e7d`, WWCP_Core `0e05393`, Norn `93ee10f` and Urdr `5154f89`, which this repository
+does not need). WWCP_POI since `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`).
+Styx keeps custom data as given since `06b592d3` (findings 20 and 21 of the review WWCP_POI.TS made of the C#
+implementation), which the vectors `spec-2-custom-data-*` cover.
 
 ```bash
 git clone --recurse-submodules https://github.com/OpenChargingCloud/WWCPPOIConformanceTests.git

@@ -36,6 +36,7 @@ export const IMPLEMENTATION_NAME = 'wwcp-poi.ts';
 export const CAPABILITIES: ReadonlySet<string> = new Set([
     'evidenceChain',
     'trustedArchive',
+    'ptbCalibrationCertificate',
 ]);
 
 /**
@@ -46,6 +47,7 @@ export const KNOWN_CAPABILITIES: ReadonlySet<string> = new Set([
     'signing',
     'evidenceChain',
     'trustedArchive',
+    'ptbCalibrationCertificate',
 ]);
 
 
@@ -412,9 +414,13 @@ export function historyDocument(historyId: string, name: string | undefined): JS
 /** A document of a QI-Digital vector: of the run with a JSON patch, or JSON text where the text of a number matters. */
 export type QIDigitalDocumentRef = (DocumentRef & { readonly patch: PatchOperation[] }) | { readonly text: string };
 
+/** An XML calibration certificate of the PTB (concepts/QIDigital.md 3.4): a file of the run as it is, or a text. */
+export type QIDigitalTextRef = { readonly file: string } | { readonly text: string };
+
 /** What a QI-Digital document is checked with: the document, and what its check takes besides it. */
 export interface QIDigitalCase {
-    readonly document:                    QIDigitalDocumentRef;
+    /** A JSON-LD document, or the text of an XML calibration certificate of the PTB (ptbCalibrationCertificate). */
+    readonly document:                    QIDigitalDocumentRef | QIDigitalTextRef;
     /** verify, cover: the roaming network, QA of the run, patched. */
     readonly network?:                    DocumentRef & { readonly patch: PatchOperation[] };
     /** verify: when. */
@@ -430,7 +436,7 @@ export interface QIDigitalVector extends Applicability, QIDigitalCase {
     readonly id:           string;
     readonly description:  string;
     readonly basis:        string;
-    readonly kind:         'certificateOfConformity' | 'declarationOfConformity' | 'calibrationCertificate';
+    readonly kind:         'certificateOfConformity' | 'declarationOfConformity' | 'calibrationCertificate' | 'ptbCalibrationCertificate';
     readonly check:        'verify' | 'certificate' | 'cover';
     readonly expected:     'accepted' | 'refused';
     /** Of a refusal: the same check of the documents of the run, against QA as published, taken. */
@@ -447,6 +453,7 @@ export interface QIDigitalBundlePolicyCase {
     readonly requireCompleteDeclarationCertificates?:  boolean;
     readonly requirePassingCalibration?:               boolean;
     readonly requireNotDueForRecalibration?:           boolean;
+    readonly requireAccreditedCalibration?:            boolean;
     readonly revokedKeyIds?:                           readonly string[];
 }
 
@@ -458,10 +465,13 @@ export interface QIDigitalBundleResult {
     readonly validUntil?:      string;
     readonly documentIds:      readonly string[];
     readonly requiredBodyIds:  readonly string[];
+    readonly requiredLaboratoryIds: readonly string[];
 }
 
 export interface QIDigitalBundleCase {
     readonly documents:                   readonly QIDigitalDocumentRef[];
+    /** The XML calibration certificates of the PTB, checked after the JSON-LD documents. */
+    readonly xmlDocuments?:               readonly QIDigitalTextRef[];
     readonly network?:                    DocumentRef & { readonly patch: PatchOperation[] };
     readonly trustAnchor?:                string;
     readonly stationProof?:               string;
@@ -487,8 +497,12 @@ export interface QIDigitalBundleVector extends Applicability, QIDigitalBundleCas
 export const qiDigital = load<{ run: string, at: string, vectors: QIDigitalVector[], bundles: QIDigitalBundleVector[] }>('poi-qidigital.json');
 
 /** A document of a QI-Digital case, read as POI reads JSON. */
-export const qiDigitalDocument = (ref: QIDigitalDocumentRef): JSONValue =>
-    'text' in ref ? parseJSON(ref.text) : patched(ref);
+export const qiDigitalDocument = (ref: QIDigitalDocumentRef | QIDigitalTextRef): JSONValue =>
+    'text' in ref ? parseJSON(ref.text) : 'patch' in ref ? patched(ref) : runDocument(ref.file);
+
+/** The text of an XML calibration certificate of the PTB, as it is given: its digest is the one of its bytes. */
+export const qiDigitalText = (ref: QIDigitalDocumentRef | QIDigitalTextRef): string =>
+    'text' in ref ? ref.text : runText(ref.file);
 
 
 // ---- poi-evtaler.json -------------------------------------------------------------------------------------------

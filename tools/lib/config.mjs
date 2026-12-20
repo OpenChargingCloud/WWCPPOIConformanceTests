@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT         = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const OUT          = join(ROOT, 'test-vectors');
-export const RUN          = 'csharp-c94c762';
+export const RUN          = 'csharp-9634070';
 export const RUN_DIR      = join(OUT, 'runs', RUN);
 
 export const CHARGY       = 'chargy-fc513cd';
@@ -30,7 +30,7 @@ export const OWN_CHARGY   = 'chargy';
 export const OWN_CHARGY_DIR = join(OUT, OWN_CHARGY);
 
 /** A point in time while the key statements, the keys and the attestations of the frozen run are valid. */
-export const AT           = '2026-11-27T01:29:00.000Z';
+export const AT           = '2026-12-20T20:12:45.000Z';
 
 export const STYX_README  = 'libs/Styx/Styx/Illias/JSON/README.md';
 export const STYX_TESTS   = 'libs/Styx/StyxTests/Illias/JSON/CanonicalEncodingVectorsTests.cs';
@@ -63,7 +63,6 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    D40: { implementations: [ 'wwcp-poi.ts' ], anchor: 'd40-case-beyond-ascii' },
 };
 
 export function fail(message) {

@@ -69,6 +69,17 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         /// <summary>
         /// The roaming network of a case, which must read: it is no document under test.
         /// </summary>
+        /// <summary>
+        /// The text of a document as it is given: as text, or the file of the frozen run byte for byte (an XML calibration
+        /// certificate of the PTB, whose digest is the one of its bytes).
+        /// </summary>
+        private static String TextOf(JObject Reference)
+
+            => Reference["text"] is JToken text
+                   ? text.Value<String>()!
+                   : VectorFiles.RunText(Reference["file"]!.Value<String>()!);
+
+
         private static RoamingNetwork NetworkOf(JObject Case)
             => RoamingNetwork.TryParse(DocumentOf((JObject) Case["network"]!), out var network, out var error)
                    ? network
@@ -112,6 +123,13 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             var kind      = Vector["kind"]!. Value<String>();
             var check     = Vector["check"]!.Value<String>();
+
+            // The calibration certificate of the PTB as XML (concepts/QIDigital.md 3.4): a text, read as it is given.
+            if (kind == "ptbCalibrationCertificate")
+                return check == "verify"
+                           ? PTBCalibrationCertificate.TryParse(TextOf((JObject) Case["document"]!), out var ptbCertificate, out Error) &&
+                             ptbCertificate.TryVerify(NetworkOf(Case), out Error, HistoryTests.Time(Case["at"]!.Value<String>()!))
+                           : throw new InvalidOperationException($"An XML calibration certificate is not checked by '{check}' in this harness: the vector files are newer than the harness!");
             JObject document;
 
             // Read as POI reads JSON: a text it refuses (a number no decimal holds as written) is refused by the check.
@@ -222,6 +240,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                        RequireCompleteDeclarationCertificates: p["requireCompleteDeclarationCertificates"]?.Value<Boolean>() ?? true,
                        RequirePassingCalibration:              p["requirePassingCalibration"]?.Value<Boolean>()              ?? true,
                        RequireNotDueForRecalibration:          p["requireNotDueForRecalibration"]?.Value<Boolean>()          ?? true,
+                       RequireAccreditedCalibration:           p["requireAccreditedCalibration"]?.Value<Boolean>()           ?? true,
                        IsRevoked:                              isRevoked
                    );
 
@@ -231,11 +250,14 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         private static Boolean TryCheckBundle(JObject                                       Case,
                                               out VerifiedQIDigitalBundle?                  Bundle,
                                               out ImmutableArray<ConformityAssessmentBody_Id> RequiredBodyIds,
+                                              out ImmutableArray<CalibrationLaboratory_Id>  RequiredLaboratoryIds,
                                               out String?                                   Error)
         {
 
-            var documents   = ((JArray) Case["documents"]!).Select(item => DocumentOf((JObject) item)).ToList();
-            RequiredBodyIds = VerifiedQIDigitalBundle.RequiredConformityAssessmentBodyIds(documents);
+            var documents         = ((JArray) Case["documents"]!).Select(item => DocumentOf((JObject) item)).ToList();
+            var xmlDocuments      = ((JArray?) Case["xmlDocuments"] ?? []).Select(item => TextOf((JObject) item)).ToList();
+            RequiredBodyIds       = VerifiedQIDigitalBundle.RequiredConformityAssessmentBodyIds(documents);
+            RequiredLaboratoryIds = VerifiedQIDigitalBundle.RequiredCalibrationLaboratoryIds(documents, xmlDocuments);
             var policy      = BundlePolicyOf(Case);
             var at          = HistoryTests.Time(Case["at"]!.Value<String>()!);
 
@@ -263,7 +285,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                            Case["evseId"]?.Value<String>(),
                            meterSource,
                            Case["meterId"]?.Value<String>(),
-                           policy
+                           policy,
+                           xmlDocuments
                        );
 
             if (!RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(Case["trustAnchor"]!.Value<String>()!), out var anchor, out Error) ||
@@ -284,7 +307,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                        Case["evseId"]?.Value<String>(),
                        meterSource,
                        Case["meterId"]?.Value<String>(),
-                       policy
+                       policy,
+                       xmlDocuments
                    );
 
         }
@@ -300,7 +324,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             if (Vector["expected"]!.Value<String>() == "accepted")
             {
-                Assert.That(TryCheckBundle(Vector, out var bundle, out var requiredBodyIds, out error), Is.True, error);
+                Assert.That(TryCheckBundle(Vector, out var bundle, out var requiredBodyIds, out var requiredLaboratoryIds, out error), Is.True, error);
                 var expected = (JObject) Vector["result"]!;
                 using (Assert.EnterMultipleScope())
                 {
@@ -314,16 +338,18 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                                                   Is.EqualTo(((JArray) expected["documentIds"]!).Select(x => x.Value<String>()!).ToArray()));
                     Assert.That(requiredBodyIds.Select(id => id.ToString()).ToArray(),
                                                                   Is.EqualTo(((JArray) expected["requiredBodyIds"]!).Select(x => x.Value<String>()!).ToArray()));
+                    Assert.That(requiredLaboratoryIds.Select(id => id.ToString()).ToArray(),
+                                                                  Is.EqualTo(((JArray) expected["requiredLaboratoryIds"]!).Select(x => x.Value<String>()!).ToArray()));
                 }
                 return;
             }
 
             var control      = (JObject) (Vector["control"] ?? throw new InvalidOperationException($"The bundle refusal {Vector["id"]} names no control!"));
             var controlKey   = control.ToString(Newtonsoft.Json.Formatting.None);
-            var controlError = bundleControlErrors.GetOrAdd(controlKey, key => TryCheckBundle(control, out _, out _, out var err) ? null : err ?? "Refused!");
+            var controlError = bundleControlErrors.GetOrAdd(controlKey, key => TryCheckBundle(control, out _, out _, out _, out var err) ? null : err ?? "Refused!");
             Assert.That(controlError, Is.Null, () => $"The bundle control is refused: {controlError}");
 
-            var taken = TryCheckBundle(Vector, out _, out _, out error);
+            var taken = TryCheckBundle(Vector, out _, out _, out _, out error);
 
             if (VectorFiles.Deviates(Vector))
             {

@@ -19,7 +19,7 @@ import { CSHARP, TYPESCRIPT, fail } from './config.mjs';
 
 
 const KNOWN_IMPLEMENTATIONS = new Set([ CSHARP, TYPESCRIPT ]);
-const KNOWN_CAPABILITIES    = new Set([ 'signing', 'evidenceChain', 'trustedArchive' ]);
+const KNOWN_CAPABILITIES    = new Set([ 'signing', 'evidenceChain', 'trustedArchive', 'ptbCalibrationCertificate' ]);
 
 /**
  * Expected top-level arrays, minimum entry counts, and optional `expected` enum for each golden vector file.

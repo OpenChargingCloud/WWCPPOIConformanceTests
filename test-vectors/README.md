@@ -15,10 +15,10 @@ with `node:crypto` alone mismatches. `--check` is the drift guard of CI. The fil
 | `poi-encodings.json` | RFC 4648, RFC 9285 | `base64`/`base64Invalid`: canonical Base64 as POI reads keys and signature values; `base45`/`base45Invalid`: Base45, as the QR code of a trust anchor holds its CBOR. |
 | `poi-specification.json` | SPECIFICATION.md section 6, every value verbatim; section 2 for custom data | `contents` (content, ETags; also the content of section 6 with custom data, held as given, its ETags calculated by the generator), `skeletons` (skeleton, digest), `commits` (commit, content, identification), `keys` (COSE key, thumbprint), `signatures` (input, value, key, private seed) and `invalidSignatures`, `priceStatements` (statement, digest), `trustAnchors` (JSON, QR code). |
 | `poi-trust.json` | SPECIFICATION.md sections 8.4 to 8.6 and 14.7 | `stationProofs`: proofs of the example network of section 6, its operator holding the quorum of section 6, signed with its Ed25519 keys: trust anchor and proof (JSON text), the time `at`, the `root` the proof leads to, and `expected` `accepted` or `refused`. `keyStatementChains`: the key statements of its operator one after the other, the oldest first, as a server gives them (`keyStatements`, the JSON text of `{ "keyStatements": [ ... ] }`), against the `@id`s of the identity keys a verifier trusts per holder (`trustedHolders`), the `minConsensus` it requires (1 where not given), at `at`, with `otherIdentityKeys` it was given (JSON texts): `expected` `accepted` with `holderOf`, the holder of every identity key of the last statement, or `refused` with the `reason` both give, or the `reasons` each gives (8.6, Succession). `offerProofs`: charging tariff offer proofs (`proof/v1`, 8.4 and 14.7) of `DE*GEF*E1*1`, optionally including an `eMobilityProviderId`, proving all covering and applicable operator and provider offers, precedence (`notBefore`, then `@id`), strong operator groups, weak provider groups and bounding-leaf provider absence proofs: `accepted` with normalized `result` (`timeZone`, `regularTariffIds`, `providerPresent`, covering/applicable offer `@id`s), or `refused` with unpatched `control` and shared `reason`. |
-| `poi-history.json` | `runs/csharp-c94c762`, the frozen run | Documents of the run and what an implementation must calculate of them: `versions` (ETags), `commits`, `checkpoints` (identifications and fields), `checkpointProofs`, `priceStatements` (digests, chains), `trustAnchors`, `stationProofs` (root, verified against the trust anchor at `at`), `keyStatementChains` (the key statements of its operator, `file`, against the trust anchor `trustAnchor` of the run, at `at`: `expected`, `holderOf` or `reason`, as in `poi-trust.json`), `replays` (the history commit by commit). |
+| `poi-history.json` | `runs/csharp-9634070`, the frozen run | Documents of the run and what an implementation must calculate of them: `versions` (ETags), `commits`, `checkpoints` (identifications and fields), `checkpointProofs`, `priceStatements` (digests, chains), `trustAnchors`, `stationProofs` (root, verified against the trust anchor at `at`), `keyStatementChains` (the key statements of its operator, `file`, against the trust anchor `trustAnchor` of the run, at `at`: `expected`, `holderOf` or `reason`, as in `poi-trust.json`), `replays` (the history commit by commit). |
 | `poi-refusals.json` | the frozen run; SPECIFICATION.md | `vectors`: a document of the run with a JSON patch applied, checked at another time, against another trust anchor or checkpoint, or a text: each must be refused. |
 | `poi-histories.json` | SPECIFICATION.md sections 4, 5, 8.5, 10 and 11; histories the generator signs | `histories`: small histories of the roaming network `rn1` of section 6, made and signed by the generator, their documents as JSON text. `replays`: a history taken step by step, `accepted`, or its last step `refused`, with its `control`. `anchoredSnapshots`: a history started from a snapshot of another server, of the head or of a checkpoint, only anchored in the trust anchor at `at` (10.5, Anchored), with its `control`. |
-| `poi-qidigital.json` | `concepts/QIDigital.md`, SPECIFICATION.md sections 8.4 and 14.10, example A14 of WWCP_POI and `WWCP_POI3/RoamingNetwork/QIDigital`; the frozen run | `vectors`: the QI-Digital documents example A14 published - two digital certificates of conformity, a declaration of conformity, a calibration certificate - each checked as example A14 checks it, against QA (`verify`), against a certificate it names (`certificate`) or covering a meter (`cover`), `accepted` or `refused` with its `control`. `bundles`: complete and partial QI-Digital document bundles checked against both `QA` (`network`) and RNO-quorum-attested `ChargingStationProof`s (`stationProof` + `trustAnchor`, `?conformityAssessmentBodyIds=`), `accepted` with normalized `result` (`trustSource`, `complianceLevel`, `targetItemType`, `targetItemId`, `validUntil`, `documentIds`, `requiredBodyIds`), or `refused` with positive `control` and shared `reason`. |
+| `poi-qidigital.json` | `concepts/QIDigital.md`, SPECIFICATION.md sections 4.1, 8.4 and 14.10, examples A14 and A17 of WWCP_POI and `WWCP_POI3/RoamingNetwork/QIDigital`; the frozen run | `vectors`: the QI-Digital documents example A14 published - two digital certificates of conformity, a declaration of conformity, a calibration certificate of the calibration laboratory EM-LAB - each checked as example A14 checks it, against QA (`verify`), against a certificate it names (`certificate`) or covering a meter (`cover`), and the calibration certificate of the PTB as XML example A17 published (`ptbCalibrationCertificate`, concepts/QIDigital.md 3.4), `accepted` or `refused` with its `control`. `bundles`: complete and partial QI-Digital document bundles, JSON-LD `documents` and XML `xmlDocuments`, checked against both `QA` (`network`) and RNO-quorum-attested `ChargingStationProof`s (`stationProof` + `trustAnchor`, `?conformityAssessmentBodyIds=` and `?calibrationLaboratoryIds=`), `accepted` with normalized `result` (`trustSource`, `complianceLevel`, `targetItemType`, `targetItemId`, `validUntil`, `documentIds`, `requiredBodyIds`, `requiredLaboratoryIds`), or `refused` with positive `control` and shared `reason`. |
 | `poi-verifier.json` | SPECIFICATION.md sections 13 and 14, `WWCP_POI3/Verifier` of WWCP_POI and WWCP_POI.TS; `runs/chargy-fc513cd`, the fixtures of ChargyWebApp | `vectors`: local trust contexts, compact trust transitions and session, meter and price publication verification (sections 13 and 14), each a `kind` of check with its inputs as documents of the fixtures and what both give of it (`result`, normalized), `accepted`, or `refused` with its `control`, the `reason` both name and what it `changes`. |
 | `poi-evtaler.json` | `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3; the EV Taler session of the frozen run | `vectors` (amounts: gross `rates`, `step` rounding up, `session` rounding half away from zero), `payURIs` (`EVTalerPayURI` parsing and merchant verification), `steps` (`EVTalerStep` parsing and canonical round-trip), `signedMeterValues` (`EVTalerSignedMeterValue` parsing and OCMF verification against the station proof), `contractTerms` (`EVTalerContractTerms` verification of step 1 and chained step 2), and `settlements` (`EVTalerSettlement` parsing and ML-DSA-65 verification against steps and OCMF meter values). |
 | `poi-tariffs.json` | SPECIFICATION.md section 14.8 (`"wwcp-poi-tariff-calculation/v1"`); the settled EV Taler session of the frozen run | `vectors`: deterministic session cost calculations over effective `ChargingTariff`s, `PriceStatement` element overrides and `ChargingTariffOffer`s (`chargingTariff` or `discount`), with `request` as canonical JSON text: `accepted` with exact BigInt-derived `result` (`lines`, `subtotalExcludingVAT`, `subtotalIncludingVAT`, `minPriceApplied`, `maxPriceApplied`, `totalExcludingVAT`, `totalIncludingVAT`, `totalVAT`), or `refused` with unpatched `control` and shared `reason`. |
@@ -28,9 +28,17 @@ with `node:crypto` alone mismatches. `--check` is the drift guard of CI. The fil
 
 ## The frozen run
 
-`runs/csharp-c94c762/` is what one run of the C# examples A1 to A16 of WWCP_POI at commit `c94c762` published (public
+`runs/csharp-9634070/` is what one run of the C# examples A1 to A17 of WWCP_POI at commit `9634070` published (public
 data only; its console output is `csharp-output.log`), and in `proofs/`, what `proofs/MakeProofs.cs.txt` made of the
-same history with the C# implementation, at `at`. It replaces `csharp-039303b`, since example A15 of `c94c762` gives
+same history with the C# implementation, at `at`, built side by side with the libraries the CI of WWCP_POI built it
+with (Styx `4d5a165f`, Hermod `60bc12ab`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`,
+WWCP_Node `8ab6e7d`, WWCP_Core `0e05393`, Norn `93ee10f`, Urdr `5154f89`). It replaces `csharp-c94c762`, since
+`9634070` makes calibration laboratories a party of their own: example A14 adds EM-LAB to QA as a calibration
+laboratory (`calibrationLaboratories`) with its accreditation by the DAkkS for energy meters, its keys for
+`calibrationCertificates`, and an ES256 key for XML certificates; example A17 publishes the calibration certificate of
+the PTB as XML (`published/EM-LAB-DCC-2026-0815.xml`). A commit signature of the run names the signatures of its
+change set (`commitSignature/v2`, 5.4) for the first time. `proofs/MakeProofs.cs.txt` names the namespace of COSE,
+which moved out of Styx. `csharp-c94c762` had replaced `csharp-039303b`, since example A15 of `c94c762` gives
 the EV Taler merchant of DE*GEF its `offersURL`, where an app asks for offers, and DE*GEF and its pool P1 a
 `webPaymentURL`, in the change set of revision 10 of epoch 2; the same files, the head of epoch 2 stays revision 11,
 WWCP_POI3 is the one of `039303b`. `proofs/MakeProofs.cs.txt` reads the arrays of the run as written since: a
@@ -270,7 +278,11 @@ first calculates of the frozen run and of RFC 6979, against what is written ther
 
 - `kind`: `certificateOfConformity`, `declarationOfConformity` or `calibrationCertificate`; `document` a document of the
   run with a JSON patch (`{file, pointer, patch}`), or JSON text (`{text}`) where the text of a number matters, read as POI
-  reads JSON. A refusal while reading it is a refusal.
+  reads JSON. A refusal while reading it is a refusal. Or `ptbCalibrationCertificate`, the calibration certificate of the
+  PTB as XML (concepts/QIDigital.md 3.4; `requires: ["ptbCalibrationCertificate"]`): `document` the file of the run as it
+  is (`{file}`, `published/EM-LAB-DCC-2026-0815.xml` of example A17), or a text (`{text}`), read as it is given - its
+  digest is the one of its bytes; checked by `verify` alone, reading it, then against `network` at `at`, in the order of
+  3.4, whose sentences are the `reason`s.
 - `check`: `verify` the document against the roaming network `network` (QA of the run, patched; a patched one leaves out
   its `eTags`) at `at`: its issuer, signing key, validity and what it names; `certificate` the declaration against the
   certificate of conformity `certificate` (no signature is looked at, the certificate's own check tells whether it is
@@ -279,12 +291,23 @@ first calculates of the frozen run and of RFC 6979, against what is written ther
   harness fails.
 - The keys of the run are private: what needs a valid signature over other content, a patched QA gives instead. The
   one document signed anew, a calibration certificate of the charging station `DE*GEF*S2` (`qid-calibration-station*`),
-  is the one of the run patched, signed by the generator with an Ed25519 key of a seed of its own for certificates, which
-  QA patched gives EM-LAB. `expected` is `accepted` or `refused`; a refusal has a `control`, the same check of the
+  is the one of the run patched, signed by the generator with an Ed25519 key of a seed of its own for calibration
+  certificates, which QA patched gives EM-LAB, accredited for charging stations as well. `expected` is `accepted` or `refused`; a refusal has a `control`, the same check of the
   documents of the run against QA as published at `at` - of the certificate of the station, against QA with its key and
   the station of its serial number -, which is taken, and `reason` as of a replay. The generator verifies the signature
   of each document over its input as WWCP_POI3 writes it (its context, content and signature without the value,
   canonical JSON) before it writes a vector.
+- EM-LAB is a calibration laboratory of QA (`calibrationLaboratories`, SPECIFICATION.md 4.1), accredited by the DAkkS
+  for energy meters: a calibration certificate is signed by a key of it for `calibrationCertificates`, and its code is
+  the number of an accreditation for its item valid when it was signed (`qid-calibration-accreditation-*`); a
+  certificate naming no code counts as accredited where its laboratory names such an accreditation, else only where
+  the bundle's `policy` says `requireAccreditedCalibration: false`.
+- The XML certificate of example A17 is signed by DCC.NET, one enveloped signature, Exclusive XML Canonicalization; the
+  generator canonicalizes it with `tools/lib/xml.mjs` and verifies its signature with `node:crypto` first. Where a
+  vector needs a valid signature over other content, it signs anew as DCC.NET writes a signature (`ptb-calibration-
+  signed-anew-*`, `-dual`: ES256 after RFC 6979, RSA as `DEREncodedKeyValue` and as `RSAKeyValue`, ML-DSA-65, and two
+  signatures of XPath Filter 2.0), with keys of seeds of its own QA patched gives EM-LAB; an ML-DSA signature the files
+  hold already is taken again.
 
 ## Adding vectors
 

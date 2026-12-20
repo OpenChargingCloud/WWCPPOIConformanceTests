@@ -294,7 +294,7 @@ function anchorTheRun(history) {
 
     for (const commit of commits.values()) {
         for (const signature of commit.signatures ?? [])
-            check(`the commit ${commit['@id']}`, signature, roleSignatureInput(CONTEXTS.commitSignature, signature, 'commit', commitAsSigned(commit)));
+            check(`the commit ${commit['@id']}`, signature, commitSignatureInput(signature, commit));
         for (const signature of commit.changeSet?.signatures ?? [])
             check(`the change set of the commit ${commit['@id']}`, signature, changeSetSignatureInput(commit.changeSet, signature));
     }
@@ -364,6 +364,9 @@ function heldSignaturesOf(keyId) {
             if (typeof value === 'string') {
                 if (value.startsWith('{') || value.startsWith('['))
                     try { collect(JSON.parse(value)); } catch { /* a text, not JSON */ }
+                // The signatures of an XML calibration certificate name no key: held for any key, tried as they verify.
+                for (const [ , signature ] of value.matchAll(/<SignatureValue>([^<]+)<\/SignatureValue>/gu))
+                    heldSignatures.set(XML_SIGNATURES, new Set([ ...(heldSignatures.get(XML_SIGNATURES) ?? []), signature ]));
             }
             else if (Array.isArray(value))
                 value.forEach(collect);
@@ -376,8 +379,11 @@ function heldSignaturesOf(keyId) {
         for (const file of existsSync(OUT) ? readdirSync(OUT).filter(name => /^poi-.*.json$/u.test(name)) : [])
             collect(JSON.parse(readFileSync(join(OUT, file), 'utf8')));
     }
-    return heldSignatures.get(keyId) ?? new Set();
+    return new Set([ ...(heldSignatures.get(keyId) ?? []), ...(heldSignatures.get(XML_SIGNATURES) ?? []) ]);
 }
+
+/** The key the signatures of XML calibration certificates are held by: none of them names its key. */
+const XML_SIGNATURES = Symbol('the signatures of XML calibration certificates');
 
 /** Whether node:crypto signs an algorithm hedged, so that a signature the vector files hold is taken again: ML-DSA, and the composite of it. */
 const HEDGED = (algorithm) => ML_DSA[algorithm] !== undefined || algorithm === 'ML-DSA-44-Ed25519';

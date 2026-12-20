@@ -45,7 +45,7 @@ import { checkpointIdOf, commitIdOf as identificationOf } from '../lib/poi.mjs';
 function readAsWWCP_POI3({ qa, named, patched, refuse, notHeld, gefAt, pool1, pool2, tariffAt, templateAt, bsi, DOCS, HELD, ORDER }) {
 
     const doc        = (name) => `${DOCS}/${name}.md`;
-    const RICH_AT    = '2026-11-27T01:28:10.011Z';
+    const RICH_AT    = '2026-12-20T20:11:54.569Z';
     const meta       = { created: RICH_AT, lastChange: RICH_AT };
     if (!(Date.parse(qa.created) <= Date.parse(RICH_AT) && Date.parse(RICH_AT) <= Date.parse(qa.lastChange)))
         fail(`QA.json: ${RICH_AT}, when the richer QA adds its entities, is not within the life of the roaming network`);
@@ -863,14 +863,14 @@ function refusalVectors() {
     // ---- Identifications compared without case beyond ASCII: character by character by its simple upper case, a
     //      character outside of ASCII never one of ASCII - as StringComparison.OrdinalIgnoreCase compares them, and so
     //      WWCP_POI3 its ConformityAssessmentBody_Id (WWCP_POI2), its certificates under their body (S36). Ä and ä are
-    //      one, ᾳ and ᾼ (its simple upper case, not ΑΙ, its full one) as well; ı and I, ſ and S are not (D40).
+    //      one, ᾳ and ᾼ (its simple upper case, not ΑΙ, its full one) as well; ı and I, ſ and S are not (D40, fixed).
     {
         const CASE      = `${SPEC}, 2, Identifications; WWCP_POI2 ConformityAssessmentBody_Id`;
         const ofNetwork = (error) => `The given JSON representation of a roaming network is invalid: ${error}`;
         const lab       = (id) => ({ '@id': id, name: { en: 'Calibration laboratory' }, created, lastChange: created });
         const iPTB      = qa.conformityAssessmentBodies.findIndex(body => body['@id'] === 'PTB');
-        if (qa.conformityAssessmentBodies.map(body => body['@id']).join() !== 'BSI,EM-LAB,PTB')
-            fail('QA.json: its conformity assessment bodies are no longer BSI, EM-LAB and PTB');
+        if (qa.conformityAssessmentBodies.map(body => body['@id']).join() !== 'BSI,PTB')
+            fail('QA.json: its conformity assessment bodies are no longer BSI and PTB');
         const twoLabs   = (first, second) => [ { op: 'add', path: `/conformityAssessmentBodies/${iPTB}`, value: lab(second) },
                                                { op: 'add', path: `/conformityAssessmentBodies/${iPTB}`, value: lab(first) } ];
         const bodyOf    = (id, certificateId) => [ { op: 'add', path: '/conformityAssessmentBodies/-', value: { '@id': id, name: { en: id }, notifiedFor: [ 'MID' ], certificates: [ ptb0042of(certificateId) ], created, lastChange: created } } ];
@@ -884,15 +884,15 @@ function refusalVectors() {
         refuse({ id: 'version-twice-body-ypogegrammeni', kind: 'version', basis: CASE,
                  description: 'Two conformity assessment bodies LAB-ᾳ and LAB-ᾼ: one identification, ᾼ the simple upper case of ᾳ (its full one, ΑΙ, is two characters).',
                  reason: ofNetwork("The conformity assessment body 'LAB-ᾼ' must not be given twice!"),
-                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...twoLabs('LAB-ᾳ', 'LAB-ᾼ') ]), ...deviation('D40') });
+                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...twoLabs('LAB-ᾳ', 'LAB-ᾼ') ]) });
         refuse({ id: 'version-certificate-dotless-i-not-under-its-body', kind: 'version', basis: `${CASE}; ${S36}`,
                  description: 'The VDI has a certificate VDı:2026-0042: its prefix, of a dotless ı, is not the VDI - ı, outside of ASCII, is not compared as I.',
                  reason: notUnder('certificate', 'VDı:2026-0042', 'VDI'),
-                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...bodyOf('VDI', 'VDı:2026-0042') ]), ...deviation('D40') });
+                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...bodyOf('VDI', 'VDı:2026-0042') ]) });
         refuse({ id: 'version-certificate-long-s-not-under-its-body', kind: 'version', basis: `${CASE}; ${S36}`,
                  description: 'The SGS has a certificate ſGS:2026-0042: its prefix, of a long ſ, is not the SGS - ſ, outside of ASCII, is not compared as S.',
                  reason: notUnder('certificate', 'ſGS:2026-0042', 'SGS'),
-                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...bodyOf('SGS', 'ſGS:2026-0042') ]), ...deviation('D40') });
+                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...bodyOf('SGS', 'ſGS:2026-0042') ]) });
     }
 
     // ---- Versions: hardware revisions, firmware versions and serial numbers taken as given, not trimmed, not empty and
@@ -908,8 +908,8 @@ function refusalVectors() {
     const dcMeter   = named('/chargingStationOperators/0/energyMeterTemplates/1',            'DE*GEF*EMT_DC');
     const dc300     = named('/chargingStationManufacturers/0/chargingStationModels/1',       'GD-DC300');
     const kdm500    = named('/energyMeterManufacturers/0/energyMeterModels/0',               'KDM-500');
-    const ptb0017   = named('/conformityAssessmentBodies/2/certificates/0',                  'PTB:2026-0017');
-    const ptb0042   = named('/conformityAssessmentBodies/2/certificates/1',                  'PTB:2026-0042');
+    const ptb0017   = named(`${CAB_PTB}/certificates/0`,                  'PTB:2026-0017');
+    const ptb0042   = named(`${CAB_PTB}/certificates/1`,                  'PTB:2026-0042');
     const withText  = twice;
 
     // ---- Versions: who states a certificate (4.1) - its body, naming no statedBy, or the roaming network operator in
@@ -1093,7 +1093,7 @@ function refusalVectors() {
     //      notifiedBodyNumber four digits, the legislations it is notifiedFor none empty and each once, every certificate
     //      it issued under a legislation one it is notified for. The head of the run with PTB changed, which is notified
     //      for MID as 0102, without its eTags, as above (D14, fixed in WWCP_POI.TS 4ff1fc2).
-    const ptbAt = named('/conformityAssessmentBodies/2', 'PTB');
+    const ptbAt = named(CAB_PTB, 'PTB');
     const bodyMalformed = (id, description, reason, patch) =>
                               refuse({ id, kind: 'version', basis: CERTIFICATES, description, reason,
                                        document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...patch ]) });
@@ -1130,7 +1130,7 @@ function refusalVectors() {
     const bsiAt = named('/conformityAssessmentBodies/0', 'BSI');
     if ('notifiedBodyNumber' in at(qa, bsiAt))
         fail('QA.json: BSI names a notified body number already');
-    quoted(SPEC,         'and the `notifiedFor`\n  of a conformity assessment body out of its ordinal order are refused', 'that a reader refuses a notifiedFor out of its ordinal order');
+    quoted(SPEC,         'and the `notifiedFor`\n  of a conformity assessment body out of its ordinal order, and the `accreditations` of a calibration laboratory\n  written otherwise (4.1), are refused', 'that a reader refuses a notifiedFor out of its ordinal order');
     quoted(SPEC,         '`measurands`, `notifiedFor`, `cardTypes`',                                    'that the content holds the legislations of a body in their ordinal order');
     quoted(CERTIFICATES, '- Two bodies can not have the same `notifiedBodyNumber`.',                     'that a notified body number names one body');
 
@@ -1752,7 +1752,7 @@ function refusalVectors() {
 
     // Another price, its digest after the one of the first statement: of one entity and sequence, the statements are in
     // the order of their digests, and the first one of the two is checked before the second one.
-    const otherPrice   = [ 0.49, 0.59, 0.69, 0.79, 0.89, 0.99 ].map(price => { const forged = structuredClone(first4); forged.priceStatus.prices[0].elements[0].priceComponents[0].price = price; return forged; }).
+    const otherPrice   = [ 0.49, 0.59, 0.69, 0.79, 0.89, 0.99, 0.39, 0.29, 0.19, 0.09, 1.09, 1.19 ].map(price => { const forged = structuredClone(first4); forged.priceStatus.prices[0].elements[0].priceComponents[0].price = price; return forged; }).
                              find(forged => digestOf(parseRaw(JSON.stringify(forged))) > digestOf(rawRun(CP4_STATEMENTS)[0]) && JSON.stringify(forged) !== JSON.stringify(first4)) ?? fail('no other price of a digest after the first statement');
     splitView('checkpoint-price-statements-other-price', `Checkpoint 4 naming, besides the first statement of DE*GEF*E1*1, another one of the same sequence at ${otherPrice.priceStatus.prices[0].elements[0].priceComponents[0].price} €/kWh: two statements of one sequence.`,
               "names two price statements 0 of the EVSE 'DE*GEF*E1*1'", otherPrice);

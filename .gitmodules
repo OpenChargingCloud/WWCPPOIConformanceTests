@@ -14,3 +14,15 @@
 	path = libs/Styx
 	url = https://github.com/Vanaheimr/Styx.git
 	branch = master
+[submodule "libs/MetrologicalCBOR.NET"]
+	path = libs/MetrologicalCBOR.NET
+	url = https://github.com/Vanaheimr/MetrologicalCBOR.NET.git
+	branch = master
+[submodule "libs/COSE.NET"]
+	path = libs/COSE.NET
+	url = https://github.com/Vanaheimr/COSE.NET.git
+	branch = master
+[submodule "libs/DCC.NET"]
+	path = libs/DCC.NET
+	url = https://github.com/Vanaheimr/DCC.NET.git
+	branch = master

@@ -18,10 +18,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { DigitalCalibrationCertificate, DigitalCertificateOfConformity, DigitalDeclarationOfConformity, effectiveChargingStationOperator, isObject,
-         parseJSON, QIDigitalItem, qiDigitalBodyIds, RoamingNetwork, verifyQIDigitalBundle,
+         parseJSON, PTBCalibrationCertificate, QIDigitalItem, qiDigitalBodyIds, qiDigitalLaboratoryIds, RoamingNetwork, verifyQIDigitalBundle,
          type JSONObject, type JSONValue, type QIDigitalBundlePolicy, type VerifiedQIDigitalBundle } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { deviates, patched, qiDigital, qiDigitalDocument, skipReason,
+import { deviates, patched, qiDigital, qiDigitalDocument, qiDigitalText, skipReason,
          type QIDigitalBundleCase, type QIDigitalBundlePolicyCase, type QIDigitalCase, type QIDigitalVector,
     expectRefusal,
 } from './vectors.ts';
@@ -66,6 +66,14 @@ function meterOf(check: QIDigitalCase): QIDigitalItem {
  * the case, checked against the certificate of the case, or covering the meter of the case. A refusal throws.
  */
 function check(vector: QIDigitalVector, given: QIDigitalCase): void {
+
+    // The calibration certificate of the PTB as XML (concepts/QIDigital.md 3.4): a text, read as it is given.
+    if (vector.kind === 'ptbCalibrationCertificate') {
+        if (vector.check !== 'verify')
+            throw new Error(`An XML calibration certificate is not checked by '${String(vector.check)}' in this harness: the vector files are newer than the harness!`);
+        PTBCalibrationCertificate.parse(qiDigitalText(given.document)).verify(networkOf(given), given.at);
+        return;
+    }
 
     const document = qiDigitalDocument(given.document);
 
@@ -167,16 +175,26 @@ function bundlePolicyOf(policy: QIDigitalBundlePolicyCase | undefined): QIDigita
         ...(policy.requireCompleteDeclarationCertificates === undefined ? {} : { requireCompleteDeclarationCertificates: policy.requireCompleteDeclarationCertificates }),
         ...(policy.requirePassingCalibration              === undefined ? {} : { requirePassingCalibration:              policy.requirePassingCalibration }),
         ...(policy.requireNotDueForRecalibration          === undefined ? {} : { requireNotDueForRecalibration:          policy.requireNotDueForRecalibration }),
+        ...(policy.requireAccreditedCalibration           === undefined ? {} : { requireAccreditedCalibration:           policy.requireAccreditedCalibration }),
         ...(policy.revokedKeyIds === undefined ? {} : { revocations: policy.revokedKeyIds.map(keyId => ({ keyId, invalidFrom: 0 })) }),
     };
 }
 
-function checkBundle(given: QIDigitalBundleCase): { bundle: VerifiedQIDigitalBundle, requiredBodyIds: string[] } {
-    const documents       = given.documents.map(ref => qiDigitalDocument(ref));
-    const requiredBodyIds = qiDigitalBodyIds(documents);
-    const policy          = bundlePolicyOf(given.policy);
-    const common          = {
+interface CheckedBundle {
+    readonly bundle:                 VerifiedQIDigitalBundle;
+    readonly requiredBodyIds:        readonly string[];
+    readonly requiredLaboratoryIds:  readonly string[];
+}
+
+function checkBundle(given: QIDigitalBundleCase): CheckedBundle {
+    const documents             = given.documents.map(ref => qiDigitalDocument(ref));
+    const xmlDocuments          = (given.xmlDocuments ?? []).map(ref => qiDigitalText(ref));
+    const requiredBodyIds       = qiDigitalBodyIds(documents);
+    const requiredLaboratoryIds = qiDigitalLaboratoryIds(documents, xmlDocuments);
+    const policy                = bundlePolicyOf(given.policy);
+    const common                = {
         documents,
+        ...(xmlDocuments.length === 0 ? {} : { xmlDocuments }),
         at: given.at,
         ...(given.chargingStationOperatorId === undefined ? {} : { chargingStationOperatorId: given.chargingStationOperatorId }),
         ...(given.chargingStationId         === undefined ? {} : { chargingStationId:         given.chargingStationId }),
@@ -187,7 +205,7 @@ function checkBundle(given: QIDigitalBundleCase): { bundle: VerifiedQIDigitalBun
     };
 
     if (given.network !== undefined)
-        return { bundle: verifyQIDigitalBundle({ ...common, network: RoamingNetwork.parse(patched(given.network)) }), requiredBodyIds };
+        return { bundle: verifyQIDigitalBundle({ ...common, network: RoamingNetwork.parse(patched(given.network)) }), requiredBodyIds, requiredLaboratoryIds };
 
     if (given.trustAnchor === undefined || given.stationProof === undefined)
         throw new Error('The QI-Digital bundle case names neither network nor trustAnchor + stationProof');
@@ -195,6 +213,7 @@ function checkBundle(given: QIDigitalBundleCase): { bundle: VerifiedQIDigitalBun
     return {
         bundle: verifyQIDigitalBundle({ ...common, trust: parseJSON(given.trustAnchor), stationProof: parseJSON(given.stationProof) }),
         requiredBodyIds,
+        requiredLaboratoryIds,
     };
 }
 
@@ -225,7 +244,7 @@ describe('poi-qidigital.json: QI-Digital document bundles (14.10)', () => {
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
 
             if (vector.expected === 'accepted') {
-                const { bundle, requiredBodyIds } = checkBundle(vector);
+                const { bundle, requiredBodyIds, requiredLaboratoryIds } = checkBundle(vector);
                 expect({
                     trustSource:      bundle.trustSource,
                     complianceLevel:  bundle.complianceLevel,
@@ -234,6 +253,7 @@ describe('poi-qidigital.json: QI-Digital document bundles (14.10)', () => {
                     validUntil:       bundle.validUntil === undefined ? undefined : new Date(bundle.validUntil).toISOString(),
                     documentIds:      bundle.documents.map(doc => doc.id),
                     requiredBodyIds,
+                    requiredLaboratoryIds,
                 }).toEqual(vector.result);
                 return;
             }
