@@ -63,6 +63,7 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
+    D40: { implementations: [ 'wwcp-poi.ts' ], anchor: 'd40-case-beyond-ascii' },
 };
 
 export function fail(message) {

@@ -827,6 +827,7 @@ function refusalVectors() {
           "The certificate 'ptb:2026-0042' of the conformity assessment body 'PTB' must not be given twice!",
           [ { op: 'add', path: `${CAB_PTB}/certificates/-`, value: ptb0042of('ptb:2026-0042') } ]);
 
+
     // ---- Versions: a release identified under its manufacturer, a certificate under the body issuing it - its owner's
     //      identification, a colon and a name of its own without one, the prefix compared without case (S36). A version
     //      holding one identified otherwise is refused, before any duplicate: what another owner gives the identification
@@ -858,6 +859,38 @@ function refusalVectors() {
     twice('version-certificate-under-another-body', S36,
           'The VDE has a certificate of the identification of the one of the PTB, in lowercase: under another body.',
           notUnder('certificate', 'ptb:2026-0042', 'VDE'), ofVDE([ ptb0042of('ptb:2026-0042') ]));
+
+    // ---- Identifications compared without case beyond ASCII: character by character by its simple upper case, a
+    //      character outside of ASCII never one of ASCII - as StringComparison.OrdinalIgnoreCase compares them, and so
+    //      WWCP_POI3 its ConformityAssessmentBody_Id (WWCP_POI2), its certificates under their body (S36). Ä and ä are
+    //      one, ᾳ and ᾼ (its simple upper case, not ΑΙ, its full one) as well; ı and I, ſ and S are not (D40).
+    {
+        const CASE      = `${SPEC}, 2, Identifications; WWCP_POI2 ConformityAssessmentBody_Id`;
+        const ofNetwork = (error) => `The given JSON representation of a roaming network is invalid: ${error}`;
+        const lab       = (id) => ({ '@id': id, name: { en: 'Calibration laboratory' }, created, lastChange: created });
+        const iPTB      = qa.conformityAssessmentBodies.findIndex(body => body['@id'] === 'PTB');
+        if (qa.conformityAssessmentBodies.map(body => body['@id']).join() !== 'BSI,EM-LAB,PTB')
+            fail('QA.json: its conformity assessment bodies are no longer BSI, EM-LAB and PTB');
+        const twoLabs   = (first, second) => [ { op: 'add', path: `/conformityAssessmentBodies/${iPTB}`, value: lab(second) },
+                                               { op: 'add', path: `/conformityAssessmentBodies/${iPTB}`, value: lab(first) } ];
+        const bodyOf    = (id, certificateId) => [ { op: 'add', path: '/conformityAssessmentBodies/-', value: { '@id': id, name: { en: id }, notifiedFor: [ 'MID' ], certificates: [ ptb0042of(certificateId) ], created, lastChange: created } } ];
+
+        twice('version-twice-body-umlaut',          CASE,
+              'Two conformity assessment bodies LAB-Ä and LAB-ä: one identification, Ä the simple upper case of ä.',
+              ofNetwork("The conformity assessment body 'LAB-ä' must not be given twice!"), twoLabs('LAB-Ä', 'LAB-ä'));
+        refuse({ id: 'version-twice-body-ypogegrammeni', kind: 'version', basis: CASE,
+                 description: 'Two conformity assessment bodies LAB-ᾳ and LAB-ᾼ: one identification, ᾼ the simple upper case of ᾳ (its full one, ΑΙ, is two characters).',
+                 reason: ofNetwork("The conformity assessment body 'LAB-ᾼ' must not be given twice!"),
+                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...twoLabs('LAB-ᾳ', 'LAB-ᾼ') ]), ...deviation('D40') });
+        refuse({ id: 'version-certificate-dotless-i-not-under-its-body', kind: 'version', basis: `${CASE}; ${S36}`,
+                 description: 'The VDI has a certificate VDı:2026-0042: its prefix, of a dotless ı, is not the VDI - ı, outside of ASCII, is not compared as I.',
+                 reason: notUnder('certificate', 'VDı:2026-0042', 'VDI'),
+                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...bodyOf('VDI', 'VDı:2026-0042') ]), ...deviation('D40') });
+        refuse({ id: 'version-certificate-long-s-not-under-its-body', kind: 'version', basis: `${CASE}; ${S36}`,
+                 description: 'The SGS has a certificate ſGS:2026-0042: its prefix, of a long ſ, is not the SGS - ſ, outside of ASCII, is not compared as S.',
+                 reason: notUnder('certificate', 'ſGS:2026-0042', 'SGS'),
+                 document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...bodyOf('SGS', 'ſGS:2026-0042') ]), ...deviation('D40') });
+    }
 
     // ---- Versions: hardware revisions, firmware versions and serial numbers taken as given, not trimmed, not empty and
     //      neither beginning nor ending with whitespace as Char.IsWhiteSpace tells it (HardwareRevision, FirmwareVersion

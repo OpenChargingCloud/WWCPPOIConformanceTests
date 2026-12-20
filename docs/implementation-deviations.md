@@ -62,6 +62,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D37](#d37-trust-transition-indented-size) | ✅ A trust transition within 2 MiB canonically but beyond 2,097,152 bytes indented is taken: **fixed** in WWCP_POI `62ca911` | WWCP_POI3 | `trustTransition-excessive` | low | new |
 | [D38](#d38-composite-meter-keys) | ✅ A composite ML-DSA meter key (RFC 10073) is refused: **fixed** in WWCP_POI `aa474ac` | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 | [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS `487d9b9` | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
+| [D40](#d40-case-beyond-ascii) | Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ` - a certificate under its body named with a dotless ı or a long ſ is taken, two bodies LAB-ᾳ and LAB-ᾼ are taken | WWCP_POI.TS | `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body`, `version-certificate-long-s-not-under-its-body` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -103,11 +104,11 @@ Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` o
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
 all are fixed, D38 in WWCP_POI `aa474ac`, the others in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. None is open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), is WWCP_POI.TS's and open: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare. Of the 1648 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare. Of the 1652 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and both agree on every one of them (see
@@ -1227,6 +1228,27 @@ dropped its check until then (`measurementKeys.ts`: "A declared 'algorithm' is n
 
 **Fixed** in WWCP_POI.TS `487d9b9`: `parseMeasurementPublicKey` refuses it again as `invalid-key`,
 before the certificate chain, "The declared measurement key algorithm does not match the key!".
+
+
+<a id="d40-case-beyond-ascii"></a>
+## D40. Identifications compared without case beyond ASCII
+
+**Vectors:** `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body` and
+`version-certificate-long-s-not-under-its-body` of `poi-refusals.json`; `version-twice-body-umlaut` both refuse
+alike. Two conformity assessment bodies LAB-ᾳ and LAB-ᾼ: WWCP_POI3 refuses the second, "The conformity assessment
+body 'LAB-ᾼ' must not be given twice!", WWCP_POI.TS takes both. A body VDI with a certificate VDı:2026-0042, a body
+SGS with a certificate ſGS:2026-0042: WWCP_POI3 refuses each, "... is not identified as one of it: by 'VDI:' and a
+name without a colon!", WWCP_POI.TS takes them.
+
+**Where:** SPECIFICATION.md compares identifications "without case" and does not say what that is beyond ASCII.
+Achim decided (2026-12-20) it is what WWCP_POI3 does, `StringComparison.OrdinalIgnoreCase` of .NET: character by
+character by its simple upper case, a character outside of ASCII never one of ASCII - so Ä is ä, ᾼ (the simple upper
+case of ᾳ) is ᾳ, but I is not ı and S is not ſ. `ignoringCase` of WWCP_POI.TS (`network/identifications.ts`)
+takes the full upper case of `toUpperCase` where it is one character, else the character itself: so it takes ı as
+I and ſ as S, and keeps ᾳ, whose full upper case ΑΙ is two. The specification is to say so (WWCP_POI Analyse).
+
+**Why it matters:** low (interop): identifications outside of ASCII are rare, but where two parties differ on whether
+two are one, a version one takes the other refuses.
 
 
 ## What both do alike
