@@ -108,7 +108,7 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare. Of the 1652 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare. Of the 1653 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and both agree on every one of them (see
@@ -1234,7 +1234,7 @@ before the certificate chain, "The declared measurement key algorithm does not m
 ## D40. Identifications compared without case beyond ASCII
 
 **Vectors:** `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body` and
-`version-certificate-long-s-not-under-its-body` of `poi-refusals.json`; `version-twice-body-umlaut` both refuse
+`version-certificate-long-s-not-under-its-body` of `poi-refusals.json`; `version-twice-body-umlaut` and `version-twice-body-deseret` (𐐀 and 𐐨, a surrogate pair each) both refuse
 alike. Two conformity assessment bodies LAB-ᾳ and LAB-ᾼ: WWCP_POI3 refuses the second, "The conformity assessment
 body 'LAB-ᾼ' must not be given twice!", WWCP_POI.TS takes both. A body VDI with a certificate VDı:2026-0042, a body
 SGS with a certificate ſGS:2026-0042: WWCP_POI3 refuses each, "... is not identified as one of it: by 'VDI:' and a

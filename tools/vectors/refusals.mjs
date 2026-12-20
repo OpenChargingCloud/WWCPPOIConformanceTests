@@ -878,6 +878,9 @@ function refusalVectors() {
         twice('version-twice-body-umlaut',          CASE,
               'Two conformity assessment bodies LAB-Ä and LAB-ä: one identification, Ä the simple upper case of ä.',
               ofNetwork("The conformity assessment body 'LAB-ä' must not be given twice!"), twoLabs('LAB-Ä', 'LAB-ä'));
+        twice('version-twice-body-deseret',         CASE,
+              'Two conformity assessment bodies LAB-𐐀 and LAB-𐐨 (Deseret U+10400 and U+10428, each a surrogate pair): one identification, compared character by character, not UTF-16 code unit by code unit.',
+              ofNetwork("The conformity assessment body 'LAB-𐐨' must not be given twice!"), twoLabs('LAB-𐐀', 'LAB-𐐨'));
         refuse({ id: 'version-twice-body-ypogegrammeni', kind: 'version', basis: CASE,
                  description: 'Two conformity assessment bodies LAB-ᾳ and LAB-ᾼ: one identification, ᾼ the simple upper case of ᾳ (its full one, ΑΙ, is two characters).',
                  reason: ofNetwork("The conformity assessment body 'LAB-ᾼ' must not be given twice!"),

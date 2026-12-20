@@ -2072,6 +2072,48 @@
     },
     {
       "expected": "refused",
+      "id": "version-twice-body-deseret",
+      "kind": "version",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 2, Identifications; WWCP_POI2 ConformityAssessmentBody_Id",
+      "description": "Two conformity assessment bodies LAB-𐐀 and LAB-𐐨 (Deseret U+10400 and U+10428, each a surrogate pair): one identification, compared character by character, not UTF-16 code unit by code unit.",
+      "reason": "The given JSON representation of a roaming network is invalid: The conformity assessment body 'LAB-𐐨' must not be given twice!",
+      "document": {
+        "file": "published/QA.json",
+        "pointer": "",
+        "patch": [
+          {
+            "op": "remove",
+            "path": "/eTags"
+          },
+          {
+            "op": "add",
+            "path": "/conformityAssessmentBodies/2",
+            "value": {
+              "@id": "LAB-𐐨",
+              "name": {
+                "en": "Calibration laboratory"
+              },
+              "created": "2026-11-27T01:27:55.768Z",
+              "lastChange": "2026-11-27T01:27:55.768Z"
+            }
+          },
+          {
+            "op": "add",
+            "path": "/conformityAssessmentBodies/2",
+            "value": {
+              "@id": "LAB-𐐀",
+              "name": {
+                "en": "Calibration laboratory"
+              },
+              "created": "2026-11-27T01:27:55.768Z",
+              "lastChange": "2026-11-27T01:27:55.768Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "expected": "refused",
       "id": "version-twice-body-ypogegrammeni",
       "kind": "version",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 2, Identifications; WWCP_POI2 ConformityAssessmentBody_Id",
