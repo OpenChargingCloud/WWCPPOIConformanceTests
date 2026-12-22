@@ -75,7 +75,7 @@ export function statusVectors() {
     quoted(SPEC, STATUS_RESERVATION_CONTEXT, 'statusReservation/v1 context in SPECIFICATION.md');
     quoted('libs/WWCP_POI/WWCP_POI3/Proofs/RoamingNetworkStatusStatement.cs', 'public const String JSONLDContext   = "https://open.charging.cloud/contexts/wwcp/roamingNetwork/statusStatement/v1";', 'RoamingNetworkStatusStatement in WWCP_POI3');
     quoted('libs/WWCP_POI/WWCP_POI3/Verifier/VerifiedStatusAvailability.cs', 'public sealed record VerifiedStatusAvailability', 'VerifiedStatusAvailability in WWCP_POI3');
-    quoted('libs/WWCP_POI.TS/src/proofs/statusStatement.ts', "export const STATUS_STATEMENT_CONTEXT        = CONTEXT_PREFIX + 'roamingNetwork/statusStatement/v1';", 'StatusStatement in WWCP_POI.TS');
+    quoted('libs/WWCP_POI.TS/src/proofs/statusStatement.ts', "export const STATUS_STATEMENT_CONTEXT = CONTEXT_PREFIX + 'roamingNetwork/statusStatement/v1';", 'StatusStatement in WWCP_POI.TS');
     quoted('libs/WWCP_POI.TS/src/verifier/statusAvailability.ts', 'export function verifyStatusAvailability(', 'verifyStatusAvailability in WWCP_POI.TS');
 
     const BASIS_STMT  = `${SPEC}, 4.1 & 12.6; WWCP_POI3 RoamingNetworkStatusStatement; WWCP_POI.TS StatusStatement`;
