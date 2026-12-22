@@ -62,7 +62,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D37](#d37-trust-transition-indented-size) | ✅ A trust transition within 2 MiB canonically but beyond 2,097,152 bytes indented is taken: **fixed** in WWCP_POI `62ca911` | WWCP_POI3 | `trustTransition-excessive` | low | new |
 | [D38](#d38-composite-meter-keys) | ✅ A composite ML-DSA meter key (RFC 10073) is refused: **fixed** in WWCP_POI `aa474ac` | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 | [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS `487d9b9` | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
-| [D40](#d40-case-beyond-ascii) | Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ` - a certificate under its body named with a dotless ı or a long ſ is taken, two bodies LAB-ᾳ and LAB-ᾼ are taken | WWCP_POI.TS | `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body`, `version-certificate-long-s-not-under-its-body` | low (interop) | new |
+| [D40](#d40-case-beyond-ascii) | ✅ Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ`: **fixed** in WWCP_POI.TS `77a31ba` | WWCP_POI.TS | `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body`, `version-certificate-long-s-not-under-its-body` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -104,11 +104,11 @@ Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` o
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
 all are fixed, D38 in WWCP_POI `aa474ac`, the others in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), is WWCP_POI.TS's and open: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare. Of the 1653 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 1746 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and both agree on every one of them (see
@@ -120,7 +120,7 @@ WWCP_POI.TS left to WWCP_POI before: the references a version holds, which it ch
 a group of an e-mobility provider and of a grid connection point, which it applies since `1946013`.
 
 Observations that are no deviation between the two, but worth knowing, follow at the end:
-[O1](#o1-internal-reader) to [O5](#o5-time-zones), and [O6](#o6-reasons), the refusals each words its own way.
+[O1](#o1-internal-reader) to [O5](#o5-time-zones), [O6](#o6-reasons), the refusals each words its own way, and [O7](#o7-ordinal-ignore-case), what `OrdinalIgnoreCase` folds on which platform.
 
 
 <a id="d1-lenient-json"></a>
@@ -1231,7 +1231,7 @@ before the certificate chain, "The declared measurement key algorithm does not m
 
 
 <a id="d40-case-beyond-ascii"></a>
-## D40. Identifications compared without case beyond ASCII
+## D40. ✅ Identifications compared without case beyond ASCII
 
 **Vectors:** `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body` and
 `version-certificate-long-s-not-under-its-body` of `poi-refusals.json`; `version-twice-body-umlaut` and `version-twice-body-deseret` (𐐀 and 𐐨, a surrogate pair each) both refuse
@@ -1245,7 +1245,12 @@ Achim decided (2026-12-20) it is what WWCP_POI3 does, `StringComparison.OrdinalI
 character by its simple upper case, a character outside of ASCII never one of ASCII - so Ä is ä, ᾼ (the simple upper
 case of ᾳ) is ᾳ, but I is not ı and S is not ſ. `ignoringCase` of WWCP_POI.TS (`network/identifications.ts`)
 takes the full upper case of `toUpperCase` where it is one character, else the character itself: so it takes ı as
-I and ſ as S, and keeps ᾳ, whose full upper case ΑΙ is two. The specification is to say so (WWCP_POI Analyse).
+I and ſ as S, and keeps ᾳ, whose full upper case ΑΙ is two. The specification says so since WWCP_POI `9634070` (section 2).
+
+**Fixed** in WWCP_POI.TS `77a31ba`: `ignoringCase` folds by a fixed table of .NET 11.0.1 (`OrdinalCasing.ToUpper` within the
+BMP, `CharUnicodeInfo.ToUpper` beyond it; 1444 characters, none to ASCII), not by the Unicode version of the JavaScript
+engine, which knows characters .NET 11 does not fold; checked against `string.Equals` with `OrdinalIgnoreCase` for all
+2992 pairs either relates. Both refuse the three vectors in the same words.
 
 **Why it matters:** low (interop): identifications outside of ASCII are rare, but where two parties differ on whether
 two are one, a version one takes the other refuses.
@@ -1576,6 +1581,30 @@ which names a parameter of a constructor; and what WWCP_POI.TS lists as agreed d
 WWCP_POI3 at `89d2e02` (identifications of the network given as numbers, messages of the CBOR and COSE libraries, a
 number with an exponent). (A change set of an e-mobility provider making two of its offers overlap,
 `NewProviderOfferOverlap`, is covered by `offer-of-a-provider-overlapping` in `poi-histories.json`.)
+
+<a id="o7-ordinal-ignore-case"></a>
+### O7. What `OrdinalIgnoreCase` folds depends on the platform
+
+[D40](#d40-case-beyond-ascii) made "without case" what WWCP_POI3 does,
+`StringComparison.OrdinalIgnoreCase` of .NET. What that folds is not the same everywhere: within the BMP .NET takes the
+simple case mappings of the ICU it runs with, beyond it a table of its own. With .NET 11.0.1, as WWCP_POI Analyse
+measured it on 2026-12-20 (all code points grouped by their hash under `OrdinalIgnoreCase`, pairs without direction):
+
+| Platform | Pairs | |
+|---|---|---|
+| Debian 13 (ICU 76), with ICU or invariant; Windows under invariant globalization | 1502 | Unicode 16.0 in full |
+| Windows with ICU (of the system, Unicode 15.1) | 1497 | without ƛ/Ƛ (U+019B/U+A7DC), ɤ/Ɤ (U+0264/U+A7CB), Ᲊ/ᲊ (U+1C89/U+1C8A), U+A7CC/U+A7CD, U+A7DA/U+A7DB; Garay of Unicode 16 still, beyond the BMP |
+| Windows with `UseNls` | 973 | not even µ/Μ; an opt-in |
+
+No mode folds ı to I or ſ to S. The table of WWCP_POI.TS was written on Windows with ICU, so it holds the 1497 pairs;
+on Windows .NET under invariant globalization fails fast before writing one, so the 1502 come only from Linux. A version
+naming two identifications that differ only in one of the five pairs is so taken by one server and refused by another
+- the C# harness here runs on both, with ICU.
+
+**Decided** by Achim on 2026-12-20: "without case" stays `OrdinalIgnoreCase`, and the difference of Windows is taken
+as it is - no Unicode version is written into SPECIFICATION.md section 2, and WWCP_POI3 keeps no table of its own.
+No vector names a character of the five pairs, as no answer to it holds on every platform; the vectors of D40 name
+only characters every mode folds alike (or, ı and ſ, none folds).
 
 <a id="o6-reasons"></a>
 ### O6. Refusals each implementation words its own way
