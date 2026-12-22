@@ -63,6 +63,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D38](#d38-composite-meter-keys) | ✅ A composite ML-DSA meter key (RFC 10073) is refused: **fixed** in WWCP_POI `aa474ac` | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 | [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS `487d9b9` | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
 | [D40](#d40-case-beyond-ascii) | ✅ Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ`: **fixed** in WWCP_POI.TS `77a31ba` | WWCP_POI.TS | `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body`, `version-certificate-long-s-not-under-its-body` | low (interop) | new |
+| [D41](#d41-quorum-by-kind) | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` | WWCP_POI.TS | `grid-connection-point-handed-on-by-keys-of-two-kinds` | low-medium | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -104,11 +105,11 @@ Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` o
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
 all are fixed, D38 in WWCP_POI `aa474ac`, the others in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. D41, found by WWCP_POI.TS comparing its ownership checks with WWCP_POI3 9634070 on generated cases (2026-12-22), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d889c35`, which its vector was made after; WWCP_POI.TS 0.9.0 still has it. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 1746 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 1747 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
 signatures of the head of a snapshot - and both agree on every one of them (see
@@ -1255,6 +1256,28 @@ engine, which knows characters .NET 11 does not fold; checked against `string.Eq
 **Why it matters:** low (interop): identifications outside of ASCII are rare, but where two parties differ on whether
 two are one, a version one takes the other refuses.
 
+
+## D41. ✅ The holders of the quorum of the RNO counted by kind of key
+
+**Vectors:** `grid-connection-point-handed-on-by-keys-of-two-kinds` of `poi-histories.json`. The roaming network
+operator hands a grid connection point of DE*NET, a grid operator without keys, on to DE*GEF, which names it; of the
+quorum of the RNO (`minConsensus` 2), Alpha signs with its signing key for `party`, Beta with its identity key.
+WWCP_POI3 takes it, WWCP_POI.TS up to `58810ea` (0.9.0) refused it: "Change 0: UpdateProperty of the
+GridConnectionPoint 'connection-1' ('maintainedBy') needs signatures by signing keys of 2 holders of the roaming network
+operator 'DE*RNO' or identity keys of 2 holders of the roaming network operator 'DE*RNO'!"
+
+**Where:** SPECIFICATION.md 4.1, Quorum: signatures of keys of `minConsensus` different holders, "of the kinds the
+rules above allow for one signature". The maintainer of a grid connection point of a grid operator without keys may be
+changed by the signing keys of the RNO in its place or by its identity keys, so the holders are counted over both
+kinds together, as `TryCheckOwners` of WWCP_POI3 counts them. `checkOwnership` of WWCP_POI.TS counted the holders of
+each kind alone: one of each was one of two needed, twice.
+
+**Fixed** in WWCP_POI.TS `d889c35`, which counts the holders of one change over its signing and identity keys together
+and names every owner of a refusal as WWCP_POI3 names them; WWCP_POI.TS compared both on 25380 generated cases and
+found no other difference for signed change sets. The vector was made after the fix.
+
+**Why it matters:** low-medium: a change set the quorum of the RNO signed is refused by one of the two, so their
+histories part.
 
 ## What both do alike
 

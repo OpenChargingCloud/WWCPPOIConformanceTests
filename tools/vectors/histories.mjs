@@ -1079,6 +1079,14 @@ function signedHistories() {
 
     P.then('grid-connection-point-handed-on', 'The roaming network operator, in place of a grid operator without keys, hands a grid connection point on to a charging station operator, which names it in the same change set: the change after the handing on is the new maintainer\'s.', POINT_BASIS,
            'point-handed-on', pointed('DE*NET hands connection-1 on to DE*GEF, which names it', [ handedOn, named ], [ alphaParty, betaParty, gefRenewed ]));
+
+    // The holders of the quorum of the RNO counted together over the kinds of keys one signature may be of: the
+    // maintainer of a grid connection point of a grid operator without keys is changed by the signing keys of the RNO
+    // in its place or by its identity keys, so one holder signing with its signing key and the other with its identity
+    // key are two (WWCP_POI3; WWCP_POI.TS up to 0.9.0 counted each kind alone and refused it, since `d889c35` as C#).
+    S('`minConsensus` and the recovery of other parties identity keys, of the kinds the rules above allow for one\nsignature', 'that the holders of a quorum may sign with keys of the kinds one signature may be of');
+    P.then('grid-connection-point-handed-on-by-keys-of-two-kinds', 'The roaming network operator, in place of a grid operator without keys, hands a grid connection point on to a charging station operator, which names it: one holder of its quorum signs with its signing key, the other with its identity key, and the two holders are counted together.', `${B('4.1, Quorum; Within a change set')}`,
+           'point-handed-on-two-kinds', pointed('DE*NET hands connection-1 on to DE*GEF, which names it', [ handedOn, named ], [ alphaParty, betaIdentity, gefRenewed ]));
     P.refused('grid-connection-point-handed-on-unsigned-by-its-maintainer', 'The roaming network operator hands a grid connection point of a grid operator without keys on to a charging station operator and names it, in one change set it alone signs: the name, changed after the handing on, is the new maintainer\'s.', POINT_BASIS,
               'point-handed-on-by-rno', pointed('DE*NET hands connection-1 on to DE*GEF and names it', [ handedOn, named ], [ alphaParty, betaParty ]), 'point-handed-on',
               { reason: "Change 1: UpdateProperty of the GridConnectionPoint 'connection-1' ('name') needs a signature by a signing key of the ChargingStationOperator 'DE*GEF'!" });
