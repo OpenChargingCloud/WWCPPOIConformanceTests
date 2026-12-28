@@ -21,21 +21,21 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `b53b0b4`, WWCP_POI.TS `e345837`, Hermod
-`60bc12ab`, Styx `4d5a165f`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`); no known
-deviation is open (`docs/implementation-deviations.md`), the parity decisions of WWCP_POI.TS 0.8.0 made into
-vectors before the fixes (D29 to D39 are fixed, D40, identifications compared without case beyond ASCII, and D41, the holders of the quorum of the RNO counted by kind of key), and every refusal is refused for the reason it names, as each
+`60bc12ab`, Styx `4d5a165f`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`). Of the 48
+deviations found, D1 to D41 are fixed and D42 to D48 are open, each pinned by its vectors
+(`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1747 | 1789 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1747 | 1746 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, a commit taken a second time and further signatures of the change set of the head of a snapshot (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1842 | 1884 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1842 | 1841 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
 
-The two implementations agree on every vector both run. The six deviations the vectors found first, where
-**WWCP_POI3 took what WWCP_POI.TS refuses**, are fixed in WWCP_POI (D1 and D2 in `2c90847`, D3 in `be07037`, D4 and
+The two implementations agree on every vector both run, but those of D42 to D48. The six deviations the vectors found
+first, where **WWCP_POI3 took what WWCP_POI.TS refuses**, are fixed in WWCP_POI (D1 and D2 in `2c90847`, D3 in `be07037`, D4 and
 D5 in `6e469a0`, D6 in `65e658d`); D7, the other way round, where **WWCP_POI.TS took what WWCP_POI3 refuses**, in
 WWCP_POI.TS `b9c786e`; D8, found by the histories the generator signs, the other way round as well, in WWCP_POI.TS
 `e2b66b6`; D9, certificates WWCP_POI3 refuses to read, the other way round as well, in WWCP_POI.TS `1f0d9c7`. D10,
@@ -79,6 +79,10 @@ Their vectors hold both implementations to it - see
 | D18 | ✅ WWCP_POI.TS takes a version whose restrictions of a tariff element name a property their type does not define (`maxStateOfCharge`), which WWCP_POI3 refuses as SPECIFICATION.md 2 says (`version-held-restriction-unknown`): fixed in WWCP_POI.TS `ce88620` |
 | D19 | ✅ WWCP_POI.TS refuses a key statement that carries, next to the signatures of its quorum, one of an identity key neither it nor the verifier names, which SPECIFICATION.md 8.6 passes over since WWCP_POI `5219653` (`chain-signer-not-named-alone`, `trust-statement-signer-not-named`): fixed in WWCP_POI.TS `a48513a` |
 | D20 | ✅ WWCP_POI.TS takes a certificate naming anybody in its `statedBy`, where SPECIFICATION.md 4.1 knows `roamingNetworkOperator` alone (`version-certificate-stated-by-*`, `rno-states-certificate-stated-by-the-body`): fixed in WWCP_POI.TS `2baa94b` |
+| D21 | ✅ An evidence record that no trusted party signed is taken, where neither the operator's quorum nor a witness is required: WWCP_POI3 refuses it: **fixed** in WWCP_POI.TS `8eb3170` (WWCP_POI.TS) |
+| D22 | ✅ Below an ancestor proven absent, the rest of the query is not checked: an unknown target child array is taken: **fixed** in WWCP_POI.TS `8eb3170` (WWCP_POI.TS) |
+| D23 | ✅ An RNO signature of an evidence record whose `signer` is not the operator is passed over, which 14.13 does not ask: WWCP_POI3 counts it: **fixed** in WWCP_POI.TS `514af08` (WWCP_POI.TS) |
+| D24 | ✅ A renewal evidence record of another `sourceEpoch` than the record it renews is refused, which 14.13 does not ask: WWCP_POI3 takes it: **fixed** in WWCP_POI.TS `514af08` (WWCP_POI.TS) |
 | D25 | ✅ WWCP_POI3 refuses a number a decimal holds, written with a large exponent (`0e30`, `0.007304095356640839556702203836e31`), in the words of Newtonsoft: fixed in WWCP_POI `88cc78a` |
 | D26 | ✅ WWCP_POI.TS orders a name that is an unpaired surrogate as read, not as U+FFFD, the name it writes: fixed in WWCP_POI.TS `9373312` |
 | D27 | ✅ WWCP_POI.TS takes two names read alike as U+FFFD, writing canonical JSON that names a property twice: fixed in WWCP_POI.TS `9373312` |
@@ -94,11 +98,20 @@ Their vectors hold both implementations to it - see
 | D37 | ✅ WWCP_POI3 took a trust transition beyond 2,097,152 bytes indented, within 2 MiB canonically (`trustTransition-excessive`): fixed in WWCP_POI `62ca911` |
 | D38 | ✅ WWCP_POI3 refused composite ML-DSA meter keys, RFC 10073 (the 5 `meterKey-composite-*`): fixed in WWCP_POI `aa474ac` |
 | D39 | ✅ WWCP_POI.TS took a measurement key declaring an `algorithm` other than its own, which WWCP_POI3 refuses since the specification names the algorithms (the 4 `meterKey-declared-algorithm-*`): fixed in WWCP_POI.TS `487d9b9` |
+| D40 | ✅ Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ`: **fixed** in WWCP_POI.TS `77a31ba` (WWCP_POI.TS) |
+| D41 | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` (WWCP_POI.TS) |
+| D42 | A merge commit of a commit and one it follows is taken: **open** (WWCP_POI3) |
+| D43 | The signatures of a commit given again are passed over by the head selection, which chooses another head: **open** (WWCP_POI.TS) |
+| D44 | A checkpoint given again with further signatures is refused: **open** (WWCP_POI.TS) |
+| D45 | The head selection takes a checkpoint of a commit it does not hold, or of one not following the commit of the checkpoint before: **open** (WWCP_POI.TS) |
+| D46 | The head selection reads its root less strictly than a history its snapshot: **open** (WWCP_POI.TS) |
+| D47 | A snapshot of the genesis of an epoch naming the final checkpoint before with other ETags than its own is taken: **open** (WWCP_POI3) |
+| D48 | A snapshot naming as the epoch before one that is not just before is taken: **open** (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
-D8, D9, D10, D12, D13, D14, D15, D16, D17, D18, D19, D20 and D25 to D39 are new and fixed, the parity
-decisions of WWCP_POI.TS 0.8.0, made into vectors before the fixes. Which of its 23 findings the vectors
+D8, D9, D10 and D12 to D41 are new and fixed, D29 to D39 the parity decisions of WWCP_POI.TS 0.8.0, made into vectors
+before the fixes; D42 to D48 are new and open. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other

@@ -85,7 +85,10 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   does not follow or can not be calculated (11.1, 11.2), first checkpoints naming another epoch before, and commits of
   another epoch or hash (11.3), signature algorithms of profiles given out of order or twice, identified over them as
   written, and snapshots of a genesis of the second epoch (11.1, 10.5) - the TS harness caches no prefix starting from
-  a snapshot naming its epoch; and `history-merges`
+  a snapshot naming its epoch; `history-quorum-head` conflicting branches, which `headSelections` choose the head of (5.3),
+  and what their commits, checkpoints and roots are refused for (5.2, 10.1, 10.5): `refusedAfter`, `rootRefused` and
+  `mergeRefused` make each a replay `history-*` and a head selection `head-selection-*` of the same documents, as
+  `selectCanonicalHead` of WWCP_POI.TS checks them beside its `History`; and `history-merges`
   exercises deterministic three-way merges, element-by-element array merges, and merge refusals (5.3): their changes
   and conflicts calculated by `tools/lib/merge-control.mjs` (as `RevokedKeys` and `MergeChanges` of WWCP_POI3, of
   the versions alone: a key one branch removed or let expire carries no change set of the other into the merge; what
@@ -164,11 +167,11 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1789 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 1884 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 1746 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: a commit taken a second time, and
-further change set signatures of the head of a snapshot, 5.4).
+TS 1841 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET
 beside it (`libs/`, MetrologicalCBOR.NET a submodule of Styx and COSE.NET as well: `--recursive`).

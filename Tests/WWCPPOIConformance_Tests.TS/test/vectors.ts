@@ -371,18 +371,23 @@ export interface HeadSelectionVector extends Applicability {
     readonly description:   string;
     readonly basis:         string;
     readonly history:       string;
-    readonly expected:      'accepted';
+    readonly expected:      'accepted' | 'refused';
     readonly root:          string;
     readonly commits:       readonly string[];
     readonly checkpoints?:  readonly string[];
     readonly attestations?: string;
     readonly at:            string;
-    readonly result: {
+    /** Of a head selection taken: the head and the tips, ranked. */
+    readonly result?: {
         readonly headCommitId:                string;
         readonly headRevision:                number;
         readonly headQuorumAnchoredRevision:  number | null;
         readonly tips:                        readonly HeadSelectionTipExpected[];
     };
+    /** Of one refused: what the vector is about given otherwise, taken. */
+    readonly control?:      { readonly root?: string, readonly commits?: readonly string[], readonly checkpoints?: readonly string[] };
+    /** What the refusal names, as both implementations word it. */
+    readonly reason?:       string;
 }
 
 export const histories = load<{ histories: GeneratedHistory[], replays: HistoryReplayVector[], anchoredSnapshots: AnchoredSnapshotVector[], headSelections: HeadSelectionVector[] }>('poi-histories.json');

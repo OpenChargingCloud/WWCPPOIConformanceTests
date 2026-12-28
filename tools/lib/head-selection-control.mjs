@@ -38,12 +38,29 @@ const time    = (text) => Date.parse(text);
 const validAt = (key, t) => (key.notBefore === undefined || time(key.notBefore) <= t) && (key.notAfter === undefined || t <= time(key.notAfter));
 const maySign = (key, usage) => (key.usages ?? []).length === 0 || key.usages.includes(usage);
 
+/**
+ * Commits or checkpoints as a history holds them: one given again is held once, with the signatures of both, one of each
+ * key and role (5.4, 10.2). Given again with other signatures of its change set, it is none of these vectors.
+ */
+function heldOnce(id, given) {
+    const held = new Map();
+    for (const item of given) {
+        const before = held.get(item['@id']);
+        if (before !== undefined && canonical({ ...before, signatures: [] }) !== canonical({ ...item, signatures: [] }))
+            fail(`control: ${id} gives '${item['@id']}' again otherwise than but for its signatures`);
+        const signatures = before?.signatures ?? [];
+        held.set(item['@id'], before === undefined ? item
+                                                   : { ...before, signatures: [ ...signatures, ...(item.signatures ?? []).filter(signature => !signatures.some(other => other.keyId === signature.keyId && other.role === signature.role)) ] });
+    }
+    return [ ...held.values() ];
+}
+
 /** The result of a head selection vector: its head and its tips, ranked. `documents` are the texts of its history. */
 export function headSelectionControl(vector, documents) {
 
     const genesis     = JSON.parse(documents[vector.root]);
-    const commits     = [ genesis.commit, ...vector.commits.map(name => JSON.parse(documents[name])) ];
-    const checkpoints = (vector.checkpoints ?? []).map(name => JSON.parse(documents[name]));
+    const commits     = heldOnce(vector.id, [ genesis.commit, ...vector.commits.map(name => JSON.parse(documents[name])) ]);
+    const checkpoints = heldOnce(vector.id, (vector.checkpoints ?? []).map(name => JSON.parse(documents[name])));
     const attests     = vector.attestations === undefined ? [] : JSON.parse(documents[vector.attestations]);
     const at          = time(vector.at);
 

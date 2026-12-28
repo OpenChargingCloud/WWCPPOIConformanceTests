@@ -63,6 +63,13 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
+    'merge-of-an-ancestor':                   { implementations: [ CSHARP ],     anchor: 'd42-merge-of-an-ancestor' },
+    'head-selection-signatures-given-again':  { implementations: [ TYPESCRIPT ], anchor: 'd43-head-signatures-given-again' },
+    'checkpoint-given-again':                 { implementations: [ TYPESCRIPT ], anchor: 'd44-checkpoint-given-again' },
+    'head-selection-checkpoint-commit':       { implementations: [ TYPESCRIPT ], anchor: 'd45-head-checkpoint-commit' },
+    'head-selection-root':                    { implementations: [ TYPESCRIPT ], anchor: 'd46-head-selection-root' },
+    'epoch-snapshot-previous-etags':          { implementations: [ CSHARP ],     anchor: 'd47-snapshot-previous-etags' },
+    'epoch-snapshot-previous-epoch':          { implementations: [ TYPESCRIPT ], anchor: 'd48-snapshot-previous-epoch' },
 };
 
 export function fail(message) {

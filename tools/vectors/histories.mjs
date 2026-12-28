@@ -1645,6 +1645,8 @@ function signedHistories() {
                                                               changes: [ update('RoamingNetwork', 'rn1', 'name', found(epochs, 'RoamingNetwork', 'rn1', 'name'), name) ], ...more });
 
     const E = replaysOf(epochs);
+    /** Snapshots and commits of an epoch refused, taken up below by replays and head selections. */
+    const epochVectors = [];
     const reasonOf = (reason) => typeof reason === 'string' ? { reason } : { reasons: { [CSHARP]: reason.csharp, [TYPESCRIPT]: reason.typescript } };
 
     epochs.take('epoch-1-commit-1', renamed({ en: 'Example of three epochs' }, minute(1)));
@@ -1762,6 +1764,27 @@ function signedHistories() {
     snapshotRefused('epoch-genesis-canonicalization-unknown', "A history started from a snapshot of the genesis of the second epoch, its commit and its epoch naming the canonicalization 'styx-canonical-json-v2', the commit identified and signed so: a server refuses profiles it can not calculate.",
                     'epoch-2-snapshot-canonicalization-v2', { commitProfiles: { ...profilesOf2, canonicalization: 'styx-canonical-json-v2' }, identifiedAsGiven: true }, "Invalid commit of the snapshot: Invalid profiles of the epoch: The canonicalization of an epoch must be 'styx-canonical-json-v1', the one this implementation calculates!");
 
+    // The snapshot naming another epoch than its genesis, other profiles than it, or an epoch before that is not the one
+    // before (11.1, 11.3, 10.5).
+    const ofItsEpoch = (epoch, head) => ({ reason:     id => ({ csharp: `The commit '${id}' is no commit of the epoch ${epoch} of the snapshot, with its profiles!`, typescript: `The genesis '${id}' of the snapshot is not one of its epoch ${epoch}!` }),
+                                           headReason: id => ({ csharp: `The commit '${id}' is no commit of the epoch ${epoch} of the snapshot, with its profiles!`, typescript: head(id) }) });
+    const otherSnapshot = (how, description, epochOf, more) =>
+        epochVectors.push({ id: `epoch-snapshot-${how}`, description: `${description} As it is, it is taken.`, basis: `${B('11.1; 11.3')}; ${B('10.5')}`,
+                            document: snapshotOfGenesis2(`epoch-2-snapshot-${how}`, { epochOf }), control: snapshot2, ...more });
+    otherSnapshot('of-another-epoch', 'A snapshot of the genesis of the second epoch naming the third epoch as its own.',
+                  { epoch: 3, profiles: profilesOf2 }, ofItsEpoch(3, id => `The root commit '${id}' does not match epoch 3!`));
+    otherSnapshot('of-other-profiles', 'A snapshot of the genesis of the second epoch naming its epoch with Ed25519 alone, its commit with ES256 as well: the genesis names the profiles of its epoch.',
+                  { epoch: 2, profiles: withAlgorithms([ 'Ed25519' ]) }, ofItsEpoch(2, id => `The genesis '${id}' does not match epoch 2!`));
+    otherSnapshot('previous-not-before', 'A snapshot of the genesis of the second epoch naming a checkpoint of the epoch 3 as the final one of the epoch before.',
+                  { epoch: 2, profiles: profilesOf2, previous: { ...previousOf2, epoch: 3 } }, { reason: 'The epoch before the epoch 2 is not the epoch 3!', deviates: 'epoch-snapshot-previous-epoch', headDeviates: 'head-selection-root' });
+    S('A server MUST refuse it unless its version leads to the\n`eTags` of the final checkpoint.', 'that the genesis of an epoch leads to the ETags of the final checkpoint before, 11.3');
+    otherSnapshot('previous-other-etags', 'A snapshot of the genesis of the second epoch naming the final checkpoint of the first epoch with the ETags of the genesis of the first epoch: the version of the genesis leads to the ETags of the final checkpoint before.',
+                  { epoch: 2, profiles: profilesOf2, previous: { ...previousOf2, eTags: genesis1.eTags } },
+                  { reason: id => ({ csharp: 'ETags', typescript: `The genesis '${id}' of the snapshot is not one of its epoch 2!` }), deviates: 'epoch-snapshot-previous-etags', headSelected: false });
+    otherSnapshot('previous-profiles-of-the-first', 'A snapshot of the genesis of the second epoch giving the profiles of the epoch before, the first one, whose profiles are the default ones and never given.',
+                  { epoch: 2, profiles: profilesOf2, previousProfiles: profiles('sha256', [ 'Ed25519' ]) },
+                  { reason: 'The epoch before the epoch 2 is the first one, of the default profiles: they are not given!', headDeviates: 'head-selection-root' });
+
     // The first checkpoint of the next epoch names the final checkpoint of the one before, as it is (11.3), and every
     // checkpoint its own epoch (10.1).
     const firstOf2       = (more = {}) => epochs.checkpoint({ createdAt: minute(3), signers: by(alphaParty, alphaES256), final: true, next: { epoch: 3, profiles: profiles('sha384', [ 'Ed25519' ]) }, ...more });
@@ -1847,6 +1870,16 @@ function signedHistories() {
                   'epoch-3-commit-1-sha256', { commitHash: 'sha256' }, 'identified with the same hash');
     commitRefused('epoch-commit-parent-of-another-epoch', 'A commit of the third epoch following the genesis of the second epoch, identified with SHA-512: a commit and its parents are of one epoch, identified with its hash.', B('11.3'),
                   'epoch-3-commit-1-after-genesis-2', { commitPatch: commit => ({ ...commit, parentIds: [ genesis2['@id'] ] }) }, 'identified with the same hash');
+
+    epochVectors.push(
+        { id: 'epoch-commit-signature-algorithm-of-another-epoch', description: 'A commit of the third epoch, of Ed25519 alone, signed with Ed448, which the first epoch took: every commit is signed in algorithms of its epoch. Signed with Ed25519, it is taken.', basis: B('11.1'),
+          root: 'epoch-3-snapshot', document: epochs.keep('epoch-3-commit-1-signed-Ed448', epochs.resign(commitOf3(), by(betaEd448))), control: commitControl,
+          reason: id => `The signature algorithm 'Ed448' of a signature of the commit '${id}' is not one of the epoch 3, Ed25519!`,
+          headReason: id => ({ csharp: `The signature algorithm 'Ed448' of a signature of the commit '${id}' is not one of the epoch 3, Ed25519!`, typescript: `The signature algorithm 'Ed448' of a signature of the commit '${id}' is not allowed in epoch 3!` }) },
+        { id: 'epoch-change-set-signature-algorithm-of-another-epoch', description: 'A commit of the third epoch, of Ed25519 alone, its change set signed by Beta with Ed448, which the first epoch took: every change set is signed in algorithms of the epoch. Signed with Ed25519, it is taken.', basis: B('11.1'),
+          root: 'epoch-3-snapshot', document: epochs.keep('epoch-3-commit-1-change-set-Ed448', commitOf3({ signers: [ alphaParty, betaEd448 ] })), control: commitControl,
+          reason: id => `The signature algorithm 'Ed448' of a signature of the change set of the commit '${id}' is not one of the epoch 3, Ed25519!`,
+          headReason: id => ({ csharp: `The signature algorithm 'Ed448' of a signature of the change set of the commit '${id}' is not one of the epoch 3, Ed25519!`, typescript: `The signature algorithm 'Ed448' of the change set of '${id}' is not allowed in epoch 3!` }) });
 
     epochs.take('epoch-3-commit-1', commitOf3());
 
@@ -2281,7 +2314,7 @@ function signedHistories() {
     const [ firstRev2, secondRev2 ] = idA2 < idB2 ? [ idA2, idB2 ] : [ idB2, idA2 ];
 
     const headSelections = [];
-    const headSelection = (id, description, basis, { root = 'genesis', commits, checkpoints = [], attestations, at = minute(15), tips }) => {
+    const headSelection = (id, description, basis, { root = 'genesis', commits, checkpoints = [], attestations, at = minute(15), tips, deviates }) => {
         const head = tips[0];
         headSelections.push({
             id,
@@ -2300,6 +2333,7 @@ function signedHistories() {
                 headQuorumAnchoredRevision:  head.quorumAnchoredRevision,
                 tips,
             },
+            ...(deviates === undefined ? {} : deviation(deviates)),
         });
     };
 
@@ -2496,6 +2530,191 @@ function signedHistories() {
                         { commitId: idA3, revision: 3, quorumAnchoredRevision: 2 },
                         { commitId: idB4, revision: 4, quorumAnchoredRevision: 1 },
                     ] });
+
+    // What a history does not take is refused, as a replay and as a head selection of the same documents: the commits of a
+    // branching DAG (5.2, 5.3), and the checkpoints of it (10.1). A head selection refused refuses what `control` gives
+    // otherwise: its `root`, `commits`, `checkpoints`.
+    const headRefused = (id, description, basis, { history = qhHistory, root = 'genesis', commits = [], checkpoints = [], at = minute(15), control, reason, deviates }) =>
+        headSelections.push({
+            id:        `head-selection-${id}`,
+            description,
+            basis:     `${basis}; ${B('5.3, Conflicting tips and quorum-anchored head selection')}`,
+            history:   history.id,
+            expected:  'refused',
+            root,
+            commits,
+            ...(checkpoints.length === 0 ? {} : { checkpoints }),
+            at,
+            control,
+            ...(deviates === undefined ? {} : deviation(deviates)),
+            ...reasonOf(reason),
+        });
+
+    /** The document refused after the given commits and checkpoints, by a history and by a head selection, `control` taken in its place. */
+    const refusedAfter = (id, description, basis, { history = qhHistory, root = 'genesis', op = 'append', commits = [], checkpoints = [], document, control, reason, headReason = reason, replayed = true, deviates, headDeviates = deviates }) => {
+        const refusedFor = (why) => typeof why === 'function' ? why(JSON.parse(history.documents[document])['@id']) : why;
+        const steps = [ { op: 'fromSnapshot', document: root }, ...commits.map(name => ({ op: 'append', document: name })), ...checkpoints.map(name => ({ op: 'takeCheckpoint', document: name })) ];
+        if (replayed)
+            replay(`history-${id}`, history, 'refused', description, basis, { steps: [ ...steps, { op, document } ], control, ...(deviates === undefined ? {} : deviation(deviates)), ...reasonOf(refusedFor(reason)) });
+        if (op === 'append')
+            headRefused(id, description, basis, { history, root, commits: [ ...commits, document ], control: { commits: [ ...commits, control ] }, reason: refusedFor(headReason), deviates: headDeviates });
+        else
+            headRefused(id, description, basis, { history, root, commits, checkpoints: [ ...checkpoints, document ], control: { checkpoints: [ ...checkpoints, control ] }, reason: refusedFor(headReason), deviates: headDeviates });
+    };
+
+    // A commit made otherwise: what `changeSet` changes of its change set identified and signed so, what `commit` changes of
+    // the commit identified, with `hash`, and signed so. Only what is changed is wrong with it.
+    const qhRemade = (name, prepared, { changeSet, commit: change = (commit) => commit, hash = 'sha256', signers = [ gefParty ] }) => {
+        let raw = without(prepared.commit, '@id', 'signatures');
+        if (changeSet !== undefined) {
+            const content = changeSet(copyOf(without(raw.changeSet, '@id', 'signatures')));
+            const signed  = { '@id': changeSetIdOf(content), ...content };
+            raw = { ...raw, changeSet: { ...signed, signatures: signers.map(key => ({ algorithm: key.algorithm, keyId: key.id, value: key.sign(changeSetSignatureInput(signed, { algorithm: key.algorithm, keyId: key.id })) })) } };
+        }
+        const made = change(copyOf(raw));
+        if (canonical(made) === canonical(without(prepared.commit, '@id', 'signatures')) && hash === 'sha256')
+            fail(`history-quorum-head: ${name} is made as it was`);
+        return qhHistory.keepDocument(name, signRoleOnCommit({ '@id': commitIdOf(made, hash), ...made }, [ qhLeader ], prepared.commit.changeSet.createdAt));
+    };
+    const unknownId = 'ab'.repeat(32);
+
+    refusedAfter('commit-parent-unknown', 'A commit of revision 2 following a commit the history does not hold: refused, the commits before it are to be taken first. Following revision 1, it is taken.', B('5.2; 5.5'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-a-2-parent-unknown', qhBranchA2, { commit: commit => ({ ...commit, parentIds: [ unknownId ] }) }), control: 'branch-a-2', reason: id => `The parent '${unknownId}' of the commit '${id}' is unknown here!`, headReason: id => ({ csharp: `The parent '${unknownId}' of the commit '${id}' is unknown here!`, typescript: `The parent commit '${unknownId}' of '${id}' is unknown!` }) });
+    refusedAfter('commit-revision-skipped', 'A commit following revision 1 naming the revision 3: its revision is one more than the one of its parent. Of revision 2, it is taken.', B('5.2'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-a-2-revision-3', qhBranchA2, { commit: commit => ({ ...commit, revision: 3 }) }), control: 'branch-a-2', reason: id => ({ csharp: `The commit has the revision 3, not the one after its parents, 2!`, typescript: `The commit '${id}' has the revision 3, not 2!` }), headReason: id => ({ csharp: `The commit has the revision 3, not the one after its parents, 2!`, typescript: `The commit '${id}' has revision 3, not 2!` }) });
+    refusedAfter('commit-revision-of-its-parent', 'A commit following revision 1 naming the revision 1 itself: its revision is one more than the one of its parent. Of revision 2, it is taken.', B('5.2'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-a-2-revision-1', qhBranchA2, { commit: commit => ({ ...commit, revision: 1 }) }), control: 'branch-a-2', reason: id => ({ csharp: `The commit has the revision 1, not the one after its parents, 2!`, typescript: `The commit '${id}' has the revision 1, not 2!` }), headReason: id => ({ csharp: `The commit has the revision 1, not the one after its parents, 2!`, typescript: `The commit '${id}' has revision 1, not 2!` }) });
+    refusedAfter('commit-of-another-network', 'A commit of the roaming network rn2 following revision 1 of rn1, its change set of rn2 as well, both identified and signed so. Of rn1, it is taken.', B('5.2'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-a-2-of-rn2', qhBranchA2, { changeSet: changeSet => ({ ...changeSet, roamingNetworkId: 'rn2' }), commit: commit => ({ ...commit, roamingNetworkId: 'rn2' }) }), control: 'branch-a-2', reason: id => ({ csharp: `The commit is for the roaming network 'rn2', not for 'rn1'!`, typescript: `The commit '${id}' is one of the roaming network 'rn2'!` }), headReason: id => ({ csharp: `The commit is for the roaming network 'rn2', not for 'rn1'!`, typescript: `The commit '${id}' is for the roaming network 'rn2', not for 'rn1'!` }) });
+    refusedAfter('commit-of-another-epoch', 'A commit of the epoch 2 in a history of the first epoch: commits of different epochs are never one another\'s. Naming no epoch, it is of the first one and taken.', B('11.3'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-a-2-of-epoch-2', qhBranchA2, { commit: commit => ({ ...commit, epoch: 2 }) }), control: 'branch-a-2', reason: id => `The commit '${id}' is one of the epoch 2, but this history is of the epoch 1!`, headReason: id => ({ csharp: `The commit '${id}' is one of the epoch 2, but this history is of the epoch 1!`, typescript: `The commit '${id}' does not match epoch 1!` }) });
+    const effectiveOfB2 = qhBranchB2.commit.eTags.find(eTag => eTag[0] === 'effectiveTree');
+    refusedAfter('commit-effective-tree-of-another-version', 'A commit whose effectiveTree ETag is the one of another version, its json and cbor ETags as its change set leads to them: a commit is taken only where its version has every ETag it names. With its own one, it is taken.', B('5.2; 3; 8.2'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-a-2-effective-tree-of-b-2', qhBranchA2, { commit: commit => ({ ...commit, eTags: commit.eTags.map(eTag => eTag[0] === 'effectiveTree' && eTag[1] === effectiveOfB2[1] ? effectiveOfB2 : eTag) }) }), control: 'branch-a-2', reason: id => ({ csharp: `The change set of the commit does not lead to the ETags of the commit!`, typescript: `The commit '${id}' does not lead to its ETags!` }) });
+    refusedAfter('commit-change-set-of-another-party', 'A commit whose change set sets a property of DE*GEF, signed by the key of Beta alone: the owner of what a change set changes signs it. Signed by DE*GEF, it is taken.', B('4.1; 5.2'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-a-2-signed-by-beta', qhBranchA2, { changeSet: changeSet => changeSet, signers: [ betaParty ] }), control: 'branch-a-2', reason: "Change 0: UpdateProperty of the ChargingStationOperator 'DE*GEF' ('dataSource') needs a signature by a signing key of the ChargingStationOperator 'DE*GEF'!" });
+    refusedAfter('commit-change-set-of-another-version', 'A commit of a change set made for revision 2 of the branch B, following revision 1: its beforeETags are not those of the version it applies to. The commit of the change set made for revision 1 is taken.', B('4; 5.2'),
+                 { commits: [ 'commit-1' ], document: qhRemade('branch-b-3-after-1', qhBranchB3, { commit: commit => ({ ...commit, revision: 2, parentIds: [ qhCommit1.commit['@id'] ] }) }), control: 'branch-b-2', reason: { csharp: 'The change set does not fit this version of the roaming network: The JSON ETag (SHA256) differs!', typescript: 'The change set does not fit this version of the roaming network: the json ETag (sha256) is json:sha256:hex:' } });
+    {
+        const raw     = { roamingNetworkId: 'rn1', revision: 0, eTags: qhCommit1.commit.eTags };
+        const genesis = signRoleOnCommit({ '@id': commitIdOf(raw, 'sha256'), ...raw }, [ qhLeader ], minute(1));
+        refusedAfter('commit-another-genesis', 'Another genesis of rn1, of the version of revision 1, given after the genesis: a genesis starts another history. The commit of revision 1 is taken.', B('5.2'),
+                     { document: qhHistory.keepDocument('another-genesis', genesis), control: 'commit-1', reason: id => `The genesis commit '${id}' starts another history!`, headReason: id => ({ csharp: `The genesis commit '${id}' starts another history!`, typescript: `The commit '${id}' must have one parent, or two for a merge!` }) });
+    }
+    refusedAfter('commit-v2-coverage-not-sufficing', 'Revision 1, its RNO commitSignature/v2 signatures naming the change set signatures of Alpha and Beta without the one of DE*GEF, which it adds, over the genesis held here: a commit signature covers signatures that suffice for the change set. Signed without naming any, it is taken.', B('5.4; 4.1'),
+                 { document: qhHistory.keepDocument('commit-1-rno-v2-partial', qhCommit1V2Partial), control: 'commit-1-rno-signed', reason: "covers signatures of its change set that do not suffice: Change 0: Add of the ChargingStationOperator 'DE*GEF' needs a signature by the new identity key " });
+    refusedAfter('commit-v2-names-signature-not-held', 'Revision 1, a RNO commitSignature/v2 signature of it naming, besides its three change set signatures, one by a key that did not sign it: a commit signature names signatures the commit holds. Naming the three, it is taken.', B('5.4'),
+                 { document: qhHistory.keepDocument('commit-1-rno-v2-not-held', { ...qhCommit1V2Signed, signatures: signRoleOnCommitV2(qhCommit1.commit, [ { key: alphaParty } ], minute(1), csSignatures.map(s => s.keyId)).signatures.map(signature => ({ ...signature, changeSetSignatures: [ ...signature.changeSetSignatures, betaTariffsKey.id ] })) }),
+                   control: qhHistory.keepDocument('commit-1-rno-v2', qhCommit1V2Signed), reason: `covers a signature of its change set by '${betaTariffsKey.id}', which the commit does not hold here!` });
+
+    // The root a history starts from (10.5).
+    const rootRefused = (id, description, basis, { history = qhHistory, document, control, reason, headReason = reason, replayed = true, deviates, headDeviates, headSelected = true }) => {
+        const refusedFor = (why) => typeof why === 'function' ? why(JSON.parse(history.documents[document]).commit['@id']) : why;
+        if (replayed)
+            replay(`history-${id}`, history, 'refused', description, basis, { steps: [ { op: 'fromSnapshot', document } ], control, ...(deviates === undefined ? {} : deviation(deviates)), ...reasonOf(refusedFor(reason)) });
+        if (headSelected)
+            headRefused(id, description, basis, { history, root: document, control: { root: control }, reason: refusedFor(headReason), deviates: headDeviates });
+    };
+    const qhGenesisDocument = JSON.parse(qhHistory.documents.genesis);
+    rootRefused('root-of-another-version', 'A snapshot of the genesis with the roaming network of revision 1: the version leads to the ETags of its commit. With its own one, it is taken.', B('10.5; 3'),
+                { document: qhHistory.keepDocument('root-genesis-of-revision-1', { ...qhGenesisDocument, roamingNetwork: qhCommit1.content }), control: 'genesis', reason: { csharp: 'The roaming network does not have the ETags of the commit!', typescript: 'The roaming network of the snapshot does not lead to the ETags of its commit!' }, headReason: { csharp: 'The roaming network does not have the ETags of the commit!', typescript: 'The roaming network of the root snapshot does not lead to the ETags of its commit!' } });
+    rootRefused('root-v2-naming-none', 'A snapshot of revision 1, an RNO commitSignature/v2 signature of it naming none of the signatures of its change set: none does not suffice for any change set. Naming Alpha and Beta, whether they suffice can not be told without the version before, and it is taken.', B('5.4; 10.5'),
+                { document: qhHistory.keepDocument('root-commit-1-rno-v2-none', { commit: signRoleOnCommitV2(qhCommit1.commit, [ { key: alphaParty }, { key: betaParty } ], minute(1), []), roamingNetwork: qhCommit1.content }), control: 'root-commit-1-rno-v2-partial', reason: 'covers signatures of its change set that do not suffice: no signature of the change set is named!' });
+    rootRefused('root-effective-last-changes-malformed', 'A snapshot of the genesis whose effectiveLastChanges is no array. Without it, the snapshot is taken.', B('10.5; 9.2'),
+                { document: qhHistory.keepDocument('root-genesis-effective-last-changes', { ...qhGenesisDocument, effectiveLastChanges: {} }), control: 'genesis', reason: 'The effective last changes of a snapshot must be a JSON array!', headDeviates: 'head-selection-root' });
+
+    // The checkpoints of the DAG (10.1): the first one of revision 2 of the branch A, the next one of revision 3 of it.
+    const qhCheckpointOf = (name, tip, commits, { sequence = 0, previousId, createdAt = minute(5), patch = (checkpoint) => checkpoint, signers = [ alphaParty, betaParty ] } = {}) => {
+        const sorted  = commits.map(prepared => prepared.commit).sort((l, r) => l.revision - r.revision || (l['@id'] < r['@id'] ? -1 : 1));
+        const content = patch({ roamingNetworkId: 'rn1', epoch: 1, sequence, ...(previousId === undefined ? {} : { previousId }), commitId: tip.commit['@id'], revision: tip.commit.revision, eTags: tip.commit.eTags,
+                                commits: { '@merkleRoot': mth(hashOf('sha256'), sorted.map(commitLeafOf)).toString('hex'), '@size': sorted.length }, createdAt });
+        const identified = { '@id': checkpointIdOf(content, 'sha256'), ...content };
+        const checkpoint = { ...identified, signatures: signers.map(key => {
+            const sig = { role: 'roamingNetworkOperator', signer: 'DE*RNO', signedAt: createdAt, algorithm: key.algorithm, keyId: key.id };
+            return { ...sig, value: key.sign(roleSignatureInput(CONTEXTS.checkpointSignature, sig, 'checkpoint', checkpointAsSigned(identified))) };
+        }) };
+        qhHistory.keepDocument(name, checkpoint);
+        return checkpoint;
+    };
+    const untilA2 = [ qhGenesis, qhCommit1, qhBranchA2 ];
+    const lineA   = [ 'commit-1', 'branch-a-2', 'branch-a-3' ];
+    const forkAB  = [ ...lineA, 'branch-b-2', 'branch-b-3', 'branch-b-4' ];
+    if (qhCheckpointOf('checkpoint-branch-a-2', qhBranchA2, untilA2)['@id'] !== qhCheckpointBranchA2['@id'])
+        fail('history-quorum-head: the checkpoint of revision 2 is made otherwise');
+    const firstRefusedQH = (id, description, name, tip, commits, more, extra = {}) => {
+        qhCheckpointOf(name, tip, commits, more);
+        refusedAfter(id, description, B('10.1'), { op: 'takeCheckpoint', commits: forkAB, document: name, control: 'checkpoint-branch-a-2', ...extra });
+    };
+    const patched = (more) => ({ patch: checkpoint => ({ ...checkpoint, ...more }) });
+    firstRefusedQH('checkpoint-of-another-network', 'A checkpoint of revision 2 naming the roaming network rn2. Naming rn1, it is taken.', 'checkpoint-branch-a-2-of-rn2', qhBranchA2, untilA2, patched({ roamingNetworkId: 'rn2' }), { reason: id => ({ csharp: `The checkpoint is for the roaming network 'rn2', not for 'rn1'!`, typescript: `The checkpoint '${id}' is one of the roaming network 'rn2'!` }), headReason: id => ({ csharp: `The checkpoint is for the roaming network 'rn2', not for 'rn1'!`, typescript: `The checkpoint '${id}' is for 'rn2', not 'rn1'!` }) });
+    firstRefusedQH('checkpoint-of-another-revision', 'A checkpoint of the commit of revision 2 naming the revision 3: its revision is the one of its commit. Naming the revision 2, it is taken.', 'checkpoint-branch-a-2-revision-3', qhBranchA2, untilA2, patched({ revision: 3 }), { reason: id => ({ csharp: `The revision or the ETags of the checkpoint are not those of its commit!`, typescript: `The commit '${idA2}' of the checkpoint is unknown here, or not of its revision and ETags!` }), headReason: id => ({ csharp: `The revision or the ETags of the checkpoint are not those of its commit!`, typescript: `The checkpoint '${id}' does not match the revision or ETags of its commit '${idA2}'!` }) });
+    firstRefusedQH('checkpoint-of-other-etags', 'A checkpoint of the commit of revision 2 naming the ETags of revision 3: its ETags are those of its commit. Naming those of revision 2, it is taken.', 'checkpoint-branch-a-2-other-etags', qhBranchA2, untilA2, patched({ eTags: qhBranchA3.commit.eTags }), { reason: id => ({ csharp: `The revision or the ETags of the checkpoint are not those of its commit!`, typescript: `The commit '${idA2}' of the checkpoint is unknown here, or not of its revision and ETags!` }), headReason: id => ({ csharp: `The revision or the ETags of the checkpoint are not those of its commit!`, typescript: `The checkpoint '${id}' does not match the revision or ETags of its commit '${idA2}'!` }) });
+    firstRefusedQH('checkpoint-commits-incomplete', 'The first checkpoint, of revision 2, its tree of the commits without the genesis: the first checkpoint names every commit since the genesis. Of all three commits, it is taken.', 'checkpoint-branch-a-2-without-genesis', qhBranchA2, [ qhCommit1, qhBranchA2 ], {}, { reason: id => ({ csharp: `The commits of the checkpoint are not the commits since the latest checkpoint here!`, typescript: `The 3 commit(s) are not those of the checkpoint '${id}'!` }) });
+    firstRefusedQH('checkpoint-commits-of-the-other-branch', 'The first checkpoint, of revision 2 of the branch A, its tree with the commit of revision 2 of the branch B as well, which its commit does not follow. Of the three commits it follows, it is taken.', 'checkpoint-branch-a-2-with-b-2', qhBranchA2, [ ...untilA2, qhBranchB2 ], {}, { reason: id => ({ csharp: `The commits of the checkpoint are not the commits since the latest checkpoint here!`, typescript: `The 3 commit(s) are not those of the checkpoint '${id}'!` }) });
+    {
+        qhCheckpointOf('checkpoint-branch-b-4', qhBranchB4, [ qhGenesis, qhCommit1, qhBranchB2, qhBranchB3, qhBranchB4 ]);
+        refusedAfter('checkpoint-commit-unknown', 'The first checkpoint naming the commit of revision 4 of the branch B, which the history does not hold: a checkpoint is taken only with its commit held. The one of revision 2 of the branch A is taken.', B('10.1'),
+                     { op: 'takeCheckpoint', commits: [ ...lineA, 'branch-b-2' ], document: 'checkpoint-branch-b-4', control: 'checkpoint-branch-a-2', reason: id => ({ csharp: `The commit '${idB4}' of the checkpoint is unknown here!`, typescript: `The commit '${idB4}' of the checkpoint is unknown here, or not of its revision and ETags!` }), headDeviates: 'head-selection-checkpoint-commit' });
+    }
+
+    // The next one, after the checkpoint of revision 2 of the branch A.
+    const next = { sequence: 1, previousId: qhCheckpointBranchA2['@id'], createdAt: minute(6) };
+    qhCheckpointOf('checkpoint-branch-a-3', qhBranchA3, [ qhBranchA3 ], next);
+    replay('history-checkpoint-next', qhHistory, 'accepted', 'The checkpoint of revision 3 of the branch A after the one of revision 2: the next sequence, naming the one before, of the one commit since.', B('10.1'),
+           { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...forkAB.map(name => ({ op: 'append', document: name })), { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2' }, { op: 'takeCheckpoint', document: 'checkpoint-branch-a-3' } ] });
+    const nextRefused = (id, description, name, tip, commits, more = {}, extra = {}) => {
+        qhCheckpointOf(name, tip, commits, { ...next, ...more });
+        refusedAfter(id, description, B('10.1'), { op: 'takeCheckpoint', commits: forkAB, checkpoints: [ 'checkpoint-branch-a-2' ], document: name, control: 'checkpoint-branch-a-3', ...extra });
+    };
+    nextRefused('checkpoint-sequence-skipped', 'The checkpoint after the one of the sequence 0 naming the sequence 2: the sequences follow one another. Of the sequence 1, it is taken.', 'checkpoint-branch-a-3-sequence-2', qhBranchA3, [ qhBranchA3 ], { sequence: 2 }, { reason: id => `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, headReason: id => ({ csharp: `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, typescript: `The checkpoint '${id}' does not follow the previous checkpoint '${qhCheckpointBranchA2['@id']}'!` }) });
+    nextRefused('checkpoint-previous-unknown', 'The checkpoint of the sequence 1 naming as the one before a checkpoint the history does not hold. Naming the one it holds, it is taken.', 'checkpoint-branch-a-3-previous-unknown', qhBranchA3, [ qhBranchA3 ], { previousId: unknownId }, { reason: id => `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, headReason: id => ({ csharp: `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, typescript: `The checkpoint '${id}' does not follow the previous checkpoint '${qhCheckpointBranchA2['@id']}'!` }) });
+    nextRefused('checkpoint-split-view', 'Another checkpoint of the sequence 0, of revision 3 of the branch A, after the one of revision 2: two checkpoints of one sequence are a split view. As the one of the sequence 1, it is taken.', 'checkpoint-branch-a-3-sequence-0', qhBranchA3, [ ...untilA2, qhBranchA3 ], { sequence: 0, previousId: undefined }, { reason: id => `This history has another checkpoint of the sequence 0: two checkpoints of one sequence are a split view!`, headReason: id => ({ csharp: `This history has another checkpoint of the sequence 0: two checkpoints of one sequence are a split view!`, typescript: `The checkpoint '${id}' does not follow the previous checkpoint '${qhCheckpointBranchA2['@id']}'!` }) });
+    nextRefused('checkpoint-commit-not-following', 'The checkpoint of the sequence 1 naming revision 4 of the branch B, its tree of the three commits the branch A does not have: its commit follows the one of the checkpoint before. Of revision 3 of the branch A, it is taken.', 'checkpoint-branch-b-4-after-a-2', qhBranchB4, [ qhBranchB2, qhBranchB3, qhBranchB4 ], {}, { reason: id => ({ csharp: `The commit of the checkpoint does not follow the commit '${idA2}' of the latest checkpoint!`, typescript: `The commit of the checkpoint '${id}' does not follow the commit of the previous checkpoint!` }), headDeviates: 'head-selection-checkpoint-commit' });
+    nextRefused('checkpoint-commit-of-the-one-before', 'The checkpoint of the sequence 1 naming the commit of the checkpoint before again, not as a final one: it is no new checkpoint. Of revision 3, it is taken.', 'checkpoint-branch-a-2-again', qhBranchA2, [ qhBranchA2 ], {}, { reason: id => ({ csharp: `The commit of the checkpoint does not follow the commit '${idA2}' of the latest checkpoint!`, typescript: `The 0 commit(s) are not those of the checkpoint '${id}'!` }) });
+    nextRefused('checkpoint-commits-since-the-genesis', 'The checkpoint of the sequence 1, its tree of every commit since the genesis: a checkpoint after the first one names the commits since the one before. Of the one commit since, it is taken.', 'checkpoint-branch-a-3-since-genesis', qhBranchA3, [ ...untilA2, qhBranchA3 ], {}, { reason: id => ({ csharp: `The commits of the checkpoint are not the commits since the latest checkpoint here!`, typescript: `The 1 commit(s) are not those of the checkpoint '${id}'!` }) });
+
+    // A commit given again with further signatures takes them (5.4), and the head is chosen by them (5.3): branch A leads once
+    // Alpha and Beta signed its revision 2, whether they come with the commit or after it.
+    S('Adding a commit signature, checkpoint or root attestation re-evaluates which tip is the head.', 'that adding a commit signature re-evaluates the head, 5.3');
+    headSelection('head-selection-commit-signatures-given-later',
+                  'Branch A at revision 2, given once signed by its hub alone and again, after the conflicting branch B, with the 2-of-2 roamingNetworkOperator commit signatures: the signatures are added to the commit held, and branch A leads, as where they came with it.',
+                  `${qhBasis}; ${B('5.4')}`,
+                  { commits: [ ...forkAB4, 'branch-a-2-rno' ],
+                    deviates: 'head-selection-signatures-given-again',
+                    at:      minute(120),
+                    tips: [
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                    ] });
+    replay('history-commit-signatures-given-later', qhHistory, 'accepted', 'Branch A at revision 2, taken signed by its hub alone and given again, after the conflicting branch B, with the 2-of-2 roamingNetworkOperator commit signatures: the signatures are added to the commit held, and it is the head in place of revision 4 of the branch B.', `${qhBasis}; ${B('5.4')}`,
+           { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...forkAB4.map(name => ({ op: 'append', document: name })), expectHeadOf(qhHistory, qhBranchB4),
+                      { op: 'append', document: 'branch-a-2-rno' }, expectHeadOf(qhHistory, qhBranchA2) ] });
+    headSelection('head-selection-checkpoint-signatures-given-later',
+                  'A checkpoint of revision 2 of the branch A, given once signed by Alpha and again signed by Beta: the signature is added to the checkpoint held, both holders vouch for its commit, and branch A leads.',
+                  `${qhBasis}; ${B('10.2')}`,
+                  { commits:     forkAB4,
+                    checkpoints: [ qhHistory.keepDocument('checkpoint-branch-a-2-alpha', { ...qhCheckpointBranchA2, signatures: [ qhCheckpointBranchA2.signatures[0] ] }),
+                                   qhHistory.keepDocument('checkpoint-branch-a-2-beta',  { ...qhCheckpointBranchA2, signatures: [ qhCheckpointBranchA2.signatures[1] ] }) ],
+                    deviates:    'checkpoint-given-again',
+                    at:          minute(120),
+                    tips: [
+                        { commitId: idA2, revision: 2, quorumAnchoredRevision: 2 },
+                        { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
+                    ] });
+    replay('history-checkpoint-signature-given-later', qhHistory, 'accepted', 'A checkpoint of revision 2 of the branch A, taken signed by Alpha and given again signed by Beta: signatures may be added later, they do not change its identification.', B('10.2'),
+           { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...forkAB.map(name => ({ op: 'append', document: name })), { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-alpha' }, { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-beta' } ], ...deviation('checkpoint-given-again') });
+
+    // The snapshots and commits of an epoch, of the history-epochs.
+    for (const { id, description, basis, ...more } of epochVectors)
+        (more.root === undefined ? rootRefused : refusedAfter)(id, description, basis, { history: epochs, ...more });
+    rootRefused('epoch-snapshot-property-unknown', "A snapshot of the genesis of the second epoch naming its epoch with a property 'comment' besides its number and profiles. As it is, it is taken.", `${B('11.1')}; ${B('10.5')}`,
+                { history: epochs, document: 'epoch-2-snapshot-epoch-comment', control: snapshot2, reason: "Invalid epoch of the snapshot: An epoch must not name the property 'comment'!", replayed: false });
+    rootRefused('epoch-snapshot-previous-property-unknown', "A snapshot of the genesis of the second epoch naming the epoch before with a property 'comment' besides its number, final checkpoint and ETags. As it is, it is taken.", `${B('11.3')}; ${B('10.5')}`,
+                { history: epochs, document: 'epoch-2-snapshot-previous-comment', control: snapshot2WithPrevious, reason: "Invalid epoch of the snapshot: The epoch before must not name the property 'comment'!", headDeviates: 'head-selection-root', replayed: false });
+    rootRefused('epoch-snapshot-commit-algorithm-of-another-epoch', 'A snapshot of the genesis of the third epoch, of Ed25519 alone, its commit signed with Ed448, which the first epoch took. Signed with Ed25519, it is taken.', `${B('11.1')}; ${B('10.5')}`,
+                { history: epochs, document: 'epoch-3-snapshot-Ed448', control: 'epoch-3-snapshot', reason: id => `The signature algorithm 'Ed448' of a signature of the commit '${id}' is not one of the epoch 3, Ed25519!`, headDeviates: 'head-selection-root', replayed: false });
+    refusedAfter('epoch-commit-of-another-epoch', 'A commit naming the epoch 2 after the genesis of the third epoch. Of the third epoch, it is taken.', B('11.3'),
+                 { history: epochs, root: 'epoch-3-snapshot', document: 'epoch-3-commit-1-of-epoch-2', control: 'epoch-3-commit-1', reason: id => ({ csharp: `The commit '${id}' is one of the epoch 2, but this history is of the epoch 3!`, typescript: `The commit '${id}' does not match epoch 3!` }), replayed: false });
 
 
     // =================================================================================================================
@@ -3837,6 +4056,34 @@ function signedHistories() {
                { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: keyExpired.refused } ],
                  control: keyExpired.control,
                  reason: `merges conflicting commits: ${keyExpired.conflicts.join(' ')}` });
+
+        // The merge commits refused, given commit by commit, and by a head selection as well.
+        const mergeDocs    = { left: 'branch-left-2', right: 'branch-right-1' };
+        const mergeBefore  = [ 'branch-home-1', mergeDocs.left, mergeDocs.right ];
+        const mergeControlDocument = mrg.keep('merge-clean', mMergeClean);
+        const mergeRefused = (id, description, basis, name, prepared, more = {}) =>
+            refusedAfter(id, description, basis, { history: mrg, commits: mergeBefore, document: mrg.keep(name, prepared), control: mergeControlDocument, ...more });
+        const mergeMade = (change) => {
+            const raw = change(copyOf(without(mMergeClean.commit, '@id', 'signatures')));
+            return { commit: { '@id': commitIdOf(raw, 'sha256'), ...raw } };
+        };
+        mergeRefused('merge-parents-reversed', 'A merge commit naming revision 1 before revision 2: its parents are named in canonical order. In that order, it is taken.', MRG_BASIS, 'merge-reversed-parents', mMergeReversed, { replayed: false, reason: undefined, headReason: id => ({ csharp: `The merge commit '${id}' does not name its parents in their order: the higher revision first, the lower identification among equal ones!`, typescript: `The parents of the merge commit '${id}' are not in canonical commit order!` }) });
+        mergeRefused('merge-change-set-signed', 'A merge commit whose change set carries a signature: the change set of a merge is never signed. Without it, it is taken.', MRG_BASIS, 'merge-signed-cs', mMergeSignedCS, { replayed: false, reason: undefined, headReason: id => ({ csharp: `The commit '${id}' has no signed change set to add signatures to!`, typescript: `The change set of the merge commit '${id}' is signed, which the change set of a merge never is!` }) });
+        mergeRefused('merge-forged', 'A merge commit introducing a value of neither parent: it is not the merge of its parents. The merge of them is taken.', MRG_BASIS, 'merge-forged-cs', mMergeForged, { replayed: false, reason: undefined, headReason: id => `The merge commit '${id}' is not the merge of its parents!` });
+        mergeRefused('merge-signature-names-change-set-signatures', 'A merge commit, a signature of it naming signatures of its change set, which has none.', B('5.4'), 'merge-naming-cs-sigs', mMergeNamingCSSigs, { replayed: false, reason: undefined, headReason: "A signature of a merge commit must not name the property 'changeSetSignatures'!" });
+        mergeRefused('merge-revision-skipped', 'A merge commit of the revisions 2 and 1 naming the revision 4: its revision is one more than the higher one of its parents. Of the revision 3, it is taken.', B('5.2; 5.3'), 'merge-revision-4', mergeMade(commit => ({ ...commit, revision: 4 })), { reason: id => ({ csharp: `The commit has the revision 4, not the one after its parents, 3!`, typescript: `The commit '${id}' has the revision 4, not 3!` }), headReason: id => ({ csharp: `The commit has the revision 4, not the one after its parents, 3!`, typescript: `The merge commit '${id}' has revision 4, not 3!` }) });
+        mergeRefused('merge-revision-after-the-lower-parent', 'A merge commit of the revisions 2 and 1 naming the revision 2, one more than the lower one. Of the revision 3, it is taken.', B('5.2; 5.3'), 'merge-revision-2', mergeMade(commit => ({ ...commit, revision: 2 })), { reason: id => ({ csharp: `The commit has the revision 2, not the one after its parents, 3!`, typescript: `The commit '${id}' has the revision 2, not 3!` }), headReason: id => ({ csharp: `The commit has the revision 2, not the one after its parents, 3!`, typescript: `The merge commit '${id}' has revision 2, not 3!` }) });
+        mergeRefused('merge-parent-twice', 'A merge commit naming revision 2 twice as its parents.', B('5.2; 5.3'), 'merge-parent-twice', mergeMade(commit => ({ ...commit, parentIds: [ commit.parentIds[0], commit.parentIds[0] ] })), { reason: 'A commit must not name a parent twice.' });
+        mergeRefused('merge-of-three', 'A merge commit naming three parents, the genesis besides the two: a merge has two. Of the two, it is taken.', B('5.2; 5.3'), 'merge-of-three', mergeMade(commit => ({ ...commit, parentIds: [ ...commit.parentIds, mRoot.commit['@id'] ] })), { reason: { csharp: 'A commit has at most two parents.', typescript: 'A commit has one parent, or two for a merge!' } });
+        mergeRefused('merge-change-set-of-other-parents', 'A merge commit whose change set is identified by other parents. By its own ones, it is taken.', MRG_BASIS, 'merge-cs-of-other-parents', mergeMade(commit => ({ ...commit, changeSet: { ...commit.changeSet, '@id': `merge-${'ab'.repeat(16)}` } })), { reason: id => `The merge commit '${id}' is not the merge of its parents!` });
+        mergeRefused('merge-change-set-identified-by-content', 'A merge commit whose change set is identified by its content, not as the one of a merge, by its parents. By its parents, it is taken.', `${MRG_BASIS}; ${B('4')}`, 'merge-cs-by-content',
+                     mergeMade(commit => ({ ...commit, changeSet: { ...commit.changeSet, '@id': changeSetIdOf(without(commit.changeSet, '@id')) } })), { reason: id => `The merge commit '${id}' is not the merge of its parents!`, headReason: id => ({ csharp: `The merge commit '${id}' is not the merge of its parents!`, typescript: `of the merge commit '${id}' is not a merge change set!` }) });
+        mergeRefused('merge-described-otherwise', 'A merge commit whose change set is described as "Merged", not "Merge": every server makes the same merge commit. As "Merge", it is taken.', MRG_BASIS, 'merge-described-otherwise', mergeMade(commit => ({ ...commit, changeSet: { ...commit.changeSet, description: { en: 'Merged' } } })), { reason: id => `The merge commit '${id}' is not the merge of its parents!` });
+        mergeRefused('merge-of-an-ancestor', 'A merge commit of revision 2 and of revision 1 it follows, its change set without changes: only tips are merged, and none follows another. The merge of the two branches is taken.', MRG_BASIS, 'merge-of-an-ancestor', makeMergeCommit(mBranchLeft2, mBranchHomepage1, []), { reason: id => ({ csharp: `The merge commit '${id}' `, typescript: `The merge commit '${id}' merges an ancestor with its descendant!` }), deviates: 'merge-of-an-ancestor' });
+        mrg.keep('conflict-right-1', mConflictRight1);
+        const conflictBefore = [ 'branch-home-1', mergeDocs.left, 'conflict-right-1' ];
+        headRefused('merge-conflicting', 'A merge commit of two branches that changed the same property differently: they conflict, and no commit merges them. Without it, both are tips.', MRG_BASIS,
+                    { history: mrg, commits: [ ...conflictBefore, mrg.keep('merge-conflicting', mMergeOfConflicting) ], control: { commits: conflictBefore }, reason: `merges conflicting commits: ${conflictOf.join(' ')}` });
     }
 
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.
@@ -3859,13 +4106,18 @@ function signedHistories() {
                 fail(`${vector.id}: no document ${name} in ${vector.history}`);
 
 
-    for (const vector of headSelections)
-        for (const name of [ vector.root, ...vector.commits, ...(vector.checkpoints ?? []), ...(vector.attestations === undefined ? [] : [ vector.attestations ]) ])
-            if (qhHistory.documents[name] === undefined)
+    for (const vector of headSelections) {
+        const documents = histories.find(history => history.id === vector.history).documents;
+        const named     = ({ root, commits, checkpoints = [], attestations }) => [ root, ...commits, ...checkpoints, ...(attestations === undefined ? [] : [ attestations ]) ];
+        for (const name of [ ...named(vector), ...named({ ...vector, ...vector.control }) ])
+            if (documents[name] === undefined)
                 fail(`${vector.id}: no document ${name} in ${vector.history}`);
+        if (vector.control !== undefined && canonical(named({ ...vector, ...vector.control }).map(name => documents[name])) === canonical(named(vector).map(name => documents[name])))
+            fail(`${vector.id}: what is refused is its control`);
+    }
 
     // Which tip leads, calculated a second time of the documents of the history alone, every signature verified.
-    for (const vector of headSelections) {
+    for (const vector of headSelections.filter(vector => vector.expected === 'accepted')) {
         const result = headSelectionControl(vector, qhHistory.documents);
         if (canonical(result) !== canonical(vector.result))
             fail(`control: ${vector.id} gives ${canonical(result)}, not ${canonical(vector.result)}`);
@@ -3874,7 +4126,7 @@ function signedHistories() {
 
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 4, 5, 7, 8.5, 10 and 11 (libs/WWCP_POI/SPECIFICATION.md)',
-        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about (or, an object, the fields of the last step it gives otherwise, e.g. a checkpoint and the "priceStatements" or "statusStatements" given along with it, 12.3, 12.6). Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise. Head selections: branching DAGs with conflicting tips evaluated at "at" (5.3, Conflicting tips and quorum-anchored head selection).',
+        'Small histories the generator made and signed, with the Ed25519 keys of section 6 and keys of seeds of its own (Ed25519, Ed448, ES256 after RFC 6979): their documents as JSON text, to be read as POI reads JSON, and replays taking them step by step. A replay "accepted" takes every step; one "refused" takes every step but its last, which it refuses (naming "reason", where both implementations word it alike), and takes "control" in place of the last one, the document refused but for what the replay is about (or, an object, the fields of the last step it gives otherwise, e.g. a checkpoint and the "priceStatements" or "statusStatements" given along with it, 12.3, 12.6). Anchored snapshots: a snapshot of the head or of a checkpoint another server gives, a history started from it only anchored in the trust anchor at the time "at" (10.5, Anchored); a refusal takes its "control", the snapshot, the trust anchor and the time with what it changes given otherwise. Head selections: branching DAGs with conflicting tips evaluated at "at" (5.3, Conflicting tips and quorum-anchored head selection), "result" the head and the ranked tips; one refused gives in "control" its "root", "commits" or "checkpoints" otherwise, as they are taken.',
         { histories:          ids(histories.map(history => ({ id: history.id, description: history.description, documents: history.documents })), 'histories'),
           replays:            ids(replays, 'replays'),
           anchoredSnapshots:  ids(anchoredSnapshots, 'anchoredSnapshots'),

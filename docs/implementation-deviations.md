@@ -64,6 +64,13 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS `487d9b9` | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
 | [D40](#d40-case-beyond-ascii) | ✅ Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ`: **fixed** in WWCP_POI.TS `77a31ba` | WWCP_POI.TS | `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body`, `version-certificate-long-s-not-under-its-body` | low (interop) | new |
 | [D41](#d41-quorum-by-kind) | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` | WWCP_POI.TS | `grid-connection-point-handed-on-by-keys-of-two-kinds` | low-medium | new |
+| [D42](#d42-merge-of-an-ancestor) | A merge commit of a commit and one it follows is taken: **open** | WWCP_POI3 | `history-merge-of-an-ancestor`, `head-selection-merge-of-an-ancestor` | medium | new |
+| [D43](#d43-head-signatures-given-again) | The signatures of a commit given again are passed over by the head selection, which chooses another head: **open** | WWCP_POI.TS | `head-selection-commit-signatures-given-later` | medium | new |
+| [D44](#d44-checkpoint-given-again) | A checkpoint given again with further signatures is refused: **open** | WWCP_POI.TS | `history-checkpoint-signature-given-later`, `head-selection-checkpoint-signatures-given-later` | low (interop) | new |
+| [D45](#d45-head-checkpoint-commit) | The head selection takes a checkpoint of a commit it does not hold, or of one not following the commit of the checkpoint before: **open** | WWCP_POI.TS | `head-selection-checkpoint-commit-unknown`, `head-selection-checkpoint-commit-not-following` | low-medium | new |
+| [D46](#d46-head-selection-root) | The head selection reads its root less strictly than a history its snapshot: **open** | WWCP_POI.TS | `head-selection-root-effective-last-changes-malformed`, `head-selection-epoch-snapshot-previous-not-before`, `head-selection-epoch-snapshot-previous-profiles-of-the-first`, `head-selection-epoch-snapshot-previous-property-unknown`, `head-selection-epoch-snapshot-commit-algorithm-of-another-epoch` | low | new |
+| [D47](#d47-snapshot-previous-etags) | A snapshot of the genesis of an epoch naming the final checkpoint before with other ETags than its own is taken: **open** | WWCP_POI3 | `history-epoch-snapshot-previous-other-etags` | low | new |
+| [D48](#d48-snapshot-previous-epoch) | A snapshot naming as the epoch before one that is not just before is taken: **open** | WWCP_POI.TS | `history-epoch-snapshot-previous-not-before` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -105,14 +112,14 @@ Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` o
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
 all are fixed, D38 in WWCP_POI `aa474ac`, the others in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. D41, found by WWCP_POI.TS comparing its ownership checks with WWCP_POI3 9634070 on generated cases (2026-12-22), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d889c35`, which its vector was made after; WWCP_POI.TS 0.9.0 still has it. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. D41, found by WWCP_POI.TS comparing its ownership checks with WWCP_POI3 9634070 on generated cases (2026-12-22), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d889c35`, which its vector was made after; WWCP_POI.TS 0.9.0 still has it. D42 to D48, found by the vectors of what the commits, checkpoints and snapshots of a history are refused for (2026-12-28), are open: D42 and D47 are WWCP_POI3's, the others WWCP_POI.TS's. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 1747 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 1842 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
-their private seeds, which WWCP_POI.TS verifies only, and alone takes a commit a second time or further change set
-signatures of the head of a snapshot - and both agree on every one of them (see
+their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
+- and both agree on every one of them but those of D42 to D48 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -121,7 +128,9 @@ WWCP_POI.TS left to WWCP_POI before: the references a version holds, which it ch
 a group of an e-mobility provider and of a grid connection point, which it applies since `1946013`.
 
 Observations that are no deviation between the two, but worth knowing, follow at the end:
-[O1](#o1-internal-reader) to [O5](#o5-time-zones), [O6](#o6-reasons), the refusals each words its own way, and [O7](#o7-ordinal-ignore-case), what `OrdinalIgnoreCase` folds on which platform.
+[O1](#o1-internal-reader) to [O5](#o5-time-zones), [O6](#o6-reasons), the refusals each words its own way,
+[O7](#o7-ordinal-ignore-case), what `OrdinalIgnoreCase` folds on which platform, and
+[O8](#o8-final-checkpoint-not-of-the-head), a final checkpoint that is not of the head, which the specification leaves open.
 
 
 <a id="d1-lenient-json"></a>
@@ -1279,6 +1288,116 @@ found no other difference for signed change sets. The vector was made after the 
 **Why it matters:** low-medium: a change set the quorum of the RNO signed is refused by one of the two, so their
 histories part.
 
+
+<a id="d42-merge-of-an-ancestor"></a>
+## D42. A merge commit of a commit and one it follows
+
+**Vectors:** `history-merge-of-an-ancestor` and `head-selection-merge-of-an-ancestor` of `poi-histories.json`. A merge
+commit naming as its parents revision 2 and revision 1, which revision 2 follows, its change set without changes. WWCP_POI3
+takes it, WWCP_POI.TS refuses it: "The merge commit '...' merges an ancestor with its descendant!"
+
+**Where:** SPECIFICATION.md 5.3: the parents of a merge commit are two tips, and "the tips of a history are the commits no
+other commit follows", so neither of them follows the other. `TryAppend` of WWCP_POI3 (`RoamingNetworkHistory.cs`)
+checks the order of the parents and calculates their merge: the merge base is the older one itself, the merge changes
+nothing, and the commit is the merge of its parents.
+
+**Why it matters:** medium. The change set of a merge is signed by nobody, as it follows from its parents. So a commit
+without the signature of any owner raises the revision of a tip, and nothing in this check keeps the next one from
+following it. The order of tips without a quorum is by revision (5.3), and so are the limits of a change set too old
+(5.3) and of compaction (10.6). A server that requires commit signatures in a role takes only those of whoever may sign
+so, and a head backed by the quorum keeps its place.
+
+
+<a id="d43-head-signatures-given-again"></a>
+## D43. The signatures of a commit given again, passed over by the head selection
+
+**Vectors:** `head-selection-commit-signatures-given-later` of `poi-histories.json`. Revision 2 of the branch A given once
+signed by its hub alone, and again, after the conflicting branch B of revision 4, with the commit signatures of both
+holders of the quorum of the RNO. WWCP_POI3 adds them and chooses the branch A; `selectCanonicalHead` of WWCP_POI.TS
+passes over the commit given again, signatures included, and chooses the branch B, backed by nobody.
+
+**Where:** SPECIFICATION.md 5.3: "Adding a commit signature, checkpoint or root attestation re-evaluates which tip is the
+head." `History.append` of WWCP_POI.TS does so, which `history-commit-signatures-given-later` shows; only
+`selectCanonicalHead` (`history/headSelection.ts`) does not.
+
+**Why it matters:** medium: without a word, the head is another one than every history holding the same commits has,
+and the one the quorum signed for is not chosen.
+
+
+<a id="d44-checkpoint-given-again"></a>
+## D44. A checkpoint given again with further signatures
+
+**Vectors:** `history-checkpoint-signature-given-later` and `head-selection-checkpoint-signatures-given-later` of
+`poi-histories.json`. A checkpoint taken signed by Alpha is given again signed by Beta. WWCP_POI3 adds the signature.
+WWCP_POI.TS refuses it, `History.takeCheckpoint` as "... is taken already!", `selectCanonicalHead` as one that "does not
+follow the previous checkpoint".
+
+**Where:** SPECIFICATION.md 10.2: "Signatures may be added later, as to commits"; `History.append` of WWCP_POI.TS
+adds those of a commit.
+
+**Why it matters:** low (interop): it is refused, not passed over. But the holders of a quorum and the witnesses sign a
+checkpoint one after the other, so whoever follows it has to join the signatures itself before it gives the checkpoint.
+
+
+<a id="d45-head-checkpoint-commit"></a>
+## D45. The head selection takes a checkpoint without its commit
+
+**Vectors:** `head-selection-checkpoint-commit-unknown` and `head-selection-checkpoint-commit-not-following` of
+`poi-histories.json`: a first checkpoint of a commit not given, and a second one of the branch B after one of the branch A.
+WWCP_POI3 refuses both, and so does `History.takeCheckpoint` of WWCP_POI.TS (`history-checkpoint-commit-unknown`,
+`history-checkpoint-commit-not-following`); `selectCanonicalHead` takes both.
+
+**Where:** SPECIFICATION.md 10.1: "A server MUST refuse a checkpoint unless it has its commit and all commits of the
+checkpoint, the commit follows the commit of the previous checkpoint ...". `selectCanonicalHead` checks the commits of a
+checkpoint only where it holds its commit, and never whether that follows the one before.
+
+**Why it matters:** low-medium: two checkpoints of two branches, the second one naming the first, are a line no history
+has. Signed by the quorum, the second one makes a conflicting branch the head.
+
+
+<a id="d46-head-selection-root"></a>
+## D46. The head selection reads its root less strictly than a history
+
+**Vectors:** 5 of `poi-histories.json`. A root whose `effectiveLastChanges` is no array, whose epoch names an epoch before
+that is not the one before, or one with a property it does not have, or the profiles of the first epoch, and one whose
+commit is signed in an algorithm its epoch does not accept. WWCP_POI3 refuses each; `History.fromSnapshot` of WWCP_POI.TS
+as well, but for [D48](#d48-snapshot-previous-epoch); `selectCanonicalHead` takes them.
+
+**Where:** SPECIFICATION.md 10.5, 11.1 and 11.3. `parseRoot` (`history/headSelection.ts`) reads the snapshot itself, not as
+`History.fromSnapshot` does: `effectiveLastChanges`, `previous` and `previousProfiles` not at all, and it checks the
+signature algorithms of every commit but the one of the root.
+
+**Why it matters:** low: such a signature does not count for the quorum, which checks the algorithm again, and nothing
+else of it is used. But what one function of the library refuses the other one takes.
+
+
+<a id="d47-snapshot-previous-etags"></a>
+## D47. The genesis of an epoch and the ETags of the final checkpoint before
+
+**Vectors:** `history-epoch-snapshot-previous-other-etags` of `poi-histories.json`. A snapshot of the genesis of the second
+epoch names the final checkpoint of the first one with the ETags of another version. WWCP_POI3 takes it, WWCP_POI.TS
+refuses it: "The genesis '...' of the snapshot is not one of its epoch 2!" `selectCanonicalHead` of WWCP_POI.TS does not
+read the epoch before ([D46](#d46-head-selection-root)) and takes it as well, so no vector names it there.
+
+**Where:** SPECIFICATION.md 11.3: the `eTags` of a genesis are "the ETags of the final checkpoint", and "a server MUST
+refuse it unless its version leads to the `eTags` of the final checkpoint". `TryFromSnapshot` of WWCP_POI3 checks the
+number of the epoch before, not its ETags.
+
+**Why it matters:** low: the history holds a link to the epoch before that is not true, and refuses the first checkpoint of
+its epoch, which names the final one as it is.
+
+
+<a id="d48-snapshot-previous-epoch"></a>
+## D48. A snapshot naming an epoch before that is not just before
+
+**Vectors:** `history-epoch-snapshot-previous-not-before` of `poi-histories.json`. A snapshot of the genesis of the second
+epoch names a checkpoint of the epoch 3 as the final one of the epoch before. WWCP_POI3 refuses it: "The epoch before the
+epoch 2 is not the epoch 3!" `History.fromSnapshot` of WWCP_POI.TS takes it.
+
+**Where:** SPECIFICATION.md 11.3: `previous` names the final checkpoint of "the one before".
+
+**Why it matters:** low, as [D47](#d47-snapshot-previous-etags).
+
 ## What both do alike
 
 Both implementations calculate, byte for byte, and take or refuse alike:
@@ -1669,6 +1788,16 @@ signature: …"); the absence proofs of `poi-lifecycle.json` say the same of the
 detail; `trust-too-long` names the times of the attestation in another order; `status-pit-refuse-sequence-gap` names
 "statement 0" or "the one before"; `trustAnchor-truncated` ends with what each Base45 decoder says.
 
+
+<a id="o8-final-checkpoint-not-of-the-head"></a>
+### O8. A final checkpoint that is not of the head
+
+A final checkpoint names a commit two branches follow, one of them the head of whoever takes it. `History.takeCheckpoint` of
+WWCP_POI.TS refuses it ("... does not name the head of the epoch 1!"), WWCP_POI3 takes it, as does `selectCanonicalHead`
+of WWCP_POI.TS. SPECIFICATION.md 11.2 says of the one making it: "Its commit is the head, when it is the only tip: open
+branches are merged first"; of a server that took a commit the RNO does not have when it closes the epoch, it says
+nothing. Refusing it, that server stays in the old epoch; taking it, it loses the commit. No vector says which, until the
+specification does.
 
 ## The findings of csharp-review and their vectors
 

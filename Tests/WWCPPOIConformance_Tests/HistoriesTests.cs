@@ -329,49 +329,91 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         }
 
 
+        /// <summary>
+        /// The history of the root, commits, checkpoints and attestations the given head selection names, or why the first of
+        /// them not taken is refused.
+        /// </summary>
+        /// <remarks>
+        /// Commit, checkpoint and attestation signatures are taken unchecked, as selectCanonicalHead of WWCP_POI.TS takes
+        /// them: what counts for the quorum is checked by the head selection itself, against the keys of the roaming network
+        /// operator of the version (IsCommitOperatorQuorumBacked). So a signature that does not verify reaches it, and the
+        /// forged vectors hold it to leaving such one out; a verifier refusing it here would hide that.
+        /// </remarks>
+        private static Boolean TryHeadSelectionHistory(JObject                     Vector,
+                                                       out RoamingNetworkHistory?  History,
+                                                       out String?                 Error)
+        {
+
+            var historyId = Vector["history"]!.Value<String>()!;
+
+            if (!RoamingNetworkHistory.TryFromSnapshot((JObject) HistoryDocument(historyId, Vector["root"]!.Value<String>()!), out History, out Error))
+                return false;
+
+            foreach (var name in VectorFiles.Strings(Vector, "commits"))
+                if (!RoamingNetworkCommit.TryParse((JObject) HistoryDocument(historyId, name), out var commit, out Error) ||
+                    !History.TryAppend(commit, out Error, VerifyCommitSignature: (_, _, _) => true))
+                {
+                    return false;
+                }
+
+            foreach (var name in VectorFiles.Strings(Vector, "checkpoints"))
+                if (!RoamingNetworkCheckpoint.TryParse((JObject) HistoryDocument(historyId, name), out var checkpoint, out Error) ||
+                    !History.TryAddCheckpoint(checkpoint, out Error, VerifyCheckpointSignature: (_, _) => true))
+                {
+                    return false;
+                }
+
+            if (Vector["attestations"]?.Value<String>() is String attestationsName)
+                foreach (var attestationJSON in ((JArray) HistoryDocument(historyId, attestationsName)).Cast<JObject>())
+                    if (!RoamingNetworkAttestation.TryParse(attestationJSON, out var attestation, out Error) ||
+                        !History.TryAddAttestation(attestation, _ => true, out Error, At: attestation.SignedAt))
+                    {
+                        return false;
+                    }
+
+            Error = null;
+            return true;
+
+        }
+
+
         [TestCaseSource(nameof(HeadSelections))]
         public void Quorum_anchored_head_selection_picks_the_canonical_head(JObject Vector)
         {
 
             VectorFiles.SkipUnlessApplicable(Vector);
 
-            var historyId = Vector["history"]!.Value<String>()!;
-            var rootDoc   = (JObject) HistoryDocument(historyId, Vector["root"]!.Value<String>()!);
-            var at        = HistoryTests.Time(Vector["at"]!.Value<String>()!);
-
-            Assert.That(RoamingNetworkHistory.TryFromSnapshot(rootDoc, out var history, out var error), Is.True, error);
-            Assert.That(history, Is.Not.Null);
-
-            // Commit, checkpoint and attestation signatures are taken unchecked, as selectCanonicalHead of WWCP_POI.TS takes
-            // them: what counts for the quorum is checked by the head selection itself, against the keys of the roaming
-            // network operator of the version (IsCommitOperatorQuorumBacked). So a signature that does not verify reaches it,
-            // and the forged vectors hold it to leaving such one out; a verifier refusing it here would hide that.
-            foreach (var commitDocName in ((JArray) Vector["commits"]!).Select(t => t.Value<String>()!))
+            if (Vector["expected"]!.Value<String>() == "refused")
             {
-                var commitObj = (JObject) HistoryDocument(historyId, commitDocName);
-                Assert.That(RoamingNetworkCommit.TryParse(commitObj, out var commit, out error), Is.True, error);
-                Assert.That(history!.TryAppend(commit!, out error, VerifyCommitSignature: (_, _, _) => true), Is.True, error);
-            }
 
-            if (Vector["checkpoints"] is JArray checkpointDocNames)
-            {
-                foreach (var cpDocName in checkpointDocNames.Select(t => t.Value<String>()!))
+                // The control: the same head selection, what the vector is about given otherwise, is taken.
+                var control = (JObject) Vector.DeepClone();
+                foreach (var field in ((JObject) (Vector["control"] ?? throw new InvalidOperationException($"The refusal {Vector["id"]} names no control!"))).Properties())
+                    control[field.Name] = field.Value.DeepClone();
+                Assert.That(TryHeadSelectionHistory(control, out _, out var controlError), Is.True, () => $"The control is refused: {controlError}");
+
+                var taken = TryHeadSelectionHistory(Vector, out _, out var refusal);
+
+                if (VectorFiles.Deviates(Vector))
                 {
-                    var cpObj = (JObject) HistoryDocument(historyId, cpDocName);
-                    Assert.That(RoamingNetworkCheckpoint.TryParse(cpObj, out var checkpoint, out error), Is.True, error);
-                    Assert.That(history!.TryAddCheckpoint(checkpoint!, out error, VerifyCheckpointSignature: (_, _) => true), Is.True, error);
+                    // Pinned: the known deviation still holds. Once it is refused, remove the marker in the generator.
+                    Assert.That(taken, Is.True, () => $"The known deviation is gone ({refusal}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                    return;
                 }
+
+                Assert.That(taken, Is.False, $"{Vector["description"]} - taken, but must be refused ({Vector["basis"]})");
+
+                // Refused for what the vector is about, where it names it.
+                VectorFiles.AssertReason(Vector, refusal);
+
+                TestContext.Out.WriteLine($"Refused: {refusal}");
+                return;
+
             }
 
-            if (Vector["attestations"]?.Value<String>() is String attestDocName)
-            {
-                var attestArray = (JArray) HistoryDocument(historyId, attestDocName);
-                foreach (var attToken in attestArray.Cast<JObject>())
-                {
-                    Assert.That(RoamingNetworkAttestation.TryParse(attToken, out var attestation, out error), Is.True, error);
-                    Assert.That(history!.TryAddAttestation(attestation!, _ => true, out error, At: attestation!.SignedAt), Is.True, error);
-                }
-            }
+            var at = HistoryTests.Time(Vector["at"]!.Value<String>()!);
+
+            Assert.That(TryHeadSelectionHistory(Vector, out var history, out var error), Is.True, error);
 
             history!.ReevaluateHead(at);
 

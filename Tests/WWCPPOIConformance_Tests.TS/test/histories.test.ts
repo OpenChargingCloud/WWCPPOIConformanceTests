@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { History, isArray, isObject, parseJSON, selectCanonicalHead, TrustAnchor, type JSONObject } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { replay, replayStep, type ReplayOptions } from './replay.ts';
-import { deviates, expectRefusal, histories, historyDocument, skipReason, type AnchoredSnapshotCase, type ReplayStep } from './vectors.ts';
+import { deviates, expectRefusal, histories, historyDocument, skipReason, type AnchoredSnapshotCase, type HeadSelectionVector, type ReplayStep } from './vectors.ts';
 
 
 const UNCHECKED = { unanchored: true, verifyCommit: () => undefined, verifyCheckpoint: () => undefined } as const;
@@ -117,7 +117,10 @@ describe('poi-histories.json: histories the generator signed, what they take and
             const options    = vector.requiredSignatureRoles === undefined ? {} : { requiredSignatureRoles: vector.requiredSignatureRoles };
 
             if (vector.expected === 'accepted') {
-                if (isLinearAppendPrefix(vector.history, vector.steps))
+                // Pinned: a known deviation still refuses it. Once it is taken, remove the marker in the generator.
+                if (deviates(vector))
+                    expect(() => replay(vector.steps, documentOf, options)).toThrow();
+                else if (isLinearAppendPrefix(vector.history, vector.steps))
                     prefixSnapshotOf(vector.history, vector.steps, options);
                 else
                     replay(vector.steps, documentOf, options);
@@ -222,21 +225,43 @@ describe('poi-histories.json: conflicting tips and quorum-anchored head selectio
 
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id}: ${vector.description}`, () => {
 
-            const root         = historyDocument(vector.history, vector.root);
-            const commits      = vector.commits.map(name => historyDocument(vector.history, name));
-            const checkpoints  = (vector.checkpoints ?? []).map(name => historyDocument(vector.history, name));
-            const attestDoc    = vector.attestations === undefined ? [] : historyDocument(vector.history, vector.attestations);
-            const attestations = isArray(attestDoc) ? attestDoc : [];
+            const select = ({ root, commits, checkpoints, attestations }: Pick<HeadSelectionVector, 'root' | 'commits' | 'checkpoints' | 'attestations'>) => {
+                const attestDoc = attestations === undefined ? [] : historyDocument(vector.history, attestations);
+                return selectCanonicalHead({
+                    root:          historyDocument(vector.history, root),
+                    commits:       commits.map(name => historyDocument(vector.history, name)),
+                    checkpoints:   (checkpoints ?? []).map(name => historyDocument(vector.history, name)),
+                    attestations:  isArray(attestDoc) ? attestDoc : [],
+                    at:            vector.at,
+                });
+            };
 
-            const actual = selectCanonicalHead({
-                root,
-                commits,
-                checkpoints,
-                attestations,
-                at: vector.at,
-            });
+            if (vector.expected === 'accepted') {
+                // Pinned: a known deviation still chooses otherwise, or refuses. Once it chooses as the vector says, remove the marker in the generator.
+                if (deviates(vector)) {
+                    let chosen: unknown;
+                    try { chosen = select(vector); } catch { chosen = undefined; }
+                    expect(chosen).not.toEqual(vector.result);
+                }
+                else
+                    expect(select(vector)).toEqual(vector.result);
+                return;
+            }
 
-            expect(actual).toEqual(vector.result);
+            if (vector.control === undefined)
+                throw new Error(`The refusal ${vector.id} names no control`);
+
+            // The control: the same head selection, what the vector is about given otherwise, is taken.
+            select({ ...vector, ...vector.control });
+
+            if (deviates(vector)) {
+                // Pinned: the known deviation still holds. Once it is refused, remove the marker in the generator.
+                select(vector);
+                return;
+            }
+
+            // Refused for what the vector is about, where it names it.
+            expectRefusal(() => select(vector), vector);
 
         });
 
