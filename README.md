@@ -21,8 +21,8 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `9826377`, WWCP_POI.TS `007391e`, Hermod
-`4fa0629a`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET `82cc7c1`). Of the 50
-deviations found, D49 and D50, both of WWCP_POI.TS, are open, each pinned by its vectors
+`a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
+`82cc7c1`). Of the 50 deviations found, D49 and D50, both of WWCP_POI.TS, are open, each pinned by its vectors
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -133,7 +133,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`docs/implementation-deviations.md`](docs/implementation-deviations.md) | Where the two differ, why it matters, how to fix it; what both do alike; the findings of the C# review and the vectors holding them. |
 | [`docs/csharp-review.md`](docs/csharp-review.md) | The review WWCP_POI.TS made of the C# implementation while porting it, cited as *csharp-review N*: each finding, how it was established, and where it was fixed. |
 | [`docs/roadmap.md`](docs/roadmap.md) | Conformance tracking overview of the ecosystem roadmap ([`ROADMAP.md` of WWCP_POI](https://github.com/OpenChargingCloud/WWCP_POI/blob/master/ROADMAP.md)). |
-| `libs/` | Git submodules: the two implementations, and Hermod, Styx, COSE.NET, DCC.NET and MetrologicalCBOR.NET below the C# one. |
+| `libs/` | Git submodules: the two implementations, and Hermod, TOTP.NET, Styx, COSE.NET, DCC.NET and MetrologicalCBOR.NET below the C# one. |
 
 ## Submodules
 
@@ -142,6 +142,7 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`libs/WWCP_POI`](https://github.com/OpenChargingCloud/WWCP_POI) | Implementation under test #1, `WWCP_POI3` (C#), and the specification `SPECIFICATION.md` |
 | [`libs/WWCP_POI.TS`](https://github.com/OpenChargingCloud/WWCP_POI.TS) | Implementation under test #2 (TypeScript) |
 | [`libs/Hermod`](https://github.com/Vanaheimr/Hermod) | Below WWCP_POI3 |
+| [`libs/TOTP.NET`](https://github.com/Vanaheimr/TOTP.NET) | Below Hermod: time-based one-time passwords, moved out of Hermod |
 | [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON - and its README, a source of vectors |
 | [`libs/COSE.NET`](https://github.com/Vanaheimr/COSE.NET) | Below WWCP_POI3: COSE keys and signatures, moved out of Styx; with its submodule MetrologicalCBOR.NET |
 | [`libs/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) | Below WWCP_POI3: the digital calibration certificate of the PTB as XML and its XML signatures (`ptbCalibrationCertificate`) |
@@ -153,6 +154,7 @@ until `47306f84`. The frozen run was made of the examples A1 to A17 with the mas
 with (Hermod `60bc12ab`, Styx `4d5a165f`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`,
 WWCP_Node `8ab6e7d`, WWCP_Core `0e05393`, Norn `93ee10f` and Urdr `5154f89`, which this repository
 does not need). WWCP_POI since `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`).
+Hermod since `8f6fab38` builds with TOTP.NET beside it.
 Styx keeps custom data as given since `06b592d3` (findings 20 and 21 of the review WWCP_POI.TS made of the C#
 implementation), which the vectors `spec-2-custom-data-*` cover.
 

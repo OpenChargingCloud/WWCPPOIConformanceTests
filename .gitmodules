@@ -26,3 +26,7 @@
 	path = libs/DCC.NET
 	url = https://github.com/Vanaheimr/DCC.NET.git
 	branch = master
+[submodule "libs/TOTP.NET"]
+	path = libs/TOTP.NET
+	url = https://github.com/Vanaheimr/TOTP.NET.git
+	branch = master

@@ -174,7 +174,8 @@ TS 1848 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applica
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET
-beside it (`libs/`, MetrologicalCBOR.NET a submodule of COSE.NET as well: `--recursive`).
+beside it (`libs/`, MetrologicalCBOR.NET a submodule of COSE.NET as well: `--recursive`), Hermod since `8f6fab38` with
+TOTP.NET.
 
 ## Ground rules
 
@@ -193,7 +194,7 @@ beside it (`libs/`, MetrologicalCBOR.NET a submodule of COSE.NET as well: `--rec
 - The C# harness runs WWCP_POI3 with ICU, in the invariant culture (`Directory.Build.props`, `VectorFiles.cs`): under
   invariant globalization .NET on Windows finds no time zone by its IANA name, and offers in `Europe/Berlin` would be
   compared in UTC (O5 of `docs/implementation-deviations.md`).
-- CI gates the pinned submodules; `nightly.yml` advances all seven to upstream HEADs (`branch = master` in
+- CI gates the pinned submodules; `nightly.yml` advances all eight to upstream HEADs (`branch = master` in
   `.gitmodules`) and runs the C# examples of WWCP_POI master against WWCP_POI.TS (informational).
 - Commands handed to the user are Windows PowerShell 5.1: no `&&`, Windows paths, tool directory flags
   (`npm --prefix`, `git -C`) instead of `cd`.

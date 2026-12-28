@@ -209,8 +209,8 @@ jobs:
           git submodule update --init --recursive --depth 1 libs/Styx
           git submodule update --remote libs/WWCP_POI
           # Since WWCP_POI 9634070 it builds with COSE.NET, DCC.NET and MetrologicalCBOR.NET beside it, which the
-          # RoamingHubCLI may not pin yet: their masters where it does not.
-          for repository in COSE.NET DCC.NET MetrologicalCBOR.NET; do
+          # RoamingHubCLI may not pin yet, and Hermod since 8f6fab38 with TOTP.NET: their masters where it does not.
+          for repository in COSE.NET DCC.NET MetrologicalCBOR.NET TOTP.NET; do
             if [ ! -e "libs/$repository/.git" ]; then
               git clone --depth 1 --recurse-submodules --shallow-submodules "https://github.com/Vanaheimr/$repository.git" "libs/$repository"
             fi
