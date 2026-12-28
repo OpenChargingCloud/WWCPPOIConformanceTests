@@ -21,7 +21,7 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `b53b0b4`, WWCP_POI.TS `e345837`, Hermod
-`60bc12ab`, Styx `4d5a165f`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`). Of the 48
+`4fa0629a`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET `82cc7c1`). Of the 48
 deviations found, D1 to D41 are fixed and D42 to D48 are open, each pinned by its vectors
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
@@ -140,15 +140,16 @@ decimals, integers and timestamps, and dropped the custom data of an address).
 | [`libs/WWCP_POI`](https://github.com/OpenChargingCloud/WWCP_POI) | Implementation under test #1, `WWCP_POI3` (C#), and the specification `SPECIFICATION.md` |
 | [`libs/WWCP_POI.TS`](https://github.com/OpenChargingCloud/WWCP_POI.TS) | Implementation under test #2 (TypeScript) |
 | [`libs/Hermod`](https://github.com/Vanaheimr/Hermod) | Below WWCP_POI3 |
-| [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON - and its README, a source of vectors; with its submodule MetrologicalCBOR.NET |
+| [`libs/Styx`](https://github.com/Vanaheimr/Styx) | Below Hermod: canonical JSON - and its README, a source of vectors |
 | [`libs/COSE.NET`](https://github.com/Vanaheimr/COSE.NET) | Below WWCP_POI3: COSE keys and signatures, moved out of Styx; with its submodule MetrologicalCBOR.NET |
 | [`libs/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) | Below WWCP_POI3: the digital calibration certificate of the PTB as XML and its XML signatures (`ptbCalibrationCertificate`) |
 | [`libs/MetrologicalCBOR.NET`](https://github.com/Vanaheimr/MetrologicalCBOR.NET) | Below DCC.NET: deterministic CBOR, moved out of Styx |
 
-Since WWCP_POI `9634070` WWCP_POI3 builds with COSE.NET, DCC.NET and MetrologicalCBOR.NET beside it, and Styx and
-COSE.NET each with MetrologicalCBOR.NET as a submodule of their own (`git submodule update --init --recursive`). All
-are pinned at the masters the CI of WWCP_POI built `9634070` with, and so was the frozen run made, of the examples
-A1 to A17 (with WWCP_Node `8ab6e7d`, WWCP_Core `0e05393`, Norn `93ee10f` and Urdr `5154f89`, which this repository
+Since WWCP_POI `9634070` WWCP_POI3 builds with COSE.NET, DCC.NET and MetrologicalCBOR.NET beside it, and
+COSE.NET with MetrologicalCBOR.NET as a submodule of its own (`git submodule update --init --recursive`), as Styx had
+until `47306f84`. The frozen run was made of the examples A1 to A17 with the masters the CI of WWCP_POI built `9634070`
+with (Hermod `60bc12ab`, Styx `4d5a165f`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`,
+WWCP_Node `8ab6e7d`, WWCP_Core `0e05393`, Norn `93ee10f` and Urdr `5154f89`, which this repository
 does not need). WWCP_POI since `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`).
 Styx keeps custom data as given since `06b592d3` (findings 20 and 21 of the review WWCP_POI.TS made of the C#
 implementation), which the vectors `spec-2-custom-data-*` cover.

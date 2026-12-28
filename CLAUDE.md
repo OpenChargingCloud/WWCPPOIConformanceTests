@@ -174,7 +174,7 @@ TS 1841 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applica
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET
-beside it (`libs/`, MetrologicalCBOR.NET a submodule of Styx and COSE.NET as well: `--recursive`).
+beside it (`libs/`, MetrologicalCBOR.NET a submodule of COSE.NET as well: `--recursive`).
 
 ## Ground rules
 
