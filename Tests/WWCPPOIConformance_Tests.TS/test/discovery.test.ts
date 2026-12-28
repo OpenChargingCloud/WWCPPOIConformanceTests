@@ -126,7 +126,7 @@ function runReviewCase(c: DiscoveryReviewCase): JSONObject {
 
 describe('poi-discovery.json: curator-signed trust and witness discovery lists and review-before-trust import (13.4)', () => {
 
-    assertLoaded('poi-discovery.json', 'trustLists', discovery.trustLists, 18);
+    assertLoaded('poi-discovery.json', 'trustLists', discovery.trustLists, 130);
     assertLoaded('poi-discovery.json', 'reviews',    discovery.reviews,    10);
 
     describe('trustLists', () => {

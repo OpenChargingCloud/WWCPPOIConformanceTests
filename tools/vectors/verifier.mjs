@@ -23,6 +23,7 @@ import { bigintOf, bytesOf, coseKeyOf, decodeCbor, ed25519, es256, fromBase45, i
 import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
 import { buildCertificateChains } from './certificate-chains.mjs';
+import { HISTORICAL_EVIDENCE_FILE, historicalEvidenceDocuments, historicalEvidenceVectors } from './historical-evidence.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, checkpointAsSigned, checkpointIdOf,
     commitAsSigned, commitIdOf, commitLeafOf, identificationHashOf, keyStatementSignatureInput, roleSignatureInput, seedOf, trustAnchorOfQRCode,
@@ -796,6 +797,10 @@ function ownPriceSessions() {
     documents[`${SET}/meter-key-vectors.json`]         = meterKeys;
     documents[`${SET}/meter-certificate-chains.json`]  = certificateChains;
 
+    // What a reader and a verifier refuse of historical meter evidence (14.2), and what they take beside it.
+    const historyOf = (name) => parseRaw(readChargy(`POIHistory/${name}.chargy`)).poiEvidence.historicalEvidence;
+    documents[HISTORICAL_EVIDENCE_FILE] = historicalEvidenceDocuments({ archived: historyOf('archived-session'), plain: historyOf('missing-checkpoint'), rotation: historyOf('key-rotation') });
+
     // Made here alone, of no fixture (P2): policy-transition.json of POITrustTransitions, its next operator given customData
     // of nested arrays of zeros, both quorums signing it again (Ed25519 of the seeds 41/43 and 51/53, as the run signed it,
     // anchored first: signing the transition again gives its signatures). Within 2 MiB canonically, it exceeds 2,097,152
@@ -827,7 +832,7 @@ function ownPriceSessions() {
 }
 
 /** The documents made here written compactly, as their canonical JSON and a final newline: indented, they would be large. */
-const COMPACT_DOCUMENTS = new Set([ 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
+const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
 
 function buildMeterKeyVectors(archivedOriginal) {
 
@@ -1340,6 +1345,7 @@ const OWN_SAYS = {
     'consent-tampered-counter.chargy':  'CPO consent countersignature tampered after signing: rejected',
     'consent-vectors.json':          'Customer consent policies, EMSP-countersigned roaming offer receipt, and malformed consent receipt counterexamples (section 14.9)',
     'meter-certificate-chains.json': 'X.509 certificate chains of the P-256 key of the meter of the session by the rules of section 14.1: at most 4 certificates, each once, v3, one signature algorithm, no extension twice or critical unevaluated, pathLenConstraint, no end-entity CA, anyExtendedKeyUsage, SHA-2/EdDSA/ML-DSA signatures by accepted keys (Ed25519, P-256, P-384, RSA-2048, RSA-1024, ML-DSA-65)',
+    'historical-meter-evidence.json': 'The evidence of `POIHistory` changed, checkpoints signed again: what a reader and a verifier refuse of historical meter evidence, and what they take beside it (section 14.2)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
 
@@ -2256,6 +2262,13 @@ function verifierVectors() {
         refuseHistory('historical-before-statement', 'archived-session.chargy, its first reading at a time before the key statement its first version gives was signed.',
                       histCase(ARCHIVED, { request: { measurementTimes: [ BEFORE, history.end ] } }), histCase(ARCHIVED),
                       coverage(BEFORE, statementNotValid(BEFORE, at(ARCHIVED, '/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement'))), [ '/request/measurementTimes/0' ]);
+
+        const mkv = at(MKV, ''), stationMeter = all(mkv.histStationMeterEvidence, value => value.serialNumber === 'STATION-EDL40-METER-01')[0];
+        historicalEvidenceVectors({ accept, refuse, ref, at, bootstrapOf, basis, history, evse: EVSE, serial: SERIAL, witnesses: ref('POIHistory/trusted-witnesses.json'),
+                                    meterKeys: { canonicalOf:     (evidence) => coseThumbprintOfSPKI(all(evidence, value => value.serialNumber === SERIAL)[0].publicKeys[0].key),
+                                                 certificateId:   sha256(Buffer.from(stationMeter.publicKeys[0].certificateChain[0], 'base64')),
+                                                 stationEvidence: ref(MKV, '/histStationMeterEvidence'),
+                                                 station:         { meterSerialNumber: stationMeter.serialNumber, meterSource: 'station-meter', signatureMethod: 'EDL40', trustedCertificates: [ mkv.certificates.metrologyRootCA ] } } });
     }
 
     // ---- Prices bound to a session: another EVSE, a start after the verification or before the key statement; and, taken,

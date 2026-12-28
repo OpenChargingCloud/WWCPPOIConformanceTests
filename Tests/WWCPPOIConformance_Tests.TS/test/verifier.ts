@@ -72,6 +72,8 @@ export interface VerifierPolicy {
     readonly witnesses?:          ChargyRef;
     readonly requiredWitnesses?:  number;
     readonly requirePublication?: boolean;
+    /** The keys the verifier was told are compromised, since when each. */
+    readonly revocations?:        readonly { readonly keyId: string; readonly invalidFrom: string }[];
     readonly publicationPolicy?:  ChargyRef;
     readonly consentPolicy?:      ChargyRef;
 }
@@ -161,6 +163,7 @@ const policyOf = (policy: VerifierPolicy | undefined): HistoricalMeterPolicy & {
     ...(policy?.witnesses          === undefined ? {} : { witnesses: parseTrustedWitnesses(chargyDocument(policy.witnesses)) }),
     ...(policy?.requiredWitnesses  === undefined ? {} : { requiredWitnesses: policy.requiredWitnesses }),
     ...(policy?.requirePublication === undefined ? {} : { requirePublication: policy.requirePublication }),
+    ...(policy?.revocations        === undefined ? {} : { revocations: policy.revocations.map(item => ({ keyId: item.keyId, invalidFrom: time(item.invalidFrom) })) }),
     ...(policy?.publicationPolicy  === undefined ? {} : { publicationPolicy: parseWitnessPublicationPolicy(chargyDocument(policy.publicationPolicy)) }),
     ...(policy?.consentPolicy      === undefined ? {} : { consentPolicy: parseCustomerConsentPolicy(chargyDocument(policy.consentPolicy)) }),
 });

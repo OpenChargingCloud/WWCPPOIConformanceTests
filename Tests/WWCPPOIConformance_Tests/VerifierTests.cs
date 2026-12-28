@@ -132,7 +132,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             return new HistoricalPolicy(witnesses,
                                         policy["requiredWitnesses"]?.Value<UInt32>()   ?? 0,
-                                        policy["requirePublication"]?.Value<Boolean>() ?? false);
+                                        policy["requirePublication"]?.Value<Boolean>() ?? false,
+                                        (policy["revocations"] as JArray)?.Select(item => new KeyRevocation(Given(item["keyId"], "compromised key"), Time(item["invalidFrom"]))).ToArray());
 
         }
 

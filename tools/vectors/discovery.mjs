@@ -15,9 +15,9 @@
  * limitations under the License.
  */
 
-import { SPEC, without } from '../lib/config.mjs';
+import { CSHARP, SPEC, TYPESCRIPT, deviation, fail, without } from '../lib/config.mjs';
 import { sha256, utf8 } from '../lib/crypto.mjs';
-import { canonical } from '../lib/encoding.mjs';
+import { canonical, parseRaw } from '../lib/encoding.mjs';
 import { checkReviewLists, trustListControl } from '../lib/discovery-control.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { checkAgainstControl, keyOf, seedOf } from '../lib/poi.mjs';
@@ -34,6 +34,7 @@ import { checkAgainstControl, keyOf, seedOf } from '../lib/poi.mjs';
 const TRUST_LIST_CONTEXT                = 'https://open.charging.cloud/contexts/wwcp/trustList/v1';
 const TRUST_LIST_CURATOR_ANCHOR_CONTEXT = 'https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1';
 const TRUST_ANCHOR_CONTEXT              = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2';
+const PUBLIC_KEY_CONTEXT                = 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/publicKey/v1';
 
 const ordinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -741,6 +742,219 @@ export function discoveryVectors() {
             control:     metroControl,
         },
     ];
+
+    // What 13.4 has a curator anchor and a trust list hold, one rule after the other: the anchor of the 1-of-1 curator or its
+    // list changed in one place, the list signed again as changed, so that nothing but the change is wrong with it.
+
+    const S = (text, what) => quoted(SPEC, text, what);
+
+    const CURATOR_RULES = `${SPEC}, 13.4, "Curator anchor"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse`;
+    const LIST_RULES    = `${SPEC}, 13.4, "Representation"; WWCP_POI3 TrustList.TryParse; WWCP_POI.TS TrustList.parse`;
+
+    S('`holders` holds `1..32` holder entries of `1..8` distinct 64-digit lowercase hexadecimal identity-key `@id`s (no `@id`\n  twice across holders)', 'the holders of a curator anchor');
+    S('- A reader MUST refuse any unknown property at the top level', 'that unknown properties are refused');
+    S('(an empty array on\n  either property is refused)', 'that no networks and no witnesses are given as empty arrays');
+    S('`signatures` holds `1..32` signatures with distinct `keyId`s', 'the signatures of a trust list');
+    S('that key MUST be\n    valid at `list.signedAt`', 'that a curator key is valid at signedAt');
+
+    const refusedFor = (reason) => typeof reason === 'string' ? { reason } : { reasons: { [CSHARP]: reason.csharp, [TYPESCRIPT]: reason.typescript } };
+
+    const deviating = (deviates) => deviates === undefined ? {} : deviation(deviates);
+
+    const curatorRefused = (id, description, change, reason, deviates) =>
+        trustLists.push({ id: `trustlist-refuse-curator-${id}`, description: `Refuses a curator anchor ${description}`, basis: CURATOR_RULES, expected: 'refused', ...refusedFor(reason),
+                          ...metroControl, curator: canonical(change(JSON.parse(metroAnchorText))), control: metroControl, ...deviating(deviates) });
+
+    /** The list of the 1-of-1 curator changed and signed again; `signatures`, the signatures changed once signed. */
+    const listRefused = (id, description, change, reason, { signatures = (given) => given, basis = LIST_RULES, deviates, ...more } = {}) => {
+        const { json } = signList(change(JSON.parse(canonical(metroContentV0))), [ metroCurator ]);
+        const given    = signatures(json.signatures);
+        const text     = canonical({ ...without(json, 'signatures'), ...(given === undefined ? {} : { signatures: given }) });
+        if (text === metroListV0.text)
+            fail(`trustlist-refuse-${id}: the list is not changed`);
+        trustLists.push({ id: `trustlist-refuse-${id}`, description: `Refuses a discovery list ${description}`, basis, expected: 'refused', ...refusedFor(reason),
+                          ...metroControl, ...more, trustList: text, control: metroControl, ...deviating(deviates) });
+    };
+    const issuerRefused  = (id, description, change, reason, more) => listRefused(`issuer-${id}`,  description, list => ({ ...list, issuer:    change(list.issuer) }), reason, more);
+    const networkRefused = (id, description, change, reason, more) => listRefused(`network-${id}`, description, list => ({ ...list, networks:  [ change(list.networks[0]) ] }), reason, more);
+    const anchorRefused  = (id, description, change, reason, more) => networkRefused(`anchor-${id}`, description, entry => ({ ...entry, trustAnchor: change(entry.trustAnchor) }), reason, more);
+    const witnessRefused = (id, description, change, reason, more) => listRefused(`witness-${id}`, description, list => ({ ...list, witnesses: [ change(list.witnesses[0]) ] }), reason, more);
+    const signsRefused   = (id, description, change, reason, more = {}) => listRefused(`signature-${id}`, description, list => list, reason, { signatures: change, ...more });
+
+    const numbered   = (count, of) => Array.from({ length: count }, (_, index) => of(String(index).padStart(3, '0')));
+    const someId     = (name) => sha256(utf8(`trustlist ${name}`));
+    const someKeys   = (count, more) => numbered(count, name => embeddedKey(keyOf('Ed25519', seedOf(`discovery-key-${name}`), more))).sort((a, b) => ordinal(a['@id'], b['@id']));
+    const TOO_LONG   = (max) => 'x'.repeat(max + 1);
+    const NAME       = 'Invalid localized name!';
+    const NOT_PUBLIC = 'Public HTTPS URL required!';
+    const mustNotName = (what) => `${what} must not name the property 'comment'!`;
+
+    // ---- The curator anchor
+    curatorRefused('property-unknown',       "naming a property 'comment', which no curator anchor has.",                 anchor => ({ ...anchor, comment: 'more' }),                                  mustNotName('A curator anchor'));
+    curatorRefused('context-other',          'of another JSON-LD context, the one of a trust list.',                      anchor => ({ ...anchor, '@context': TRUST_LIST_CONTEXT }),                   `The JSON-LD context of a curator anchor must be '${TRUST_LIST_CURATOR_ANCHOR_CONTEXT}'!`);
+    curatorRefused('issuer-missing',         'without the issuerId of its curator.',                                      anchor => without(anchor, 'issuerId'),                                       'Invalid curator issuerId!');
+    curatorRefused('issuer-empty',           'whose issuerId is an empty text.',                                          anchor => ({ ...anchor, issuerId: '' }),                                     'Invalid curator issuerId!');
+    curatorRefused('issuer-untrimmed',       'whose issuerId ends with a space.',                                         anchor => ({ ...anchor, issuerId: 'EU-METROLOGY ' }),                        'Invalid curator issuerId!');
+    curatorRefused('issuer-control',         'whose issuerId holds a control character, a tab.',                          anchor => ({ ...anchor, issuerId: 'EU\tMETROLOGY' }),                        'Invalid curator issuerId!');
+    curatorRefused('issuer-513',             'whose issuerId has 513 characters: it has at most 512.',                    anchor => ({ ...anchor, issuerId: TOO_LONG(512) }),                          'Invalid curator issuerId!');
+    curatorRefused('urls-empty',             'whose urls are an empty array: they are left out, or 1 to 8.',              anchor => ({ ...anchor, urls: [] }),                                         'Invalid curator URLs!');
+    curatorRefused('urls-9',                 'with 9 urls: it has at most 8.',                                            anchor => ({ ...anchor, urls: numbered(9, n => `https://metrology.example.eu/${n}`) }), 'Invalid curator URLs!');
+    curatorRefused('urls-twice',             'naming one of its urls twice, the second time with an upper case host.',    anchor => ({ ...anchor, urls: [ 'https://metrology.example.eu/poi', 'https://METROLOGY.example.eu/poi' ] }), 'Invalid curator URLs!');
+    curatorRefused('urls-http',              'whose url is no HTTPS URL.',                                                anchor => ({ ...anchor, urls: [ 'http://metrology.example.eu/poi' ] }),      'Invalid curator URLs!');
+    curatorRefused('holders-missing',        'without holders.',                                                          anchor => without(anchor, 'holders'),                                        'Invalid curator holders!');
+    curatorRefused('holders-empty',          'whose holders are an empty array.',                                         anchor => ({ ...anchor, holders: [] }),                                      'Invalid curator holders!');
+    curatorRefused('holders-33',             'of 33 holders: it has at most 32.',                                         anchor => ({ ...anchor, holders: [ ...anchor.holders, ...numbered(32, n => [ someId(n) ]) ] }), 'Invalid curator holders!');
+    curatorRefused('holder-empty',           'with a holder of no key.',                                                  anchor => ({ ...anchor, holders: [ ...anchor.holders, [] ] }),               'Invalid curator holders!');
+    curatorRefused('holder-9-keys',          'with a holder of 9 keys: a holder has at most 8.',                          anchor => ({ ...anchor, holders: [ [ ...anchor.holders[0], ...numbered(8, someId) ] ] }), 'Invalid curator holders!');
+    curatorRefused('holder-key-uppercase',   'with a second holder whose key is given in upper case digits.',             anchor => ({ ...anchor, holders: [ ...anchor.holders, [ someId('second').toUpperCase() ] ] }), 'Invalid curator holders!');
+    curatorRefused('holder-key-twice',       'naming one key for two holders: a quorum of both would be one signature.',  anchor => ({ ...anchor, holders: [ ...anchor.holders, anchor.holders[0] ] }), 'Invalid curator holders!');
+    curatorRefused('min-consensus-0',        'of a minConsensus of 0, which a list signed by nobody would reach.',        anchor => ({ ...anchor, minConsensus: 0 }),                                  'Invalid curator minConsensus!');
+    curatorRefused('min-consensus-above',    'of one holder and a minConsensus of 2, which no list can reach.',           anchor => ({ ...anchor, minConsensus: 2 }),                                  'Invalid curator minConsensus!');
+    curatorRefused('name-empty',             'whose name is an empty object.',                                            anchor => ({ ...anchor, name: {} }),                                         NAME);
+    curatorRefused('name-blank',             'whose name is blank.',                                                      anchor => ({ ...anchor, name: { en: ' ' } }),                                NAME);
+
+    // ---- The list and its issuer
+    listRefused('property-unknown',          "naming a property 'comment', which no trust list has.",                     list => ({ ...list, comment: 'more' }),                                      mustNotName('A trust list'));
+    listRefused('context-other',             'of another JSON-LD context, the one of a curator anchor.',                  list => ({ ...list, '@context': TRUST_LIST_CURATOR_ANCHOR_CONTEXT }),        `The JSON-LD context of a trust list must be '${TRUST_LIST_CONTEXT}'!`);
+    listRefused('context-missing',           'without its JSON-LD context, which is part of what is signed.',             list => without(list, '@context'),                                           `The JSON-LD context of a trust list must be '${TRUST_LIST_CONTEXT}'!`);
+    listRefused('issuer-missing',            'without its issuer.',                                                       list => without(list, 'issuer'),                                             { csharp: 'A trust list requires an issuer object!', typescript: 'A trust list issuer must be a JSON object!' });
+    issuerRefused('property-unknown',        "whose issuer names a property 'comment', which no issuer has.",             issuer => ({ ...issuer, comment: 'more' }),                                  mustNotName('A trust list issuer'));
+    issuerRefused('id-untrimmed',            'whose issuer id starts with a space.',                                      issuer => ({ ...issuer, id: ' EU-METROLOGY' }),                              'Invalid trust list issuer id!');
+    issuerRefused('name-no-text',            'whose issuer has a name that is no text.',                                  issuer => ({ ...issuer, name: { en: 1 } }),                                  NAME);
+    issuerRefused('url-fragment',            'whose issuer has a url with a fragment.',                                   issuer => ({ ...issuer, url: `${issuer.url}#latest` }),                      NOT_PUBLIC);
+    issuerRefused('url-user',                'whose issuer has a url with a user.',                                       issuer => ({ ...issuer, url: 'https://user@metrology.example.eu/poi' }),     NOT_PUBLIC);
+    issuerRefused('url-ipv4',                'whose issuer has a url of an IPv4 address.',                                issuer => ({ ...issuer, url: 'https://192.0.2.1/poi' }),                     NOT_PUBLIC);
+    issuerRefused('url-ipv6',                'whose issuer has a url of an IPv6 address.',                                issuer => ({ ...issuer, url: 'https://[2001:db8::1]/poi' }),                 NOT_PUBLIC);
+    issuerRefused('url-local',               'whose issuer has a url of a host of the local network.',                    issuer => ({ ...issuer, url: 'https://curator.local/poi' }),                 NOT_PUBLIC);
+    issuerRefused('url-host-without-dot',    'whose issuer has a url of a host without a domain.',                        issuer => ({ ...issuer, url: 'https://curator/poi' }),                       NOT_PUBLIC);
+    issuerRefused('url-2049',                'whose issuer has a url of 2049 characters: a public one has at most 2048.', issuer => ({ ...issuer, url: 'https://metrology.example.eu/'.padEnd(2049, 'x') }), NOT_PUBLIC);
+    issuerRefused('keys-empty',              'whose issuer has no identity key.',                                         issuer => ({ ...issuer, identityKeys: [] }),                                 'Expected 1 to 32 public keys!');
+    issuerRefused('key-context',             'whose identity key carries its own @context.',                              issuer => ({ ...issuer, identityKeys: [ { '@context': PUBLIC_KEY_CONTEXT, ...issuer.identityKeys[0] } ] }), "Embedded keys in a trust list must not carry '@context'!");
+    issuerRefused('key-property-unknown',    "whose identity key names a property 'comment': it is not written as 4.1 writes a key.", issuer => ({ ...issuer, identityKeys: [ { ...issuer.identityKeys[0], comment: 'more' } ] }), 'A key in a trust list is not in canonical POI written form!', { deviates: 'trust-list-key-written-otherwise' });
+    issuerRefused('keys-unordered',          'whose identity keys are not in the order of their @ids.',                   issuer => ({ ...issuer, identityKeys: [ issuer.identityKeys[0], embeddedKey(napCurA) ].sort((a, b) => ordinal(b['@id'], a['@id'])) }), 'Keys in a trust list must be strictly ordered by @id!');
+    issuerRefused('key-twice',               'naming its identity key twice.',                                            issuer => ({ ...issuer, identityKeys: [ issuer.identityKeys[0], issuer.identityKeys[0] ] }), 'Keys in a trust list must be strictly ordered by @id!');
+    issuerRefused('min-consensus-0',         'whose issuer has a minConsensus of 0.',                                     issuer => ({ ...issuer, minConsensus: 0 }),                                  'Invalid curator minConsensus!');
+    issuerRefused('min-consensus-of-one-holder', 'whose issuer has a minConsensus of 2 and two identity keys of one holder: holders count, not keys.', issuer => ({ ...issuer, minConsensus: 2, identityKeys: [ issuer.identityKeys[0], { ...embeddedKey(napCurA), holder: issuer.identityKeys[0].holder } ].sort((a, b) => ordinal(a['@id'], b['@id'])) }), 'Invalid curator minConsensus!');
+
+    // ---- Its sequence and its times
+    listRefused('sequence-missing',          'without its sequence.',                                                     list => without(list, 'sequence'),                                           'Invalid trust list sequence!');
+    listRefused('sequence-negative',         'of the sequence -1.',                                                       list => ({ ...list, sequence: -1 }),                                         'Invalid trust list sequence!');
+    listRefused('sequence-text',             'giving its sequence as a text.',                                            list => ({ ...list, sequence: '0' }),                                        'Invalid trust list sequence!');
+    listRefused('previous-of-the-first',     'of the sequence 0 naming a list before.',                                   list => ({ ...list, previous: someId('previous') }),                         'Invalid trust list previous digest!');
+    listRefused('previous-missing',          'of the sequence 1 naming no list before.',                                  list => ({ ...list, sequence: 1 }),                                          'Invalid trust list previous digest!');
+    listRefused('previous-short',            'of the sequence 1 naming the list before by 62 digits.',                    list => ({ ...list, sequence: 1, previous: someId('previous').slice(2) }),   'Invalid trust list previous digest!');
+    listRefused('signed-at-seconds',         'whose signedAt is written without milliseconds.',                           list => ({ ...list, signedAt: '2026-10-17T12:00:00Z' }),                     'must be written as yyyy-MM-ddTHH:mm:ss.fffZ');
+    listRefused('valid-until-offset',        'whose validUntil is written with an offset.',                               list => ({ ...list, validUntil: '2026-11-17T13:00:00.000+01:00' }),          'must be written as yyyy-MM-ddTHH:mm:ss.fffZ');
+    listRefused('valid-until-no-day',        'whose validUntil is the 31st of November, no day.',                         list => ({ ...list, validUntil: '2026-11-31T12:00:00.000Z' }),               { csharp: 'The validUntil must be written as yyyy-MM-ddTHH:mm:ss.fffZ!', typescript: "The validUntil of a trust list '2026-11-31T12:00:00.000Z' is no point in time!" });
+    listRefused('valid-until-signed-at',     'whose validUntil is its signedAt: it is after it.',                         list => ({ ...list, validUntil: list.signedAt }),                            'Trust list validUntil must be strictly after signedAt!');
+    listRefused('without-entries',           'of neither networks nor witnesses.',                                        list => without(without(list, 'networks'), 'witnesses'),                     'A trust list must contain at least one network or witness entry!');
+
+    // ---- Its networks
+    listRefused('networks-empty',            'whose networks are an empty array, besides a witness.',                     list => ({ ...list, networks: [] }),                                         'Trust list networks must hold 1 to 256 entries!');
+    listRefused('networks-257',              'of 257 networks: it has at most 256.',                                      list => ({ ...without(list, 'witnesses'), networks: numbered(257, n => ({ trustAnchor: { '@id': `n${n}`, urls: [ `https://hub.example.de/RNs/n${n}` ], keys: [ rnoDeA.id ] } })) }), 'Trust list networks must hold 1 to 256 entries!');
+    networkRefused('no-object',              'whose network is a text, not an entry.',                                    () => 'rn-de',                                                               { csharp: 'Each network entry in a trust list must be a JSON object!', typescript: 'A trust list network entry must be a JSON object!' });
+    networkRefused('property-unknown',       "whose network entry names a property 'comment', which no network entry has.", entry => ({ ...entry, comment: 'more' }),                                 mustNotName('A trust list network entry'));
+    networkRefused('anchor-missing',         'whose network entry has no trust anchor.',                                  entry => without(entry, 'trustAnchor'),                                      { csharp: 'Each network entry requires an embedded trustAnchor object!', typescript: 'An embedded trustAnchor must be a JSON object!' });
+    anchorRefused('min-consensus-1',         'whose trust anchor names a minConsensus of 1, which is left out: it is not written as 8.6 writes it.', anchor => ({ ...anchor, minConsensus: 1 }),        'Embedded trust anchor is not in canonical written form!');
+    anchorRefused('keys-in-arrays',          'whose trust anchor gives holders of one key as arrays: it is not written as 8.6 writes it.', anchor => ({ ...anchor, keys: anchor.keys.map(key => [ key ]) }), 'Embedded trust anchor is not in canonical written form!');
+    listRefused('networks-twice',            'naming one network twice.',                                                 list => ({ ...list, networks: [ list.networks[0], list.networks[0] ] }),     'Trust list networks must be strictly ordered by @id without duplicates!');
+    networkRefused('operator-empty',         'whose network entry has an empty operatorId.',                              entry => ({ ...entry, operatorId: '' }),                                     'Invalid network operatorId!');
+    networkRefused('operator-129',           'whose network entry has an operatorId of 129 characters: it has at most 128.', entry => ({ ...entry, operatorId: TOO_LONG(128) }),                       'Invalid network operatorId!');
+    const JURISDICTIONS = 'Jurisdictions must be strictly ordered 3-letter uppercase ISO codes!';
+    networkRefused('jurisdictions-empty',    'whose network entry has no jurisdictions, given as an empty array.',        entry => ({ ...entry, jurisdictions: [] }),                                  JURISDICTIONS);
+    networkRefused('jurisdictions-65',       'whose network entry has 65 jurisdictions: it has at most 64.',              entry => ({ ...entry, jurisdictions: numbered(65, n => `A${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + n % 26)}`) }), JURISDICTIONS);
+    networkRefused('jurisdiction-alpha-2',   'whose jurisdiction is a code of two letters.',                              entry => ({ ...entry, jurisdictions: [ 'DE' ] }),                            JURISDICTIONS);
+    networkRefused('jurisdiction-lowercase', 'whose jurisdiction is written in lower case.',                              entry => ({ ...entry, jurisdictions: [ 'deu' ] }),                           JURISDICTIONS);
+    networkRefused('jurisdictions-unordered', 'whose jurisdictions are not in their ordinal order.',                      entry => ({ ...entry, jurisdictions: [ 'DEU', 'AUT' ] }),                    JURISDICTIONS);
+    networkRefused('jurisdiction-twice',     'naming one jurisdiction twice.',                                            entry => ({ ...entry, jurisdictions: [ 'DEU', 'DEU' ] }),                    JURISDICTIONS);
+
+    // ---- Its witnesses
+    listRefused('witnesses-empty',           'whose witnesses are an empty array, besides a network.',                    list => ({ ...list, witnesses: [] }),                                        'Trust list witnesses must hold 1 to 256 entries!');
+    listRefused('witnesses-257',             'of 257 witnesses: it has at most 256.',                                     list => ({ ...without(list, 'networks'), witnesses: numbered(257, n => ({ id: `W${n}`, organization: 'W', networks: [ 'rn' ], checkpointKeys: [ embeddedKey(witAt1Cp) ], notBefore: WIT_START, notAfter: WIT_END })) }), 'Trust list witnesses must hold 1 to 256 entries!');
+    listRefused('witnesses-unordered',       'whose witnesses are not in the order of their ids.',                        list => ({ ...list, witnesses: [ list.witnesses[0], witAt1Entry ] }),        'Trust list witnesses must be strictly ordered by id without duplicates!');
+    witnessRefused('no-object',              'whose witness is a text, not an entry.',                                    () => 'WITNESS-DE-1',                                                        { csharp: 'Each witness entry in a trust list must be a JSON object!', typescript: 'A trust list witness entry must be a JSON object!' });
+    witnessRefused('property-unknown',       "whose witness names a property 'comment', which no witness has.",           witness => ({ ...witness, comment: 'more' }),                                mustNotName('A trust list witness entry'));
+    witnessRefused('id-513',                 'whose witness has an id of 513 characters: it has at most 512.',            witness => ({ ...witness, id: TOO_LONG(512) }),                              'Invalid witness identifier or organization!');
+    witnessRefused('organization-missing',   'whose witness names no organization, so that nobody could tell independent ones.', witness => without(witness, 'organization'),                           'Invalid witness identifier or organization!');
+    witnessRefused('name-untrimmed-language', "whose witness has a name of the language 'en ', with a space.",            witness => ({ ...witness, name: { 'en ': 'Witness' } }),                     NAME);
+    const SCOPES = 'Witness networks must be strictly ordered explicit network identifications!';
+    witnessRefused('networks-missing',       'whose witness names no networks.',                                          witness => without(witness, 'networks'),                                     SCOPES);
+    witnessRefused('networks-65',            'whose witness names 65 networks: it names at most 64.',                     witness => ({ ...witness, networks: numbered(65, n => `rn-${n}`) }),         SCOPES);
+    witnessRefused('networks-any',           "whose witness is one of the network '*': a witness names its networks.",    witness => ({ ...witness, networks: [ '*' ] }),                              SCOPES);
+    witnessRefused('networks-unordered',     'whose witness does not name its networks in their ordinal order.',          witness => ({ ...witness, networks: [ 'rn-de', 'rn-at' ] }),                 SCOPES);
+    witnessRefused('network-129',            'whose witness names a network of 129 characters: it has at most 128.',      witness => ({ ...witness, networks: [ TOO_LONG(128) ] }),                    SCOPES);
+    witnessRefused('checkpoint-key-of-another-usage', "whose checkpoint key may sign publications alone, not as a 'party'.", witness => ({ ...witness, checkpointKeys: [ embeddedKey(witDe2Rot) ] }),  "Checkpoint witness key usage must allow 'party'!");
+    witnessRefused('publication-key-of-another-usage', "whose publication key may sign as a 'party' alone, no publication.", witness => ({ ...witness, publicationKeys: [ embeddedKey(keyOf('Ed25519', seedOf('discovery-wit-party'), { usages: [ 'party' ] })) ] }), "Publication witness key usage must allow 'witnessPublications'!");
+    witnessRefused('checkpoint-keys-empty',  'whose witness has checkpointKeys as an empty array, besides a publication key.', witness => ({ ...witness, checkpointKeys: [] }),                        'Expected 1 to 8 public keys!');
+    witnessRefused('checkpoint-keys-9',      'whose witness has 9 checkpoint keys: it has at most 8.',                    witness => ({ ...witness, checkpointKeys: someKeys(9) }),                    'Expected 1 to 8 public keys!');
+    witnessRefused('without-keys',           'whose witness has no key at all.',                                          witness => without(without(without(witness, 'checkpointKeys'), 'publicationKeys'), 'clockErrorMs'), 'A witness entry must declare checkpointKeys or publicationKeys!');
+    const CLOCK = 'Witness clockErrorMs must be an integer from 0 to 300000!';
+    witnessRefused('clock-error-negative',   'whose witness has a clockErrorMs of -1.',                                   witness => ({ ...witness, clockErrorMs: -1 }),                               CLOCK);
+    witnessRefused('clock-error-300001',     'whose witness has a clockErrorMs above five minutes.',                      witness => ({ ...witness, clockErrorMs: 300001 }),                           CLOCK);
+    witnessRefused('clock-error-fraction',   'whose witness has a clockErrorMs of half a millisecond.',                   witness => ({ ...witness, clockErrorMs: parseRaw('0.5') }),                              CLOCK);
+    witnessRefused('not-after-not-before',   'whose witness is valid until the time it is valid from.',                   witness => ({ ...witness, notAfter: witness.notBefore }),                    'Witness notAfter must be strictly after notBefore!');
+    const ENDPOINTS = 'Witness receiptEndpoints must hold 1 to 4 distinct public HTTPS URLs!';
+    witnessRefused('endpoints-empty',        'whose witness has receiptEndpoints as an empty array.',                     witness => ({ ...witness, receiptEndpoints: [] }),                           ENDPOINTS);
+    witnessRefused('endpoints-5',            'whose witness has 5 receiptEndpoints: it has at most 4.',                   witness => ({ ...witness, receiptEndpoints: numbered(5, n => `https://ptb-witness.example.de/${n}`) }), ENDPOINTS);
+    witnessRefused('endpoint-http',          'whose witness has a receipt endpoint without TLS.',                         witness => ({ ...witness, receiptEndpoints: [ 'http://ptb-witness.example.de/poi/receipts' ] }), ENDPOINTS);
+    witnessRefused('endpoint-twice',         'naming one receipt endpoint twice, the second time with the port 443.',     witness => ({ ...witness, receiptEndpoints: [ 'https://ptb-witness.example.de/poi/receipts', 'https://ptb-witness.example.de:443/poi/receipts' ] }), ENDPOINTS);
+
+    // ---- Its signatures
+    const ofNobody = (name) => ({ algorithm: 'Ed25519', keyId: someId(name), value: Buffer.alloc(64, 1).toString('base64') });
+    signsRefused('none',                     'signed by nobody, its signatures an empty array.',                          () => [],                                                                    'A trust list requires 1 to 32 signatures!');
+    signsRefused('missing',                  'without signatures.',                                                       () => undefined,                                                             { csharp: 'A trust list requires 1 to 32 signatures!', typescript: 'The signatures of a trust list must be a JSON array!' });
+    signsRefused('33',                       'of 33 signatures, 32 of them of keys it does not name: it has at most 32.', given => [ ...given, ...numbered(32, ofNobody) ],                            'A trust list requires 1 to 32 signatures!');
+    signsRefused('property-unknown',         "whose signature names a property 'comment', which no signature has.",       ([ signature ]) => [ { ...signature, comment: 'more' } ],                    "must not name the property 'comment'!");
+    signsRefused('value-missing',            'whose signature has no value.',                                             ([ signature ]) => [ without(signature, 'value') ],                          { csharp: 'Each signature of a trust list requires algorithm, keyId and value!', typescript: 'The value of a trust list signature must be a text!' });
+    signsRefused('value-empty',              'whose signature has an empty value.',                                       ([ signature ]) => [ { ...signature, value: '' } ],                          'Invalid signature fields on trust list!');
+    signsRefused('key-uppercase',            'of a further signature naming its key, which it does not know, in upper case digits.', given => [ ...given, { ...ofNobody('upper'), keyId: someId('upper').toUpperCase() } ], 'Invalid signature fields on trust list!');
+    signsRefused('twice',                    'giving the signature of its curator twice: distinct keys sign it.',         ([ signature ]) => [ signature, signature ],                                 'Duplicate signature keyId on trust list!');
+    signsRefused('algorithm-of-another-key', 'whose signature of an Ed25519 key names ES256.',                            ([ signature ]) => [ { ...signature, algorithm: 'ES256' } ],                 'Invalid signature on trust list!');
+    signsRefused('by-nobody-pinned',         'signed by a key it does not name alone: such a signature is passed over, and nobody is left.', () => [ ofNobody('alone') ],                              'Trust list is signed by 0 trusted curator holder(s), requiring 1!');
+
+    // ---- A digest, a key identification and a code are what they are to their last character: a line feed after them, which
+    //      a regular expression ending with $ passes over in .NET.
+    const LINE_FEED = { deviates: 'line-feed-after-a-digest' };
+    curatorRefused('holder-key-line-feed',   'with a second holder whose key ends with a line feed.',                     anchor => ({ ...anchor, holders: [ ...anchor.holders, [ `${someId('second')}\n` ] ] }), 'Invalid curator holders!', LINE_FEED.deviates);
+    listRefused('previous-line-feed',        'of the sequence 1 naming the list before by a digest ending with a line feed.', list => ({ ...list, sequence: 1, previous: `${someId('previous')}\n` }), 'Invalid trust list previous digest!', LINE_FEED);
+    networkRefused('jurisdiction-line-feed', 'whose jurisdiction ends with a line feed.',                                 entry => ({ ...entry, jurisdictions: [ 'DEU\n' ] }),                         JURISDICTIONS, LINE_FEED);
+    signsRefused('key-line-feed',            'of a further signature naming its key, which it does not know, with a line feed after it.', given => [ ...given, { ...ofNobody('line feed'), keyId: `${someId('line feed')}\n` } ], 'Invalid signature fields on trust list!', LINE_FEED);
+
+    // ---- A public URL is an absolute https URL as RFC 3986 writes it, without a fragment, its host no address (14.6): what a
+    //      parser repairs is none, and an address with a dot after it is still one.
+    S('whose lowercase host contains a `.` and is neither `localhost`,', 'what the host of a public URL is, 14.6');
+    const REPAIRED = { deviates: 'public-url-repaired' };
+    issuerRefused('url-fragment-empty',      'whose issuer has a url with an empty fragment.',                            issuer => ({ ...issuer, url: `${issuer.url}#` }),                            NOT_PUBLIC, REPAIRED);
+    issuerRefused('url-one-slash',           'whose issuer has a url with one slash before its host.',                    issuer => ({ ...issuer, url: issuer.url.replace('//', '/') }),               NOT_PUBLIC, REPAIRED);
+    issuerRefused('url-backslashes',         'whose issuer has a url with backslashes in place of slashes.',              issuer => ({ ...issuer, url: issuer.url.replaceAll('/', '\\') }),            NOT_PUBLIC, REPAIRED);
+    issuerRefused('url-tab',                 'whose issuer has a url with a tab within its host.',                        issuer => ({ ...issuer, url: issuer.url.replace('metrology', 'metro\tlogy') }), NOT_PUBLIC, REPAIRED);
+    issuerRefused('url-ipv4-dot',            'whose issuer has a url of the loopback address 127.0.0.1 with a dot after it.', issuer => ({ ...issuer, url: 'https://127.0.0.1./poi' }),                NOT_PUBLIC, { deviates: 'public-url-of-an-address' });
+    issuerRefused('url-ipv4-hexadecimal',    'whose issuer has a url of the loopback address written as 0x7f000001.',     issuer => ({ ...issuer, url: 'https://0x7f000001/poi' }),                    NOT_PUBLIC);
+
+    // ---- A number is an integer only if written as one.
+    listRefused('sequence-decimal',          'of the sequence 0.0: an integer is written without decimal places.',        list => ({ ...list, sequence: parseRaw('0.0') }),                            'Invalid trust list sequence!');
+    listRefused('sequence-above-max',        'of the sequence 9007199254740992, one above the largest one.',              list => ({ ...list, sequence: parseRaw('9007199254740992'), previous: someId('previous') }), 'Invalid trust list sequence!');
+
+    // ---- What it is verified against
+    for (const [ id, description, more ] of [ [ 'expired', 'expired the day before', { notAfter: '2026-10-16T12:00:00.000Z' } ], [ 'not-yet-valid', 'valid from the day after on', { notBefore: '2026-10-18T12:00:00.000Z' } ] ])
+        listRefused(`issuer-key-${id}`, `whose curator key was not valid when it signed, ${description}.`, list => ({ ...list, issuer: { ...list.issuer, identityKeys: [ { ...list.issuer.identityKeys[0], ...more } ] } }),
+                    `Curator identity key '${metroCurator.id}' was not valid at signedAt!`, { basis: BASIS_LIST });
+    trustLists.push({ id: 'trustlist-refuse-not-yet-signed-at-evaluation', description: 'Refuses a discovery list evaluated one millisecond before its signedAt.', basis: BASIS_LIST, expected: 'refused',
+                      reason: 'Trust list is not valid at the evaluation timestamp!', ...metroControl, at: '2026-10-17T11:59:59.999Z', control: metroControl },
+                    { id: 'trustlist-refuse-previous-of-another-curator', description: 'Refuses sequence 1 when the state of the list accepted before is the one of another curator.', basis: BASIS_LIST, expected: 'refused',
+                      reason: 'Previous trust list state belongs to a different curator!', ...napV1Control, previous: { ...napPreviousState, issuerId: 'EU-METROLOGY' }, control: napV1Control },
+                    { id: 'trustlist-refuse-previous-given-again', description: 'Refuses the list accepted before given again, as the next one.', basis: BASIS_LIST, expected: 'refused',
+                      reason: 'Trust list does not follow the previous sequence and digest!', ...napV0Control, previous: napPreviousState, control: napV0Control });
+
+    // ---- At the edges, taken: a list at its signedAt and at its validUntil, the largest sequence, the clock errors 0 and
+    //      300000, and the state before signed at the same time.
+    const accepted = (id, description, inputs) => trustLists.push({ id: `trustlist-accept-${id}`, description: `Accepts ${description}`, basis: BASIS_LIST, expected: 'accepted', ...inputs, result: trustListControl(inputs) });
+    const metroWith = (change) => ({ ...metroControl, trustList: signList(change(JSON.parse(canonical(metroContentV0))), [ metroCurator ]).text });
+    accepted('at-signed-at',         'a discovery list evaluated at its signedAt.',   { ...metroControl, at: T0 });
+    accepted('at-valid-until',       'a discovery list evaluated at its validUntil.', { ...metroControl, at: T0_EXP });
+    accepted('sequence-max',         'a discovery list of the sequence 9007199254740991, the largest one.', metroWith(list => ({ ...list, sequence: Number.MAX_SAFE_INTEGER, previous: someId('previous') })));
+    accepted('clock-errors',         'a discovery list of two witnesses of one organization sharing a key, with a clockErrorMs of 0 and of 300000.', metroWith(list => ({ ...list, witnesses: [ { ...list.witnesses[0], clockErrorMs: 0 }, { ...list.witnesses[0], id: 'WITNESS-DE-2', clockErrorMs: 300000 } ] })));
+    accepted('previous-same-signed-at', 'sequence 1 signed at the time the list before was.', { ...napV1Control, previous: { ...napPreviousState, signedAt: T1 } });
 
     // ---- 2. Review-before-trust & selection materialization vectors -------------------------------------------------
 

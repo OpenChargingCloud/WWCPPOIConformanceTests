@@ -31,6 +31,7 @@
     "expired-price.chargy": "855744ced31e8c96654b1a29d867d1df888a8badb12a79118af4ed12e4d7e804",
     "flat-fee.chargy": "6a5545a819488159fc1396338436120d4e1ee487f36b62017d94554d860738ae",
     "foreign-tariff.chargy": "54a65318edb50072fb3f1a621e964ec5f2189b9a4841d23b3790cc6103599126",
+    "historical-meter-evidence.json": "73c7f6609f37aea22a00a263491d236c8e6da33da63e1b34a8275512987f085a",
     "invalid-signature.chargy": "db05795df050c4367152911caa60c5a3c44c28d3c474867e9278f630dd4034f4",
     "meter-certificate-chains.json": "f34c9faeac94e919127659526e4016d9146ff4eaf5a96d9ba467ecf39beaa6b7",
     "meter-key-vectors.json": "73a8157cfa3256584cecd9902536c4673db1e1b642666a7aa87a8d504549f07c",

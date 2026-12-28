@@ -126,7 +126,7 @@ const FILE_SCHEMAS = {
     },
     'poi-discovery.json': {
         lists: {
-            trustLists:         { min: 18, expected: [ 'accepted', 'refused' ], control: true },
+            trustLists:         { min: 130, expected: [ 'accepted', 'refused' ], control: true },
             reviews:            { min: 10, expected: [ 'accepted', 'refused' ], control: true },
         },
     },

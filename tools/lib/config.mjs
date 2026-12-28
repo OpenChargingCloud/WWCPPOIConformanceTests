@@ -63,6 +63,11 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
+    'line-feed-after-a-digest':               { implementations: [ CSHARP ],     anchor: 'd51-line-feed-after-a-digest' },
+    'trust-list-key-written-otherwise':       { implementations: [ TYPESCRIPT ], anchor: 'd52-trust-list-key-written-otherwise' },
+    'public-url-of-an-address':               { implementations: [ CSHARP ],     anchor: 'd53-public-url-of-an-address' },
+    'public-url-repaired':                    { implementations: [ TYPESCRIPT ], anchor: 'd54-public-url-repaired' },
+    'historical-commit-proof-unread':         { implementations: [ TYPESCRIPT ], anchor: 'd55-historical-commit-proof-unread' },
 };
 
 export function fail(message) {

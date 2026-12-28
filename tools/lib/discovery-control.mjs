@@ -26,30 +26,84 @@ import { policyIdOf } from './poi.mjs';
 //  texts of the vector alone, every signature verified with node:crypto
 // =====================================================================================================================
 //
-// In the order and the words of TrustList.TryParse and TrustList.TryVerify of WWCP_POI3, as far as the vectors need
-// them: the public HTTPS URLs, the keys of curators, networks and witnesses, then the curator, its holders, the
-// signatures and their quorum, the time of evaluation and the list before. A review (reviewTrustList) starts from the
+// In the order and the words of TrustListCuratorAnchor.TryParse, TrustList.TryParse and TrustList.TryVerify of
+// WWCP_POI3: the curator, the list with its issuer, networks, witnesses and signatures as 13.4 has them written, then the
+// curator of the list, its holders, the signatures and their quorum, the time of evaluation and the list before. What a
+// public key and a trust anchor are on their own (4.1, 8.6) other vectors hold; here is what a list asks of them. A review (reviewTrustList) starts from the
 // list verified: its diffs and selections are not calculated here, its list is.
 
-const TRUST_LIST_CONTEXT = 'https://open.charging.cloud/contexts/wwcp/trustList/v1';
+const TRUST_LIST_CONTEXT     = 'https://open.charging.cloud/contexts/wwcp/trustList/v1';
+const CURATOR_ANCHOR_CONTEXT = 'https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1';
 
 const time    = (text) => Date.parse(text);
 const ordinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const refuse  = (message) => { throw new Error(message); };
 
-/** A public HTTPS URL (NormalizePublicHTTPSURL): no user, no fragment, a host of a name with a dot, no address. */
+/** A public HTTPS URL (14.6): absolute as RFC 3986 writes it, no user, no fragment, a host of a name with a dot, no address. */
 function isPublicHTTPS(text) {
     let url;
     try { url = new URL(text); } catch { return false; }
+    if (!/^https:\/\/[^/\\]/iu.test(text) || /[\u0000-\u0020\u007f\\#]/u.test(text))
+        return false;
     const host = url.hostname.toLowerCase().replace(/^\[|\]$/gu, '');
-    return text.trim() === text && url.protocol === 'https:' && url.username === '' && url.password === '' && url.hash === '' &&
+    return typeof text === 'string' && text.length <= 2048 && text.trim() === text && url.protocol === 'https:' && url.username === '' && url.password === '' && url.hash === '' &&
            host !== 'localhost' && !host.endsWith('.localhost') && !host.endsWith('.local') && !host.includes(':') &&
            !/^\d{1,3}(\.\d{1,3}){3}$/u.test(host) && host.includes('.');
 }
 
+const isObject   = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const holds      = (value, max) => Array.isArray(value) && value.length >= 1 && value.length <= max;
+const isInteger  = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+const isDigest   = (value) => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
+const only       = (value, what, properties) => Object.keys(value).forEach(name => properties.includes(name) || refuse(`${what} must not name the property '${name}'!`));
+
+/** A publication identifier: a trimmed text of 1 to max characters, none of them a control character. */
+const isPublicationId = (value, max) => typeof value === 'string' && value.length >= 1 && value.length <= max && value.trim() === value && !/[\u0000-\u001f]/u.test(value);
+
+/** A localized name: at least one text, none of them blank, each under a language. */
+const checkName = (name) => {
+    if (name !== undefined && !(isObject(name) && Object.keys(name).length > 0 &&
+                                Object.entries(name).every(([ language, text ]) => language.trim() !== '' && language.trim() === language && typeof text === 'string' && text.trim() !== '')))
+        refuse('Invalid localized name!');
+};
+
+const checkURL = (url) => { if (url !== undefined && !isPublicHTTPS(url)) refuse('Public HTTPS URL required!'); };
+
+/** A timestamp as POI writes it, a point in time. */
+const checkTimestamp = (object, property) => {
+    const text = object[property];
+    if (typeof text !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/u.test(text) || Number.isNaN(time(text)) || new Date(time(text)).toISOString() !== text)
+        refuse(`The ${property} must be written as yyyy-MM-ddTHH:mm:ss.fffZ!`);
+};
+
+/** The public keys of a list: how many, without a context, as 4.1 writes them, in the order of their @ids. */
+const checkKeys = (keys, max) => {
+    if (!holds(keys, max))
+        refuse(`Expected 1 to ${max} public keys!`);
+    let before;
+    for (const key of keys) {
+        if (!isObject(key))
+            refuse('Each public key in a trust list must be a JSON object!');
+        if (key['@context'] !== undefined)
+            refuse("Embedded keys in a trust list must not carry '@context'!");
+        if (Object.keys(key).some(name => ![ '@id', 'key', 'notBefore', 'notAfter', 'holder', 'usages' ].includes(name)))
+            refuse('A key in a trust list is not in canonical POI written form!');
+        if (before !== undefined && ordinal(before, key['@id']) >= 0)
+            refuse('Keys in a trust list must be strictly ordered by @id!');
+        before = key['@id'];
+    }
+};
+
+/** A trust anchor as 8.6 writes it: a holder of one key as that key, a minConsensus of 1 left out. */
+const writtenAnchorOf = (anchor) => ({ ...without(anchor, 'minConsensus'), ...((anchor.minConsensus ?? 1) > 1 ? { minConsensus: anchor.minConsensus } : {}),
+                                       keys: anchor.keys.map(keys => Array.isArray(keys) && keys.length === 1 ? keys[0] : keys) });
+
 const strictlyOrdered = (values) => values.every((value, index) => index === 0 || ordinal(values[index - 1], value) < 0);
 const maySign         = (key, usage) => key.usages === undefined || key.usages.includes(usage);
 const holderName      = (key) => typeof key.holder === 'string' && key.holder.length > 0 ? `h:${key.holder}` : '__unnamed__';
+
+/** Whether a signature verifies with a key: one naming an algorithm of another key, node:crypto throws on. */
+const verifies = (signature, key, input) => { try { return verifiesWith(signature.algorithm, key.key, input, signature.value) === true; } catch { return false; } };
 
 /** The fingerprint of a curator anchor: the digest of its issuer, holders, quorum and URLs. */
 export function curatorFingerprintOf(curator) {
@@ -61,55 +115,142 @@ export function curatorFingerprintOf(curator) {
 export function trustListControl(vector) {
 
     const curator = JSON.parse(vector.curator);
-    const list    = JSON.parse(vector.trustList);
-    const issuer  = list.issuer;
+    const list    = JSON.parse(vector.trustList, (_key, value, context) => typeof value === 'number' && !/^-?\d+$/u.test(context.source) ? `${context.source}, no integer` : value);
 
-    // What its parser refuses
+    // What the parser of the curator refuses
+    only(curator, 'A curator anchor', [ '@context', 'issuerId', 'urls', 'holders', 'minConsensus', 'name' ]);
+    if (curator['@context'] !== undefined && curator['@context'] !== CURATOR_ANCHOR_CONTEXT)
+        refuse(`The JSON-LD context of a curator anchor must be '${CURATOR_ANCHOR_CONTEXT}'!`);
+    if (!isPublicationId(curator.issuerId, 512))
+        refuse('Invalid curator issuerId!');
+    if (curator.urls !== undefined && !(holds(curator.urls, 8) && curator.urls.every(isPublicHTTPS) && new Set(curator.urls.map(url => new URL(url).href)).size === curator.urls.length))
+        refuse('Invalid curator URLs!');
+    if (!holds(curator.holders, 32) || !curator.holders.every(keys => isDigest(keys) || (holds(keys, 8) && keys.every(isDigest))) || new Set(curator.holders.flat()).size !== curator.holders.flat().length)
+        refuse('Invalid curator holders!');
+    if (curator.minConsensus !== undefined && !isInteger(curator.minConsensus, 1, curator.holders.length))
+        refuse('Invalid curator minConsensus!');
+    checkName(curator.name);
+
+    // What the parser of the list refuses
+    only(list, 'A trust list', [ '@context', 'issuer', 'sequence', 'previous', 'signedAt', 'validUntil', 'networks', 'witnesses', 'signatures' ]);
     if (list['@context'] !== TRUST_LIST_CONTEXT)
         refuse(`The JSON-LD context of a trust list must be '${TRUST_LIST_CONTEXT}'!`);
-    if (issuer.url !== undefined && !isPublicHTTPS(issuer.url))
-        refuse('Public HTTPS URL required!');
+
+    const issuer = list.issuer;
+    if (!isObject(issuer))
+        refuse('A trust list requires an issuer object!');
+    only(issuer, 'A trust list issuer', [ 'id', 'name', 'url', 'minConsensus', 'identityKeys' ]);
+    if (!isPublicationId(issuer.id, 512))
+        refuse('Invalid trust list issuer id!');
+    checkName(issuer.name);
+    checkURL(issuer.url);
+    checkKeys(issuer.identityKeys, 32);
     if (issuer.identityKeys.some(key => key.usages !== undefined && key.usages.length > 0))
         refuse('Curator identity keys must not declare usages!');
-    if ((list.sequence === 0) !== (list.previous === undefined))
+    if (issuer.minConsensus !== undefined && !isInteger(issuer.minConsensus, 1, new Set(issuer.identityKeys.map(holderName)).size))
+        refuse('Invalid curator minConsensus!');
+
+    if (!isInteger(list.sequence, 0, Number.MAX_SAFE_INTEGER))
+        refuse('Invalid trust list sequence!');
+    if ((list.previous !== undefined && !isDigest(list.previous)) || (list.sequence === 0) !== (list.previous === undefined))
         refuse('Invalid trust list previous digest!');
+    checkTimestamp(list, 'signedAt');
+    checkTimestamp(list, 'validUntil');
     if (time(list.validUntil) <= time(list.signedAt))
         refuse('Trust list validUntil must be strictly after signedAt!');
     if (list.networks === undefined && list.witnesses === undefined)
         refuse('A trust list must contain at least one network or witness entry!');
 
     const rnoIdentityKeys = new Set();
+    if (list.networks !== undefined && !holds(list.networks, 256))
+        refuse('Trust list networks must hold 1 to 256 entries!');
+    let before;
     for (const entry of list.networks ?? []) {
-        if (entry.trustAnchor['@context'] !== undefined)
+        if (!isObject(entry))
+            refuse('Each network entry in a trust list must be a JSON object!');
+        only(entry, 'A trust list network entry', [ 'trustAnchor', 'operatorId', 'jurisdictions' ]);
+        const anchor = entry.trustAnchor;
+        if (!isObject(anchor))
+            refuse('Each network entry requires an embedded trustAnchor object!');
+        if (anchor['@context'] !== undefined)
             refuse("An embedded trust anchor must not carry '@context'!");
-        if ((entry.trustAnchor.urls ?? []).some(u => !isPublicHTTPS(u)))
-            refuse('Public HTTPS URL required!');
-        entry.trustAnchor.keys.flat().forEach(id => rnoIdentityKeys.add(id));
+        (anchor.urls ?? []).forEach(checkURL);
+        if (canonical(anchor) !== canonical(writtenAnchorOf(anchor)))
+            refuse('Embedded trust anchor is not in canonical written form!');
+        if (before !== undefined && ordinal(before, anchor['@id']) >= 0)
+            refuse('Trust list networks must be strictly ordered by @id without duplicates!');
+        before = anchor['@id'];
+        anchor.keys.flat().forEach(id => rnoIdentityKeys.add(id));
+        if (entry.operatorId !== undefined && !isPublicationId(entry.operatorId, 128))
+            refuse('Invalid network operatorId!');
+        if (entry.jurisdictions !== undefined && !(holds(entry.jurisdictions, 64) && entry.jurisdictions.every(code => typeof code === 'string' && /^[A-Z]{3}$/u.test(code)) && strictlyOrdered(entry.jurisdictions)))
+            refuse('Jurisdictions must be strictly ordered 3-letter uppercase ISO codes!');
     }
-    if (!strictlyOrdered((list.networks ?? []).map(entry => entry.trustAnchor['@id'])))
-        refuse('Trust list networks must be strictly ordered by @id without duplicates!');
 
-    if (!strictlyOrdered((list.witnesses ?? []).map(witness => witness.id)))
-        refuse('Trust list witnesses must be strictly ordered by id without duplicates!');
+    if (list.witnesses !== undefined && !holds(list.witnesses, 256))
+        refuse('Trust list witnesses must hold 1 to 256 entries!');
     const organizationOfKey = new Map();
+    before = undefined;
     for (const witness of list.witnesses ?? []) {
-        const checkpointKeys  = witness.checkpointKeys  ?? [];
-        const publicationKeys = witness.publicationKeys ?? [];
-        if (checkpointKeys.some(key => !maySign(key, 'party')))
-            refuse("Checkpoint witness key usage must allow 'party'!");
-        if (publicationKeys.some(key => !maySign(key, 'witnessPublications')))
-            refuse("Publication witness key usage must allow 'witnessPublications'!");
-        for (const key of [ ...checkpointKeys, ...publicationKeys ]) {
+        if (!isObject(witness))
+            refuse('Each witness entry in a trust list must be a JSON object!');
+        only(witness, 'A trust list witness entry', [ 'id', 'organization', 'name', 'networks', 'checkpointKeys', 'publicationKeys', 'clockErrorMs', 'notBefore', 'notAfter', 'journalURL', 'receiptEndpoints' ]);
+        if (!isPublicationId(witness.id, 512) || !isPublicationId(witness.organization, 512))
+            refuse('Invalid witness identifier or organization!');
+        if (before !== undefined && ordinal(before, witness.id) >= 0)
+            refuse('Trust list witnesses must be strictly ordered by id without duplicates!');
+        before = witness.id;
+        checkName(witness.name);
+        if (!holds(witness.networks, 64) || !witness.networks.every(id => id !== '*' && isPublicationId(id, 128)) || !strictlyOrdered(witness.networks))
+            refuse('Witness networks must be strictly ordered explicit network identifications!');
+        if (witness.checkpointKeys !== undefined) {
+            checkKeys(witness.checkpointKeys, 8);
+            if (witness.checkpointKeys.some(key => !maySign(key, 'party')))
+                refuse("Checkpoint witness key usage must allow 'party'!");
+        }
+        if (witness.publicationKeys !== undefined) {
+            checkKeys(witness.publicationKeys, 8);
+            if (witness.publicationKeys.some(key => !maySign(key, 'witnessPublications')))
+                refuse("Publication witness key usage must allow 'witnessPublications'!");
+        }
+        const keys = [ ...witness.checkpointKeys ?? [], ...witness.publicationKeys ?? [] ];
+        if (keys.length === 0)
+            refuse('A witness entry must declare checkpointKeys or publicationKeys!');
+        for (const key of keys) {
             if (rnoIdentityKeys.has(key['@id']))
                 refuse('Witness key thumbprint conflicts with a roaming network operator identity key!');
             if (organizationOfKey.has(key['@id']) && organizationOfKey.get(key['@id']) !== witness.organization)
                 refuse('The same witness key cannot represent different organizations!');
             organizationOfKey.set(key['@id'], witness.organization);
         }
-        if (witness.clockErrorMs === undefined && publicationKeys.length > 0)
+        if (witness.clockErrorMs !== undefined && !isInteger(witness.clockErrorMs, 0, 300_000))
+            refuse('Witness clockErrorMs must be an integer from 0 to 300000!');
+        if (witness.clockErrorMs === undefined && witness.publicationKeys !== undefined)
             refuse('Witness clockErrorMs is required when publicationKeys are declared!');
-        if ([ witness.journalURL, ...(witness.receiptEndpoints ?? []) ].some(u => u !== undefined && !isPublicHTTPS(u)))
-            refuse('Public HTTPS URL required!');
+        checkTimestamp(witness, 'notBefore');
+        checkTimestamp(witness, 'notAfter');
+        if (time(witness.notAfter) <= time(witness.notBefore))
+            refuse('Witness notAfter must be strictly after notBefore!');
+        checkURL(witness.journalURL);
+        const endpoints = witness.receiptEndpoints;
+        if (endpoints !== undefined && !(holds(endpoints, 4) && endpoints.every(isPublicHTTPS) && new Set(endpoints.map(url => new URL(url).href)).size === endpoints.length))
+            refuse('Witness receiptEndpoints must hold 1 to 4 distinct public HTTPS URLs!');
+    }
+
+    if (!holds(list.signatures, 32))
+        refuse('A trust list requires 1 to 32 signatures!');
+    const signers = new Set();
+    for (const signature of list.signatures) {
+        if (!isObject(signature))
+            refuse('Each signature of a trust list must be a JSON object!');
+        only(signature, 'A trust list signature', [ 'algorithm', 'keyId', 'value' ]);
+        if ([ 'algorithm', 'keyId', 'value' ].some(name => typeof signature[name] !== 'string'))
+            refuse('Each signature of a trust list requires algorithm, keyId and value!');
+        if (!isPublicationId(signature.algorithm, 64) || !isDigest(signature.keyId) || signature.value === '')
+            refuse('Invalid signature fields on trust list!');
+        if (signers.has(signature.keyId))
+            refuse('Duplicate signature keyId on trust list!');
+        signers.add(signature.keyId);
     }
 
     // What it verifies
@@ -140,7 +281,7 @@ export function trustListControl(vector) {
             continue;
         if ((key.notBefore !== undefined && time(list.signedAt) < time(key.notBefore)) || (key.notAfter !== undefined && time(list.signedAt) > time(key.notAfter)))
             refuse(`Curator identity key '${key['@id']}' was not valid at signedAt!`);
-        if (verifiesWith(signature.algorithm, key.key, canonical({ ...content, algorithm: signature.algorithm, keyId: signature.keyId }), signature.value) !== true)
+        if (!verifies(signature, key, canonical({ ...content, algorithm: signature.algorithm, keyId: signature.keyId })))
             refuse('Invalid signature on trust list!');
         if (pinnedHolderOf.has(key['@id']))
             signed.add(pinnedHolderOf.get(key['@id']));

@@ -47,7 +47,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         [Test]
         public void VectorsAreLoaded()
         {
-            Assert.That(TrustLists().Count(), Is.GreaterThanOrEqualTo(18));
+            Assert.That(TrustLists().Count(), Is.GreaterThanOrEqualTo(130));
             Assert.That(Reviews().   Count(), Is.GreaterThanOrEqualTo(10));
         }
 

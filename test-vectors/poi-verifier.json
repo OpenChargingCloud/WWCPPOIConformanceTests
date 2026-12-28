@@ -9134,6 +9134,3097 @@
     },
     {
       "expected": "refused",
+      "id": "historical-evidence-array",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence given as an array of one evidence.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/array"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Historical meter evidence must be a JSON object",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        ""
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-evidence-property-unknown",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence with a further property.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/propertyUnknown"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Historical meter evidence must not name the property 'comment'!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/comment"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-evidence-context-other",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence of the version 2 of its context.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/contextOther"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Unsupported historical meter evidence",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/@context"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-evidence-context-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence without a context.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/contextMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Unsupported historical meter evidence",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/@context"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-evidence-evse-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence naming no EVSE.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/evseMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "Historical meter evidence names its EVSEId and its versions!",
+        "wwcp-poi.ts": "The property 'EVSEId' must be a text!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/EVSEId"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-evidence-versions-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence without versions.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/versionsMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "Historical meter evidence names its EVSEId and its versions!",
+        "wwcp-poi.ts": "Historical station versions must be a JSON array!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-evidence-versions-no-array",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence whose versions are one object, no array.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/versionsNoArray"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "Historical meter evidence names its EVSEId and its versions!",
+        "wwcp-poi.ts": "Historical station versions must be a JSON array!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-evidence-versions-empty",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Evidence of no version.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/versionsEmpty"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Historical station evidence is empty",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-version-no-object",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A further version that is a text.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/versionNoObject"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "A historical station version must be a JSON object!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/1"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-version-property-unknown",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A version with a further property.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/versionPropertyUnknown"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "A historical station version must not name the property 'comment'!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/comment"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-version-proof-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A version without the proof of its station.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/stationProofMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "A historical station version gives the proof of its station!",
+        "wwcp-poi.ts": "A historical station proof must be a JSON object!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/chargingStationProof"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-version-commit-proof-text",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A version whose commit proof is a text.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/commitProofNoObject"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "The commit proof of a historical station version must be a JSON object!",
+        "wwcp-poi.ts": "A proof of a commit must be a JSON object!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/commitProof"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-version-commit-proof-text-unused",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A version no reading is of, its commit proof a text: the evidence is refused as a whole.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/unusedCommitProof"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d55-historical-commit-proof-unread",
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/rotation"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "The commit proof of a historical station version must be a JSON object!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/1/commitProof"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-version-checkpoints-no-array",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A version whose checkpoints are one entry, no array.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/checkpointsNoArray"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Historical checkpoints must be a JSON array!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/checkpoints"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-entry-no-object",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A checkpoint entry that is a text.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/entryNoObject"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "A checkpoint entry must be a JSON object!",
+        "wwcp-poi.ts": "A checkpoint with its signing authority must be a JSON object!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/checkpoints/0"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-entry-property-unknown",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A checkpoint entry with a further property.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/entryPropertyUnknown"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "checkpoint entry must not name the property 'comment'!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/checkpoints/0/comment"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-entry-checkpoint-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A checkpoint entry without its checkpoint.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/entryCheckpointMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "A checkpoint entry gives the checkpoint and the operator that signed it!",
+        "wwcp-poi.ts": "A checkpoint must be a JSON object!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-entry-operator-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A checkpoint entry without the operator that signed it.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/entryOperatorMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "A checkpoint entry gives the checkpoint and the operator that signed it!",
+        "wwcp-poi.ts": "Its operator must be a JSON object!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/checkpoints/0/operator"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-operator-other",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The operator of the proof of that time is another one than the local trust is of.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/operatorOther"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "No historical EVSE/meter/key coverage at 2026-06-01T10:00:00.000Z: The historical statement belongs to another authorized network/operator",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/chargingStationProof/roamingNetwork/operator/@id"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-statement-of-other-network",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The key statement of the operator of that time is one of another roaming network.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/statementOfOtherNetwork"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "No historical EVSE/meter/key coverage at 2026-06-01T10:00:00.000Z: The historical statement belongs to another authorized network/operator",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement/roamingNetworkId"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-statement-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The operator of the proof of that time gives no key statement.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/statementMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "reasons": {
+        "wwcp-poi3": "No historical EVSE/meter/key coverage at 2026-06-01T10:00:00.000Z: A historical roaming network operator must give its key statement!",
+        "wwcp-poi.ts": "No historical EVSE/meter/key coverage at 2026-06-01T10:00:00.000Z: A key statement must be a JSON object!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-times-empty",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Asked for the keys at no time at all.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/plain"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "non-future original measurement times",
+      "changes": [
+        "/request/measurementTimes/0",
+        "/request/measurementTimes/1"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-time-after-evaluation",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Verified 1 ms before the time of the second reading.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement"
+        },
+        "at": "2026-06-01T10:29:59.999Z",
+        "context": "historical"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/plain"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement"
+          },
+          "at": "2026-06-01T10:30:00.000Z",
+          "context": "historical"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "non-future original measurement times",
+      "changes": [
+        "/trust/at"
+      ]
+    },
+    {
+      "expected": "accepted",
+      "id": "historical-time-of-evaluation",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Verified at the time of the second reading itself.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement"
+        },
+        "at": "2026-06-01T10:30:00.000Z",
+        "context": "historical"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/plain"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "result": {
+        "bindings": [
+          {
+            "meterId": "DE*POI*M1",
+            "keyId": "0cfefc81f7537db1d2b85ae423bfa45835e664d6f4e77021f6adbc5b83c7e89c",
+            "association": "historical-attestation"
+          },
+          {
+            "meterId": "DE*POI*M1",
+            "keyId": "0cfefc81f7537db1d2b85ae423bfa45835e664d6f4e77021f6adbc5b83c7e89c",
+            "association": "historical-attestation"
+          }
+        ],
+        "publications": [
+          "missing"
+        ],
+        "independentTime": "not-proven"
+      }
+    },
+    {
+      "expected": "accepted",
+      "id": "historical-times-twice",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Asked for the time of the first reading twice: each time is verified once.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/plain"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "result": {
+        "bindings": [
+          {
+            "meterId": "DE*POI*M1",
+            "keyId": "0cfefc81f7537db1d2b85ae423bfa45835e664d6f4e77021f6adbc5b83c7e89c",
+            "association": "historical-attestation"
+          },
+          {
+            "meterId": "DE*POI*M1",
+            "keyId": "0cfefc81f7537db1d2b85ae423bfa45835e664d6f4e77021f6adbc5b83c7e89c",
+            "association": "historical-attestation"
+          }
+        ],
+        "publications": [
+          "missing"
+        ],
+        "independentTime": "not-proven"
+      }
+    },
+    {
+      "expected": "refused",
+      "id": "historical-commit-proof-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A checkpoint without the proof that it includes the commit.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/commitProofMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Required historical commit inclusion evidence is missing",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/commitProof"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoints-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "An inclusion proof without any checkpoint.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/checkpointsMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "The checkpoint of the historical commit proof is missing",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/checkpoints"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-other",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The checkpoint given is another one than the inclusion proof names.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/checkpointOther"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "The checkpoint of the historical commit proof is missing",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-foreign",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A checkpoint of another roaming network, signed by the keys of this one.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/checkpointForeign"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Foreign or future historical checkpoint",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/commitProof/checkpointId",
+        "/versions/0/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-of-other-epoch",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "A checkpoint of the epoch 2, which the local trust does not know.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/checkpointOfOtherEpoch"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "The checkpoint epoch has no verified transition from the local policy",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/commitProof/checkpointId",
+        "/versions/0/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-after-evaluation",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Verified 1 ms before the checkpoint was made.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement"
+        },
+        "at": "2026-06-02T09:59:59.999Z",
+        "context": "historical"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/archived"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/historicalEvidence/versions/0/chargingStationProof/roamingNetwork/operator/keyStatement"
+          },
+          "at": "2026-06-02T10:00:00.000Z",
+          "context": "historical"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Foreign or future historical checkpoint",
+      "changes": [
+        "/trust/at"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-commit-of-other-version",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The second version proven by the inclusion proof of the first one.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/commitProofOfOther"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/published"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "The proof of the commit is one of 'be2d88ca3c83eb385ac813293d5c82061ac847cee44b384cbe115e00fb434fcc', not of '327eabbb3a5a7bddddac4a3f9123b4ff05cb6fb6d96c297838ae0051517cf429'!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/1/commitProof",
+        "/versions/1/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-commit-etag-other",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The checkpoint proves the commit with another effectiveTree ETag than the proof of the station leads to.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/etagOther"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "not to effectiveTree:sha256:hex:bdc29e70cdfaa5df77c2f2d63ddda21ffa90ca603803edb9d73c82edb622f7b5!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/commitProof",
+        "/versions/0/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-commit-etag-missing",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The checkpoint proves the commit without an effectiveTree ETag.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/etagMissing"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "The commit names no effectiveTree ETag of sha256, the hash algorithm of the proof!",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/0/commitProof",
+        "/versions/0/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-checkpoint-heads-conflicting",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The checkpoints of both versions are of the sequence 0 of the epoch 1, and not the same.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/headBeside"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/published"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        }
+      },
+      "reason": "Conflicting historical checkpoint heads",
+      "changes": [
+        "/evidence/pointer"
+      ],
+      "documentChanges": [
+        "/versions/1/commitProof",
+        "/versions/1/checkpoints/0/checkpoint"
+      ]
+    },
+    {
+      "expected": "accepted",
+      "id": "historical-versions-published",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "Both versions of the key rotation published, the first in the checkpoint of sequence 0, the second in the next one.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/published"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "result": {
+        "bindings": [
+          {
+            "meterId": "DE*POI*M1",
+            "keyId": "0cfefc81f7537db1d2b85ae423bfa45835e664d6f4e77021f6adbc5b83c7e89c",
+            "association": "historical-attestation"
+          },
+          {
+            "meterId": "DE*POI*M1",
+            "keyId": "2d5bee2b13118410c5ff9d6ddc0eee2e03ab978fa1bc838aee3655eb7095b9f1",
+            "association": "historical-attestation"
+          }
+        ],
+        "publications": [
+          "rno-checkpoint",
+          "rno-checkpoint"
+        ],
+        "independentTime": "not-proven"
+      }
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-attester",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The key of an attestation of the proof compromised since it signed it: one holder of two is left.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/archived"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "policy": {
+        "revocations": [
+          {
+            "keyId": "e46e676b85515c73e626404cbaaf31150943ed73ed20722465f079c17cf031b8",
+            "invalidFrom": "2026-06-01T09:59:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        },
+        "policy": {
+          "revocations": [
+            {
+              "keyId": "e46e676b85515c73e626404cbaaf31150943ed73ed20722465f079c17cf031b8",
+              "invalidFrom": "2026-06-01T09:59:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "No historical EVSE/meter/key coverage at 2026-06-01T10:00:00.000Z: Historical keys are affected by a caller-authorized compromise",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-attester-identity",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The identity key certifying the key of an attestation compromised since it was signed.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/plain"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "policy": {
+        "revocations": [
+          {
+            "keyId": "d9a2b2d62337103778907c3c1fb8e28a8e604ad5aac269cc50782a2545978e90",
+            "invalidFrom": "2026-06-01T09:59:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/plain"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        },
+        "policy": {
+          "revocations": [
+            {
+              "keyId": "d9a2b2d62337103778907c3c1fb8e28a8e604ad5aac269cc50782a2545978e90",
+              "invalidFrom": "2026-06-01T09:59:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "No historical EVSE/meter/key coverage at 2026-06-01T10:00:00.000Z: Historical keys are affected by a caller-authorized compromise",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-meter",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The key of the meter compromised since the second reading.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/archived"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "policy": {
+        "revocations": [
+          {
+            "keyId": "0cfefc81f7537db1d2b85ae423bfa45835e664d6f4e77021f6adbc5b83c7e89c",
+            "invalidFrom": "2026-06-01T10:30:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        },
+        "policy": {
+          "revocations": [
+            {
+              "keyId": "0cfefc81f7537db1d2b85ae423bfa45835e664d6f4e77021f6adbc5b83c7e89c",
+              "invalidFrom": "2026-06-01T10:30:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "No historical EVSE/meter/key coverage at 2026-06-01T10:30:00.000Z: Historical keys are affected by a caller-authorized compromise",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-meter-canonical",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The same, the key of the meter named by its canonical identification, its COSE thumbprint.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/archived"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "policy": {
+        "revocations": [
+          {
+            "keyId": "6a6bd5873a23a0eeb02d986504b6705df8584533e0135da9df52f790276efee7",
+            "invalidFrom": "2026-06-01T10:30:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        },
+        "policy": {
+          "revocations": [
+            {
+              "keyId": "6a6bd5873a23a0eeb02d986504b6705df8584533e0135da9df52f790276efee7",
+              "invalidFrom": "2026-06-01T10:30:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "No historical EVSE/meter/key coverage at 2026-06-01T10:30:00.000Z: Historical keys are affected by a caller-authorized compromise",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-meter-certificate",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The certificate of the key of a station meter compromised since the second reading, named by its SHA-256.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/meter-key-vectors.json",
+        "pointer": "/histStationMeterEvidence"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "STATION-EDL40-METER-01",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der",
+        "meterSource": "station-meter",
+        "signatureMethod": "EDL40",
+        "trustedCertificates": [
+          "MIIBETCBxKADAgECAgEBMAUGAytlcDAgMR4wHAYDVQQDDBVQVEIgTWV0cm9sb2d5IFJvb3QgQ0EwHhcNMjYwMTAxMDAwMDAwWhcNMzAwMTAxMDAwMDAwWjAgMR4wHAYDVQQDDBVQVEIgTWV0cm9sb2d5IFJvb3QgQ0EwKjAFBgMrZXADIQCAVEDuSAUfyC6mTZBayr/w0heA9/yrppAODkE4ex1KV6MjMCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwBQYDK2VwA0EAbjIQdb1RlgMsjXYiFM/HC7NqbMilqPadv1ilbrGqMVVQ9bWJMnaWsi/80VXc1vrbWGSmzSEXtozi8Ni0eCiIBw=="
+        ]
+      },
+      "policy": {
+        "revocations": [
+          {
+            "keyId": "f28de1c0ff2736a29fab7465dfaaf02000058e8a9dd206b5be7e977a81e624bd",
+            "invalidFrom": "2026-06-01T10:30:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/meter-key-vectors.json",
+          "pointer": "/histStationMeterEvidence"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "STATION-EDL40-METER-01",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der",
+          "meterSource": "station-meter",
+          "signatureMethod": "EDL40",
+          "trustedCertificates": [
+            "MIIBETCBxKADAgECAgEBMAUGAytlcDAgMR4wHAYDVQQDDBVQVEIgTWV0cm9sb2d5IFJvb3QgQ0EwHhcNMjYwMTAxMDAwMDAwWhcNMzAwMTAxMDAwMDAwWjAgMR4wHAYDVQQDDBVQVEIgTWV0cm9sb2d5IFJvb3QgQ0EwKjAFBgMrZXADIQCAVEDuSAUfyC6mTZBayr/w0heA9/yrppAODkE4ex1KV6MjMCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwBQYDK2VwA0EAbjIQdb1RlgMsjXYiFM/HC7NqbMilqPadv1ilbrGqMVVQ9bWJMnaWsi/80VXc1vrbWGSmzSEXtozi8Ni0eCiIBw=="
+          ]
+        },
+        "policy": {
+          "revocations": [
+            {
+              "keyId": "f28de1c0ff2736a29fab7465dfaaf02000058e8a9dd206b5be7e977a81e624bd",
+              "invalidFrom": "2026-06-01T10:30:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "No historical EVSE/meter/key coverage at 2026-06-01T10:30:00.000Z: Historical keys are affected by a caller-authorized compromise",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-checkpoint-signer",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The key of a signature of the checkpoint compromised since it signed it.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/archived"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "policy": {
+        "revocations": [
+          {
+            "keyId": "b6b112c5e7c8b3e9f630ceba38a7b2b46828d0cf3d932b7b0d992fb2299026c6",
+            "invalidFrom": "2026-06-02T10:00:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        },
+        "policy": {
+          "revocations": [
+            {
+              "keyId": "b6b112c5e7c8b3e9f630ceba38a7b2b46828d0cf3d932b7b0d992fb2299026c6",
+              "invalidFrom": "2026-06-02T10:00:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "Historical checkpoint lacks the locally required RNO/witness quorum",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-checkpoint-identity",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The identity key certifying the key of a signature of the checkpoint compromised since it signed it.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/archived"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "policy": {
+        "revocations": [
+          {
+            "keyId": "d9a2b2d62337103778907c3c1fb8e28a8e604ad5aac269cc50782a2545978e90",
+            "invalidFrom": "2026-06-02T10:00:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        },
+        "policy": {
+          "revocations": [
+            {
+              "keyId": "d9a2b2d62337103778907c3c1fb8e28a8e604ad5aac269cc50782a2545978e90",
+              "invalidFrom": "2026-06-02T10:00:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "Historical checkpoint lacks the locally required RNO/witness quorum",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "historical-compromised-witness",
+      "kind": "historicalMeterEvidence",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.2; libs/WWCP_POI.TS/README.md, Historical meter evidence; WWCP_POI3/Verifier/HistoricalMeterEvidence.cs",
+      "description": "The key of the one witness required compromised since it signed the checkpoint.",
+      "trust": {
+        "anchor": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "file": "POIHistory/archived-session.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/historical-meter-evidence.json",
+        "pointer": "/archived"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "measurementTimes": [
+          "2026-06-01T10:00:00.000Z",
+          "2026-06-01T10:30:00.000Z"
+        ],
+        "keyFormat": "spki-der"
+      },
+      "policy": {
+        "witnesses": {
+          "file": "POIHistory/trusted-witnesses.json",
+          "pointer": ""
+        },
+        "requiredWitnesses": 1,
+        "revocations": [
+          {
+            "keyId": "3a3d7c5d05402ef4b7f95bb77e37b2b7084912abda42a446d26e6e046131405d",
+            "invalidFrom": "2026-06-02T10:00:00.000Z"
+          }
+        ]
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "file": "POIHistory/archived-session.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "evidence": {
+          "documents": "chargy",
+          "file": "POIPrices/historical-meter-evidence.json",
+          "pointer": "/archived"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "meterSerialNumber": "CHARGY-POI-METER-001",
+          "measurementTimes": [
+            "2026-06-01T10:00:00.000Z",
+            "2026-06-01T10:30:00.000Z"
+          ],
+          "keyFormat": "spki-der"
+        },
+        "policy": {
+          "witnesses": {
+            "file": "POIHistory/trusted-witnesses.json",
+            "pointer": ""
+          },
+          "requiredWitnesses": 1,
+          "revocations": [
+            {
+              "keyId": "3a3d7c5d05402ef4b7f95bb77e37b2b7084912abda42a446d26e6e046131405d",
+              "invalidFrom": "2026-06-02T10:00:00.001Z"
+            }
+          ]
+        }
+      },
+      "reason": "Historical checkpoint lacks the locally required RNO/witness quorum",
+      "changes": [
+        "/policy/revocations/0/invalidFrom"
+      ]
+    },
+    {
+      "expected": "refused",
       "id": "sessionPrice-other-evse",
       "kind": "sessionPrice",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.5; libs/WWCP_POI.TS/README.md, Session-bound prices; WWCP_POI3/Verifier/SessionPriceEvidence.cs",

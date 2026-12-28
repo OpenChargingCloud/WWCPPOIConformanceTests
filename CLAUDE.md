@@ -128,6 +128,11 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   the rules of 14.1, every certificate verified by `node:crypto` once made; Ed25519, ECDSA (a nonce of an HMAC of key
   and hash) and RSA (PKCS #1, PSS of a salt of the hash) sign deterministically, ML-DSA-65 hedged, so a signature of
   the same TBSCertificate the file already holds is taken again, as `keyOf` does for histories.
+- **Refusals of historical meter evidence** (`tools/vectors/historical-evidence.mjs`, 14.2, vectors `historical-*` of
+  `poi-verifier.json`): their documents are `chargy/POIPrices/historical-meter-evidence.json`, one document of named
+  evidences, the evidence of `POIHistory` changed and its checkpoints signed again. A `policy` may give `revocations`
+  (`keyId`, `invalidFrom`). Those of trust lists (`trustlist-refuse-*`, 13.4) are a table in `tools/vectors/discovery.mjs`,
+  each compared with `trustListControl` (`tools/lib/discovery-control.mjs`), which calculates the whole parser.
 - **EV Taler** (`poi-evtaler.json`, its section 10): sections 5 to 9 and open point 3 of `concepts/EVTaler.md` of
   WWCP_POI, no part of SPECIFICATION.md - `vectors` (gross rates of the simple profile, step rounded up, session half
   away from zero; calculated with fractions of integers and anchored on the frozen run), plus `payURIs`, `steps`,
@@ -167,10 +172,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 1891 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 2063 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 1848 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+TS 2020 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET
