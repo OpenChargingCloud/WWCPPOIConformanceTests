@@ -1756,9 +1756,11 @@ function signedHistories() {
     const snapshot2WithPrevious = snapshotOfGenesis2('epoch-2-snapshot-previous', { epochOf: { epoch: 2, profiles: profilesOf2, previous: previousOf2 } });
     // Without its epoch, the snapshot of the genesis of a later epoch is taken: its commit names the epoch and its profiles
     // itself, which identify it. One of a later commit is not: that one names the number of its epoch alone.
+    S('A snapshot of the genesis of an epoch may leave `epoch` out: the genesis names its epoch and its profiles\nitself.', 'that a snapshot of a genesis may leave its epoch out, 11.3');
+    S('A snapshot of a later commit of an epoch after the first one MUST be refused without it, as such a\ncommit names only the number of its epoch, not the profiles.', 'that a snapshot of a later commit may not, 11.3');
     const snapshot2WithoutEpoch = epochs.keepDocument('epoch-2-snapshot-without-epoch', without(JSON.parse(epochs.documents[snapshot2]), 'epoch'));
     replay('history-epoch-snapshot-without-epoch', epochs, 'accepted', 'A history started from a snapshot of the genesis of the second epoch that names no epoch: taken, its genesis names the epoch and its profiles itself.', `${B('11.3')}; ${B('10.5')}`,
-           { steps: [ { op: 'fromSnapshot', document: snapshot2WithoutEpoch }, atGenesis2 ], ...deviation('snapshot-of-a-genesis-without-epoch') });
+           { steps: [ { op: 'fromSnapshot', document: snapshot2WithoutEpoch }, atGenesis2 ] });
     replay('epoch-snapshot-previous', epochs, 'accepted', 'A history started from a snapshot of the genesis of the second epoch, the snapshot naming with its epoch the final checkpoint of the epoch before: taken, its head the genesis.', `${B('11.3')}; ${B('10.5')}`,
            { steps: [ { op: 'fromSnapshot', document: snapshot2WithPrevious }, atGenesis2 ] });
     replay('epoch-snapshot-previous-property-unknown', epochs, 'refused', "A history started from a snapshot of the genesis of the second epoch, the snapshot naming the epoch before with a property 'comment' besides its number, final checkpoint and ETags: the epoch before names nothing else. As it is, it is taken.", `${B('11.3')}; ${B('10.5')}`,
@@ -2687,14 +2689,21 @@ function signedHistories() {
     nextRefused('checkpoint-commit-of-the-one-before', 'The checkpoint of the sequence 1 naming the commit of the checkpoint before again, not as a final one: it is no new checkpoint. Of revision 3, it is taken.', 'checkpoint-branch-a-2-again', qhBranchA2, [ qhBranchA2 ], {}, { reason: id => ({ csharp: `The commit of the checkpoint does not follow the commit '${idA2}' of the latest checkpoint!`, typescript: `The 0 commit(s) are not those of the checkpoint '${id}'!` }) });
     nextRefused('checkpoint-commits-since-the-genesis', 'The checkpoint of the sequence 1, its tree of every commit since the genesis: a checkpoint after the first one names the commits since the one before. Of the one commit since, it is taken.', 'checkpoint-branch-a-3-since-genesis', qhBranchA3, [ ...untilA2, qhBranchA3 ], {}, { reason: id => ({ csharp: `The commits of the checkpoint are not the commits since the latest checkpoint here!`, typescript: `The 1 commit(s) are not those of the checkpoint '${id}'!` }) });
 
-    // The RNO closes an epoch with what it has: a commit it did not have stays behind, and refuses no final checkpoint (11.2).
+    // The RNO closes an epoch with what it has: a commit it did not have stays behind, and refuses no final checkpoint (11.2);
+    // the next epoch starts from the version of the final checkpoint, without it (11.4).
     S('A server MUST NOT refuse a final checkpoint because its commit is not the head there', 'that a final checkpoint not of the head is taken, 11.2');
-    qhCheckpointOf('checkpoint-final-branch-a-2', qhBranchA2, untilA2, { patch: checkpoint => ({ ...checkpoint, final: true, next: { epoch: 2, profiles: profiles('sha512', [ 'Ed25519' ]) } }) });
+    S('Such commits stay behind in the ending epoch, where\nthey can still be read, and the next epoch starts without them (11.4)', 'that the next epoch starts without the commits staying behind, 11.2');
+    const qhProfiles2    = profiles('sha512', [ 'Ed25519' ]);
+    qhCheckpointOf('checkpoint-final-branch-a-2', qhBranchA2, untilA2, { patch: checkpoint => ({ ...checkpoint, final: true, next: { epoch: 2, profiles: qhProfiles2 } }) });
+    const qhGenesis2     = { roamingNetworkId: 'rn1', revision: 0, eTags: qhBranchA2.commit.eTags, epoch: 2, profiles: qhProfiles2 };
+    const qhGenesis2Id   = commitIdOf(qhGenesis2, qhProfiles2.identificationHash);
+    const startsAtA2     = [ { op: 'startNextEpoch', genesisCommitId: qhGenesis2Id },
+                             { op: 'expectHead', epoch: 2, revision: 0, commitId: qhGenesis2Id, eTags: qhGenesis2.eTags.map(eTag => etagText(eTag, 'history-quorum-head')) } ];
     for (const [ id, description, commits ] of [
-        [ 'following', 'The final checkpoint of the first epoch, of revision 2 of the branch A, taken where revision 3 follows it already and the branch B leads with revision 4: the RNO did not have these commits, they stay behind in the ending epoch.', forkAB ],
-        [ 'beside',    'The final checkpoint of the first epoch, of revision 2 of the branch A, its tip, taken where the branch B leads with revision 3: the RNO did not have the branch B, it stays behind in the ending epoch.', [ 'commit-1', 'branch-a-2', 'branch-b-2', 'branch-b-3' ] ] ])
-        replay(`history-final-checkpoint-commits-${id}`, qhHistory, 'accepted', description, B('11.2'),
-               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...commits.map(name => ({ op: 'append', document: name })), { op: 'takeCheckpoint', document: 'checkpoint-final-branch-a-2' } ], ...deviation('final-checkpoint-not-of-the-head') });
+        [ 'following', 'The final checkpoint of the first epoch, of revision 2 of the branch A, taken where revision 3 follows it already and the branch B leads with revision 4: the RNO did not have these commits, they stay behind in the ending epoch, and the second one starts from revision 2.', forkAB ],
+        [ 'beside',    'The final checkpoint of the first epoch, of revision 2 of the branch A, its tip, taken where the branch B leads with revision 3: the RNO did not have the branch B, it stays behind in the ending epoch, and the second one starts from revision 2 of the branch A.', [ 'commit-1', 'branch-a-2', 'branch-b-2', 'branch-b-3' ] ] ])
+        replay(`history-final-checkpoint-commits-${id}`, qhHistory, 'accepted', description, B('11.2; 11.4'),
+               { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...commits.map(name => ({ op: 'append', document: name })), { op: 'takeCheckpoint', document: 'checkpoint-final-branch-a-2' }, ...startsAtA2 ] });
 
     // A commit given again with further signatures takes them (5.4), and the head is chosen by them (5.3): branch A leads once
     // Alpha and Beta signed its revision 2, whether they come with the commit or after it.

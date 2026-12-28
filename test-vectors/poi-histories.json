@@ -9771,11 +9771,7 @@
             "effectiveTree:sha256:hex:5aac5f68813580f354a4377a8c918eec020339327af2d74aa7818e58b4e307d7"
           ]
         }
-      ],
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d50-snapshot-of-a-genesis-without-epoch"
+      ]
     },
     {
       "id": "epoch-snapshot-previous",
@@ -11427,8 +11423,8 @@
     },
     {
       "id": "history-final-checkpoint-commits-following",
-      "description": "The final checkpoint of the first epoch, of revision 2 of the branch A, taken where revision 3 follows it already and the branch B leads with revision 4: the RNO did not have these commits, they stay behind in the ending epoch.",
-      "basis": "libs/WWCP_POI/SPECIFICATION.md, 11.2",
+      "description": "The final checkpoint of the first epoch, of revision 2 of the branch A, taken where revision 3 follows it already and the branch B leads with revision 4: the RNO did not have these commits, they stay behind in the ending epoch, and the second one starts from revision 2.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 11.2; 11.4",
       "history": "history-quorum-head",
       "commitAndCheckpointSignatures": "unchecked",
       "expected": "accepted",
@@ -11464,17 +11460,28 @@
         {
           "op": "takeCheckpoint",
           "document": "checkpoint-final-branch-a-2"
+        },
+        {
+          "op": "startNextEpoch",
+          "genesisCommitId": "e33f0d2f97647dde67779768c5c5ebd551b7e3789ddc181f1237896f200b269ba3bf3115e4637781a1964347d9446d0a276f798841a9ff3bd5795f70e30dabfa"
+        },
+        {
+          "op": "expectHead",
+          "epoch": 2,
+          "revision": 0,
+          "commitId": "e33f0d2f97647dde67779768c5c5ebd551b7e3789ddc181f1237896f200b269ba3bf3115e4637781a1964347d9446d0a276f798841a9ff3bd5795f70e30dabfa",
+          "eTags": [
+            "json:sha256:hex:892889ebfe9502e7e946f079b9148c9008e73d786842b7ee5a61cfa49bd1d63a",
+            "cbor:sha256:hex:f1da911d34ebdbce5b65ad5de5bdd78386f4ae5f3010a35d3633473c6d3743ea",
+            "effectiveTree:sha256:hex:466efb86b1309de1b260c2628dc466a2706f0a49bfb4ff9c33200a3ba105e2ad"
+          ]
         }
-      ],
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d49-final-checkpoint-not-of-the-head"
+      ]
     },
     {
       "id": "history-final-checkpoint-commits-beside",
-      "description": "The final checkpoint of the first epoch, of revision 2 of the branch A, its tip, taken where the branch B leads with revision 3: the RNO did not have the branch B, it stays behind in the ending epoch.",
-      "basis": "libs/WWCP_POI/SPECIFICATION.md, 11.2",
+      "description": "The final checkpoint of the first epoch, of revision 2 of the branch A, its tip, taken where the branch B leads with revision 3: the RNO did not have the branch B, it stays behind in the ending epoch, and the second one starts from revision 2 of the branch A.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 11.2; 11.4",
       "history": "history-quorum-head",
       "commitAndCheckpointSignatures": "unchecked",
       "expected": "accepted",
@@ -11502,12 +11509,23 @@
         {
           "op": "takeCheckpoint",
           "document": "checkpoint-final-branch-a-2"
+        },
+        {
+          "op": "startNextEpoch",
+          "genesisCommitId": "e33f0d2f97647dde67779768c5c5ebd551b7e3789ddc181f1237896f200b269ba3bf3115e4637781a1964347d9446d0a276f798841a9ff3bd5795f70e30dabfa"
+        },
+        {
+          "op": "expectHead",
+          "epoch": 2,
+          "revision": 0,
+          "commitId": "e33f0d2f97647dde67779768c5c5ebd551b7e3789ddc181f1237896f200b269ba3bf3115e4637781a1964347d9446d0a276f798841a9ff3bd5795f70e30dabfa",
+          "eTags": [
+            "json:sha256:hex:892889ebfe9502e7e946f079b9148c9008e73d786842b7ee5a61cfa49bd1d63a",
+            "cbor:sha256:hex:f1da911d34ebdbce5b65ad5de5bdd78386f4ae5f3010a35d3633473c6d3743ea",
+            "effectiveTree:sha256:hex:466efb86b1309de1b260c2628dc466a2706f0a49bfb4ff9c33200a3ba105e2ad"
+          ]
         }
-      ],
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d49-final-checkpoint-not-of-the-head"
+      ]
     },
     {
       "id": "history-commit-signatures-given-later",

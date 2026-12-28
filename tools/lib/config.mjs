@@ -63,8 +63,6 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'final-checkpoint-not-of-the-head':       { implementations: [ TYPESCRIPT ], anchor: 'd49-final-checkpoint-not-of-the-head' },
-    'snapshot-of-a-genesis-without-epoch':    { implementations: [ TYPESCRIPT ], anchor: 'd50-snapshot-of-a-genesis-without-epoch' },
 };
 
 export function fail(message) {

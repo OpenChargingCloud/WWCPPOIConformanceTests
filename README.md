@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `9826377`, WWCP_POI.TS `007391e`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `cf40bd9`, WWCP_POI.TS `b4b6e70`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 50 deviations found, D49 and D50, both of WWCP_POI.TS, are open, each pinned by its vectors
+`82cc7c1`). Of the 50 deviations found, none is open
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -34,7 +34,7 @@ implementation words it:
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
 
-The two implementations agree on every vector both run, but those of the open deviations. The six deviations the vectors found
+The two implementations agree on every vector both run. The six deviations the vectors found
 first, where **WWCP_POI3 took what WWCP_POI.TS refuses**, are fixed in WWCP_POI (D1 and D2 in `2c90847`, D3 in `be07037`, D4 and
 D5 in `6e469a0`, D6 in `65e658d`); D7, the other way round, where **WWCP_POI.TS took what WWCP_POI3 refuses**, in
 WWCP_POI.TS `b9c786e`; D8, found by the histories the generator signs, the other way round as well, in WWCP_POI.TS
@@ -107,13 +107,13 @@ Their vectors hold both implementations to it - see
 | D46 | ✅ The head selection reads its root less strictly than a history its snapshot: **fixed** in WWCP_POI.TS `007391e` (WWCP_POI.TS) |
 | D47 | ✅ A snapshot of the genesis of an epoch naming the final checkpoint before with other ETags than its own is taken: **fixed** in WWCP_POI `9826377` (WWCP_POI3) |
 | D48 | ✅ A snapshot naming as the epoch before one that is not just before is taken: **fixed** in WWCP_POI.TS `007391e` (WWCP_POI.TS) |
-| D49 | A final checkpoint that is not of the head of whoever takes it is refused: **open** (WWCP_POI.TS) |
-| D50 | A snapshot of the genesis of a later epoch that names no epoch is refused: **open** (WWCP_POI.TS) |
+| D49 | ✅ A final checkpoint that is not of the head of whoever takes it is refused: **fixed** in WWCP_POI.TS `b4b6e70` (WWCP_POI.TS) |
+| D50 | ✅ A snapshot of the genesis of a later epoch that names no epoch is refused: **fixed** in WWCP_POI.TS `b4b6e70` (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
 D8, D9, D10 and D12 to D41 are new and fixed, D29 to D39 the parity decisions of WWCP_POI.TS 0.8.0, made into vectors
-before the fixes; D42 to D50 are new, all but D49 and D50 fixed. Which of its 23 findings the vectors
+before the fixes; D42 to D50 are new and fixed. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other
@@ -154,7 +154,7 @@ until `47306f84`. The frozen run was made of the examples A1 to A17 with the mas
 with (Hermod `60bc12ab`, Styx `4d5a165f`, COSE.NET `cac66df`, DCC.NET `3267aa4`, MetrologicalCBOR.NET `4eeb8cd`,
 WWCP_Node `8ab6e7d`, WWCP_Core `0e05393`, Norn `93ee10f` and Urdr `5154f89`, which this repository
 does not need). WWCP_POI since `7862c86` needs a Hermod that checks the origin of a request (`HTTPRequest.AllowsOrigin`).
-Hermod since `8f6fab38` builds with TOTP.NET beside it.
+Hermod since `8f6fab38` builds with TOTP.NET beside it, and WWCP_POI since `19d8667` needs such a Hermod.
 Styx keeps custom data as given since `06b592d3` (findings 20 and 21 of the review WWCP_POI.TS made of the C#
 implementation), which the vectors `spec-2-custom-data-*` cover.
 
