@@ -11613,11 +11613,7 @@
           "op": "takeCheckpoint",
           "document": "checkpoint-branch-a-2-beta"
         }
-      ],
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d44-checkpoint-given-again"
+      ]
     },
     {
       "id": "history-epoch-snapshot-of-another-epoch",
@@ -11671,11 +11667,7 @@
         }
       ],
       "control": "epoch-2-snapshot",
-      "reason": "The epoch before the epoch 2 is not the epoch 3!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d48-snapshot-previous-epoch"
+      "reason": "The epoch before the epoch 2 is not the epoch 3!"
     },
     {
       "id": "history-epoch-snapshot-previous-other-etags",
@@ -15590,10 +15582,6 @@
       "control": {
         "root": "genesis"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d46-head-selection-root",
       "reason": "The effective last changes of a snapshot must be a JSON array!"
     },
     {
@@ -15763,10 +15751,6 @@
           "checkpoint-branch-a-2"
         ]
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d45-head-checkpoint-commit",
       "reasons": {
         "wwcp-poi3": "The commit 'd846b4d6255bcd47cc257af45da9fc1c0af446f7df6554cf6aeff56be4e9cea0' of the checkpoint is unknown here!",
         "wwcp-poi.ts": "The commit 'd846b4d6255bcd47cc257af45da9fc1c0af446f7df6554cf6aeff56be4e9cea0' of the checkpoint is unknown here, or not of its revision and ETags!"
@@ -15891,10 +15875,6 @@
           "checkpoint-branch-a-3"
         ]
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d45-head-checkpoint-commit",
       "reasons": {
         "wwcp-poi3": "The commit of the checkpoint does not follow the commit '1b3c62f5a57d310ffd0331bb619ed96d029a21704a17056a9c2452b5d062d456' of the latest checkpoint!",
         "wwcp-poi.ts": "The commit of the checkpoint '90a9d47471c9f85defa43c289ce4ca4da2b353a591e89ca235a3e61eeff1a5a7' does not follow the commit of the previous checkpoint!"
@@ -15994,11 +15974,7 @@
             "quorumAnchoredRevision": null
           }
         ]
-      },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d43-head-signatures-given-again"
+      }
     },
     {
       "id": "head-selection-checkpoint-signatures-given-later",
@@ -16035,11 +16011,7 @@
             "quorumAnchoredRevision": null
           }
         ]
-      },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d44-checkpoint-given-again"
+      }
     },
     {
       "id": "head-selection-epoch-snapshot-without-epoch",
@@ -16109,10 +16081,6 @@
       "control": {
         "root": "epoch-2-snapshot"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d46-head-selection-root",
       "reason": "The epoch before the epoch 2 is not the epoch 3!"
     },
     {
@@ -16127,10 +16095,6 @@
       "control": {
         "root": "epoch-2-snapshot"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d46-head-selection-root",
       "reasons": {
         "wwcp-poi3": "The genesis '4d243e60f0d2649e9b3db543517aee56e5b7d1da8083f834c9708a71855382c15723c364bc91dacae5d1c139ed29792e49f6f5500894e87776510d78659cab88' of the epoch 2 does not have the ETags of the final checkpoint 'e26008f787ac9efb9234b46ab73f5709b9349d59fed08ea0db1a0606e76066bc' of the epoch before!",
         "wwcp-poi.ts": "The genesis '4d243e60f0d2649e9b3db543517aee56e5b7d1da8083f834c9708a71855382c15723c364bc91dacae5d1c139ed29792e49f6f5500894e87776510d78659cab88' of the snapshot is not one of its epoch 2!"
@@ -16148,10 +16112,6 @@
       "control": {
         "root": "epoch-2-snapshot"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d46-head-selection-root",
       "reason": "The epoch before the epoch 2 is the first one, of the default profiles: they are not given!"
     },
     {
@@ -16239,10 +16199,6 @@
       "control": {
         "root": "epoch-2-snapshot-previous"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d46-head-selection-root",
       "reason": "Invalid epoch of the snapshot: The epoch before must not name the property 'comment'!"
     },
     {
@@ -16257,10 +16213,6 @@
       "control": {
         "root": "epoch-3-snapshot"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d46-head-selection-root",
       "reason": "The signature algorithm 'Ed448' of a signature of the commit '7a55c17f887c0bb0463d3f7dd4eb56418c574a74e5836df7bf997f9d6342d01215301aa11599be405f5f31ee7b295c0a' is not one of the epoch 3, Ed25519!"
     },
     {

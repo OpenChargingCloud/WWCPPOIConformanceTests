@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `9826377`, WWCP_POI.TS `e345837`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `9826377`, WWCP_POI.TS `007391e`, Hermod
 `4fa0629a`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET `82cc7c1`). Of the 50
-deviations found, D43 to D46 and D48 to D50, all of WWCP_POI.TS, are open, each pinned by its vectors
+deviations found, D49 and D50, both of WWCP_POI.TS, are open, each pinned by its vectors
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -101,19 +101,19 @@ Their vectors hold both implementations to it - see
 | D40 | ✅ Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ`: **fixed** in WWCP_POI.TS `77a31ba` (WWCP_POI.TS) |
 | D41 | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` (WWCP_POI.TS) |
 | D42 | ✅ A merge commit of a commit and one it follows is taken: **fixed** in WWCP_POI `9826377` (WWCP_POI3) |
-| D43 | The signatures of a commit given again are passed over by the head selection, which chooses another head: **open** (WWCP_POI.TS) |
-| D44 | A checkpoint given again with further signatures is refused: **open** (WWCP_POI.TS) |
-| D45 | The head selection takes a checkpoint of a commit it does not hold, or of one not following the commit of the checkpoint before: **open** (WWCP_POI.TS) |
-| D46 | The head selection reads its root less strictly than a history its snapshot: **open** (WWCP_POI.TS) |
+| D43 | ✅ The signatures of a commit given again are passed over by the head selection, which chooses another head: **fixed** in WWCP_POI.TS `007391e` (WWCP_POI.TS) |
+| D44 | ✅ A checkpoint given again with further signatures is refused: **fixed** in WWCP_POI.TS `007391e` (WWCP_POI.TS) |
+| D45 | ✅ The head selection takes a checkpoint of a commit it does not hold, or of one not following the commit of the checkpoint before: **fixed** in WWCP_POI.TS `007391e` (WWCP_POI.TS) |
+| D46 | ✅ The head selection reads its root less strictly than a history its snapshot: **fixed** in WWCP_POI.TS `007391e` (WWCP_POI.TS) |
 | D47 | ✅ A snapshot of the genesis of an epoch naming the final checkpoint before with other ETags than its own is taken: **fixed** in WWCP_POI `9826377` (WWCP_POI3) |
-| D48 | A snapshot naming as the epoch before one that is not just before is taken: **open** (WWCP_POI.TS) |
+| D48 | ✅ A snapshot naming as the epoch before one that is not just before is taken: **fixed** in WWCP_POI.TS `007391e` (WWCP_POI.TS) |
 | D49 | A final checkpoint that is not of the head of whoever takes it is refused: **open** (WWCP_POI.TS) |
 | D50 | A snapshot of the genesis of a later epoch that names no epoch is refused: **open** (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
 D8, D9, D10 and D12 to D41 are new and fixed, D29 to D39 the parity decisions of WWCP_POI.TS 0.8.0, made into vectors
-before the fixes; D42 to D50 are new, D42 and D47 fixed. Which of its 23 findings the vectors
+before the fixes; D42 to D50 are new, all but D49 and D50 fixed. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other

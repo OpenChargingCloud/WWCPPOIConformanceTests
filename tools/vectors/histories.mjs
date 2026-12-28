@@ -1781,14 +1781,14 @@ function signedHistories() {
     otherSnapshot('of-other-profiles', 'A snapshot of the genesis of the second epoch naming its epoch with Ed25519 alone, its commit with ES256 as well: the genesis names the profiles of its epoch.',
                   { epoch: 2, profiles: withAlgorithms([ 'Ed25519' ]) }, ofItsEpoch(2, id => `The genesis '${id}' does not match epoch 2!`));
     otherSnapshot('previous-not-before', 'A snapshot of the genesis of the second epoch naming a checkpoint of the epoch 3 as the final one of the epoch before.',
-                  { epoch: 2, profiles: profilesOf2, previous: { ...previousOf2, epoch: 3 } }, { reason: 'The epoch before the epoch 2 is not the epoch 3!', deviates: 'epoch-snapshot-previous-epoch', headDeviates: 'head-selection-root' });
+                  { epoch: 2, profiles: profilesOf2, previous: { ...previousOf2, epoch: 3 } }, { reason: 'The epoch before the epoch 2 is not the epoch 3!' });
     S('A server MUST refuse it unless its version leads to the\n`eTags` of the final checkpoint.', 'that the genesis of an epoch leads to the ETags of the final checkpoint before, 11.3');
     otherSnapshot('previous-other-etags', 'A snapshot of the genesis of the second epoch naming the final checkpoint of the first epoch with the ETags of the genesis of the first epoch: the version of the genesis leads to the ETags of the final checkpoint before.',
                   { epoch: 2, profiles: profilesOf2, previous: { ...previousOf2, eTags: genesis1.eTags } },
-                  { reason: id => ({ csharp: `The genesis '${id}' of the epoch 2 does not have the ETags of the final checkpoint '${previousOf2['@id'] ?? previousOf2.checkpointId}' of the epoch before!`, typescript: `The genesis '${id}' of the snapshot is not one of its epoch 2!` }), headDeviates: 'head-selection-root' });
+                  { reason: id => ({ csharp: `The genesis '${id}' of the epoch 2 does not have the ETags of the final checkpoint '${previousOf2['@id'] ?? previousOf2.checkpointId}' of the epoch before!`, typescript: `The genesis '${id}' of the snapshot is not one of its epoch 2!` }) });
     otherSnapshot('previous-profiles-of-the-first', 'A snapshot of the genesis of the second epoch giving the profiles of the epoch before, the first one, whose profiles are the default ones and never given.',
                   { epoch: 2, profiles: profilesOf2, previousProfiles: profiles('sha256', [ 'Ed25519' ]) },
-                  { reason: 'The epoch before the epoch 2 is the first one, of the default profiles: they are not given!', headDeviates: 'head-selection-root' });
+                  { reason: 'The epoch before the epoch 2 is the first one, of the default profiles: they are not given!' });
 
     // The first checkpoint of the next epoch names the final checkpoint of the one before, as it is (11.3), and every
     // checkpoint its own epoch (10.1).
@@ -2635,7 +2635,7 @@ function signedHistories() {
     rootRefused('root-v2-naming-none', 'A snapshot of revision 1, an RNO commitSignature/v2 signature of it naming none of the signatures of its change set: none does not suffice for any change set. Naming Alpha and Beta, whether they suffice can not be told without the version before, and it is taken.', B('5.4; 10.5'),
                 { document: qhHistory.keepDocument('root-commit-1-rno-v2-none', { commit: signRoleOnCommitV2(qhCommit1.commit, [ { key: alphaParty }, { key: betaParty } ], minute(1), []), roamingNetwork: qhCommit1.content }), control: 'root-commit-1-rno-v2-partial', reason: 'covers signatures of its change set that do not suffice: no signature of the change set is named!' });
     rootRefused('root-effective-last-changes-malformed', 'A snapshot of the genesis whose effectiveLastChanges is no array. Without it, the snapshot is taken.', B('10.5; 9.2'),
-                { document: qhHistory.keepDocument('root-genesis-effective-last-changes', { ...qhGenesisDocument, effectiveLastChanges: {} }), control: 'genesis', reason: 'The effective last changes of a snapshot must be a JSON array!', headDeviates: 'head-selection-root' });
+                { document: qhHistory.keepDocument('root-genesis-effective-last-changes', { ...qhGenesisDocument, effectiveLastChanges: {} }), control: 'genesis', reason: 'The effective last changes of a snapshot must be a JSON array!' });
 
     // The checkpoints of the DAG (10.1): the first one of revision 2 of the branch A, the next one of revision 3 of it.
     const qhCheckpointOf = (name, tip, commits, { sequence = 0, previousId, createdAt = minute(5), patch = (checkpoint) => checkpoint, signers = [ alphaParty, betaParty ] } = {}) => {
@@ -2668,7 +2668,7 @@ function signedHistories() {
     {
         qhCheckpointOf('checkpoint-branch-b-4', qhBranchB4, [ qhGenesis, qhCommit1, qhBranchB2, qhBranchB3, qhBranchB4 ]);
         refusedAfter('checkpoint-commit-unknown', 'The first checkpoint naming the commit of revision 4 of the branch B, which the history does not hold: a checkpoint is taken only with its commit held. The one of revision 2 of the branch A is taken.', B('10.1'),
-                     { op: 'takeCheckpoint', commits: [ ...lineA, 'branch-b-2' ], document: 'checkpoint-branch-b-4', control: 'checkpoint-branch-a-2', reason: id => ({ csharp: `The commit '${idB4}' of the checkpoint is unknown here!`, typescript: `The commit '${idB4}' of the checkpoint is unknown here, or not of its revision and ETags!` }), headDeviates: 'head-selection-checkpoint-commit' });
+                     { op: 'takeCheckpoint', commits: [ ...lineA, 'branch-b-2' ], document: 'checkpoint-branch-b-4', control: 'checkpoint-branch-a-2', reason: id => ({ csharp: `The commit '${idB4}' of the checkpoint is unknown here!`, typescript: `The commit '${idB4}' of the checkpoint is unknown here, or not of its revision and ETags!` }) });
     }
 
     // The next one, after the checkpoint of revision 2 of the branch A.
@@ -2683,7 +2683,7 @@ function signedHistories() {
     nextRefused('checkpoint-sequence-skipped', 'The checkpoint after the one of the sequence 0 naming the sequence 2: the sequences follow one another. Of the sequence 1, it is taken.', 'checkpoint-branch-a-3-sequence-2', qhBranchA3, [ qhBranchA3 ], { sequence: 2 }, { reason: id => `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, headReason: id => ({ csharp: `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, typescript: `The checkpoint '${id}' does not follow the previous checkpoint '${qhCheckpointBranchA2['@id']}'!` }) });
     nextRefused('checkpoint-previous-unknown', 'The checkpoint of the sequence 1 naming as the one before a checkpoint the history does not hold. Naming the one it holds, it is taken.', 'checkpoint-branch-a-3-previous-unknown', qhBranchA3, [ qhBranchA3 ], { previousId: unknownId }, { reason: id => `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, headReason: id => ({ csharp: `The checkpoint does not follow the latest checkpoint '${qhCheckpointBranchA2['@id']}' of the sequence 0 here!`, typescript: `The checkpoint '${id}' does not follow the previous checkpoint '${qhCheckpointBranchA2['@id']}'!` }) });
     nextRefused('checkpoint-split-view', 'Another checkpoint of the sequence 0, of revision 3 of the branch A, after the one of revision 2: two checkpoints of one sequence are a split view. As the one of the sequence 1, it is taken.', 'checkpoint-branch-a-3-sequence-0', qhBranchA3, [ ...untilA2, qhBranchA3 ], { sequence: 0, previousId: undefined }, { reason: id => `This history has another checkpoint of the sequence 0: two checkpoints of one sequence are a split view!`, headReason: id => ({ csharp: `This history has another checkpoint of the sequence 0: two checkpoints of one sequence are a split view!`, typescript: `The checkpoint '${id}' does not follow the previous checkpoint '${qhCheckpointBranchA2['@id']}'!` }) });
-    nextRefused('checkpoint-commit-not-following', 'The checkpoint of the sequence 1 naming revision 4 of the branch B, its tree of the three commits the branch A does not have: its commit follows the one of the checkpoint before. Of revision 3 of the branch A, it is taken.', 'checkpoint-branch-b-4-after-a-2', qhBranchB4, [ qhBranchB2, qhBranchB3, qhBranchB4 ], {}, { reason: id => ({ csharp: `The commit of the checkpoint does not follow the commit '${idA2}' of the latest checkpoint!`, typescript: `The commit of the checkpoint '${id}' does not follow the commit of the previous checkpoint!` }), headDeviates: 'head-selection-checkpoint-commit' });
+    nextRefused('checkpoint-commit-not-following', 'The checkpoint of the sequence 1 naming revision 4 of the branch B, its tree of the three commits the branch A does not have: its commit follows the one of the checkpoint before. Of revision 3 of the branch A, it is taken.', 'checkpoint-branch-b-4-after-a-2', qhBranchB4, [ qhBranchB2, qhBranchB3, qhBranchB4 ], {}, { reason: id => ({ csharp: `The commit of the checkpoint does not follow the commit '${idA2}' of the latest checkpoint!`, typescript: `The commit of the checkpoint '${id}' does not follow the commit of the previous checkpoint!` }) });
     nextRefused('checkpoint-commit-of-the-one-before', 'The checkpoint of the sequence 1 naming the commit of the checkpoint before again, not as a final one: it is no new checkpoint. Of revision 3, it is taken.', 'checkpoint-branch-a-2-again', qhBranchA2, [ qhBranchA2 ], {}, { reason: id => ({ csharp: `The commit of the checkpoint does not follow the commit '${idA2}' of the latest checkpoint!`, typescript: `The 0 commit(s) are not those of the checkpoint '${id}'!` }) });
     nextRefused('checkpoint-commits-since-the-genesis', 'The checkpoint of the sequence 1, its tree of every commit since the genesis: a checkpoint after the first one names the commits since the one before. Of the one commit since, it is taken.', 'checkpoint-branch-a-3-since-genesis', qhBranchA3, [ ...untilA2, qhBranchA3 ], {}, { reason: id => ({ csharp: `The commits of the checkpoint are not the commits since the latest checkpoint here!`, typescript: `The 1 commit(s) are not those of the checkpoint '${id}'!` }) });
 
@@ -2703,7 +2703,6 @@ function signedHistories() {
                   'Branch A at revision 2, given once signed by its hub alone and again, after the conflicting branch B, with the 2-of-2 roamingNetworkOperator commit signatures: the signatures are added to the commit held, and branch A leads, as where they came with it.',
                   `${qhBasis}; ${B('5.4')}`,
                   { commits: [ ...forkAB4, 'branch-a-2-rno' ],
-                    deviates: 'head-selection-signatures-given-again',
                     at:      minute(120),
                     tips: [
                         { commitId: idA2, revision: 2, quorumAnchoredRevision: 2 },
@@ -2718,14 +2717,13 @@ function signedHistories() {
                   { commits:     forkAB4,
                     checkpoints: [ qhHistory.keepDocument('checkpoint-branch-a-2-alpha', { ...qhCheckpointBranchA2, signatures: [ qhCheckpointBranchA2.signatures[0] ] }),
                                    qhHistory.keepDocument('checkpoint-branch-a-2-beta',  { ...qhCheckpointBranchA2, signatures: [ qhCheckpointBranchA2.signatures[1] ] }) ],
-                    deviates:    'checkpoint-given-again',
                     at:          minute(120),
                     tips: [
                         { commitId: idA2, revision: 2, quorumAnchoredRevision: 2 },
                         { commitId: idB4, revision: 4, quorumAnchoredRevision: null },
                     ] });
     replay('history-checkpoint-signature-given-later', qhHistory, 'accepted', 'A checkpoint of revision 2 of the branch A, taken signed by Alpha and given again signed by Beta: signatures may be added later, they do not change its identification.', B('10.2'),
-           { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...forkAB.map(name => ({ op: 'append', document: name })), { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-alpha' }, { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-beta' } ], ...deviation('checkpoint-given-again') });
+           { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...forkAB.map(name => ({ op: 'append', document: name })), { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-alpha' }, { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-beta' } ] });
 
     // The snapshots and commits of an epoch, of the history-epochs.
     headSelection('head-selection-epoch-snapshot-without-epoch', 'The head after a snapshot of the genesis of the second epoch that names no epoch: its genesis, which names the epoch and its profiles itself, signed by one of the two holders of the quorum.', `${B('11.3')}; ${B('10.5')}`,
@@ -2736,9 +2734,9 @@ function signedHistories() {
     rootRefused('epoch-snapshot-property-unknown', "A snapshot of the genesis of the second epoch naming its epoch with a property 'comment' besides its number and profiles. As it is, it is taken.", `${B('11.1')}; ${B('10.5')}`,
                 { history: epochs, document: 'epoch-2-snapshot-epoch-comment', control: snapshot2, reason: "Invalid epoch of the snapshot: An epoch must not name the property 'comment'!", replayed: false });
     rootRefused('epoch-snapshot-previous-property-unknown', "A snapshot of the genesis of the second epoch naming the epoch before with a property 'comment' besides its number, final checkpoint and ETags. As it is, it is taken.", `${B('11.3')}; ${B('10.5')}`,
-                { history: epochs, document: 'epoch-2-snapshot-previous-comment', control: snapshot2WithPrevious, reason: "Invalid epoch of the snapshot: The epoch before must not name the property 'comment'!", headDeviates: 'head-selection-root', replayed: false });
+                { history: epochs, document: 'epoch-2-snapshot-previous-comment', control: snapshot2WithPrevious, reason: "Invalid epoch of the snapshot: The epoch before must not name the property 'comment'!", replayed: false });
     rootRefused('epoch-snapshot-commit-algorithm-of-another-epoch', 'A snapshot of the genesis of the third epoch, of Ed25519 alone, its commit signed with Ed448, which the first epoch took. Signed with Ed25519, it is taken.', `${B('11.1')}; ${B('10.5')}`,
-                { history: epochs, document: 'epoch-3-snapshot-Ed448', control: 'epoch-3-snapshot', reason: id => `The signature algorithm 'Ed448' of a signature of the commit '${id}' is not one of the epoch 3, Ed25519!`, headDeviates: 'head-selection-root', replayed: false });
+                { history: epochs, document: 'epoch-3-snapshot-Ed448', control: 'epoch-3-snapshot', reason: id => `The signature algorithm 'Ed448' of a signature of the commit '${id}' is not one of the epoch 3, Ed25519!`, replayed: false });
     refusedAfter('epoch-commit-of-another-epoch', 'A commit naming the epoch 2 after the genesis of the third epoch. Of the third epoch, it is taken.', B('11.3'),
                  { history: epochs, root: 'epoch-3-snapshot', document: 'epoch-3-commit-1-of-epoch-2', control: 'epoch-3-commit-1', reason: id => ({ csharp: `The commit '${id}' is one of the epoch 2, but this history is of the epoch 3!`, typescript: `The commit '${id}' does not match epoch 3!` }), replayed: false });
 

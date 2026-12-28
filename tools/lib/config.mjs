@@ -63,11 +63,6 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'head-selection-signatures-given-again':  { implementations: [ TYPESCRIPT ], anchor: 'd43-head-signatures-given-again' },
-    'checkpoint-given-again':                 { implementations: [ TYPESCRIPT ], anchor: 'd44-checkpoint-given-again' },
-    'head-selection-checkpoint-commit':       { implementations: [ TYPESCRIPT ], anchor: 'd45-head-checkpoint-commit' },
-    'head-selection-root':                    { implementations: [ TYPESCRIPT ], anchor: 'd46-head-selection-root' },
-    'epoch-snapshot-previous-epoch':          { implementations: [ TYPESCRIPT ], anchor: 'd48-snapshot-previous-epoch' },
     'final-checkpoint-not-of-the-head':       { implementations: [ TYPESCRIPT ], anchor: 'd49-final-checkpoint-not-of-the-head' },
     'snapshot-of-a-genesis-without-epoch':    { implementations: [ TYPESCRIPT ], anchor: 'd50-snapshot-of-a-genesis-without-epoch' },
 };
