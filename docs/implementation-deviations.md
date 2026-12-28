@@ -78,6 +78,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D53](#d53-public-url-of-an-address) | A public URL of an IPv4 address with a dot after it is taken | WWCP_POI3 | `trustlist-refuse-issuer-url-ipv4-dot` | medium (SSRF) | new |
 | [D54](#d54-public-url-repaired) | A public URL that is none as written is repaired and taken | WWCP_POI.TS | `trustlist-refuse-issuer-url-fragment-empty`, `-one-slash`, `-backslashes`, `-tab` | low (interop) | new |
 | [D55](#d55-historical-commit-proof-unread) | A commit proof that is no JSON object is not noticed in a version no reading is of | WWCP_POI.TS | `historical-version-commit-proof-text-unused` | low (interop) | new |
+| [D56](#d56-url-normalized-otherwise) | The URLs of a curator fingerprint and of a policy identity are normalized as .NET writes them, not as the WHATWG URL standard | WWCP_POI3 | `trustlist-accept-curator-urls-escaped-unreserved`, `-escaped-lower-case`, `-vertical-bar`, `-query-apostrophe`, `-host-umlaut`, `-host-sharp-s`, `-escaped-and-not`, `trustlist-refuse-curator-urls-twice-punycode`, `trustlist-accept-network-urls-escaped` | medium (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -119,14 +120,14 @@ Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` o
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
 all are fixed, D38 in WWCP_POI `aa474ac`, the others in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. D41, found by WWCP_POI.TS comparing its ownership checks with WWCP_POI3 9634070 on generated cases (2026-12-22), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d889c35`, which its vector was made after; WWCP_POI.TS 0.9.0 still has it. D42 to D48, found by the vectors of what the commits, checkpoints and snapshots of a history are refused for (2026-12-28), and D49, which SPECIFICATION.md 11.2 decided the same day: D42 and D47 are WWCP_POI3's, fixed in WWCP_POI `9826377`, the others are WWCP_POI.TS's, D43 to D46 and D48 fixed in WWCP_POI.TS `007391e`, D49 in `b4b6e70`, and so is D50, found by WWCP_POI.TS fixing D46, which Achim decided as WWCP_POI3 does (11.3 since WWCP_POI `cf40bd9`). D51 to D55, found by the vectors of what a trust list and historical meter evidence are refused for (2026-12-28), are open: D51 and D53 are WWCP_POI3's, D52, D54 and D55 WWCP_POI.TS's. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. D41, found by WWCP_POI.TS comparing its ownership checks with WWCP_POI3 9634070 on generated cases (2026-12-22), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d889c35`, which its vector was made after; WWCP_POI.TS 0.9.0 still has it. D42 to D48, found by the vectors of what the commits, checkpoints and snapshots of a history are refused for (2026-12-28), and D49, which SPECIFICATION.md 11.2 decided the same day: D42 and D47 are WWCP_POI3's, fixed in WWCP_POI `9826377`, the others are WWCP_POI.TS's, D43 to D46 and D48 fixed in WWCP_POI.TS `007391e`, D49 in `b4b6e70`, and so is D50, found by WWCP_POI.TS fixing D46, which Achim decided as WWCP_POI3 does (11.3 since WWCP_POI `cf40bd9`). D51 to D55, found by the vectors of what a trust list and historical meter evidence are refused for (2026-12-28), are open: D51 and D53 are WWCP_POI3's, D52, D54 and D55 WWCP_POI.TS's. D56, how a URL is normalized before it is hashed, was the open point of O9; Achim decided it the same day, as the WHATWG URL standard serializes it, which WWCP_POI.TS does: it is WWCP_POI3's and open, and SPECIFICATION.md does not say it yet. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2021 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2038 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 11 of D51 to D55 (see
+- and both agree on every one of them but the 20 of D51 to D56 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -138,7 +139,7 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O1](#o1-internal-reader) to [O5](#o5-time-zones), [O6](#o6-reasons), the refusals each words its own way,
 [O7](#o7-ordinal-ignore-case), what `OrdinalIgnoreCase` folds on which platform, and
 [O8](#o8-final-checkpoint-not-of-the-head), a final checkpoint that is not of the head, decided since, and
-[O9](#o9-spelling-of-texts-and-urls), what a trimmed text and a normalized URL are, open.
+[O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, open.
 
 
 <a id="d1-lenient-json"></a>
@@ -1529,6 +1530,39 @@ checks that the proof of the station, the checkpoints and their operators are JS
 **Why it matters:** low (interop). SPECIFICATION.md 14.2 shows `commitProof` as an object and has a reader refuse unknown
 properties; that it refuses a value of another type it does not say in words.
 
+<a id="d56-url-normalized-otherwise"></a>
+## D56. A URL normalized otherwise before it is hashed
+
+**Vectors:** `trustlist-accept-curator-urls-*`, `trustlist-refuse-curator-urls-twice-punycode` and
+`trustlist-accept-network-urls-*` of `poi-discovery.json`. Those marked give another fingerprint or policy identity in
+WWCP_POI3; those not marked (case, ports, dot segments, trailing slashes, an umlaut in a path, the order) are the same in both.
+
+**Where:** `ComputeFingerprint` and `NormalizePublicHTTPSURL` of `WWCP_POI3/Verifier/TrustList.cs`, `PolicyIdOf` of
+`TrustTransition.cs` and `TryGetPublicURL` of `PricePublication.cs` take `Uri.AbsoluteUri`; WWCP_POI.TS takes `URL.href`:
+
+| As written | WWCP_POI3 (.NET) | WHATWG |
+|---|---|---|
+| `/%7Epoi/%41` | `/~poi/A` | `/%7Epoi/%41` |
+| `/pr%c3%bcfung` | `/pr%C3%BCfung` | `/pr%c3%bcfung` |
+| `/poi\|eu` | `/poi%7Ceu` | `/poi\|eu` |
+| `?of='eu` | `?of='eu` | `?of=%27eu` |
+| `bücher.example.eu` | `bücher.example.eu` | `xn--bcher-kva.example.eu` |
+| `straße.example.eu` | `straße.example.eu` | `xn--strae-oqa.example.eu` |
+
+So WWCP_POI3 takes `/~poi` and `/%7Epoi` for one URL and refuses the curator naming both, and takes a host and its Punycode
+for two.
+
+**Decided** (Achim, 2026-12-28): as the WHATWG URL standard serializes a URL. SPECIFICATION.md 13.3 says "standard absolute
+URIs (lowercase scheme and host, no default port)" and 13.4 "normalized", which leaves it open; the vectors are marked
+`(proposed)` until it says so.
+
+**Why it matters:** medium (interop): the fingerprint is what a user compares when pinning a curator, and a trust transition
+names the policy it continues by its identity. Of a URL of ASCII letters without percent-encoding both calculate the same.
+
+**What a fix has to mind:** .NET has no WHATWG parser. `Uri.IdnHost` gives the Punycode; path and query have to be taken as
+written, percent-encoding only what the standard's path and special-query sets name. `^` in a path is
+not encoded by every version of the standard: no vector holds it.
+
 
 ## What both do alike
 
@@ -1930,15 +1964,14 @@ the RNO did not have when it closed the epoch. Achim decided that it takes it, S
 ([D49](#d49-final-checkpoint-not-of-the-head)).
 
 <a id="o9-spelling-of-texts-and-urls"></a>
-### O9. What a trimmed text and a normalized URL are
+### O9. What a trimmed text is and which hosts a URL may name
 
 Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does not say which is right:
 
-- **The fingerprint of a curator** (13.4) is of its `urls` "normalized". WWCP_POI3 takes `Uri.AbsoluteUri`, WWCP_POI.TS `URL.href`:
-  of a host with an umlaut (`bücher.example.de`; .NET keeps it, WHATWG writes Punycode), of `%7E`, `%41` and `%c3%a4`
-  (.NET decodes unreserved characters and writes upper case, WHATWG keeps them) and of `|` they calculate different
-  fingerprints. The identity of a policy (`PolicyIdOf`, 13.3) is made of the same normalization, read in the code. A URL of
-  ASCII letters, without percent-encoding and with its host in Punycode, gives the same in both.
+- **How a URL is normalized** before it is hashed is decided, see [D56](#d56-url-normalized-otherwise).
+- **A trust anchor of a host with an umlaut** (`https://bücher.example.de/poi/RNs/rn-de`): WWCP_POI3 refuses it ("A trust anchor
+  names the absolute URLs of its roaming network!"), as `URLHost` of Hermod takes ASCII only; WWCP_POI.TS takes it. In Punycode
+  both take it (`trustlist-accept-network-urls-host-punycode`). SPECIFICATION.md 8.6 does not say which hosts it may name.
 - **A trimmed text:** .NET trims U+0085, not U+FEFF; JavaScript U+FEFF, not U+0085. Of an identifier ending with one of
   them, one of the two takes what the other one refuses.
 - **Control characters:** both take U+007F to U+009F in an identifier; 14.6 excludes what is below U+0020, 13.4 says

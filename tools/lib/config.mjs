@@ -68,6 +68,7 @@ export const DEVIATIONS = {
     'public-url-of-an-address':               { implementations: [ CSHARP ],     anchor: 'd53-public-url-of-an-address' },
     'public-url-repaired':                    { implementations: [ TYPESCRIPT ], anchor: 'd54-public-url-repaired' },
     'historical-commit-proof-unread':         { implementations: [ TYPESCRIPT ], anchor: 'd55-historical-commit-proof-unread' },
+    'url-normalized-otherwise':               { implementations: [ CSHARP ],     anchor: 'd56-url-normalized-otherwise' },
 };
 
 export function fail(message) {

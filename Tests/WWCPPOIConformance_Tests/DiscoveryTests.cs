@@ -63,7 +63,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             if (VectorFiles.Deviates(Vector))
             {
-                Assert.That(taken, Is.EqualTo(!accepted), () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker!");
+                // Of one to be accepted: refused, or taken with another result.
+                var asExpected = taken == accepted && (!accepted || CanonicalJSON.Serialize(actual!) == CanonicalJSON.Serialize((JObject) Vector["result"]!));
+                Assert.That(asExpected, Is.False, () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker!");
                 return;
             }
 

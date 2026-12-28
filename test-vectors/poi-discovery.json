@@ -2537,6 +2537,553 @@
           "WITNESS-DE-2": "2586763620ec9f602c9c1f3bc93926c218a736a4c27cfdf934efedc9e68b4cfe"
         }
       }
+    },
+    {
+      "id": "trustlist-accept-curator-urls-port-and-case",
+      "description": "Accepts a curator anchor whose url has an upper case scheme and host, the port 443 and two slashes at its end: its fingerprint is of the url without them.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"HTTPS://METROLOGY.example.eu:443/Poi//\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "b167dd9b5d0e0996ba4e641484e98d7d13a3a6132d795b63f818929a132462be",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-curator-urls-port-other",
+      "description": "Accepts a curator anchor whose url has the port 8443, which its fingerprint keeps.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu:8443/poi\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "77649e0ce95e461ee6ccbda4e3f4bf58d28917c7a0f5ab6cd1f6d900cfc9e348",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-curator-urls-host-alone",
+      "description": "Accepts a curator anchor whose url is a host alone, without a slash after it.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "2aef16b40f6ebcc9dd933437819bdf4e8d1b49b6c51cc7b6ae68c16d9413be7b",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-curator-urls-dot-segments",
+      "description": "Accepts a curator anchor whose url has dot segments, one of them percent-encoded: they are resolved.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/a/../b/%2e%2e/./poi\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "00f64c9a356068158b1d100aa1232f17683216014dc7d343f241b6d82874ac02",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-curator-urls-path-umlaut",
+      "description": "Accepts a curator anchor whose url has an umlaut in its path: it is percent-encoded in UTF-8.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/prüfung\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "d4a9189f9ef71d7b0e39706d05c5c8326aa59da27f4a39148a82af2249b39d62",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-curator-urls-escaped-unreserved",
+      "description": "Accepts a curator anchor whose url has a tilde and a letter percent-encoded: they stay as written.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/%7Epoi/%41\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "fcecf25b13d9c3af19ede7f24aaf19fda4f406350982b7429923fc668ca0ec54",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-accept-curator-urls-escaped-lower-case",
+      "description": "Accepts a curator anchor whose url is percent-encoded in lower case digits: they stay as written.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/pr%c3%bcfung\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "70588eb9ffd27558820ed982065f5569c14a9490bce3cef83758cda38c8d1ea8",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-accept-curator-urls-vertical-bar",
+      "description": "Accepts a curator anchor whose url has a vertical bar in its path: it stays as written.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/poi|eu\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "ea2fdb1770452879204a0f9726c91b8b1e941a243560ef0bbf15985914d59a2b",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-accept-curator-urls-query-apostrophe",
+      "description": "Accepts a curator anchor whose url has an apostrophe in its path, which stays, and one in its query, which is percent-encoded.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/l'eu?of='eu\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "7416b0699af99f20be2893855a9098cac487d8faf145e301a298106366c84a4e",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-accept-curator-urls-host-umlaut",
+      "description": "Accepts a curator anchor whose url has an umlaut in its host: the host is written in Punycode.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://bücher.example.eu/poi\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "c4efc699cd19e382e1e9ad70f59996d813559b77e29f1bbee8c747eda2b6c29b",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-accept-curator-urls-host-sharp-s",
+      "description": "Accepts a curator anchor whose url has a sharp s in its host: it is no ss (UTS #46, nontransitional).",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://straße.example.eu/poi\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "12992390c02001ef949b929d89964259e8adfc5dd86ebab987d28cd56b16c726",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-accept-curator-urls-order-normalized",
+      "description": "Accepts a curator anchor whose urls are in another order once normalized: the order is the one of the normalized ones.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://Z.example.eu/poi\",\"https://a.example.eu/poi\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "6eb914c78032338a66f507098d220a9627a52462081e4a6664c0be164ed9752a",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-curator-urls-escaped-and-not",
+      "description": "Accepts a curator anchor of two urls, one of them with its tilde percent-encoded: they are two.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/~poi\",\"https://metrology.example.eu/%7Epoi\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "2eb3e01da5ca1017ed61742b98741bdfe99e39bf5edf84d2fc12edb07cc7e087",
+        "curatorFingerprint": "4e477702db87302cdddf96f959659ac6d871b27c6ba7a6ed1b0de5d8308dec9f",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "ae67366f520134c1f5b8928a4c65cf1f9006be04865d12ca31940fe66d0fbffe"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-refuse-curator-urls-twice-punycode",
+      "description": "Refuses a curator anchor naming one of its urls twice, the second time with its host in Punycode.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Curator anchor\"; WWCP_POI3 TrustListCuratorAnchor.TryParse; WWCP_POI.TS TrustListCuratorAnchor.parse",
+      "expected": "refused",
+      "reason": "Invalid curator URLs!",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://bücher.example.eu/poi\",\"https://xn--bcher-kva.example.eu/poi\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "control": {
+        "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"]}",
+        "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"4G4aBodQZL2SpLnN5veb0+ErXnNCOHCs6JTeELR+paRmLu6RBtYoUAgEADG/wISBp1woKTkd18izSL0yir9eCw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+        "at": "2026-10-17T12:30:00.000Z"
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
+    },
+    {
+      "id": "trustlist-accept-network-urls-port-and-order",
+      "description": "Accepts a discovery list of a network served at two urls, the first one with the port 443: its policy names both without it, in their order.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Representation\"; WWCP_POI3 TrustList.TryParse; WWCP_POI.TS TrustList.parse; libs/WWCP_POI/SPECIFICATION.md, 13.3, \"Policy identity\"; TrustTransition.PolicyIdOf; trustPolicyId; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de:443/poi/RNs/rn-de\",\"https://backup.hub.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"DsZVkfZCZ1FDHX2WUQq5a5t+Y6aQ/ghyN9pYL7vpyfy7g4Pz8ESBGu/2ZTdAwzYfK1dSG93V3Xh+zUilI9PdBw==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "74e0a090246e4590732631a620a66840b18d93a2927af01336a69e3b43cd1b35",
+        "curatorFingerprint": "3fcee1d2dee502ef989c48c014961f9916316878677319ca3e81a1a7ee007d40",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "a8ffb6bf792e15d676da4f87b6bdb51129f6dedfcb8d5da3f81c65906bb7aaa4"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-network-urls-host-punycode",
+      "description": "Accepts a discovery list of a network whose url has its host in Punycode: its policy names it as written.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Representation\"; WWCP_POI3 TrustList.TryParse; WWCP_POI.TS TrustList.parse; libs/WWCP_POI/SPECIFICATION.md, 13.3, \"Policy identity\"; TrustTransition.PolicyIdOf; trustPolicyId; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://xn--bcher-kva.example.de/poi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"0Xy70gscjT8VOhcx0I5vCBIfdV7VGsh41xuWIZM0tKa+CDtufY6Sl+q030Ta+EekI9UFlNppPNm5ozCn+nJYAA==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "cfe5c995febfd516bcba5939714c392e1a41d2ed9c8895e7e2470c7b7e2e08e8",
+        "curatorFingerprint": "3fcee1d2dee502ef989c48c014961f9916316878677319ca3e81a1a7ee007d40",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "b2b35ddcbb73dd1caa127ad51cd94f98b78667324a59726182e76e6add691bf7"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      }
+    },
+    {
+      "id": "trustlist-accept-network-urls-escaped",
+      "description": "Accepts a discovery list of a network whose url has a tilde percent-encoded: its policy names it as written.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 13.4, \"Representation\"; WWCP_POI3 TrustList.TryParse; WWCP_POI.TS TrustList.parse; libs/WWCP_POI/SPECIFICATION.md, 13.3, \"Policy identity\"; TrustTransition.PolicyIdOf; trustPolicyId; WHATWG URL Standard, URL serializing (proposed)",
+      "expected": "accepted",
+      "curator": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustListCuratorAnchor/v1\",\"holders\":[[\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\"]],\"issuerId\":\"EU-METROLOGY\",\"name\":{\"en\":\"European Metrology Curator\"},\"urls\":[\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"]}",
+      "trustList": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/trustList/v1\",\"issuer\":{\"id\":\"EU-METROLOGY\",\"identityKeys\":[{\"@id\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"holder\":\"EU-Metrology\",\"key\":\"owEBIAYhWCAUh0QWzd3zTD42xkjag7x7gVutojcUyHP9mUrYQN+Dpg==\"}],\"name\":{\"en\":\"European Metrology Curator\"},\"url\":\"https://metrology.example.eu/poi/trustLists/EU-METROLOGY\"},\"networks\":[{\"jurisdictions\":[\"DEU\"],\"operatorId\":\"DE*RNO\",\"trustAnchor\":{\"@id\":\"rn-de\",\"keys\":[\"b57f66eea8cd841c85aec80c1d21ec0eeb2ea4644d96a06ffc75d269c9a44b8f\",\"e8c2d5c40490e129daeca2a3375d4076e022deeb53ef5a3dc7288450cd7d726b\"],\"minConsensus\":2,\"name\":{\"en\":\"Germany Charging Hub\"},\"urls\":[\"https://hub.example.de/%7Epoi/RNs/rn-de\"]}}],\"sequence\":0,\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"499e373805fa3ff25a2f45aa0ad1161b19d3a29e73fd013c9ddb2923201e69f4\",\"value\":\"fS1MEgMzid/IPGvuCsfcJ05G/dQYAjMRBcL0JIsQ2ahUwKhRWnMgeZHPlVPljtHoejPEAgpFKyGRp5FHZSZoDQ==\"}],\"signedAt\":\"2026-10-17T12:00:00.000Z\",\"validUntil\":\"2026-11-17T12:00:00.000Z\",\"witnesses\":[{\"checkpointKeys\":[{\"@id\":\"907e0063dbcdf0cb851bca4b5defe2cc5f29e01cf6845f6513ef9d3d8a7e0930\",\"key\":\"owEBIAYhWCCo4j2avoi/TVbLGj3uEPcXwcMS40r5UT/qzbaVLwa5pQ==\"}],\"clockErrorMs\":500,\"id\":\"WITNESS-DE-1\",\"journalURL\":\"https://ptb-witness.example.de/journal\",\"name\":{\"en\":\"PTB Transparency Witness 1\"},\"networks\":[\"rn-at\",\"rn-de\"],\"notAfter\":\"2027-01-01T00:00:00.000Z\",\"notBefore\":\"2026-01-01T00:00:00.000Z\",\"organization\":\"PTB Metrology Witness\",\"publicationKeys\":[{\"@id\":\"f30e433dd88ce20604bf49e4454d113c940601fa724d63fe16a14a52df77512f\",\"key\":\"owEBIAYhWCDbs33TjWmnZ+/oG80l6XstR/byIbvBKapLpj38yKKVqg==\",\"usages\":[\"witnessPublications\"]}],\"receiptEndpoints\":[\"https://ptb-witness.example.de/poi/receipts\"]}]}",
+      "at": "2026-10-17T12:30:00.000Z",
+      "result": {
+        "issuerId": "EU-METROLOGY",
+        "sequence": 0,
+        "listDigest": "03212af3e592e7202318ecb4efe723fb33c2ab44b4ddf995acf699ca03ca8551",
+        "curatorFingerprint": "3fcee1d2dee502ef989c48c014961f9916316878677319ca3e81a1a7ee007d40",
+        "requiredConsensus": 1,
+        "signedByHolderIndices": [
+          0
+        ],
+        "networkIds": [
+          "rn-de"
+        ],
+        "networkPolicyIds": {
+          "rn-de": "f772ff542b9e6c763246c7721c39137e668236b516cffe43b5bb53f97088ab0e"
+        },
+        "witnessIds": [
+          "WITNESS-DE-1"
+        ],
+        "witnessFingerprints": {
+          "WITNESS-DE-1": "4881362e95af620f7f7b71f7b5494baad05184064a8bbe52a3aaa91253415d91"
+        }
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d56-url-normalized-otherwise"
     }
   ],
   "reviews": [

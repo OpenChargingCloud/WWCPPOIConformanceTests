@@ -133,6 +133,9 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   evidences, the evidence of `POIHistory` changed and its checkpoints signed again. A `policy` may give `revocations`
   (`keyId`, `invalidFrom`). Those of trust lists (`trustlist-refuse-*`, 13.4) are a table in `tools/vectors/discovery.mjs`,
   each compared with `trustListControl` (`tools/lib/discovery-control.mjs`), which calculates the whole parser.
+  The URLs of a curator fingerprint and of a policy identity (`trustlist-accept-curator-urls-*`, `-network-urls-*`) are
+  normalized as the WHATWG URL standard serializes them (`new URL().href`), Achim's decision of 2026-12-28; no vector holds a
+  character the standard changed its mind about (`^` in a path).
 - **EV Taler** (`poi-evtaler.json`, its section 10): sections 5 to 9 and open point 3 of `concepts/EVTaler.md` of
   WWCP_POI, no part of SPECIFICATION.md - `vectors` (gross rates of the simple profile, step rounded up, session half
   away from zero; calculated with fractions of integers and anchored on the frozen run), plus `payURIs`, `steps`,
@@ -172,10 +175,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 2063 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 2080 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 2020 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+TS 2037 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET

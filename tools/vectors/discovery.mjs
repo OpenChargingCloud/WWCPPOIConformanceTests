@@ -956,6 +956,47 @@ export function discoveryVectors() {
     accepted('clock-errors',         'a discovery list of two witnesses of one organization sharing a key, with a clockErrorMs of 0 and of 300000.', metroWith(list => ({ ...list, witnesses: [ { ...list.witnesses[0], clockErrorMs: 0 }, { ...list.witnesses[0], id: 'WITNESS-DE-2', clockErrorMs: 300000 } ] })));
     accepted('previous-same-signed-at', 'sequence 1 signed at the time the list before was.', { ...napV1Control, previous: { ...napPreviousState, signedAt: T1 } });
 
+    // ---- A URL is normalized as the URL standard of the WHATWG serializes it, as every browser does: scheme and host in lower
+    //      case, the host in Punycode, no default port, dot segments resolved, what is percent-encoded left as it is written.
+    //      Then without its trailing slashes, in ordinal order: the fingerprint of a curator (13.4), the policy of a network (13.3).
+    //      What the standard changed over the years (a ^ in a path) is in none of them: two runtimes may differ on it.
+    S('(`urls` normalized without trailing `/`\n  and sorted in ordinal order, `[]` when absent)', 'the URLs of a curator fingerprint');
+    S('URIs (lowercase scheme and host, no default port) without trailing `/` and sorted in ordinal order', 'the URLs of a policy identity');
+    const OTHERWISE   = 'url-normalized-otherwise';
+    const WHATWG      = 'WHATWG URL Standard, URL serializing (proposed)';
+    const curatorURLs = (id, description, urls, href, deviates) => {
+        const calculated = urls.map(url => new URL(url).href.replace(/\/+$/u, '')).sort(ordinal);
+        if (canonical(calculated) !== canonical(href))
+            fail(`trustlist-accept-curator-urls-${id}: normalized as ${calculated.join(', ')}`);
+        const inputs = { ...metroControl, curator: canonical({ ...JSON.parse(metroAnchorText), urls }) };
+        trustLists.push({ id: `trustlist-accept-curator-urls-${id}`, description: `Accepts a curator anchor ${description}`, basis: `${CURATOR_RULES}; ${WHATWG}`, expected: 'accepted', ...inputs, result: trustListControl(inputs), ...deviating(deviates) });
+    };
+    const METRO = 'https://metrology.example.eu';
+    curatorURLs('port-and-case',      'whose url has an upper case scheme and host, the port 443 and two slashes at its end: its fingerprint is of the url without them.', [ 'HTTPS://METROLOGY.example.eu:443/Poi//' ], [ `${METRO}/Poi` ]);
+    curatorURLs('port-other',         'whose url has the port 8443, which its fingerprint keeps.',                            [ `${METRO}:8443/poi` ],              [ `${METRO}:8443/poi` ]);
+    curatorURLs('host-alone',         'whose url is a host alone, without a slash after it.',                                 [ METRO ],                            [ METRO ]);
+    curatorURLs('dot-segments',       'whose url has dot segments, one of them percent-encoded: they are resolved.',          [ `${METRO}/a/../b/%2e%2e/./poi` ],   [ `${METRO}/poi` ]);
+    curatorURLs('path-umlaut',        'whose url has an umlaut in its path: it is percent-encoded in UTF-8.',                 [ `${METRO}/pr\u00fcfung` ],           [ `${METRO}/pr%C3%BCfung` ]);
+    curatorURLs('escaped-unreserved', 'whose url has a tilde and a letter percent-encoded: they stay as written.',            [ `${METRO}/%7Epoi/%41` ],            [ `${METRO}/%7Epoi/%41` ],             OTHERWISE);
+    curatorURLs('escaped-lower-case', 'whose url is percent-encoded in lower case digits: they stay as written.',             [ `${METRO}/pr%c3%bcfung` ],          [ `${METRO}/pr%c3%bcfung` ],           OTHERWISE);
+    curatorURLs('vertical-bar',       'whose url has a vertical bar in its path: it stays as written.',                       [ `${METRO}/poi|eu` ],                [ `${METRO}/poi|eu` ],                 OTHERWISE);
+    curatorURLs('query-apostrophe',   'whose url has an apostrophe in its path, which stays, and one in its query, which is percent-encoded.', [ `${METRO}/l'eu?of='eu` ], [ `${METRO}/l'eu?of=%27eu` ], OTHERWISE);
+    curatorURLs('host-umlaut',        'whose url has an umlaut in its host: the host is written in Punycode.',                [ 'https://b\u00fccher.example.eu/poi' ], [ 'https://xn--bcher-kva.example.eu/poi' ], OTHERWISE);
+    curatorURLs('host-sharp-s',       'whose url has a sharp s in its host: it is no ss (UTS #46, nontransitional).',         [ 'https://stra\u00dfe.example.eu/poi' ], [ 'https://xn--strae-oqa.example.eu/poi' ], OTHERWISE);
+    curatorURLs('order-normalized',   'whose urls are in another order once normalized: the order is the one of the normalized ones.', [ 'https://Z.example.eu/poi', 'https://a.example.eu/poi' ], [ 'https://a.example.eu/poi', 'https://z.example.eu/poi' ]);
+    curatorURLs('escaped-and-not',    'of two urls, one of them with its tilde percent-encoded: they are two.',               [ `${METRO}/~poi`, `${METRO}/%7Epoi` ], [ `${METRO}/%7Epoi`, `${METRO}/~poi` ], OTHERWISE);
+    curatorRefused('urls-twice-punycode', 'naming one of its urls twice, the second time with its host in Punycode.',         anchor => ({ ...anchor, urls: [ 'https://b\u00fccher.example.eu/poi', 'https://xn--bcher-kva.example.eu/poi' ] }), 'Invalid curator URLs!', OTHERWISE);
+
+    /** The network of the list served at other URLs: the policy its trust anchor is of. */
+    const networkURLs = (id, description, urls, deviates) => {
+        const inputs = metroWith(list => ({ ...list, networks: [ { ...list.networks[0], trustAnchor: { ...list.networks[0].trustAnchor, urls } } ] }));
+        trustLists.push({ id: `trustlist-accept-network-urls-${id}`, description: `Accepts a discovery list of a network ${description}`, basis: `${LIST_RULES}; ${SPEC}, 13.3, "Policy identity"; TrustTransition.PolicyIdOf; trustPolicyId; ${WHATWG}`,
+                          expected: 'accepted', ...inputs, result: trustListControl(inputs), ...deviating(deviates) });
+    };
+    networkURLs('port-and-order', 'served at two urls, the first one with the port 443: its policy names both without it, in their order.', [ 'https://hub.example.de:443/poi/RNs/rn-de', 'https://backup.hub.example.de/poi/RNs/rn-de' ]);
+    networkURLs('host-punycode',  'whose url has its host in Punycode: its policy names it as written.',                 [ 'https://xn--bcher-kva.example.de/poi/RNs/rn-de' ]);
+    networkURLs('escaped',        'whose url has a tilde percent-encoded: its policy names it as written.',              [ 'https://hub.example.de/%7Epoi/RNs/rn-de' ],         OTHERWISE);
+
     // ---- 2. Review-before-trust & selection materialization vectors -------------------------------------------------
 
     // Review list: napListV1 has networks [rn-at (1-of-1), rn-de (2-of-2)] and witnesses [WITNESS-AT-1, WITNESS-DE-1, WITNESS-DE-2].

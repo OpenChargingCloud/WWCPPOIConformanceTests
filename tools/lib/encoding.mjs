@@ -49,7 +49,7 @@ function canonicalString(text) {
         else if (char === '\r')   result += '\\r';
         else if (char === '\t')   result += '\\t';
         else if (code >= 0x20 && code < 0x7f) result += char;
-        else if (char === 'ü' || char === 'ä' || char === 'ö' || char === 'é' || char === '€' || char === '­') result += char;
+        else if (char === 'ü' || char === 'ä' || char === 'ö' || char === 'ß' || char === 'é' || char === '€' || char === '­') result += char;
         else fail(`canonical JSON of U+${code.toString(16).toUpperCase().padStart(4, '0')}: not known to this script, extend canonicalString()`);
     }
     return result + '"';

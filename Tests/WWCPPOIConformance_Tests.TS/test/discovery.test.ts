@@ -136,8 +136,9 @@ describe('poi-discovery.json: curator-signed trust and witness discovery lists a
                 const run = (): JSONObject => runTrustListCase(vector);
 
                 if (deviates(vector)) {
+                    // Of one to be accepted: refused, or taken with another result.
                     if (vector.expected === 'accepted')
-                        expect(run).toThrow();
+                        expect(() => expect(run()).toEqual(vector.result)).toThrow();
                     else
                         run();
                     return;
