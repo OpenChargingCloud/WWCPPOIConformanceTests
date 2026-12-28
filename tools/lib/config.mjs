@@ -69,6 +69,7 @@ export const DEVIATIONS = {
     'head-selection-root':                    { implementations: [ TYPESCRIPT ], anchor: 'd46-head-selection-root' },
     'epoch-snapshot-previous-epoch':          { implementations: [ TYPESCRIPT ], anchor: 'd48-snapshot-previous-epoch' },
     'final-checkpoint-not-of-the-head':       { implementations: [ TYPESCRIPT ], anchor: 'd49-final-checkpoint-not-of-the-head' },
+    'snapshot-of-a-genesis-without-epoch':    { implementations: [ TYPESCRIPT ], anchor: 'd50-snapshot-of-a-genesis-without-epoch' },
 };
 
 export function fail(message) {

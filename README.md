@@ -21,15 +21,15 @@ written down and pinned.
 ## Status
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `9826377`, WWCP_POI.TS `e345837`, Hermod
-`4fa0629a`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET `82cc7c1`). Of the 49
-deviations found, D43 to D46, D48 and D49, all of WWCP_POI.TS, are open, each pinned by its vectors
+`4fa0629a`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET `82cc7c1`). Of the 50
+deviations found, D43 to D46 and D48 to D50, all of WWCP_POI.TS, are open, each pinned by its vectors
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 1845 | 1887 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 1845 | 1844 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 1849 | 1891 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 1849 | 1848 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -108,11 +108,12 @@ Their vectors hold both implementations to it - see
 | D47 | ✅ A snapshot of the genesis of an epoch naming the final checkpoint before with other ETags than its own is taken: **fixed** in WWCP_POI `9826377` (WWCP_POI3) |
 | D48 | A snapshot naming as the epoch before one that is not just before is taken: **open** (WWCP_POI.TS) |
 | D49 | A final checkpoint that is not of the head of whoever takes it is refused: **open** (WWCP_POI.TS) |
+| D50 | A snapshot of the genesis of a later epoch that names no epoch is refused: **open** (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
 D8, D9, D10 and D12 to D41 are new and fixed, D29 to D39 the parity decisions of WWCP_POI.TS 0.8.0, made into vectors
-before the fixes; D42 to D49 are new, D42 and D47 fixed. Which of its 23 findings the vectors
+before the fixes; D42 to D50 are new, D42 and D47 fixed. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other

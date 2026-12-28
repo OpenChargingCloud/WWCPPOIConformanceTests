@@ -72,6 +72,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D47](#d47-snapshot-previous-etags) | ✅ A snapshot of the genesis of an epoch naming the final checkpoint before with other ETags than its own is taken: **fixed** in WWCP_POI `9826377` | WWCP_POI3 | `history-epoch-snapshot-previous-other-etags` | low | new |
 | [D48](#d48-snapshot-previous-epoch) | A snapshot naming as the epoch before one that is not just before is taken: **open** | WWCP_POI.TS | `history-epoch-snapshot-previous-not-before` | low | new |
 | [D49](#d49-final-checkpoint-not-of-the-head) | A final checkpoint that is not of the head of whoever takes it is refused: **open** | WWCP_POI.TS | `history-final-checkpoint-commits-following`, `history-final-checkpoint-commits-beside` | medium | new |
+| [D50](#d50-snapshot-of-a-genesis-without-epoch) | A snapshot of the genesis of a later epoch that names no epoch is refused: **open** | WWCP_POI.TS | `history-epoch-snapshot-without-epoch` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -113,11 +114,11 @@ Achim made for WWCP_POI.TS 0.8.0 (2026-12-13, `docs/parity-decisions-0.8.0.md` o
 differed, he decided which is right, and the vectors were made before the fixes. D29 to D35, D37 and D38 are WWCP_POI3's;
 all are fixed, D38 in WWCP_POI `aa474ac`, the others in WWCP_POI `62ca911`. D36 was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d9bccbd`. D39, P12, is
 WWCP_POI.TS's: it dropped its check of a declared algorithm until the specification named the algorithms, which
-WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. D41, found by WWCP_POI.TS comparing its ownership checks with WWCP_POI3 9634070 on generated cases (2026-12-22), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d889c35`, which its vector was made after; WWCP_POI.TS 0.9.0 still has it. D42 to D48, found by the vectors of what the commits, checkpoints and snapshots of a history are refused for (2026-12-28), and D49, which SPECIFICATION.md 11.2 decided the same day: D42 and D47 are WWCP_POI3's, fixed in WWCP_POI `9826377`, the others are WWCP_POI.TS's and open. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
+WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, found by WWCP_POI Analyse writing the calibration laboratories (2026-12-20), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `77a31ba`: what "compared without case" means beyond ASCII, which Achim decided as WWCP_POI3 compares, `StringComparison.OrdinalIgnoreCase`. D41, found by WWCP_POI.TS comparing its ownership checks with WWCP_POI3 9634070 on generated cases (2026-12-22), was WWCP_POI.TS's and is fixed in WWCP_POI.TS `d889c35`, which its vector was made after; WWCP_POI.TS 0.9.0 still has it. D42 to D48, found by the vectors of what the commits, checkpoints and snapshots of a history are refused for (2026-12-28), and D49, which SPECIFICATION.md 11.2 decided the same day: D42 and D47 are WWCP_POI3's, fixed in WWCP_POI `9826377`, the others are WWCP_POI.TS's and open. So is D50, found by WWCP_POI.TS fixing D46, which Achim decided as WWCP_POI3 does. Two decisions needed no deviation: a byte sequence that is no UTF-8 both refuse
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 1845 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 1849 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
 - and both agree on every one of them but those of the open deviations (see
@@ -1418,6 +1419,22 @@ final checkpoint '...' does not name the head of the epoch 1!"
 commit is not the head there". Before, it did not say ([O8](#o8-final-checkpoint-not-of-the-head)).
 
 **Why it matters:** medium: a server that took one commit the RNO did not have stays in the old epoch for good.
+
+
+<a id="d50-snapshot-of-a-genesis-without-epoch"></a>
+## D50. A snapshot of the genesis of a later epoch that names no epoch
+
+**Vectors:** `history-epoch-snapshot-without-epoch` of `poi-histories.json`. A snapshot of the genesis of the second epoch
+without its `epoch`. WWCP_POI3 takes it, with the epoch and the profiles its genesis names, and so does
+`selectCanonicalHead` of WWCP_POI.TS (`head-selection-epoch-snapshot-without-epoch`); `History.fromSnapshot` of WWCP_POI.TS
+takes it for one of the first epoch and refuses it: "The genesis '...' of the snapshot is not one of its epoch 1!"
+
+**Where:** SPECIFICATION.md 11.3 names the `epoch` of a snapshot, not what one without it means. Achim decided (2026-12-28)
+that it is taken: the genesis names its epoch and its profiles itself, and is identified over both. The snapshot of a
+later commit, which names the number of its epoch alone, both refuse without it
+(`history-epoch-snapshot-of-a-later-commit-without-epoch`).
+
+**Why it matters:** low (interop): a snapshot one of the two takes the other one refuses.
 
 
 ## What both do alike

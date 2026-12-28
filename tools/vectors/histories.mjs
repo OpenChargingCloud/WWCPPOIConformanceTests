@@ -1754,6 +1754,11 @@ function signedHistories() {
     // nothing else.
     const previousOf2           = epochs.epoch.previous;
     const snapshot2WithPrevious = snapshotOfGenesis2('epoch-2-snapshot-previous', { epochOf: { epoch: 2, profiles: profilesOf2, previous: previousOf2 } });
+    // Without its epoch, the snapshot of the genesis of a later epoch is taken: its commit names the epoch and its profiles
+    // itself, which identify it. One of a later commit is not: that one names the number of its epoch alone.
+    const snapshot2WithoutEpoch = epochs.keepDocument('epoch-2-snapshot-without-epoch', without(JSON.parse(epochs.documents[snapshot2]), 'epoch'));
+    replay('history-epoch-snapshot-without-epoch', epochs, 'accepted', 'A history started from a snapshot of the genesis of the second epoch that names no epoch: taken, its genesis names the epoch and its profiles itself.', `${B('11.3')}; ${B('10.5')}`,
+           { steps: [ { op: 'fromSnapshot', document: snapshot2WithoutEpoch }, atGenesis2 ], ...deviation('snapshot-of-a-genesis-without-epoch') });
     replay('epoch-snapshot-previous', epochs, 'accepted', 'A history started from a snapshot of the genesis of the second epoch, the snapshot naming with its epoch the final checkpoint of the epoch before: taken, its head the genesis.', `${B('11.3')}; ${B('10.5')}`,
            { steps: [ { op: 'fromSnapshot', document: snapshot2WithPrevious }, atGenesis2 ] });
     replay('epoch-snapshot-previous-property-unknown', epochs, 'refused', "A history started from a snapshot of the genesis of the second epoch, the snapshot naming the epoch before with a property 'comment' besides its number, final checkpoint and ETags: the epoch before names nothing else. As it is, it is taken.", `${B('11.3')}; ${B('10.5')}`,
@@ -1882,6 +1887,15 @@ function signedHistories() {
           headReason: id => ({ csharp: `The signature algorithm 'Ed448' of a signature of the change set of the commit '${id}' is not one of the epoch 3, Ed25519!`, typescript: `The signature algorithm 'Ed448' of the change set of '${id}' is not allowed in epoch 3!` }) });
 
     epochs.take('epoch-3-commit-1', commitOf3());
+    {
+        const later = { commit: JSON.parse(epochs.documents['epoch-3-commit-1']), roamingNetwork: epochs.head.content };
+        epochVectors.push(
+            { id: 'epoch-snapshot-of-a-later-commit-without-epoch', description: 'A snapshot of revision 1 of the third epoch that names no epoch: the commit names the number of its epoch, but not its profiles. Naming the epoch and its profiles, it is taken.',
+              basis: `${B('11.3')}; ${B('10.5')}`, document: epochs.keepDocument('epoch-3-snapshot-commit-1-without-epoch', later),
+              control: epochs.keepDocument('epoch-3-snapshot-commit-1', { ...later, epoch: { epoch: 3, profiles: epochs.epoch.profiles } }),
+              reason:     id => ({ csharp: `The commit '${id}' is no commit of the epoch 1 of the snapshot, with its profiles!`, typescript: `The commit '${id}' is one of the epoch 3, but this history is of the epoch 1!` }),
+              headReason: id => ({ csharp: `The commit '${id}' is no commit of the epoch 1 of the snapshot, with its profiles!`, typescript: `The root commit '${id}' does not match epoch 1!` }) });
+    }
 
     epochs.keep('epoch-3-checkpoint-1', epochs.checkpoint({ createdAt: minute(6), signers: by(alphaParty) }));
     E.refused('epoch-later-checkpoint-algorithm-of-before', 'A later checkpoint of the third epoch, signed with ES256, an algorithm of the second epoch only: every checkpoint but the first is signed with the algorithms of its own epoch.', `${B('11.3')}; csharp-review 14`,
@@ -2314,13 +2328,13 @@ function signedHistories() {
     const [ firstRev2, secondRev2 ] = idA2 < idB2 ? [ idA2, idB2 ] : [ idB2, idA2 ];
 
     const headSelections = [];
-    const headSelection = (id, description, basis, { root = 'genesis', commits, checkpoints = [], attestations, at = minute(15), tips, deviates }) => {
+    const headSelection = (id, description, basis, { history = qhHistory, root = 'genesis', commits, checkpoints = [], attestations, at = minute(15), tips, deviates }) => {
         const head = tips[0];
         headSelections.push({
             id,
             description,
             basis,
-            history:       qhHistory.id,
+            history:       history.id,
             expected:      'accepted',
             root,
             commits,
@@ -2714,6 +2728,9 @@ function signedHistories() {
            { steps: [ { op: 'fromSnapshot', document: 'genesis' }, ...forkAB.map(name => ({ op: 'append', document: name })), { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-alpha' }, { op: 'takeCheckpoint', document: 'checkpoint-branch-a-2-beta' } ], ...deviation('checkpoint-given-again') });
 
     // The snapshots and commits of an epoch, of the history-epochs.
+    headSelection('head-selection-epoch-snapshot-without-epoch', 'The head after a snapshot of the genesis of the second epoch that names no epoch: its genesis, which names the epoch and its profiles itself, signed by one of the two holders of the quorum.', `${B('11.3')}; ${B('10.5')}`,
+                  { history: epochs, root: 'epoch-2-snapshot-without-epoch', commits: [],
+                    tips: [ { commitId: JSON.parse(epochs.documents['epoch-2-snapshot-without-epoch']).commit['@id'], revision: 0, quorumAnchoredRevision: null } ] });
     for (const { id, description, basis, ...more } of epochVectors)
         (more.root === undefined ? rootRefused : refusedAfter)(id, description, basis, { history: epochs, ...more });
     rootRefused('epoch-snapshot-property-unknown', "A snapshot of the genesis of the second epoch naming its epoch with a property 'comment' besides its number and profiles. As it is, it is taken.", `${B('11.1')}; ${B('10.5')}`,
@@ -4127,7 +4144,7 @@ function signedHistories() {
 
     // Which tip leads, calculated a second time of the documents of the history alone, every signature verified.
     for (const vector of headSelections.filter(vector => vector.expected === 'accepted')) {
-        const result = headSelectionControl(vector, qhHistory.documents);
+        const result = headSelectionControl(vector, histories.find(history => history.id === vector.history).documents);
         if (canonical(result) !== canonical(vector.result))
             fail(`control: ${vector.id} gives ${canonical(result)}, not ${canonical(vector.result)}`);
     }
