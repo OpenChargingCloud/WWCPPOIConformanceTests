@@ -12906,10 +12906,6 @@
         "keyFormat": "spki-der",
         "keyId": "e0cb4e3a799e5d9e59e0489065fd0937d6245491a3a1348ea9fa88f215ba9c81"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d60-basic-constraints-writing-false",
       "control": {
         "trust": {
           "anchor": {

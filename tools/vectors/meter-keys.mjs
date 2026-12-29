@@ -553,7 +553,7 @@ const REFUSED = {
         [ 'leaf-usage-octets',     'A meter certificate whose keyUsage is an OCTET STRING.', `${CERTIFICATE} is invalid: ` ],
         [ 'leaf-usage-not-der',    'A meter certificate whose keyUsage has one byte after its BIT STRING.', `${CERTIFICATE} is invalid: ` ],
         [ 'leaf-usage-empty',      'A meter certificate whose keyUsage is empty.', `${CERTIFICATE} is invalid: ` ],
-        [ 'leaf-basic-false',      'A meter certificate whose basicConstraints writes cA as FALSE, its default, which DER omits.', `${CERTIFICATE} ${NO_BASIC}`, { deviates: 'basic-constraints-writing-false' } ],
+        [ 'leaf-basic-false',      'A meter certificate whose basicConstraints writes cA as FALSE, its default, which DER omits.', `${CERTIFICATE} ${NO_BASIC}` ],
         [ 'leaf-basic-true-1',     'A meter certificate whose basicConstraints writes a BOOLEAN of 01, TRUE in BER, not in DER.', `${CERTIFICATE} ${NO_BASIC}` ],
         [ 'leaf-basic-null',       'A meter certificate whose basicConstraints is NULL.', `${CERTIFICATE} is invalid: ` ],
         [ 'leaf-basic-empty',      'A meter certificate whose basicConstraints is empty.', `${CERTIFICATE} is invalid: ` ],

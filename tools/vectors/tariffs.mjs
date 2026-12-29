@@ -589,7 +589,8 @@ function tariffVectors() {
            "is not before the tariff's validUntil");
 
     // The start of the session decides whether a tariff applies, of its first period, also a reservation: one beginning
-    // before its validUntil and ending after it is priced whole (Achim, 2026-12-29, O10), where 14.8 asks for the whole slice.
+    // before its validUntil and ending after it is priced whole (Achim, 2026-12-29, O10).
+    quoted(SPEC, '`periods[0].startTimestamp` < `tariff.validUntil`, each when given', 'the validity of a tariff');
     for (const [ id, description, validUntil ] of [
         [ 'past-valid-until',           'One period of 30 minutes, the tariff valid until its 15th: priced whole, as it begins before the validUntil.', '2026-10-17T11:45:00.000Z' ],
         [ 'past-valid-until-at-once',   'One period of 30 minutes, the tariff valid until a millisecond after its start: priced whole.',               '2026-10-17T11:30:00.001Z' ],
@@ -599,7 +600,7 @@ function tariffVectors() {
                  tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ], { validUntil }) },
                buildResult('EUR', { energy: '10', chargingSec: '1800' }, [
                    { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.40', vat: '19' },
-               ]), `${BASIS} (proposed)`);
+               ]));
 
     // Also where a slice begins after the validUntil: at the next period, at a local midnight (D62).
     for (const [ id, description, validUntil, seconds, ...periods ] of [
@@ -615,7 +616,7 @@ function tariffVectors() {
                  tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ], { validUntil }) },
                buildResult('EUR', { energy: '10', chargingSec: seconds }, [
                    { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.40', vat: '19' },
-               ]), `${BASIS} (proposed)`, 'tariff-validity-of-every-slice');
+               ]), BASIS, 'tariff-validity-of-every-slice');
 
     // A reservation counts: it begins the session (Achim, 2026-12-29), the charging after it may begin at the validUntil.
     accept('past-valid-until-reservation', 'A reservation of 15 minutes and the charging after it, the tariff valid until the charging begins: both priced, as the reservation begins the session.',
@@ -630,7 +631,7 @@ function tariffVectors() {
            buildResult('EUR', { energy: '10', chargingSec: '1800', reservationSec: '900' }, [
                { source: 'tariff', elementIndex: 0, dimension: 'TIME',   raw: '900',   step: '60', price: '2.00', vat: '19' },
                { source: 'tariff', elementIndex: 1, dimension: 'ENERGY', raw: '10000', step: '1',  price: '0.40', vat: '19' },
-           ]), `${BASIS} (proposed)`, 'tariff-validity-of-every-slice');
+           ]), BASIS, 'tariff-validity-of-every-slice');
 
     refuse('refused-partial-offer-without-base-tariff',
            'Offer with its own chargingTariff ends mid-session (notAfter 18:30Z) and no base tariff was supplied for 18:30-19:00Z.',
@@ -770,6 +771,15 @@ function tariffVectors() {
     const fromTen = { ...plain, tariff: makeTariff([ perKWh() ], { validFrom: '2026-10-17T10:00:00.000Z', validUntil: '2026-10-17T10:30:00.000Z' }) };
     refusedRequest('before-tariff-valid-from', 'The session starts a millisecond before the validFrom of the tariff.', request => ({ ...request, periods: [ { ...request.periods[0], startTimestamp: '2026-10-17T09:59:59.999Z' } ] }), "Period 0: slice at '2026-10-17T09:59:59.999Z' is before the tariff's validFrom '2026-10-17T10:00:00.000Z'!", fromTen);
     refusedRequest('reservation-before-tariff-valid-from', 'The tariff is valid from a time within the reservation, before the charging: the reservation begins the session.', request => ({ ...request, tariff: { ...request.tariff, validFrom: '2026-10-17T09:40:00.000Z' } }), "Period 0: slice at '2026-10-17T09:30:00.000Z' is before the tariff's validFrom '2026-10-17T09:40:00.000Z'!", { ...reserved, tariff: { ...reserved.tariff, validFrom: '2026-10-17T09:30:00.000Z' } });
+    const ownPrice = (more) => makeOffer('own-price', { chargingTariff: { currency: 'EUR', elements: [ { priceComponents: [ { type: 'ENERGY', price: dec('0.30'), vat: 19, stepSize: 1 } ] } ] }, ...more });
+    const thenBase = { periods: [ session(15), { ...session(30), startTimestamp: '2026-10-17T10:15:00.000Z' } ], offer: ownPrice({ notAfter: '2026-10-17T10:15:00.000Z' }), tariff: makeTariff([ perKWh() ], { validFrom: '2026-10-17T10:00:00.000Z' }) };
+    refusedRequest('tariff-valid-during-offer', 'An offer of its own price for the first of two periods, the tariff pricing the second valid from a time within the first: the session begins before it.', request => ({ ...request, tariff: { ...request.tariff, validFrom: '2026-10-17T10:10:00.000Z' } }), "Period 0: slice at '2026-10-17T10:00:00.000Z' is before the tariff's validFrom '2026-10-17T10:10:00.000Z'!", thenBase, 'tariff-validity-of-every-slice');
+    refusedRequest('discount-of-tariff-over', 'A discount throughout the session, of a tariff that is over as the session begins.', request => ({ ...request, tariff: { ...request.tariff, validUntil: '2026-10-17T10:00:00.000Z' } }), "Period 0: slice at '2026-10-17T10:00:00.000Z' is not before the tariff's validUntil '2026-10-17T10:00:00.000Z'!", { ...discounted, tariff: makeTariff([ perKWh() ], { validUntil: '2026-10-17T10:00:00.001Z' }) });
+    accept('offer-throughout-tariff-over', 'An offer of its own price throughout the session, the tariff given along with it over since the day before: its validity is not evaluated.',
+           { ...plain, offer: ownPrice(), tariff: makeTariff([ perKWh() ], { validUntil: '2026-10-16T00:00:00.000Z' }) },
+           buildResult('EUR', { energy: '10', chargingSec: '1800' }, [
+               { source: 'offer', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.30', vat: '19' },
+           ]));
     refusedRequest('tariff-valid-until-24-hours', 'The validUntil of the tariff is at 24:00.', request => ({ ...request, tariff: { ...request.tariff, validUntil: '2026-10-17T24:00:00.000Z' } }), "Invalid end of the validity '2026-10-17T24:00:00.000Z'!", fromTen);
     refusedRequest('tariff-created-24-hours', 'The tariff was created at 24:00.', request => ({ ...request, tariff: { ...request.tariff, created: '2025-12-31T24:00:00.000Z' } }), "Invalid creation timestamp '2025-12-31T24:00:00.000Z'!", fromTen);
 
@@ -790,6 +800,18 @@ function tariffVectors() {
     const daily = (restrictions) => ({ ...plain, tariff: makeTariff([ perKWh({ restrictions }) ]) });
     refusedRequest('start-time-24-hours', 'An element from 24:00 on.', () => daily({ startTime: '24:00' }), "Invalid startTime '24:00', expected HH:mm!", daily({ startTime: '00:00' }));
     refusedRequest('end-time-24-hours',   'An element until 24:00, which is written 00:00.', () => daily({ startTime: '08:00', endTime: '24:00' }), "Invalid endTime '24:00', expected HH:mm!", daily({ startTime: '08:00', endTime: '00:00' }));
+
+    // ---- The first and the last day of the calendar
+    quoted(SPEC, '`0001-01-01` and `9999-12-31`', 'the days at both ends of the calendar');
+    const edge = (id, description, startTimestamp, endTimestamp, chargingSec, { elementIndex = 0, price = '0.40', ...more } = {}) =>
+        accept(id, description, { ...plain, ...more, periods: [ { startTimestamp, endTimestamp, energyKWh: dec('10.000') } ] },
+               buildResult('EUR', { energy: '10', chargingSec }, [ { source: 'tariff', elementIndex, dimension: 'ENERGY', raw: '10000', step: '1', price, vat: '19' } ]));
+    edge('first-day', 'A session of the first half hour of the year 1.', '0001-01-01T00:00:00.000Z', '0001-01-01T00:30:00.000Z', '1800');
+    edge('last-day',  'A session of the last hour of the year 9999, but its last millisecond.', '9999-12-31T23:00:00.000Z', '9999-12-31T23:59:59.999Z', '3599.999');
+    edge('last-day-next-in-time-zone', 'A session of the last hour of Friday, 9999-12-31, in UTC: in Berlin it is the Saturday after it, which has a price of its own.',
+         '9999-12-31T23:00:00.000Z', '9999-12-31T23:59:59.999Z', '3599.999',
+         { timeZone: 'Europe/Berlin', price: '0.25',
+           tariff: makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.25'), vat: 19, stepSize: 1 } ], restrictions: { daysOfWeek: [ 'SATURDAY' ] } }, perKWh() ]) });
 
     // ---- What a decimal holds, given and calculated on the way
     quoted(SPEC, 'A number given, or calculated on the way, which it does not hold MUST be', 'the range of the arithmetic');

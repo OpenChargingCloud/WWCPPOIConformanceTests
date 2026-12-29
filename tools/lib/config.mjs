@@ -63,8 +63,7 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'basic-constraints-writing-false':       { implementations: [ CSHARP ],     anchor: 'd60-basic-constraints-writing-false' },
-    'tariff-validity-of-every-slice':        { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd62-tariff-validity-of-every-slice' },
+    'tariff-validity-of-every-slice':        { implementations: [ TYPESCRIPT ], anchor: 'd62-tariff-validity-of-every-slice' },
 };
 
 export function fail(message) {

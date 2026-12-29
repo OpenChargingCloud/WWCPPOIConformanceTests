@@ -20,16 +20,16 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `d063004`, WWCP_POI.TS `4ed1977`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `49f2971`, WWCP_POI.TS `4ed1977`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 62 deviations found, 2 are open, D60 and D62
+`82cc7c1`). Of the 62 deviations found, 1 is open, D62, in WWCP_POI.TS
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2288 | 2330 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2288 | 2287 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2294 | 2336 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2294 | 2293 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -118,14 +118,14 @@ Their vectors hold both implementations to it - see
 | D57 | ✅ A timestamp at `24:00:00.000` is taken, as midnight of the next day: **fixed** in WWCP_POI `d063004` (WWCP_POI3) |
 | D58 | ✅ The mode of a charging session period is taken with a sign, with a space, or naming two: **fixed** in WWCP_POI `d063004` (WWCP_POI3) |
 | D59 | ✅ A number above the largest decimal is not refused: the calculation of a session throws: **fixed** in WWCP_POI `d063004` (WWCP_POI3) |
-| D60 | A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken (WWCP_POI3) |
+| D60 | ✅ A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken: **fixed** in WWCP_POI `49f2971` (WWCP_POI3) |
 | D61 | ✅ A public URL with a backslash in its path is taken: **fixed** in WWCP_POI.TS `e5520d3` (WWCP_POI.TS) |
-| D62 | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it (both) |
+| D62 | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it (WWCP_POI.TS; of both before, fixed in WWCP_POI `49f2971`) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
 D8, D9, D10 and D12 to D41 are new and fixed, D29 to D39 the parity decisions of WWCP_POI.TS 0.8.0, made into vectors
-before the fixes; D42 to D59 and D61 are new and fixed, D60 and D62 new and open. Which of its 23 findings the vectors
+before the fixes; D42 to D61 are new and fixed, D62 is new and open. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other
