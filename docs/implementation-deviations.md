@@ -146,7 +146,8 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O7](#o7-ordinal-ignore-case), what `OrdinalIgnoreCase` folds on which platform, and
 [O8](#o8-final-checkpoint-not-of-the-head), a final checkpoint that is not of the head, decided since, and
 [O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, and
-[O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided since (D62).
+[O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided since (D62), and
+[O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one.
 
 
 <a id="d1-lenient-json"></a>
@@ -2118,6 +2119,15 @@ is refused, as both do.
 14.8 is to say so in words of its own: its `sessionStart`, which durations are counted from, passes over reservations. One case
 follows and has no vector before the specification is written: an offer pricing the beginning of a session, its tariff becoming valid only
 before the offer ends, is priced by both today (probed), and refused then.
+
+<a id="o11-equal-power-limits"></a>
+### O11. A tariff element whose least and greatest power are one
+
+SPECIFICATION.md 14.8 lets a power be below `maxPower`, with one exception: `minPower == maxPower == 0` and `powerW == 0`; of
+`minCurrent` and `maxCurrent` alike. Found by WWCP_POI (2026-12-29): both implementations take the exception for any two equal
+limits. An element of `minPower` and `maxPower` 11000 prices a period of 11000 W, where the text says that it never applies; the
+same of 16 A. Probed with WWCP_POI.TS and read in both (`sessionCost.ts`, `ChargingSessionCost.cs`); one of 10000 to 11000 W
+does not apply at 11000 W, as the text says. Of no vector before it is decided which of the two is meant.
 
 ## The findings of csharp-review and their vectors
 
