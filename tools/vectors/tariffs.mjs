@@ -788,6 +788,26 @@ function tariffVectors() {
     refusedRequest('missing-current-for-restriction', 'An element has a maxCurrent, the period names no currentA.', request => ({ ...request, periods: [ session(30) ] }), "Period 0: missing 'currentA' required to evaluate current restrictions!", byCurrent);
     const leastCurrent = { periods: [ session(30, { currentA: 16 }) ], tariff: makeTariff([ { priceComponents: [ { type: 'MIN_CURRENT', price: dec('0.05'), vat: 19, stepSize: 1 } ] } ]) };
     refusedRequest('missing-current-for-min-current', 'An element bills MIN_CURRENT, the period names no currentA.', request => ({ ...request, periods: [ session(30) ] }), "Period 0: missing 'currentA' required to bill a MIN_CURRENT price component!", leastCurrent);
+    // ---- The least and the greatest power, or current, of an element: the greatest is not one of it, unless both are one (O11).
+    const between = (id, description, limits, given, applies) =>
+        accept(id, description,
+               { periods: [ session(30, given) ], tariff: makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.25'), vat: 19, stepSize: 1 } ], restrictions: limits }, perKWh() ]) },
+               buildResult('EUR', { energy: '10', chargingSec: '1800' }, [
+                   { source: 'tariff', elementIndex: applies ? 0 : 1, dimension: 'ENERGY', raw: '10000', step: '1', price: applies ? '0.25' : '0.40', vat: '19' },
+               ]));
+    between('power-of-equal-limits',         'An element of minPower and maxPower 11000 W applies to a period of 11000 W.',             { minPower: 11000, maxPower: 11000 },             { powerW: 11000 },              true);
+    between('power-equal-limits-written-otherwise', 'The same, minPower written 11000.0 and the power of the period 11000.00.',         { minPower: dec('11000.0'), maxPower: 11000 },    { powerW: dec('11000.00') },    true);
+    between('power-above-equal-limits',      'An element of minPower and maxPower 11000 W does not apply to one of 11000.001 W.',       { minPower: 11000, maxPower: 11000 },             { powerW: dec('11000.001') },   false);
+    between('power-below-equal-limits',      'An element of minPower and maxPower 11000 W does not apply to one of 10999.999 W.',       { minPower: 11000, maxPower: 11000 },             { powerW: dec('10999.999') },   false);
+    between('power-zero-of-equal-limits',    'An element of minPower and maxPower 0 W applies to a period of 0 W.',                     { minPower: 0, maxPower: 0 },                     { powerW: 0 },                  true);
+    between('power-at-min-power',            'An element from 10000 W up to 11000 W applies to a period of 10000 W.',                   { minPower: 10000, maxPower: 11000 },             { powerW: 10000 },              true);
+    between('power-at-max-power',            'An element from 10000 W up to 11000 W does not apply to a period of 11000 W.',            { minPower: 10000, maxPower: 11000 },             { powerW: 11000 },              false);
+    between('power-at-max-power-alone',      'An element of a maxPower of 11000 W and no minPower does not apply to a period of 11000 W.', { maxPower: 11000 },                           { powerW: 11000 },              false);
+    between('current-of-equal-limits',       'An element of minCurrent and maxCurrent 16 A applies to a period of 16 A.',               { minCurrent: 16, maxCurrent: 16 },               { currentA: 16 },               true);
+    between('current-above-equal-limits',    'An element of minCurrent and maxCurrent 16 A does not apply to one of 16.001 A.',         { minCurrent: 16, maxCurrent: 16 },               { currentA: dec('16.001') },    false);
+    between('current-zero-of-equal-limits',  'An element of minCurrent and maxCurrent 0 A applies to a period of 0 A.',                 { minCurrent: 0, maxCurrent: 0 },                 { currentA: 0 },                true);
+    between('current-at-max-current',        'An element from 6 A up to 16 A does not apply to a period of 16 A.',                      { minCurrent: 6, maxCurrent: 16 },                { currentA: 16 },               false);
+
     const PRECISION = (seconds) => `Duration restriction '${seconds}' has sub-100ns precision or exceeds supported range!`;
     const lasting = (restrictions) => ({ ...plain, tariff: makeTariff([ perKWh(), { priceComponents: [ { type: 'TIME', price: dec('6.00'), vat: 19, stepSize: 1 } ], restrictions } ]) });
     refusedRequest('min-duration-8-places',   'A minDuration of 8 decimal places: 100 ns are the 7th one.', () => lasting({ minDuration: dec('600.00000001') }), PRECISION('600.00000001'), lasting({ minDuration: dec('600.0000001') }));

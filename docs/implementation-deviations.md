@@ -130,7 +130,7 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2294 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2306 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
 - and both agree on every one of them but the 5 of D62 (see
@@ -147,7 +147,8 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O8](#o8-final-checkpoint-not-of-the-head), a final checkpoint that is not of the head, decided since, and
 [O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, and
 [O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided since (D62), and
-[O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one.
+[O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one, decided since, and
+[O12](#o12-zero-energy-and-duration), one whose energy and duration are limited to 0.
 
 
 <a id="d1-lenient-json"></a>
@@ -2136,7 +2137,29 @@ SPECIFICATION.md 14.8 lets a power be below `maxPower`, with one exception: `min
 `minCurrent` and `maxCurrent` alike. Found by WWCP_POI (2026-12-29): both implementations take the exception for any two equal
 limits. An element of `minPower` and `maxPower` 11000 prices a period of 11000 W, where the text says that it never applies; the
 same of 16 A. Probed with WWCP_POI.TS and read in both (`sessionCost.ts`, `ChargingSessionCost.cs`); one of 10000 to 11000 W
-does not apply at 11000 W, as the text says. Of no vector before it is decided which of the two is meant.
+does not apply at 11000 W, as the text says.
+
+**Decided** (Achim, 2026-12-29): the text follows the implementations, an element that never applies is meant by nobody. 14.8 is
+changed in WWCP_POI, neither implementation. The vectors, of `poi-tariffs.json`, hold both as they are:
+
+| Limits | Applies | Does not apply |
+|---|---|---|
+| 11000 W to 11000 W | 11000 W: `tariff-power-of-equal-limits`, `tariff-power-equal-limits-written-otherwise` (`11000.0`, `11000.00`) | `tariff-power-above-equal-limits`, `tariff-power-below-equal-limits` |
+| 0 W to 0 W | 0 W: `tariff-power-zero-of-equal-limits` | |
+| 10000 W to 11000 W | 10000 W: `tariff-power-at-min-power` | 11000 W: `tariff-power-at-max-power` |
+| up to 11000 W | | 11000 W: `tariff-power-at-max-power-alone` |
+| 16 A to 16 A | 16 A: `tariff-current-of-equal-limits` | `tariff-current-above-equal-limits` |
+| 0 A to 0 A | 0 A: `tariff-current-zero-of-equal-limits` | |
+| 6 A to 16 A | | 16 A: `tariff-current-at-max-current` |
+
+<a id="o12-zero-energy-and-duration"></a>
+### O12. A tariff element whose energy and duration are limited to 0
+
+Found with the vectors of O11 (2026-12-29): both implementations have an exception 14.8 does not name. An element of
+`minEnergy == maxEnergy == 0` applies to a period without energy at the cumulative energy 0, one of `minDuration == maxDuration == 0`
+to a period without duration as the session starts. By the text (`cumulativeEnergyWh < maxEnergy`, `elapsedSeconds < maxDuration`)
+neither ever applies. Probed in both with a `FLAT` of such an element. Any other equal limits of energy or duration never apply, in the text as in
+both. Not decided, so no vector holds it.
 
 ## The findings of csharp-review and their vectors
 
