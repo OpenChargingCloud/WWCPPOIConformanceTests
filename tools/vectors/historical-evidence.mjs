@@ -21,7 +21,7 @@
 // POIHistory of ChargyWebApp changed, checkpoints signed again with its public seeds: 42 and 44 of the operator, 151 of the
 // witness. A document is given along with what it changes from another one, which verifierVectors() checks.
 
-import { CONTEXT, CONTEXTS, CSHARP, SPEC, TYPESCRIPT, deviation, without } from '../lib/config.mjs';
+import { CONTEXT, CONTEXTS, CSHARP, SPEC, TYPESCRIPT, without } from '../lib/config.mjs';
 import { ed25519, sha256 } from '../lib/crypto.mjs';
 import { copyOf, hashOf, mth } from '../lib/encoding.mjs';
 import { quoted } from '../lib/io.mjs';
@@ -136,9 +136,9 @@ function historicalEvidenceVectors({ accept, refuse, ref, at, bootstrapOf, basis
     const caseOf     = (name, { trust = CURRENT, policy, ...request } = {}) =>
         ({ trust, evidence: typeof name === 'string' ? ref(FILE, `/${name}`) : name, request: { evseId: evse, meterSerialNumber: serial, measurementTimes: [ history.begin, history.end ], keyFormat: 'spki-der', ...request },
            ...(policy === undefined ? {} : { policy }) });
-    const refused    = (id, description, name, control, reason, documentChanges, more = {}, deviates) =>
+    const refused    = (id, description, name, control, reason, documentChanges, more = {}) =>
         refuse({ id: `historical-${id}`, kind: 'historicalMeterEvidence', basis: B, description, ...caseOf(name, more), control: caseOf(control, more),
-                 ...(typeof reason === 'string' ? { reason } : { reasons: reason }), changes: [ '/evidence/pointer' ], documentChanges, ...(deviates === undefined ? {} : deviation(deviates)) });
+                 ...(typeof reason === 'string' ? { reason } : { reasons: reason }), changes: [ '/evidence/pointer' ], documentChanges });
     const keyOf      = (name, index) => document(name).versions[index].chargingStationProof.roamingNetwork.chargingStationOperators[0].chargingPools[0].chargingStations['@leaves'][0]['@entity'].EVSEs[0].energyMeter.publicKeys[0]['@id'];
     const taken      = (id, description, given, publications, keyIds, meterId = 'DE*POI*M1') =>
         accept({ id: `historical-${id}`, kind: 'historicalMeterEvidence', basis: B, description, ...given,
@@ -159,8 +159,8 @@ function historicalEvidenceVectors({ accept, refuse, ref, at, bootstrapOf, basis
     refused('version-no-object',             'A further version that is a text.',                           'versionNoObject',        'plain',    'A historical station version must be a JSON object!', [ '/versions/1' ]);
     refused('version-property-unknown',      'A version with a further property.',                          'versionPropertyUnknown', 'plain',    "A historical station version must not name the property 'comment'!", [ '/versions/0/comment' ]);
     refused('version-proof-missing',         'A version without the proof of its station.',                 'stationProofMissing',    'plain',    by('A historical station version gives the proof of its station!', 'A historical station proof must be a JSON object!'), [ '/versions/0/chargingStationProof' ]);
-    refused('version-commit-proof-text',     'A version whose commit proof is a text.',                     'commitProofNoObject',    'plain',    by('The commit proof of a historical station version must be a JSON object!', 'A proof of a commit must be a JSON object!'), [ '/versions/0/commitProof' ]);
-    refused('version-commit-proof-text-unused', 'A version no reading is of, its commit proof a text: the evidence is refused as a whole.', 'unusedCommitProof', 'rotation', 'The commit proof of a historical station version must be a JSON object!', [ '/versions/1/commitProof' ], { measurementTimes: [ history.begin ] }, 'historical-commit-proof-unread');
+    refused('version-commit-proof-text',     'A version whose commit proof is a text.',                     'commitProofNoObject',    'plain',    'The commit proof of a historical station version must be a JSON object!', [ '/versions/0/commitProof' ]);
+    refused('version-commit-proof-text-unused', 'A version no reading is of, its commit proof a text: the evidence is refused as a whole.', 'unusedCommitProof', 'rotation', 'The commit proof of a historical station version must be a JSON object!', [ '/versions/1/commitProof' ], { measurementTimes: [ history.begin ] });
     refused('version-checkpoints-no-array',  'A version whose checkpoints are one entry, no array.',        'checkpointsNoArray',     'archived', 'Historical checkpoints must be a JSON array!', [ '/versions/0/checkpoints' ]);
     refused('checkpoint-entry-no-object',    'A checkpoint entry that is a text.',                          'entryNoObject',          'archived', by('A checkpoint entry must be a JSON object!', 'A checkpoint with its signing authority must be a JSON object!'), [ '/versions/0/checkpoints/0' ]);
     refused('checkpoint-entry-property-unknown', 'A checkpoint entry with a further property.',             'entryPropertyUnknown',   'archived', "checkpoint entry must not name the property 'comment'!", [ '/versions/0/checkpoints/0/comment' ]);

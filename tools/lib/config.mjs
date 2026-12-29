@@ -64,10 +64,7 @@ export const CONTEXTS = {
  */
 export const DEVIATIONS = {
     'line-feed-after-a-digest':               { implementations: [ CSHARP ],     anchor: 'd51-line-feed-after-a-digest' },
-    'trust-list-key-written-otherwise':       { implementations: [ TYPESCRIPT ], anchor: 'd52-trust-list-key-written-otherwise' },
     'public-url-of-an-address':               { implementations: [ CSHARP ],     anchor: 'd53-public-url-of-an-address' },
-    'public-url-repaired':                    { implementations: [ TYPESCRIPT ], anchor: 'd54-public-url-repaired' },
-    'historical-commit-proof-unread':         { implementations: [ TYPESCRIPT ], anchor: 'd55-historical-commit-proof-unread' },
     'url-normalized-otherwise':               { implementations: [ CSHARP ],     anchor: 'd56-url-normalized-otherwise' },
     'timestamp-at-24-hours':                  { implementations: [ CSHARP ],     anchor: 'd57-timestamp-at-24-hours' },
     'period-mode-read-as-an-enum':            { implementations: [ CSHARP ],     anchor: 'd58-period-mode-read-as-an-enum' },

@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `cf40bd9`, WWCP_POI.TS `4d24531`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `cf40bd9`, WWCP_POI.TS `1ca1310`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 60 deviations found, 10 are open, D51 to D60
+`82cc7c1`). Of the 60 deviations found, 7 are open, D51, D53 and D56 to D60
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -110,10 +110,10 @@ Their vectors hold both implementations to it - see
 | D49 | ✅ A final checkpoint that is not of the head of whoever takes it is refused: **fixed** in WWCP_POI.TS `b4b6e70` (WWCP_POI.TS) |
 | D50 | ✅ A snapshot of the genesis of a later epoch that names no epoch is refused: **fixed** in WWCP_POI.TS `b4b6e70` (WWCP_POI.TS) |
 | D51 | A digest, a key identification and a country code are taken with a line feed after them (WWCP_POI3) |
-| D52 | A key of a trust list with a property POI does not know is taken (WWCP_POI.TS) |
+| D52 | ✅ A key of a trust list with a property POI does not know is taken: **fixed** in WWCP_POI.TS `1ca1310` (WWCP_POI.TS) |
 | D53 | A public URL of an IPv4 address with a dot after it is taken (WWCP_POI3) |
-| D54 | A public URL that is none as written is repaired and taken (WWCP_POI.TS) |
-| D55 | A commit proof that is no JSON object is not noticed in a version no reading is of (WWCP_POI.TS) |
+| D54 | ✅ A public URL that is none as written is repaired and taken: **fixed** in WWCP_POI.TS `1ca1310` (WWCP_POI.TS) |
+| D55 | ✅ A commit proof that is no JSON object is not noticed in a version no reading is of: **fixed** in WWCP_POI.TS `1ca1310` (WWCP_POI.TS) |
 | D56 | The URLs of a fingerprint and of a policy identity are normalized as .NET writes them, not as the WHATWG URL standard (WWCP_POI3) |
 | D57 | A timestamp at `24:00:00.000` is taken, as midnight of the next day (WWCP_POI3) |
 | D58 | The mode of a charging session period is taken with a sign, with a space, or naming two (WWCP_POI3) |
@@ -123,7 +123,7 @@ Their vectors hold both implementations to it - see
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
 D8, D9, D10 and D12 to D41 are new and fixed, D29 to D39 the parity decisions of WWCP_POI.TS 0.8.0, made into vectors
-before the fixes; D42 to D50 are new and fixed, D51 to D60 new and open. Which of its 23 findings the vectors
+before the fixes; D42 to D50, D52, D54 and D55 are new and fixed, D51, D53 and D56 to D60 new and open. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other

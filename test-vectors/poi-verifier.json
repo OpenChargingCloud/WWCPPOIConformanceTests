@@ -18982,10 +18982,6 @@
         ],
         "keyFormat": "spki-der"
       },
-      "reasons": {
-        "wwcp-poi3": "The commit proof of a historical station version must be a JSON object!",
-        "wwcp-poi.ts": "A proof of a commit must be a JSON object!"
-      },
       "control": {
         "trust": {
           "anchor": {
@@ -19014,6 +19010,7 @@
           "keyFormat": "spki-der"
         }
       },
+      "reason": "The commit proof of a historical station version must be a JSON object!",
       "changes": [
         "/evidence/pointer"
       ],
@@ -19052,10 +19049,6 @@
         ],
         "keyFormat": "spki-der"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d55-historical-commit-proof-unread",
       "control": {
         "trust": {
           "anchor": {

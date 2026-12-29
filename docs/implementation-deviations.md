@@ -74,10 +74,10 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D49](#d49-final-checkpoint-not-of-the-head) | ✅ A final checkpoint that is not of the head of whoever takes it is refused: **fixed** in WWCP_POI.TS `b4b6e70` | WWCP_POI.TS | `history-final-checkpoint-commits-following`, `history-final-checkpoint-commits-beside` | medium | new |
 | [D50](#d50-snapshot-of-a-genesis-without-epoch) | ✅ A snapshot of the genesis of a later epoch that names no epoch is refused: **fixed** in WWCP_POI.TS `b4b6e70` | WWCP_POI.TS | `history-epoch-snapshot-without-epoch` | low (interop) | new |
 | [D51](#d51-line-feed-after-a-digest) | A digest, a key identification and a country code are taken with a line feed after them | WWCP_POI3 | `trustlist-refuse-curator-holder-key-line-feed`, `trustlist-refuse-previous-line-feed`, `trustlist-refuse-network-jurisdiction-line-feed`, `trustlist-refuse-signature-key-line-feed` | low | new |
-| [D52](#d52-trust-list-key-written-otherwise) | A key of a trust list with a property POI does not know is taken | WWCP_POI.TS | `trustlist-refuse-issuer-key-property-unknown` | low (interop) | new |
+| [D52](#d52-trust-list-key-written-otherwise) | ✅ A key of a trust list with a property POI does not know is taken: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `trustlist-refuse-issuer-key-property-unknown` | low (interop) | new |
 | [D53](#d53-public-url-of-an-address) | A public URL of an IPv4 address with a dot after it is taken | WWCP_POI3 | `trustlist-refuse-issuer-url-ipv4-dot` | medium (SSRF) | new |
-| [D54](#d54-public-url-repaired) | A public URL that is none as written is repaired and taken | WWCP_POI.TS | `trustlist-refuse-issuer-url-fragment-empty`, `-one-slash`, `-backslashes`, `-tab` | low (interop) | new |
-| [D55](#d55-historical-commit-proof-unread) | A commit proof that is no JSON object is not noticed in a version no reading is of | WWCP_POI.TS | `historical-version-commit-proof-text-unused` | low (interop) | new |
+| [D54](#d54-public-url-repaired) | ✅ A public URL that is none as written is repaired and taken: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `trustlist-refuse-issuer-url-fragment-empty`, `-one-slash`, `-backslashes`, `-tab` | low (interop) | new |
+| [D55](#d55-historical-commit-proof-unread) | ✅ A commit proof that is no JSON object is not noticed in a version no reading is of: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `historical-version-commit-proof-text-unused` | low (interop) | new |
 | [D56](#d56-url-normalized-otherwise) | The URLs of a curator fingerprint and of a policy identity are normalized as .NET writes them, not as the WHATWG URL standard | WWCP_POI3 | `trustlist-accept-curator-urls-escaped-unreserved`, `-escaped-lower-case`, `-vertical-bar`, `-query-apostrophe`, `-host-umlaut`, `-host-sharp-s`, `-escaped-and-not`, `trustlist-refuse-curator-urls-twice-punycode`, `trustlist-accept-network-urls-escaped` | medium (interop) | new |
 | [D57](#d57-timestamp-at-24-hours) | A timestamp at `24:00:00.000` is taken, as midnight of the next day | WWCP_POI3 | `tariff-refused-period-end-hour-24`, `tariff-refused-tariff-valid-until-24-hours`, `tariff-refused-tariff-created-24-hours` | low (interop) | new |
 | [D58](#d58-period-mode-read-as-an-enum) | The mode of a charging session period is taken with a sign, with a space, or naming two | WWCP_POI3 | `tariff-refused-period-mode-signed-digit`, `-two`, `-untrimmed` | low (interop) | new |
@@ -131,7 +131,7 @@ the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWC
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2265 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 29 of D51 to D60 (see
+- and both agree on every one of them but the 23 of D51, D53 and D56 to D60 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1486,15 +1486,17 @@ read in the code, not shown by a vector.
 other one refuses, and one digest has two spellings.
 
 <a id="d52-trust-list-key-written-otherwise"></a>
-## D52. A key of a trust list with a property POI does not know
+## D52. ✅ A key of a trust list with a property POI does not know
 
 **Vectors:** `trustlist-refuse-issuer-key-property-unknown` of `poi-discovery.json`: an identity key of the issuer with a
 further property `comment`. WWCP_POI3 refuses it, "A key in a trust list is not in canonical POI written form!".
 
-**Where:** `parseEmbeddedKeyArray` of `src/verifier/trustList.ts` makes the same check in the same words, but compares the
+**Where:** `parseEmbeddedKeyArray` of `src/verifier/trustList.ts` made the same check in the same words, but compared the
 key with the JSON it was read from, which holds the further property as well.
 
 **Why it matters:** low (interop): what the key says is signed along with the list.
+
+**Fixed** in WWCP_POI.TS `1ca1310`: a property beside those of 4.1 is refused.
 
 <a id="d53-public-url-of-an-address"></a>
 ## D53. A public URL of an address with a dot after it
@@ -1510,30 +1512,35 @@ its pattern of an IPv4 literal nor `IPAddress.TryParse` knows, and which contain
 of its own network; what resolves the host may take it as the address.
 
 <a id="d54-public-url-repaired"></a>
-## D54. A public URL that is none as written
+## D54. ✅ A public URL that is none as written
 
 **Vectors:** `trustlist-refuse-issuer-url-fragment-empty` (`…#`), `trustlist-refuse-issuer-url-one-slash` (`https:/…`),
 `trustlist-refuse-issuer-url-backslashes` (`https:\\…`) and `trustlist-refuse-issuer-url-tab` (a tab within the host) of
-`poi-discovery.json`. WWCP_POI3 refuses them, WWCP_POI.TS takes them.
+`poi-discovery.json`. WWCP_POI3 refuses them, WWCP_POI.TS took them.
 
-**Where:** `publicPublicationURL` of `src/verifier/pricePublication.ts` checks what `new URL()` made of the text: the WHATWG
+**Where:** `publicPublicationURL` of `src/verifier/pricePublication.ts` checked what `new URL()` made of the text: the WHATWG
 parser takes a tab out, a backslash as a slash and one slash as two, and gives an empty fragment as none.
 
 **Why it matters:** low (interop): 14.6 asks for an absolute `https` URL without a `#` fragment; the list one of the two
 takes the other one refuses.
 
+**Fixed** in WWCP_POI.TS `1ca1310`: the text is held to the form of such a URL before it is parsed. It refuses `localhost.`,
+`*.local.` and `*.localhost.` as well, which WWCP_POI3 `cf40bd9` takes ([O9](#o9-spelling-of-texts-and-urls)).
+
 <a id="d55-historical-commit-proof-unread"></a>
-## D55. A commit proof of a version no reading is of
+## D55. ✅ A commit proof of a version no reading is of
 
 **Vectors:** `historical-version-commit-proof-text-unused` of `poi-verifier.json`: historical meter evidence of two versions,
 the `commitProof` of the second one a text, asked for a time of the first one. WWCP_POI3 refuses the evidence as it reads
-it, WWCP_POI.TS takes it; both refuse it where the version is used (`historical-version-commit-proof-text`).
+it, WWCP_POI.TS took it; both refuse it where the version is used (`historical-version-commit-proof-text`).
 
-**Where:** `parseHistoricalMeterEvidence` of `src/verifier/historicalMeasurements.ts` takes `commitProof` as it is, while it
-checks that the proof of the station, the checkpoints and their operators are JSON objects.
+**Where:** `parseHistoricalMeterEvidence` of `src/verifier/historicalMeasurements.ts` took `commitProof` as it is, while it
+checked that the proof of the station, the checkpoints and their operators are JSON objects.
 
 **Why it matters:** low (interop). SPECIFICATION.md 14.2 shows `commitProof` as an object and has a reader refuse unknown
 properties; that it refuses a value of another type it does not say in words.
+
+**Fixed** in WWCP_POI.TS `1ca1310`, which says so in the words of WWCP_POI3, also where the version is used.
 
 <a id="d56-url-normalized-otherwise"></a>
 ## D56. A URL normalized otherwise before it is hashed
@@ -2031,8 +2038,8 @@ Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does no
   them, one of the two takes what the other one refuses.
 - **Control characters:** both take U+007F to U+009F in an identifier; 14.6 excludes what is below U+0020, 13.4 says
   "without control characters".
-- **`localhost` with a dot after it:** both take `https://localhost./` and `https://a.local./`, which 14.6 refuses without
-  the dot.
+- **`localhost` with a dot after it:** WWCP_POI3 `cf40bd9` takes `https://localhost./` and `https://a.local./`, which 14.6
+  refuses without the dot; WWCP_POI.TS refuses them since `1ca1310`.
 - **An integer beyond Int64** (`sequence`, `clockErrorMs`, `minConsensus`): both refuse it, WWCP_POI3 with "Object must
   implement IConvertible." in place of its own words.
 

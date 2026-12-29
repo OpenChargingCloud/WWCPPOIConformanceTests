@@ -830,7 +830,7 @@ export function discoveryVectors() {
     issuerRefused('url-2049',                'whose issuer has a url of 2049 characters: a public one has at most 2048.', issuer => ({ ...issuer, url: 'https://metrology.example.eu/'.padEnd(2049, 'x') }), NOT_PUBLIC);
     issuerRefused('keys-empty',              'whose issuer has no identity key.',                                         issuer => ({ ...issuer, identityKeys: [] }),                                 'Expected 1 to 32 public keys!');
     issuerRefused('key-context',             'whose identity key carries its own @context.',                              issuer => ({ ...issuer, identityKeys: [ { '@context': PUBLIC_KEY_CONTEXT, ...issuer.identityKeys[0] } ] }), "Embedded keys in a trust list must not carry '@context'!");
-    issuerRefused('key-property-unknown',    "whose identity key names a property 'comment': it is not written as 4.1 writes a key.", issuer => ({ ...issuer, identityKeys: [ { ...issuer.identityKeys[0], comment: 'more' } ] }), 'A key in a trust list is not in canonical POI written form!', { deviates: 'trust-list-key-written-otherwise' });
+    issuerRefused('key-property-unknown',    "whose identity key names a property 'comment': it is not written as 4.1 writes a key.", issuer => ({ ...issuer, identityKeys: [ { ...issuer.identityKeys[0], comment: 'more' } ] }), 'A key in a trust list is not in canonical POI written form!');
     issuerRefused('keys-unordered',          'whose identity keys are not in the order of their @ids.',                   issuer => ({ ...issuer, identityKeys: [ issuer.identityKeys[0], embeddedKey(napCurA) ].sort((a, b) => ordinal(b['@id'], a['@id'])) }), 'Keys in a trust list must be strictly ordered by @id!');
     issuerRefused('key-twice',               'naming its identity key twice.',                                            issuer => ({ ...issuer, identityKeys: [ issuer.identityKeys[0], issuer.identityKeys[0] ] }), 'Keys in a trust list must be strictly ordered by @id!');
     issuerRefused('min-consensus-0',         'whose issuer has a minConsensus of 0.',                                     issuer => ({ ...issuer, minConsensus: 0 }),                                  'Invalid curator minConsensus!');
@@ -923,11 +923,10 @@ export function discoveryVectors() {
     // ---- A public URL is an absolute https URL as RFC 3986 writes it, without a fragment, its host no address (14.6): what a
     //      parser repairs is none, and an address with a dot after it is still one.
     S('whose lowercase host contains a `.` and is neither `localhost`,', 'what the host of a public URL is, 14.6');
-    const REPAIRED = { deviates: 'public-url-repaired' };
-    issuerRefused('url-fragment-empty',      'whose issuer has a url with an empty fragment.',                            issuer => ({ ...issuer, url: `${issuer.url}#` }),                            NOT_PUBLIC, REPAIRED);
-    issuerRefused('url-one-slash',           'whose issuer has a url with one slash before its host.',                    issuer => ({ ...issuer, url: issuer.url.replace('//', '/') }),               NOT_PUBLIC, REPAIRED);
-    issuerRefused('url-backslashes',         'whose issuer has a url with backslashes in place of slashes.',              issuer => ({ ...issuer, url: issuer.url.replaceAll('/', '\\') }),            NOT_PUBLIC, REPAIRED);
-    issuerRefused('url-tab',                 'whose issuer has a url with a tab within its host.',                        issuer => ({ ...issuer, url: issuer.url.replace('metrology', 'metro\tlogy') }), NOT_PUBLIC, REPAIRED);
+    issuerRefused('url-fragment-empty',      'whose issuer has a url with an empty fragment.',                            issuer => ({ ...issuer, url: `${issuer.url}#` }),                            NOT_PUBLIC);
+    issuerRefused('url-one-slash',           'whose issuer has a url with one slash before its host.',                    issuer => ({ ...issuer, url: issuer.url.replace('//', '/') }),               NOT_PUBLIC);
+    issuerRefused('url-backslashes',         'whose issuer has a url with backslashes in place of slashes.',              issuer => ({ ...issuer, url: issuer.url.replaceAll('/', '\\') }),            NOT_PUBLIC);
+    issuerRefused('url-tab',                 'whose issuer has a url with a tab within its host.',                        issuer => ({ ...issuer, url: issuer.url.replace('metrology', 'metro\tlogy') }), NOT_PUBLIC);
     issuerRefused('url-ipv4-dot',            'whose issuer has a url of the loopback address 127.0.0.1 with a dot after it.', issuer => ({ ...issuer, url: 'https://127.0.0.1./poi' }),                NOT_PUBLIC, { deviates: 'public-url-of-an-address' });
     issuerRefused('url-ipv4-hexadecimal',    'whose issuer has a url of the loopback address written as 0x7f000001.',     issuer => ({ ...issuer, url: 'https://0x7f000001/poi' }),                    NOT_PUBLIC);
 
