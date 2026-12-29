@@ -1303,7 +1303,7 @@ function refusalVectors() {
     const WRITTEN   = `${SPEC}, 2, 4.1`;
     const notAfter  = at(qa, `${keyAt}/notAfter`);
     const coseKey   = Buffer.from(at(qa, `${keyAt}/key`), 'base64');
-    quoted(SPEC, '- **Timestamps:** UTC to the millisecond, `yyyy-MM-ddTHH:mm:ss.fffZ`.',            'how a timestamp is written');
+    quoted(SPEC, '- **Timestamps:** UTC to the millisecond, `yyyy-MM-ddTHH:mm:ss.fffZ`, the hour `00` to `23`',            'how a timestamp is written');
     quoted(SPEC, '"key": "<Base64 of the deterministic CBOR of the public COSE key>"',               'how the key of a key is written');
     quoted(SPEC, 'the content holds every value as its entity writes it, read again',               'that the content holds every value as written');
     if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(notAfter) || Date.parse(notAfter) % 86_400_000 === 0)

@@ -183,6 +183,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
+
+    # COSE.NET builds with the MetrologicalCBOR.NET of its own submodule, Styx and DCC.NET with the one beside them; once the
+    # two differ in version, the examples do not start (WWCP_POI 9df83f1). Relative to the project files reading it.
+    env:
+      MetrologicalCBORProject: ../../MetrologicalCBOR.NET/MetrologicalCBOR/MetrologicalCBOR.csproj
+
     steps:
 
       - name: Checkout

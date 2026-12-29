@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
+import { CSHARP, SPEC, TYPESCRIPT, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { RAW, canonical } from '../lib/encoding.mjs';
 import { ids, quoted, rawRun, vectorFile } from '../lib/io.mjs';
 
@@ -199,7 +199,7 @@ function tariffVectors() {
     const refuse = (id, description, requestObj, controlObj, reason, deviates) => {
         if (canonical(requestObj) === canonical(controlObj))
             fail(`tariff-${id}: the request is not changed`);
-        vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'refused', reason, request: canonical(requestObj), control: canonical(controlObj), ...(deviates === undefined ? {} : deviation(deviates)) });
+        vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'refused', ...(typeof reason === 'string' ? { reason } : { reasons: reason }), request: canonical(requestObj), control: canonical(controlObj), ...(deviates === undefined ? {} : deviation(deviates)) });
     };
 
     // 1. Anchor on the settled EV Taler session of example A16 in the frozen run (8.214 kWh in 34 minutes at 0.59 EUR/kWh -> 4.85 EUR).
@@ -717,7 +717,7 @@ function tariffVectors() {
     refusedPeriod('start-without-milliseconds', 'The startTimestamp is given in whole seconds.',                      { startTimestamp: '2026-10-17T10:00:00Z' },                TIMESTAMP('startTimestamp'));
     refusedPeriod('start-offset',             'The startTimestamp is given with an offset.',                          { startTimestamp: '2026-10-17T12:00:00.000+02:00' },       TIMESTAMP('startTimestamp'));
     refusedPeriod('end-no-day',               'The endTimestamp is on the 31st of November, which there is none of.', { endTimestamp: '2026-11-31T10:30:00.000Z' },              TIMESTAMP('endTimestamp'));
-    refusedPeriod('end-hour-24',              'The endTimestamp is at 24:00.',                                        { endTimestamp: '2026-10-17T24:00:00.000Z' },              TIMESTAMP('endTimestamp'), 'timestamp-at-24-hours');
+    refusedPeriod('end-hour-24',              'The endTimestamp is at 24:00.',                                        { endTimestamp: '2026-10-17T24:00:00.000Z' },              TIMESTAMP('endTimestamp'));
     refusedPeriod('start-year-0',             'The startTimestamp is in the year 0.',                                 { startTimestamp: '0000-01-01T00:00:00.000Z' },            TIMESTAMP('startTimestamp'));
     refusedPeriod('end-leap-second',          'The endTimestamp is in a leap second.',                                { endTimestamp: '2026-10-17T10:30:60.000Z' },              TIMESTAMP('endTimestamp'));
     refusedPeriod('end-before-start',         'The period ends a millisecond before it starts.',                      { endTimestamp: '2026-10-17T09:59:59.999Z' },              'Period 0: endTimestamp must not be before startTimestamp!');
@@ -726,12 +726,12 @@ function tariffVectors() {
     refusedPeriod('mode-number',              'The mode of the period is the number 0.',                              { mode: 0 },                                               "Invalid charging session period mode '0'!");
     refusedPeriod('mode-null',                'The mode of the period is null.',                                      { mode: null },                                            "Invalid charging session period mode '");
     refusedPeriod('mode-digit',               "The mode of the period is the text '0'.",                              { mode: '0' },                                             "Invalid charging session period mode '0'!");
-    refusedPeriod('mode-signed-digit',        "The mode of the period is the text '+0'.",                             { mode: '+0' },                                            "Invalid charging session period mode '+0'!", 'period-mode-read-as-an-enum');
-    refusedPeriod('mode-two',                 "The mode of the period names two modes, 'charging, charging'.",        { mode: 'charging, charging' },                            "Invalid charging session period mode 'charging, charging'!", 'period-mode-read-as-an-enum');
-    refusedPeriod('mode-untrimmed',           "The mode of the period is 'charging ', with a space after it.",        { mode: 'charging ' },                                     "Invalid charging session period mode 'charging '!", 'period-mode-read-as-an-enum');
+    refusedPeriod('mode-signed-digit',        "The mode of the period is the text '+0'.",                             { mode: '+0' },                                            "Invalid charging session period mode '+0'!");
+    refusedPeriod('mode-two',                 "The mode of the period names two modes, 'charging, charging'.",        { mode: 'charging, charging' },                            "Invalid charging session period mode 'charging, charging'!");
+    refusedPeriod('mode-untrimmed',           "The mode of the period is 'charging ', with a space after it.",        { mode: 'charging ' },                                     "Invalid charging session period mode 'charging '!");
     refusedPeriod('energy-text',              'The energy of the period is a text.',                                  { energyKWh: '10.000' },                                   "The 'energyKWh' must be a number!");
     refusedPeriod('energy-negative',          'The energy of the period is below 0.',                                 { energyKWh: dec('-0.001') },                              'Period 0: energyKWh must not be negative!');
-    refusedPeriod('energy-above-decimal',     'The energy of the period is 79228162514264337593543950336, one above the largest decimal.', { energyKWh: dec('79228162514264337593543950336') }, "The 'energyKWh' exceeds Decimal range!", 'number-above-the-range-throws');
+    refusedPeriod('energy-above-decimal',     'The energy of the period is 79228162514264337593543950336, one above the largest decimal.', { energyKWh: dec('79228162514264337593543950336') }, "The 'energyKWh' exceeds Decimal range!");
     refusedPeriod('power-text',               'The power of the period is a text.',                                   { powerW: '11000' },                                       "The 'powerW' must be a number!");
     refusedPeriod('power-negative',           'The power of the period is below 0.',                                  { powerW: -1 },                                            'Period 0: powerW must not be negative!');
     refusedPeriod('current-negative',         'The current of the period is below 0.',                                { currentA: -1 },                                          'Period 0: currentA must not be negative!');
@@ -770,8 +770,8 @@ function tariffVectors() {
     const fromTen = { ...plain, tariff: makeTariff([ perKWh() ], { validFrom: '2026-10-17T10:00:00.000Z', validUntil: '2026-10-17T10:30:00.000Z' }) };
     refusedRequest('before-tariff-valid-from', 'The session starts a millisecond before the validFrom of the tariff.', request => ({ ...request, periods: [ { ...request.periods[0], startTimestamp: '2026-10-17T09:59:59.999Z' } ] }), "Period 0: slice at '2026-10-17T09:59:59.999Z' is before the tariff's validFrom '2026-10-17T10:00:00.000Z'!", fromTen);
     refusedRequest('reservation-before-tariff-valid-from', 'The tariff is valid from a time within the reservation, before the charging: the reservation begins the session.', request => ({ ...request, tariff: { ...request.tariff, validFrom: '2026-10-17T09:40:00.000Z' } }), "Period 0: slice at '2026-10-17T09:30:00.000Z' is before the tariff's validFrom '2026-10-17T09:40:00.000Z'!", { ...reserved, tariff: { ...reserved.tariff, validFrom: '2026-10-17T09:30:00.000Z' } });
-    refusedRequest('tariff-valid-until-24-hours', 'The validUntil of the tariff is at 24:00.', request => ({ ...request, tariff: { ...request.tariff, validUntil: '2026-10-17T24:00:00.000Z' } }), "Invalid end of the validity '2026-10-17T24:00:00.000Z'!", fromTen, 'timestamp-at-24-hours');
-    refusedRequest('tariff-created-24-hours', 'The tariff was created at 24:00.', request => ({ ...request, tariff: { ...request.tariff, created: '2025-12-31T24:00:00.000Z' } }), "Invalid creation timestamp '2025-12-31T24:00:00.000Z'!", fromTen, 'timestamp-at-24-hours');
+    refusedRequest('tariff-valid-until-24-hours', 'The validUntil of the tariff is at 24:00.', request => ({ ...request, tariff: { ...request.tariff, validUntil: '2026-10-17T24:00:00.000Z' } }), "Invalid end of the validity '2026-10-17T24:00:00.000Z'!", fromTen);
+    refusedRequest('tariff-created-24-hours', 'The tariff was created at 24:00.', request => ({ ...request, tariff: { ...request.tariff, created: '2025-12-31T24:00:00.000Z' } }), "Invalid creation timestamp '2025-12-31T24:00:00.000Z'!", fromTen);
 
     // ---- What a restriction or a component needs of a period
     const byCurrent = { periods: [ session(30, { currentA: 16 }) ], tariff: makeTariff([ perKWh({ restrictions: { maxCurrent: 32 } }), perKWh() ]) };
@@ -783,7 +783,23 @@ function tariffVectors() {
     refusedRequest('min-duration-8-places',   'A minDuration of 8 decimal places: 100 ns are the 7th one.', () => lasting({ minDuration: dec('600.00000001') }), PRECISION('600.00000001'), lasting({ minDuration: dec('600.0000001') }));
     refusedRequest('max-duration-8-places',   'A maxDuration of 8 decimal places.',                         () => lasting({ maxDuration: dec('600.00000001') }), PRECISION('600.00000001'), lasting({ maxDuration: dec('600.0000001') }));
     refusedRequest('min-duration-of-ages',    'A minDuration of 10^12 seconds, more than 100 ns can be counted of.',  () => lasting({ minDuration: 1000000000000 }), PRECISION('1000000000000'), lasting({ minDuration: 100000000000 }));
-    refusedRequest('min-duration-above-decimal', 'A minDuration of which the count of 100 ns is no decimal any more.', () => lasting({ minDuration: dec('7922816251426433759354395033.5') }), PRECISION('7922816251426433759354395033.5'), lasting({ minDuration: 100000000000 }), 'number-above-the-range-throws');
+    refusedRequest('min-duration-above-decimal', 'A minDuration of which the count of 100 ns is no decimal any more.', () => lasting({ minDuration: dec('7922816251426433759354395033.5') }), PRECISION('7922816251426433759354395033.5'), lasting({ minDuration: 100000000000 }));
+
+    // ---- The time of day of a restriction, written 00:00 to 23:59
+    quoted(SPEC, 'The `startTime` and `endTime` of a restriction (`HH:mm`) are', 'how the times of a restriction are written');
+    const daily = (restrictions) => ({ ...plain, tariff: makeTariff([ perKWh({ restrictions }) ]) });
+    refusedRequest('start-time-24-hours', 'An element from 24:00 on.', () => daily({ startTime: '24:00' }), "Invalid startTime '24:00', expected HH:mm!", daily({ startTime: '00:00' }));
+    refusedRequest('end-time-24-hours',   'An element until 24:00, which is written 00:00.', () => daily({ startTime: '08:00', endTime: '24:00' }), "Invalid endTime '24:00', expected HH:mm!", daily({ startTime: '08:00', endTime: '00:00' }));
+
+    // ---- What a decimal holds, given and calculated on the way
+    quoted(SPEC, 'A number given, or calculated on the way, which it does not hold MUST be', 'the range of the arithmetic');
+    refusedPeriod('energy-largest-decimal', 'The energy of the period is the largest decimal: its Wh are no decimal any more.', { energyKWh: dec('79228162514264337593543950335') },
+                  { [CSHARP]: 'The cost of the charging session exceeds the range it can be calculated in!', [TYPESCRIPT]: 'Value was either too large or too small for a Decimal.' });
+    accept('energy-beyond-int64', 'The energy of the period is 2^63 kWh, a whole number no 64 bit integer holds and a decimal does.',
+           { ...plain, periods: [ session(30, { energyKWh: dec('9223372036854775808') }) ] },
+           buildResult('EUR', { energy: '9223372036854775808', chargingSec: '1800' }, [
+               { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '9223372036854775808000', step: '1', price: '0.40', vat: '19' },
+           ]));
 
     return vectorFile(
         `WWCP POI 3 SPECIFICATION.md, section 14.8 (${SPEC}); WWCP_POI3 ChargingSessionCost and WWCP_POI.TS calculateChargingSessionCost`,

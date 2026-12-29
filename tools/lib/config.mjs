@@ -63,9 +63,6 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'timestamp-at-24-hours':                  { implementations: [ CSHARP ],     anchor: 'd57-timestamp-at-24-hours' },
-    'period-mode-read-as-an-enum':            { implementations: [ CSHARP ],     anchor: 'd58-period-mode-read-as-an-enum' },
-    'number-above-the-range-throws':          { implementations: [ CSHARP ],     anchor: 'd59-number-above-the-range-throws' },
     'basic-constraints-writing-false':       { implementations: [ CSHARP ],     anchor: 'd60-basic-constraints-writing-false' },
     'tariff-validity-of-every-slice':        { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd62-tariff-validity-of-every-slice' },
 };

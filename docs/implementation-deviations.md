@@ -79,9 +79,9 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D54](#d54-public-url-repaired) | ✅ A public URL that is none as written is repaired and taken: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `trustlist-refuse-issuer-url-fragment-empty`, `-one-slash`, `-backslashes`, `-tab` | low (interop) | new |
 | [D55](#d55-historical-commit-proof-unread) | ✅ A commit proof that is no JSON object is not noticed in a version no reading is of: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `historical-version-commit-proof-text-unused` | low (interop) | new |
 | [D56](#d56-url-normalized-otherwise) | ✅ The URLs of a curator fingerprint and of a policy identity are normalized as .NET writes them, not as the WHATWG URL standard: **fixed** in WWCP_POI `5fdeb29` | WWCP_POI3 | `trustlist-accept-curator-urls-escaped-unreserved`, `-escaped-lower-case`, `-vertical-bar`, `-query-apostrophe`, `-host-umlaut`, `-host-sharp-s`, `-escaped-and-not`, `trustlist-refuse-curator-urls-twice-punycode`, `trustlist-accept-network-urls-escaped` | medium (interop) | new |
-| [D57](#d57-timestamp-at-24-hours) | A timestamp at `24:00:00.000` is taken, as midnight of the next day | WWCP_POI3 | `tariff-refused-period-end-hour-24`, `tariff-refused-tariff-valid-until-24-hours`, `tariff-refused-tariff-created-24-hours` | low (interop) | new |
-| [D58](#d58-period-mode-read-as-an-enum) | The mode of a charging session period is taken with a sign, with a space, or naming two | WWCP_POI3 | `tariff-refused-period-mode-signed-digit`, `-two`, `-untrimmed` | low (interop) | new |
-| [D59](#d59-number-above-the-range-throws) | A number above the largest decimal is not refused: the calculation throws | WWCP_POI3 | `tariff-refused-period-energy-above-decimal`, `tariff-refused-min-duration-above-decimal` | medium | new |
+| [D57](#d57-timestamp-at-24-hours) | ✅ A timestamp at `24:00:00.000` is taken, as midnight of the next day: **fixed** in WWCP_POI `d063004` | WWCP_POI3 | `tariff-refused-period-end-hour-24`, `tariff-refused-tariff-valid-until-24-hours`, `tariff-refused-tariff-created-24-hours` | low (interop) | new |
+| [D58](#d58-period-mode-read-as-an-enum) | ✅ The mode of a charging session period is taken with a sign, with a space, or naming two: **fixed** in WWCP_POI `d063004` | WWCP_POI3 | `tariff-refused-period-mode-signed-digit`, `-two`, `-untrimmed` | low (interop) | new |
+| [D59](#d59-number-above-the-range-throws) | ✅ A number above the largest decimal is not refused: the calculation throws: **fixed** in WWCP_POI `d063004` | WWCP_POI3 | `tariff-refused-period-energy-above-decimal`, `tariff-refused-min-duration-above-decimal` | medium | new |
 | [D60](#d60-basic-constraints-writing-false) | A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken | WWCP_POI3 | `meterKey-refused-leaf-basic-false` | low (interop) | new |
 | [D61](#d61-public-url-backslash-in-path) | ✅ A public URL with a backslash in its path is taken: **fixed** in WWCP_POI.TS `e5520d3` | WWCP_POI.TS | `trustlist-refuse-issuer-url-backslash-path` | low (interop) | new |
 | [D62](#d62-tariff-validity-of-every-slice) | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it | both | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day`, `-reservation` | medium | new |
@@ -130,10 +130,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2284 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2288 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 9 of D57 to D60, and deviate alike on the 4 of D62 (see
+- and both agree on every one of them but the one of D60, and deviate alike on the 4 of D62 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1586,7 +1586,7 @@ not encoded by every version of the standard: no vector holds it.
 **Fixed** in WWCP_POI `5fdeb29`, with a serializer of its own, `WWCP_POI3/Verifier/WHATWGURL.cs`.
 
 <a id="d57-timestamp-at-24-hours"></a>
-## D57. A timestamp at 24:00
+## D57. ✅ A timestamp at 24:00
 
 **Vectors:** `tariff-refused-period-end-hour-24`, `tariff-refused-tariff-valid-until-24-hours` and
 `tariff-refused-tariff-created-24-hours` of `poi-tariffs.json`. WWCP_POI3 takes `2026-…T24:00:00.000Z` as 0:00 of the next day,
@@ -1598,8 +1598,12 @@ WWCP_POI is built for. Read in the code, of no vector: `Verifier/CustomerConsent
 
 **Why it matters:** low (interop): one moment then has two spellings, and what is hashed holds the one written.
 
+**Fixed** in WWCP_POI `d063004`, wherever it reads a timestamp itself; SPECIFICATION.md says since then that the hour is `00` to `23`,
+also of the `startTime` and `endTime` of a restriction, which both refuse at `24:00` (`tariff-refused-start-time-24-hours`,
+`tariff-refused-end-time-24-hours`).
+
 <a id="d58-period-mode-read-as-an-enum"></a>
-## D58. The mode of a period read as an enum
+## D58. ✅ The mode of a period read as an enum
 
 **Vectors:** `tariff-refused-period-mode-signed-digit` (`+0`), `-two` (`charging, charging`) and `-untrimmed` (`charging `)
 of `poi-tariffs.json`.
@@ -1609,8 +1613,10 @@ and names with blanks around them; only a digit in front is refused. `POIJSON` r
 
 **Why it matters:** low (interop).
 
+**Fixed** in WWCP_POI `d063004`: taken by its exact name only.
+
 <a id="d59-number-above-the-range-throws"></a>
-## D59. A number above the range throws
+## D59. ✅ A number above the range throws
 
 **Vectors:** `tariff-refused-period-energy-above-decimal` (an energy of 2^96) and `tariff-refused-min-duration-above-decimal`
 (a `minDuration` whose count of 100 ns no decimal holds) of `poi-tariffs.json`. WWCP_POI.TS refuses both;
@@ -1621,6 +1627,11 @@ and names with blanks around them; only a digit in front is refused. `POIJSON` r
 
 **Why it matters:** medium: a `Try…` method that throws of what it was given ends whoever calls it without a `catch`, for a tariff
 somebody else published. No wrong price comes of it.
+
+**Fixed** in WWCP_POI `d063004`; 14.8 says since then that a number given, or calculated on the way, which the arithmetic does not
+hold MUST be refused. Both refuse an energy whose Wh are no decimal any more, each in its own words
+(`tariff-refused-period-energy-largest-decimal`), and calculate with whole numbers beyond Int64 (`tariff-energy-beyond-int64`).
+Probed, of no vector: a session on the last day of the year 9999 WWCP_POI.TS prices and WWCP_POI3 refuses, as its calendar ends there.
 
 <a id="d60-basic-constraints-writing-false"></a>
 ## D60. Basic constraints writing FALSE
