@@ -84,7 +84,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D59](#d59-number-above-the-range-throws) | A number above the largest decimal is not refused: the calculation throws | WWCP_POI3 | `tariff-refused-period-energy-above-decimal`, `tariff-refused-min-duration-above-decimal` | medium | new |
 | [D60](#d60-basic-constraints-writing-false) | A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken | WWCP_POI3 | `meterKey-refused-leaf-basic-false` | low (interop) | new |
 | [D61](#d61-public-url-backslash-in-path) | A public URL with a backslash in its path is taken | WWCP_POI.TS | `trustlist-refuse-issuer-url-backslash-path` | low (interop) | new |
-| [D62](#d62-tariff-validity-of-every-slice) | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it | both | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day` | medium | new |
+| [D62](#d62-tariff-validity-of-every-slice) | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it | both | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day`, `-reservation` | medium | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -130,10 +130,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2282 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2284 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 10 of D57 to D61, and deviate alike on the 3 of D62 (see
+- and both agree on every one of them but the 10 of D57 to D61, and deviate alike on the 4 of D62 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1649,9 +1649,10 @@ makes a slash of the one in the path.
 <a id="d62-tariff-validity-of-every-slice"></a>
 ## D62. The validity of a tariff, asked of every slice
 
-**Vectors:** `tariff-past-valid-until-second-period`, `tariff-past-valid-until-midnight` and `tariff-past-valid-until-next-day`
-of `poi-tariffs.json`, `(proposed)` until SPECIFICATION.md 14.8 says so. A session is priced by its tariff when it begins within
-`[validFrom, validUntil)`, however long it lasts and however it is cut (Achim, 2026-12-29, [O10](#o10-session-past-the-tariff)).
+**Vectors:** `tariff-past-valid-until-second-period`, `-midnight`, `-next-day` and `-reservation` of `poi-tariffs.json`,
+`(proposed)` until SPECIFICATION.md 14.8 says so. A session is priced by its tariff when its first period, also a reservation,
+begins within `[validFrom, validUntil)`, however long it lasts and however it is cut (Achim, 2026-12-29,
+[O10](#o10-session-past-the-tariff)).
 
 **Where:** both, in the same words, "Period 0: slice at '...' is not before the tariff's validUntil '...'!": `TryCalculate` of
 `WWCP_POI3/Verifier/ChargingSessionCost.cs` and `calculateChargingSessionCost` of `src/verifier/sessionCost.ts` compare the start of
@@ -2082,7 +2083,7 @@ Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does no
 
 SPECIFICATION.md 14.8 says of a slice of a session that it "MUST lie within `[tariff.validFrom, tariff.validUntil)`". Both
 implementations check only its start, so a session of one slice was priced whole and one cut after `validUntil` - at the next
-period, at a local midnight - refused. **Decided** (Achim, 2026-12-29): the start of the session counts, nothing else.
+period, at a local midnight - refused. **Decided** (Achim, 2026-12-29): the start of the session counts, nothing else, and a reservation begins it.
 
 | Session | Tariff valid until | Vector | Both today |
 |---|---|---|---|
@@ -2091,12 +2092,14 @@ period, at a local midnight - refused. **Decided** (Achim, 2026-12-29): the star
 | the same with a meter reading at 11:50, two periods | 11:45 | `tariff-past-valid-until-second-period` | refused ([D62](#d62-tariff-validity-of-every-slice)) |
 | one period, 23:50 to 0:10 | midnight | `tariff-past-valid-until-midnight` | refused (D62) |
 | one period, 11:00 to 2:00 of the next day | noon | `tariff-past-valid-until-next-day` | refused (D62) |
+| a reservation, 9:45 to 10:00, and the charging, 10:00 to 10:30 | 10:00 | `tariff-past-valid-until-reservation` | refused (D62) |
 
-14.8 is to say so, and has the word for it: `sessionStart`, the start of the first period that is no reservation. Two cases follow
-from taking that one; both were probed in both implementations, and have no vector before the specification is written:
+The other way round, `tariff-refused-reservation-before-tariff-valid-from`: a tariff valid only from a time within the reservation
+is refused, as both do.
 
-- a reservation before `validFrom`, the charging after it: refused today, priced then;
-- an offer pricing the beginning of a session, its tariff becoming valid only before the offer ends: priced today, refused then.
+14.8 is to say so in words of its own: its `sessionStart`, which durations are counted from, passes over reservations. One case
+follows and has no vector before the specification is written: an offer pricing the beginning of a session, its tariff becoming valid only
+before the offer ends, is priced by both today (probed), and refused then.
 
 ## The findings of csharp-review and their vectors
 
