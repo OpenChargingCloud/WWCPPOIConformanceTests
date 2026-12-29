@@ -92,7 +92,9 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   exercises deterministic three-way merges, element-by-element array merges, and merge refusals (5.3): their changes
   and conflicts calculated by `tools/lib/merge-control.mjs` (as `RevokedKeys` and `MergeChanges` of WWCP_POI3, of
   the versions alone: a key one branch removed or let expire carries no change set of the other into the merge; what
-  no history needs, a virtual merge base, preconditions, added, removed or moved entities, it refuses).
+  no history needs, preconditions, entities added, removed or moved by a tip, it refuses). `merge-virtual-*` are
+  criss-cross merges, of several best common ancestors: a virtual merge base and its conflict markers (`virtualBaseOf`),
+  given in one batch, as a server appending one by one merges the tips by itself.
 - **The QI-Digital documents** (`poi-qidigital.json`, its section 8): the four papers of a meter example A14 published,
   a proof of concept of WWCP_POI3 (`RoamingNetwork/QIDigital`, no part of SPECIFICATION.md), checked as example A14
   checks them. The keys of the run are private, so what needs a valid signature over other content comes from QA
@@ -128,6 +130,11 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   the rules of 14.1, every certificate verified by `node:crypto` once made; Ed25519, ECDSA (a nonce of an HMAC of key
   and hash) and RSA (PKCS #1, PSS of a salt of the hash) sign deterministically, ML-DSA-65 hedged, so a signature of
   the same TBSCertificate the file already holds is taken again, as `keyOf` does for histories.
+- **Refusals of measurement keys** (`tools/vectors/meter-keys.mjs`, 14.1, vectors `meterKey-refused-*`, `-anchor-*` and those it
+  takes): keys, certificates and CA certificates malformed one way each, all keys of one meter in the one proof of
+  `chargy/POIPrices/refused-meter-keys.json`, chosen by `keyId`; tables `TAKEN` and `REFUSED`, each refusal by its control.
+- **Session cost** (`poi-tariffs.json`, `tools/vectors/tariffs.mjs`, 14.8): `tariff-refused-*`, each against a control; an
+  implementation that throws instead of refusing is a deviation (D59), which the C# harness pins as one.
 - **Refusals of historical meter evidence** (`tools/vectors/historical-evidence.mjs`, 14.2, vectors `historical-*` of
   `poi-verifier.json`): their documents are `chargy/POIPrices/historical-meter-evidence.json`, one document of named
   evidences, the evidence of `POIHistory` changed and its checkpoints signed again. A `policy` may give `revocations`
@@ -175,10 +182,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 2080 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 2307 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 2037 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+TS 2264 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET

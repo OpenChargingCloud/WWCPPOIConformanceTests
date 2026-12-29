@@ -28,10 +28,9 @@ import { canonical } from './encoding.mjs';
 // it, in their order and their words: the entities of the first version in their order, then those only the second one
 // has; property by property, absent being a value of its own; an array of identified elements both changed merged
 // element by element; before it, the conflicts of keys a branch removed or let expire. What no history of the generator
-// needs is not calculated, but refused by `fail`: several best common ancestors (a virtual merge base), preconditions,
-// the certified signing keys of the roaming network operator, entities added, removed or moved, identifications
-// compared otherwise than as texts. A history needing one
-// of them makes it here first. Every property is taken as one a change set may change (ChangeableProperties of WWCP_POI3).
+// needs is not calculated, but refused by `fail`: preconditions, the certified signing keys of the roaming network
+// operator, entities added, removed or moved by a tip, identifications compared otherwise than as texts. A history
+// needing one of them makes it here first. Several best common ancestors form a virtual merge base (MergeVirtual). Every property is taken as one a change set may change (ChangeableProperties of WWCP_POI3).
 // What the changes lead to, the applier of the generator calculates; `targets` are the own properties of the entities
 // they change as the merge has them, to compare it with.
 
@@ -84,12 +83,12 @@ function partiesOf(content) {
 const labelOf = ({ type, json }) => type === 'RoamingNetworkOperator' ? `the roaming network operator '${json['@id']}'` : `the ${type} '${json['@id']}'`;
 
 /**
- * RevokedKeyOf of WWCP_POI3: the conflict of a change set of one branch (not of a merge) signed by a key the merge base
- * names for a party, which the other version, still having that party, no longer names for it, or names as not valid at
- * the later of its createdAt and the lastChange of the other version. The signing keys of the roaming network operator
- * are those of its certificates, which are not calculated here.
+ * RevokedKeyOf of WWCP_POI3: the conflict of a change set of one branch (not of a merge) signed by a key a best common
+ * ancestor names for a party, which the other version, still having that party, no longer names for it, or names as not
+ * valid at the later of its createdAt and the lastChange of the other version. The signing keys of the roaming network
+ * operator are those of its certificates, which are not calculated here.
  */
-function revokedKeyOf(commit, other, otherName, base) {
+function revokedKeyOf(commit, other, otherName, bases) {
 
     const changeSet = commit.changeSet;
     if (changeSet === undefined || (commit.parentIds ?? []).length !== 1)
@@ -97,23 +96,24 @@ function revokedKeyOf(commit, other, otherName, base) {
 
     const at = changeSet.createdAt > other.lastChange ? changeSet.createdAt : other.lastChange;
 
-    for (const signature of changeSet.signatures ?? []) {
-        if (base.operator?.signingKeyCertificates !== undefined && canonical(base.operator.signingKeyCertificates).includes(signature.keyId))
-            fail(`merge control: the change set '${changeSet['@id']}' is signed by a certified key of the roaming network operator; not calculated here`);
-        for (const party of partiesOf(base))
-            for (const kind of [ 'signingKeys', 'identityKeys' ]) {
-                if (!(party.json[kind] ?? []).some(key => key['@id'] === signature.keyId))
-                    continue;
-                const otherParty = partiesOf(other).find(candidate => candidate.type === party.type && candidate.json['@id'] === party.json['@id']);
-                if (otherParty === undefined)
-                    continue;
-                const otherKey = (otherParty.json[kind] ?? []).find(key => key['@id'] === signature.keyId);
-                if (otherKey === undefined)
-                    return `The change set '${changeSet['@id']}' is signed by the key '${signature.keyId}' of ${labelOf(party)}, which the ${otherName} no longer names!`;
-                if ((otherKey.notBefore !== undefined && at < otherKey.notBefore) || (otherKey.notAfter !== undefined && at > otherKey.notAfter))
-                    return `The change set '${changeSet['@id']}' is signed by the key '${signature.keyId}' of ${labelOf(party)}, which is not valid in the ${otherName} at ${at}!`;
-            }
-    }
+    for (const signature of changeSet.signatures ?? [])
+        for (const base of bases) {
+            if (base.operator?.signingKeyCertificates !== undefined && canonical(base.operator.signingKeyCertificates).includes(signature.keyId))
+                fail(`merge control: the change set '${changeSet['@id']}' is signed by a certified key of the roaming network operator; not calculated here`);
+            for (const party of partiesOf(base))
+                for (const kind of [ 'signingKeys', 'identityKeys' ]) {
+                    if (!(party.json[kind] ?? []).some(key => key['@id'] === signature.keyId))
+                        continue;
+                    const otherParty = partiesOf(other).find(candidate => candidate.type === party.type && candidate.json['@id'] === party.json['@id']);
+                    if (otherParty === undefined)
+                        continue;
+                    const otherKey = (otherParty.json[kind] ?? []).find(key => key['@id'] === signature.keyId);
+                    if (otherKey === undefined)
+                        return `The change set '${changeSet['@id']}' is signed by the key '${signature.keyId}' of ${labelOf(party)}, which the ${otherName} no longer names!`;
+                    if ((otherKey.notBefore !== undefined && at < otherKey.notBefore) || (otherKey.notAfter !== undefined && at > otherKey.notAfter))
+                        return `The change set '${changeSet['@id']}' is signed by the key '${signature.keyId}' of ${labelOf(party)}, which is not valid in the ${otherName} at ${at}!`;
+                }
+        }
 
     return undefined;
 
@@ -287,6 +287,70 @@ function ancestorsOf(commits, id) {
     return seen;
 }
 
+/** The best common ancestors of two commits, the common ones no other common one follows, in the order of tips. */
+export function bestCommonAncestorsOf(versions, first, second) {
+    const others = ancestorsOf(versions, second);
+    const common = [ ...ancestorsOf(versions, first) ].filter(id => others.has(id));
+    return common.filter(id => !common.some(other => other !== id && ancestorsOf(versions, other).has(id))).
+                  sort((a, b) => versions.get(b).commit.revision - versions.get(a).commit.revision || (a < b ? -1 : 1));
+}
+
+const CONFLICT = '@conflict';
+
+/** The conflict marker of a virtual merge base, absent values left out: it equals no value of a version. */
+const conflictMarker = (base, left, right) => ({ [CONFLICT]: { ...(base  === undefined ? {} : { base }), ...(left  === undefined ? {} : { left }), ...(right === undefined ? {} : { right }) } });
+const isConflicted   = (entity) => entity?.own[CONFLICT] !== undefined;
+
+/** MergeVirtual of WWCP_POI3: the entities of two common ancestors merged, a conflict marker where they conflict (5.3). */
+function virtualBaseOf(B, L, R) {
+
+    const unchanged  = (entity, base) => entity.parent === base.parent && same(entity.own, base.own);
+    const conflicted = (entity, b, l, r) => ({ ...entity, own: conflictMarker(b?.own, l?.own, r?.own) });
+    const entities   = new Map();
+
+    for (const key of union([ ...L.keys() ], [ ...R.keys() ])) {
+
+        const b = B.get(key), l = L.get(key), r = R.get(key);
+
+        if (l === undefined || r === undefined) {
+            const one = l ?? r;
+            if (b === undefined)
+                entities.set(key, one);
+            else if (!unchanged(one, b))
+                entities.set(key, conflicted(one, b, l, r));
+        }
+        else if (l.parent !== r.parent)
+            entities.set(key, b !== undefined && unchanged(l, b) ? r : b !== undefined && unchanged(r, b) ? l : conflicted(l, b, l, r));
+        else if (isConflicted(b))
+            entities.set(key, same(l.own, r.own) ? l : conflicted(l, b, l, r));
+        else {
+            const own = {};
+            for (const name of union(namesOf(l.own), namesOf(r.own), namesOf(b?.own))) {
+                const bv       = b?.own[name], lv = l.own[name], rv = r.own[name];
+                const elements = same(lv, rv) || same(rv, bv) ? { merged: true, value: lv }
+                               : same(lv, bv)                 ? { merged: true, value: rv }
+                               : b !== undefined && !AS_A_WHOLE.includes(name) ? mergeElements(bv, lv, rv)
+                               : { merged: false };
+                const value    = elements.merged ? elements.value : conflictMarker(bv, lv, rv);
+                if (value !== undefined)
+                    own[name] = structuredClone(value);
+            }
+            entities.set(key, { ...l, own });
+        }
+
+    }
+
+    return entities;
+
+}
+
+/** The entities of the merge base of two commits: of their best common ancestor, or of several merged one after the other. */
+function mergeBaseOf(versions, first, second) {
+    const [ best, ...others ] = bestCommonAncestorsOf(versions, first, second);
+    return others.reduce((base, other) => virtualBaseOf(mergeBaseOf(versions, best, other), base, flatten(versions.get(other).content)),
+                         flatten(versions.get(best).content));
+}
+
 /**
  * The merge of two tips of a history: `versions` its versions ({ commit, content }) by their commit @id, `first` and
  * `second` the @ids of the tips in their order (the higher revision first, then the lower @id). The changes leading from
@@ -302,14 +366,11 @@ export function mergeControl(versions, first, second, { reversed = false, revoke
     if (order === reversed)
         fail(`merge control: ${first} and ${second} are not in the order of tips`);
 
-    // The best common ancestor: the common one no other common one follows.
     const leftAncestors  = ancestorsOf(versions, first);
     const rightAncestors = ancestorsOf(versions, second);
-    const common         = [ ...leftAncestors ].filter(id => rightAncestors.has(id));
-    const best           = common.filter(id => !common.some(other => other !== id && ancestorsOf(versions, other).has(id)));
-    if (best.length !== 1)
-        fail(`merge control: ${best.length} best common ancestors of ${first} and ${second}; a virtual merge base is not calculated here`);
-    const baseId = best[0];
+    const bestIds        = bestCommonAncestorsOf(versions, first, second);
+    if (bestIds.length === 0)
+        fail(`merge control: ${first} and ${second} have no common ancestor`);
 
     // The commits of each branch the other one does not have, ordinal by their @id (CommonAncestry of WWCP_POI3).
     const leftOnly  = [ ...leftAncestors  ].filter(id => !rightAncestors.has(id)).sort();
@@ -321,15 +382,15 @@ export function mergeControl(versions, first, second, { reversed = false, revoke
             fail(`merge control: the change set of ${id} has preconditions; their conflicts are not calculated here`);
 
     // The conflicts of keys (5.3), as BrokenPreconditions and RevokedKeys of WWCP_POI3 come before the three-way merge.
-    const base    = versions.get(baseId).content;
+    const bases   = bestIds.map(id => versions.get(id).content);
     const revoked = [
-        ...rightOnly.map(id => revokedKeyOf(versions.get(id).commit, left.content,  'left version',  base)),
-        ...leftOnly. map(id => revokedKeyOf(versions.get(id).commit, right.content, 'right version', base)),
+        ...rightOnly.map(id => revokedKeyOf(versions.get(id).commit, left.content,  'left version',  bases)),
+        ...leftOnly. map(id => revokedKeyOf(versions.get(id).commit, right.content, 'right version', bases)),
     ].filter(conflict => conflict !== undefined);
     if (revoked.length > 0 && revokedKeys)
-        return { baseId, conflicts: revoked };
+        return { bestIds, conflicts: revoked };
 
-    const B = flatten(base), L = flatten(left.content), R = flatten(right.content);
+    const B = mergeBaseOf(versions, first, second), L = flatten(left.content), R = flatten(right.content);
 
     const spellings = new Map();
     for (const entities of [ B, L, R ])
@@ -356,6 +417,13 @@ export function mergeControl(versions, first, second, { reversed = false, revoke
             fail(`merge control: ${key.replace('\u0000', ' ')} is added or removed by one tip; not calculated here`);
         if (l.parent !== r.parent)
             fail(`merge control: ${key.replace('\u0000', ' ')} is under different parents; not calculated here`);
+
+        // Conflicted in the virtual merge base: as a whole, unless both have it the same.
+        if (isConflicted(b)) {
+            if (!same(l.own, r.own))
+                conflicts.push(`The common ancestors of both versions conflict at the ${l.type} '${l.id}', and the versions have it differently!`);
+            continue;
+        }
 
         const target      = structuredClone(l.own);
         let   conflicting = false;
@@ -407,7 +475,7 @@ export function mergeControl(versions, first, second, { reversed = false, revoke
     }
 
     return conflicts.length > 0
-               ? { baseId, conflicts }
-               : { baseId, changes: updates, targets };
+               ? { bestIds, conflicts }
+               : { bestIds, changes: updates, targets };
 
 }

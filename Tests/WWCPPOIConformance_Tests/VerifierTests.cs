@@ -367,7 +367,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         [Test]
         public void VectorsAreLoaded()
 
-            => Assert.That(Vectors.Count(), Is.GreaterThanOrEqualTo(50));
+            => Assert.That(Vectors.Count(), Is.GreaterThanOrEqualTo(350));
 
         /// <summary>
         /// An accepted vector gives what both implementations give of it; a refusal is refused, its control taken.

@@ -338,15 +338,16 @@ function bitStringContent(bitString) {
 
 /**
  * A certificate in Base64 DER: of version 3 (or 1, without extensions), its TBSCertificate naming the algorithm of its
- * signer unless another is given (tbsAlgorithm), signed by the signer and verified by node:crypto.
+ * signer unless another is given (tbsAlgorithm), signed by the signer and verified by node:crypto. Its validity and the
+ * name of its issuer may be given as their DER; rawX509 verifies the signature alone, of a certificate no parser takes.
  */
-function certificate({ version = 3, serial, issuer, subject, notBefore, notAfter, spki, extensions = [], signer, tbsAlgorithm, rawX509 = false }) {
+function certificate({ version = 3, serial, issuer, subject, notBefore, notAfter, spki, extensions = [], signer, tbsAlgorithm, validity, issuerName, rawX509 = false }) {
     const tbs = seq(
         ...(version === 3 ? [ tlv(0xa0, integer(2n)) ] : []),
         integer(BigInt(serial)),
         tbsAlgorithm ?? signer.algorithm,
-        nameOf(issuer),
-        seq(utcTime(notBefore), utcTime(notAfter)),
+        issuerName ?? nameOf(issuer),
+        validity ?? seq(utcTime(notBefore), utcTime(notAfter)),
         nameOf(subject),
         spki,
         ...(extensions.length === 0 ? [] : [ tlv(0xa3, seq(...extensions)) ]),
@@ -359,4 +360,4 @@ function certificate({ version = 3, serial, issuer, subject, notBefore, notAfter
     return der.toString('base64');
 }
 
-export { ALGORITHMS, EXTENSIONS, KEY_USAGE, certificate, ecdsaSigner, ed25519Signer, heldCertificateSignatures, mlDsa65Signer, primeOf, rsaSigner };
+export { ALGORITHMS, CURVES, EXTENSIONS, KEY_USAGE, NULL, certificate, ecdsaSigner, ed25519Signer, heldCertificateSignatures, mlDsa65Signer, oid, primeOf, rsaSigner, seq, tlv, utcTime };

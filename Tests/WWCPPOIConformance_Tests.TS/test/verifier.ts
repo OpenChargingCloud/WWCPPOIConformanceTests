@@ -115,7 +115,7 @@ export interface VerifierVector extends Applicability, VerifierCase {
 
 export const verifier = JSON.parse(readFileSync(new URL('../../../test-vectors/poi-verifier.json', import.meta.url), 'utf8')) as { run: string, vectors: VerifierVector[] };
 
-assertLoaded('poi-verifier.json', 'vectors', verifier.vectors, 50);
+assertLoaded('poi-verifier.json', 'vectors', verifier.vectors, 350);
 
 const RUN = new URL(`../../../test-vectors/${verifier.run}/`, import.meta.url);
 

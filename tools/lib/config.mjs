@@ -69,6 +69,10 @@ export const DEVIATIONS = {
     'public-url-repaired':                    { implementations: [ TYPESCRIPT ], anchor: 'd54-public-url-repaired' },
     'historical-commit-proof-unread':         { implementations: [ TYPESCRIPT ], anchor: 'd55-historical-commit-proof-unread' },
     'url-normalized-otherwise':               { implementations: [ CSHARP ],     anchor: 'd56-url-normalized-otherwise' },
+    'timestamp-at-24-hours':                  { implementations: [ CSHARP ],     anchor: 'd57-timestamp-at-24-hours' },
+    'period-mode-read-as-an-enum':            { implementations: [ CSHARP ],     anchor: 'd58-period-mode-read-as-an-enum' },
+    'number-above-the-range-throws':          { implementations: [ CSHARP ],     anchor: 'd59-number-above-the-range-throws' },
+    'basic-constraints-writing-false':       { implementations: [ CSHARP ],     anchor: 'd60-basic-constraints-writing-false' },
 };
 
 export function fail(message) {

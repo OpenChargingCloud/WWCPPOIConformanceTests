@@ -23,6 +23,7 @@ import { bigintOf, bytesOf, coseKeyOf, decodeCbor, ed25519, es256, fromBase45, i
 import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
 import { buildCertificateChains } from './certificate-chains.mjs';
+import { REFUSED_METER_KEYS_FILE, refusedMeterKeyDocument, refusedMeterKeyVectors } from './meter-keys.mjs';
 import { HISTORICAL_EVIDENCE_FILE, historicalEvidenceDocuments, historicalEvidenceVectors } from './historical-evidence.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, checkpointAsSigned, checkpointIdOf,
@@ -793,9 +794,10 @@ function ownPriceSessions() {
 
     // Generalized meter-key binding and historical meter evidence (SPECIFICATION.md, sections 8.8 point 1, 14.1 and 14.2):
     // deterministic multi-curve, Ed25519, ML-DSA-65, X.509 certificateChain, CA root and station-level signer fixtures.
-    const { meterKeys, certificateChains } = buildMeterKeyVectors(original);
+    const { meterKeys, certificateChains, refusedKeys } = buildMeterKeyVectors(original);
     documents[`${SET}/meter-key-vectors.json`]         = meterKeys;
     documents[`${SET}/meter-certificate-chains.json`]  = certificateChains;
+    documents[REFUSED_METER_KEYS_FILE]                 = refusedKeys;
 
     // What a reader and a verifier refuse of historical meter evidence (14.2), and what they take beside it.
     const historyOf = (name) => parseRaw(readChargy(`POIHistory/${name}.chargy`)).poiEvidence.historicalEvidence;
@@ -832,7 +834,7 @@ function ownPriceSessions() {
 }
 
 /** The documents made here written compactly, as their canonical JSON and a final newline: indented, they would be large. */
-const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
+const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
 
 function buildMeterKeyVectors(archivedOriginal) {
 
@@ -1310,7 +1312,8 @@ function buildMeterKeyVectors(archivedOriginal) {
     };
 
     // 6. The certificate chains of the key of the meter of the session by the rules of 14.1 (WWCP_POI bab34e7)
-    return { meterKeys, certificateChains: buildCertificateChains({ baseSessionProof, reattestAt, evseMeterOf, generatedAt: sessionProv.generatedAt }) };
+    const of = { baseSessionProof, reattestAt, evseMeterOf, stationEntityOf, generatedAt: sessionProv.generatedAt };
+    return { meterKeys, certificateChains: buildCertificateChains(of), refusedKeys: refusedMeterKeyDocument(of) };
 
 }
 
@@ -1346,6 +1349,7 @@ const OWN_SAYS = {
     'consent-vectors.json':          'Customer consent policies, EMSP-countersigned roaming offer receipt, and malformed consent receipt counterexamples (section 14.9)',
     'meter-certificate-chains.json': 'X.509 certificate chains of the P-256 key of the meter of the session by the rules of section 14.1: at most 4 certificates, each once, v3, one signature algorithm, no extension twice or critical unevaluated, pathLenConstraint, no end-entity CA, anyExtendedKeyUsage, SHA-2/EdDSA/ML-DSA signatures by accepted keys (Ed25519, P-256, P-384, RSA-2048, RSA-1024, ML-DSA-65)',
     'historical-meter-evidence.json': 'The evidence of `POIHistory` changed, checkpoints signed again: what a reader and a verifier refuse of historical meter evidence, and what they take beside it (section 14.2)',
+    'refused-meter-keys.json':       'The station proof of the session, its meter given many keys at once, one named by a request: malformed, unsupported or wrongly identified ones, their certificate chains, and those a verifier takes beside them (section 14.1)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
 
@@ -2106,6 +2110,11 @@ function verifierVectors() {
                   'The certificate 1 of a measurement public key is not validly issued by the CA certificate 2',
                   [ '/proof/pointer' ], [ EVSE_METER_PATH + '/publicKeys/0/certificateChain', '/commitId', '/attestations' ]);
     }
+
+    // ---- The keys of a meter refused (14.1): their Base64, DER and CBOR, algorithm, curve and point, identification and
+    //      certificates, one of many of one proof named by the request. The trust is the bootstrap of the session.
+    refusedMeterKeyVectors({ accept, refuse, ref, at, basis, evse: EVSE, serial: SERIAL, session: provenance('POISession'),
+                             trust: bootstrapOf('POISession/completed-session-with-evse-proof.chargy', provenance('POISession').generatedAt) });
 
     // ---- The certificate chain of the key of a meter by the rules of 14.1 (WWCP_POI bab34e7): of the P-256 key of the
     //      meter of the session, each chain in a station proof attested again (chargy/POIPrices/meter-certificate-chains.json).

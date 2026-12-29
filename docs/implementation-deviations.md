@@ -79,6 +79,10 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D54](#d54-public-url-repaired) | A public URL that is none as written is repaired and taken | WWCP_POI.TS | `trustlist-refuse-issuer-url-fragment-empty`, `-one-slash`, `-backslashes`, `-tab` | low (interop) | new |
 | [D55](#d55-historical-commit-proof-unread) | A commit proof that is no JSON object is not noticed in a version no reading is of | WWCP_POI.TS | `historical-version-commit-proof-text-unused` | low (interop) | new |
 | [D56](#d56-url-normalized-otherwise) | The URLs of a curator fingerprint and of a policy identity are normalized as .NET writes them, not as the WHATWG URL standard | WWCP_POI3 | `trustlist-accept-curator-urls-escaped-unreserved`, `-escaped-lower-case`, `-vertical-bar`, `-query-apostrophe`, `-host-umlaut`, `-host-sharp-s`, `-escaped-and-not`, `trustlist-refuse-curator-urls-twice-punycode`, `trustlist-accept-network-urls-escaped` | medium (interop) | new |
+| [D57](#d57-timestamp-at-24-hours) | A timestamp at `24:00:00.000` is taken, as midnight of the next day | WWCP_POI3 | `tariff-refused-period-end-hour-24`, `tariff-refused-tariff-valid-until-24-hours`, `tariff-refused-tariff-created-24-hours` | low (interop) | new |
+| [D58](#d58-period-mode-read-as-an-enum) | The mode of a charging session period is taken with a sign, with a space, or naming two | WWCP_POI3 | `tariff-refused-period-mode-signed-digit`, `-two`, `-untrimmed` | low (interop) | new |
+| [D59](#d59-number-above-the-range-throws) | A number above the largest decimal is not refused: the calculation throws | WWCP_POI3 | `tariff-refused-period-energy-above-decimal`, `tariff-refused-min-duration-above-decimal` | medium | new |
+| [D60](#d60-basic-constraints-writing-false) | A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken | WWCP_POI3 | `meterKey-refused-leaf-basic-false` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -124,10 +128,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2038 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2265 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 20 of D51 to D56 (see
+- and both agree on every one of them but the 29 of D51 to D60 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -139,7 +143,8 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O1](#o1-internal-reader) to [O5](#o5-time-zones), [O6](#o6-reasons), the refusals each words its own way,
 [O7](#o7-ordinal-ignore-case), what `OrdinalIgnoreCase` folds on which platform, and
 [O8](#o8-final-checkpoint-not-of-the-head), a final checkpoint that is not of the head, decided since, and
-[O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, open.
+[O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, and
+[O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, both open.
 
 
 <a id="d1-lenient-json"></a>
@@ -1563,6 +1568,56 @@ names the policy it continues by its identity. Of a URL of ASCII letters without
 written, percent-encoding only what the standard's path and special-query sets name. `^` in a path is
 not encoded by every version of the standard: no vector holds it.
 
+<a id="d57-timestamp-at-24-hours"></a>
+## D57. A timestamp at 24:00
+
+**Vectors:** `tariff-refused-period-end-hour-24`, `tariff-refused-tariff-valid-until-24-hours` and
+`tariff-refused-tariff-created-24-hours` of `poi-tariffs.json`. WWCP_POI3 takes `2026-…T24:00:00.000Z` as 0:00 of the next day,
+WWCP_POI.TS refuses it.
+
+**Where:** `TryParseStrictTimestamp` of `WWCP_POI3/Verifier/ChargingSessionCost.cs` and `TryParseTimestamp` of
+`DataStructures/POIEntityMetadata.cs` read with `DateTimeOffset.TryParseExact`, whose `HH` takes 24 under .NET 11, which
+WWCP_POI is built for. Read in the code, of no vector: `Verifier/CustomerConsentReceipt.cs` reads alike.
+
+**Why it matters:** low (interop): one moment then has two spellings, and what is hashed holds the one written.
+
+<a id="d58-period-mode-read-as-an-enum"></a>
+## D58. The mode of a period read as an enum
+
+**Vectors:** `tariff-refused-period-mode-signed-digit` (`+0`), `-two` (`charging, charging`) and `-untrimmed` (`charging `)
+of `poi-tariffs.json`.
+
+**Where:** the reader of a period in `WWCP_POI3/Verifier/ChargingSessionCost.cs` takes `Enum.TryParse`, which reads numbers, lists
+and names with blanks around them; only a digit in front is refused. `POIJSON` reads the other enums by their exact names.
+
+**Why it matters:** low (interop).
+
+<a id="d59-number-above-the-range-throws"></a>
+## D59. A number above the range throws
+
+**Vectors:** `tariff-refused-period-energy-above-decimal` (an energy of 2^96) and `tariff-refused-min-duration-above-decimal`
+(a `minDuration` whose count of 100 ns no decimal holds) of `poi-tariffs.json`. WWCP_POI.TS refuses both;
+`ChargingSessionCost.TryCalculate` of WWCP_POI3 throws an `InvalidCastException` or an `OverflowException`.
+
+**Where:** `TryParseDecimalValue` of `WWCP_POI3/Verifier/ChargingSessionCost.cs` catches an `OverflowException`, not the
+`InvalidCastException` of an integer read as a `BigInteger`; `TrySecondsToTicks` multiplies before it compares.
+
+**Why it matters:** medium: a `Try…` method that throws of what it was given ends whoever calls it without a `catch`, for a tariff
+somebody else published. No wrong price comes of it.
+
+<a id="d60-basic-constraints-writing-false"></a>
+## D60. Basic constraints writing FALSE
+
+**Vector:** `meterKey-refused-leaf-basic-false` of `poi-verifier.json`: a meter certificate whose `basicConstraints` is
+`SEQUENCE { BOOLEAN FALSE }`. DER omits a value that is the default (X.690, 11.5), so this is no valid DER.
+
+**Where:** `TryReadBasicConstraints` of `WWCP_POI3/Verifier/VerifiedMeterKeyBinding.cs` takes it; WWCP_POI.TS refuses it:
+"The certificate 1 of the measurement public key has an invalid basicConstraints extension!". SPECIFICATION.md 14.1 asks for "a
+valid DER `basicConstraints` extension when present".
+
+**Why it matters:** low (interop): the certificate means the same either way. Certificates in the field are known to write it, so
+whether to refuse it is worth a decision before the fix.
+
 
 ## What both do alike
 
@@ -1980,6 +2035,14 @@ Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does no
   the dot.
 - **An integer beyond Int64** (`sequence`, `clockErrorMs`, `minConsensus`): both refuse it, WWCP_POI3 with "Object must
   implement IConvertible." in place of its own words.
+
+<a id="o10-session-past-the-tariff"></a>
+### O10. A session running past the `validUntil` of its tariff
+
+SPECIFICATION.md 14.8 says of a slice of a session that it "MUST lie within `[tariff.validFrom, tariff.validUntil)`". Both
+implementations check only its start: a session of one period beginning before `validUntil` and ending after it is priced
+whole by both, in the same words. No vector holds it, as it is open which one is right: that they refuse it, or that the
+specification asks for the start only.
 
 ## The findings of csharp-review and their vectors
 

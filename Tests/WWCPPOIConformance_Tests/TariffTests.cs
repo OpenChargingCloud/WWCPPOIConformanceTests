@@ -43,7 +43,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         [Test]
         public void VectorsAreLoaded()
 
-            => Assert.That(Vectors().Count(), Is.GreaterThanOrEqualTo(25));
+            => Assert.That(Vectors().Count(), Is.GreaterThanOrEqualTo(80));
 
 
         [TestCaseSource(nameof(Vectors))]
@@ -55,7 +55,20 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             var text        = (String Name) => Vector[Name]!.Value<String>()!;
             var requestJSON = (JObject) POIJSON.Read(text("request"));
             var accepted    = text("expected") == "accepted";
-            var taken       = ChargingSessionCost.TryCalculate(requestJSON, out var cost, out var error);
+            var taken       = false;
+            ChargingSessionCost? cost;
+            String?              error;
+
+            try
+            {
+                taken = ChargingSessionCost.TryCalculate(requestJSON, out cost, out error);
+            }
+            catch (Exception exception) when (VectorFiles.Deviates(Vector))
+            {
+                // Neither taken nor refused: a deviation as well.
+                TestContext.Out.WriteLine($"Thrown: {exception.Message}");
+                return;
+            }
 
             if (VectorFiles.Deviates(Vector))
             {

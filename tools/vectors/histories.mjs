@@ -19,7 +19,7 @@ import { CONTEXT, CONTEXTS, CSHARP, EV_TALER_DOC, SPEC, TYPESCRIPT, anchor, devi
 import { ed25519, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { RAW, canonical, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw, skeletonOf } from '../lib/encoding.mjs';
 import { headSelectionControl } from '../lib/head-selection-control.mjs';
-import { flatten, mergeControl } from '../lib/merge-control.mjs';
+import { bestCommonAncestorsOf, flatten, mergeControl } from '../lib/merge-control.mjs';
 import { evTalerOfTheExample, ids, quoted, vectorFile } from '../lib/io.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, changeSetIdOf, changeSetSignatureInput,
@@ -4117,6 +4117,116 @@ function signedHistories() {
         const conflictBefore = [ 'branch-home-1', mergeDocs.left, 'conflict-right-1' ];
         headRefused('merge-conflicting', 'A merge commit of two branches that changed the same property differently: they conflict, and no commit merges them. Without it, both are tips.', MRG_BASIS,
                     { history: mrg, commits: [ ...conflictBefore, mrg.keep('merge-conflicting', mMergeOfConflicting) ], control: { commits: conflictBefore }, reason: `merges conflicting commits: ${conflictOf.join(' ')}` });
+
+        // ---- Virtual merge bases (5.3): two commits X and Y after the genesis, a commit after each, and each commit after
+        //      one of them merged with the other one of them: X and Y are both followed by both merges, and none of them by
+        //      the other. The merge of the merges is calculated of X and Y merged first. A server taking one of them alone
+        //      as the merge base, or the genesis, would come to another merge, or to none.
+        const tipsMerged = (a, b, more) => { const [ first, second ] = tipsInOrder(a, b); return versionOf(makeMergeCommit(first, second, undefined, more)); };
+        const childOf    = (parent, at, description, changes, signers = [ gefParty ]) => makeChildCommit(parent, { createdAt: minute(at), description, changes, signers });
+        const homepage   = (from, to) => to === undefined ? unset('ChargingStationOperator', 'DE*GEF', 'homepage', from) : update('ChargingStationOperator', 'DE*GEF', 'homepage', from ?? null, to);
+        const batchOf    = (name, ...prepared) => mrg.keepDocument(`batch-virtual-${name}`, prepared.map(({ commit }) => commit));
+        const crossed    = (x, y, xNext, yNext) => ({ commits: [ x, y, xNext, yNext ], first: tipsMerged(xNext, y), second: tipsMerged(x, yNext) });
+        const bestOf     = (a, b, ...expected) => {
+            const bestIds = bestCommonAncestorsOf(mVersions, a.commit['@id'], b.commit['@id']);
+            if (canonical([ ...bestIds ].sort()) !== canonical(expected.map(({ commit }) => commit['@id']).sort()))
+                fail(`history-merges: ${bestIds.join(' and ')} are the best common ancestors, not the ones meant`);
+        };
+        const virtualMerged = (id, description, name, commits, a, b) => {
+            const merged = tipsMerged(a, b);
+            replay(`merge-virtual-${id}`, mrg, 'accepted', `${description} The server merges both merges by itself.`, MRG_BASIS,
+                   { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchOf(name, ...commits) }, expectHeadOf(mrg, merged) ] });
+            replay(`merge-virtual-${id}-given`, mrg, 'accepted', `${description} The merge of both merges is given along.`, MRG_BASIS,
+                   { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchOf(`${name}-merged`, ...commits, merged) }, expectHeadOf(mrg, merged) ] });
+            return merged;
+        };
+        // The merge given of two merges that conflict: the changes given are those a server mistaken about the merge base makes.
+        const virtualRefused = (id, description, name, commits, a, b, changesOf, { reason } = {}) => {
+            const [ first, second ] = tipsInOrder(a, b);
+            const { conflicts }     = mergeControl(mVersions, first.commit['@id'], second.commit['@id']);
+            if (reason === undefined && conflicts === undefined)
+                fail(`history-merges: merge-virtual-refused-${id}: the tips merge`);
+            const forged = makeMergeCommit(first, second, changesOf(first, second));
+            replay(`merge-virtual-refused-${id}`, mrg, 'refused', description, MRG_BASIS,
+                   { steps: [ { op: 'fromSnapshot', document: 'genesis' }, { op: 'append', document: batchOf(`${name}-merged`, ...commits, forged) } ],
+                     control: batchOf(name, ...commits), reason: reason ?? `merges conflicting commits: ${conflicts.join(' ')}` });
+        };
+
+        // Of properties: X and Y change one each, the commits after them the same ones again.
+        const SITE = 'https://gef.example.org', API = 'https://api.gef.example.org';
+        const source = (from, to) => update('ChargingStationOperator', 'DE*GEF', 'dataSource', from ?? null, to);
+        const xSite  = childOf(mRoot, 4, 'X: the homepage of DE*GEF', [ homepage(undefined, `${SITE}/1`) ]);
+        const yAPI   = childOf(mRoot, 5, 'Y: the data source of DE*GEF', [ source(undefined, `${API}/1`) ]);
+        const props  = crossed(xSite, yAPI, childOf(xSite, 6, 'After X: another homepage', [ homepage(`${SITE}/1`, `${SITE}/2`) ]), childOf(yAPI, 7, 'After Y: another data source', [ source(`${API}/1`, `${API}/2`) ]));
+        bestOf(props.first, props.second, xSite, yAPI);
+        virtualMerged('of-properties', 'X sets the homepage, Y the data source, and each is changed again: one merge has the second homepage, the other the second data source, their merge both.',
+                      'of-properties', [ ...props.commits, props.first, props.second ], props.first, props.second);
+        virtualRefused('of-properties-first-values', 'The same, given with a merge of both merges that keeps the homepage or data source of the first one.', 'of-properties-kept', [ ...props.commits, props.first, props.second ],
+                       props.first, props.second, () => [], { reason: 'is not the merge of its parents!' });
+
+        // Of elements: X and Y add one EVSE each to a group, the one of X is removed again.
+        const groupChange = (kind, id) => ({ kind, entityType: 'EVSEGroup', entityId: 'DE*GEF*EG1', elementPath: [ { propertyName: 'EVSEIds', elementId: id } ], ...(kind === 'AddElement' ? { newValue: id } : { oldValue: id }) });
+        const x2     = childOf(mRoot, 4, 'X: DE*GEF*E1*2 joins EG1', [ groupChange('AddElement', 'DE*GEF*E1*2') ], [ gefInfrastructure ]);
+        const y3     = childOf(mRoot, 5, 'Y: DE*GEF*E1*3 joins EG1', [ groupChange('AddElement', 'DE*GEF*E1*3') ], [ gefInfrastructure ]);
+        const elems  = crossed(x2, y3, childOf(x2, 6, 'After X: DE*GEF*E1*2 leaves EG1', [ update('EVSEGroup', 'DE*GEF*EG1', 'EVSEIds', [ 'DE*GEF*E1*1', 'DE*GEF*E1*2' ], [ 'DE*GEF*E1*1' ]) ], [ gefInfrastructure ]),
+                                       childOf(y3, 7, 'After Y: the data source of EG1', [ update('EVSEGroup', 'DE*GEF*EG1', 'dataSource', null, `${API}/groups`) ], [ gefInfrastructure ]));
+        bestOf(elems.first, elems.second, x2, y3);
+        const elemsMerged = virtualMerged('of-elements', 'X and Y add an EVSE each to a group, and the one of X leaves it again: X and Y merged have both, so it was removed, not never added, and the merge has it no more.',
+                      'of-elements', [ ...elems.commits, elems.first, elems.second ], elems.first, elems.second);
+        if (canonical(elemsMerged.content.chargingStationOperators[0].EVSEGroups[0].EVSEIds) !== canonical([ 'DE*GEF*E1*1', 'DE*GEF*E1*3' ]))
+            fail('history-merges: merge-virtual-of-elements merges other EVSEs');
+
+        // A property X and Y changed differently: the merge base has a conflict marker there, no value of a version.
+        const xA     = childOf(mRoot, 4, 'X: the homepage A', [ homepage(undefined, `${SITE}/a`) ]);
+        const yB     = childOf(mRoot, 5, 'Y: the homepage B', [ homepage(undefined, `${SITE}/b`) ]);
+        const marked = crossed(xA, yB, childOf(xA, 6, 'After X: no homepage', [ homepage(`${SITE}/a`) ]), childOf(yB, 7, 'After Y: no homepage', [ homepage(`${SITE}/b`) ]));
+        bestOf(marked.first, marked.second, xA, yB);
+        const siteOf = ({ content }) => content.chargingStationOperators[0].homepage;
+        virtualRefused('property-marker', 'X and Y set different homepages, and each is removed again: one merge has the homepage of Y, the other the one of X. X and Y conflict, so their merge base has a conflict marker, and both merges conflict; a server taking X alone as the base would merge them.',
+                       'property-marker', [ ...marked.commits, marked.first, marked.second ], marked.first, marked.second, (first, second) => [ homepage(siteOf(first), siteOf(second)) ]);
+        const agreed = childOf(marked.second, 8, 'After the second merge: the homepage B', [ homepage(siteOf(marked.second), siteOf(marked.first)) ]);
+        virtualMerged('property-marker-agreed', 'X and Y set different homepages, and each is removed again, but a commit after the second merge sets the homepage the first one has: both have the same, whatever the merge base has.',
+                      'property-marker-agreed', [ ...marked.commits, marked.first, marked.second, agreed ], marked.first, agreed);
+
+        // An entity X removed and Y changed: the merge base has the conflict marker of the entity as a whole.
+        const E3     = [ 'ChargingStation', 'DE*GEF*S1' ];
+        const evseOf = ({ content }) => content.chargingStationOperators[0].chargingPools[0].chargingStations[0].EVSEs.find(evse => evse['@id'] === 'DE*GEF*E1*3');
+        const evse3  = (more) => ({ '@id': 'DE*GEF*E1*3', ...more, created: T0 });
+        const ofInfrastructure = (parent, at, description, changes) => childOf(parent, at, description, changes, [ gefInfrastructure ]);
+        const xGone  = ofInfrastructure(mRoot, 4, 'X: DE*GEF*E1*3 is removed', [ remove('EVSE', 'DE*GEF*E1*3', evseOf(mRoot), E3) ]);
+        const yPower = ofInfrastructure(mRoot, 5, 'Y: DE*GEF*E1*3 at 50 kW', [ update('EVSE', 'DE*GEF*E1*3', 'maxPower', null, 50000) ]);
+        const whole  = crossed(xGone, yPower, ofInfrastructure(xGone, 6, 'After X: DE*GEF*E1*3 at 50 kW', [ add('EVSE', evse3({ maxPower: 50000 }), E3) ]),
+                                              ofInfrastructure(yPower, 7, 'After Y: DE*GEF*E1*3 is removed', [ remove('EVSE', 'DE*GEF*E1*3', evseOf(yPower), E3) ]));
+        bestOf(whole.first, whole.second, xGone, yPower);
+        const again  = (name, more) => ofInfrastructure(whole.second, 8, `After the second merge: DE*GEF*E1*3 ${name}`, [ add('EVSE', evse3(more), E3) ]);
+        const other  = again('at 150 kW', { maxPower: 150000 }), alike = again('at 50 kW', { maxPower: 50000 });
+        virtualRefused('entity-marker', 'X removes an EVSE, Y changes its power, the commits after them do the other thing, and after the second merge it is added at another power: X and Y conflict at the EVSE as a whole, so both merges conflict there.',
+                       'entity-marker', [ ...whole.commits, whole.first, whole.second, other ], whole.first, other, (first, second) => [ update('EVSE', 'DE*GEF*E1*3', 'maxPower', evseOf(first).maxPower, evseOf(second).maxPower) ]);
+        virtualMerged('entity-marker-agreed', 'X removes an EVSE, Y changes its power, the commits after them do the other thing, and after the second merge it is added as the first one has it: both have the same, whatever the merge base has.',
+                      'entity-marker-agreed', [ ...whole.commits, whole.first, whole.second, alike ], whole.first, alike);
+        const beside = again('at 50 kW, its data source given', { maxPower: 50000, dataSource: `${API}/evses` });
+        virtualRefused('entity-marker-one-property', 'The same, the EVSE added with a data source besides: the versions differ in a property one of them alone has, which no common ancestor had. A marker of the whole entity is not merged property by property.',
+                       'entity-marker-one-property', [ ...whole.commits, whole.first, whole.second, beside ], whole.first, beside, (first, second) => [ update('EVSE', 'DE*GEF*E1*3', 'dataSource', evseOf(first).dataSource ?? null, evseOf(second).dataSource ?? null) ].filter(change => change.newValue !== null));
+
+        // Three best common ancestors, the third with a change of its own that one of the merges changed again.
+        const zName  = ofInfrastructure(mRoot, 6, 'Z: the data source of the pool', [ update('ChargingPool', 'DE*GEF*P1', 'dataSource', null, `${API}/pools/1`) ]);
+        const three  = [ props.first, props.second ].map(merge => tipsMerged(merge, zName));
+        const zAgain = ofInfrastructure(three[0], 9, 'After the first merge with Z: another data source of the pool', [ update('ChargingPool', 'DE*GEF*P1', 'dataSource', `${API}/pools/1`, `${API}/pools/2`) ]);
+        bestOf(zAgain, three[1], xSite, yAPI, zName);
+        virtualMerged('of-three', 'Three commits X, Y and Z after the genesis, both merges having all of them: the merge base is X and Y merged, and that with Z. The data source of Z is changed again after one of them.',
+                      'of-three', [ ...props.commits, zName, props.first, props.second, ...three, zAgain ], zAgain, three[1]);
+
+        // The key of a change set, named by one of two best common ancestors, the second one in their order: removed by the
+        // other branch, it carries no change set into the merge.
+        const xKey   = childOf(mRoot, 4, 'X: DE*GEF renews its signing key for infrastructure', [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', gefKeysAt0, inOrder([ gefRenewed, gefInfrastructure, gefParty ])) ]);
+        const yFirst = (() => { for (let n = 1; ; n++) { const y = childOf(mRoot, 5, `Y: the data source of DE*GEF, ${n}`, [ source(undefined, `${API}/1`) ]); if (y.commit['@id'] < xKey.commit['@id']) return y; mVersions.delete(y.commit['@id']); } })();
+        const keyed  = crossed(xKey, yFirst, childOf(xKey, 6, 'After X: the data source of EG1, signed with the renewed key', [ update('EVSEGroup', 'DE*GEF*EG1', 'dataSource', null, `${API}/groups`) ], [ gefRenewed ]),
+                                             childOf(yFirst, 7, 'After Y: another data source', [ source(`${API}/1`, `${API}/2`) ]));
+        bestOf(keyed.first, keyed.second, xKey, yFirst);
+        const keyGone = childOf(keyed.second, 8, 'After the second merge: the renewed key is removed', [ update('ChargingStationOperator', 'DE*GEF', 'signingKeys', keyed.second.content.chargingStationOperators[0].signingKeys, inOrder([ gefInfrastructure, gefParty ])) ]);
+        virtualRefused('key-removed', 'X adds a signing key, with which a change set of the first merge is signed, and which a commit after the second merge removes. X, not Y, names it: a best common ancestor does, so its change set is not carried into the merge.',
+                       'key-removed', [ ...keyed.commits, keyed.first, keyed.second, keyGone ], keyed.first, keyGone,
+                       (first, second) => mergeControl(mVersions, first.commit['@id'], second.commit['@id'], { revokedKeys: false }).changes);
     }
 
     // Every document a replay names is one of its history, and the control of a refusal another than the one refused.

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { SPEC, anchor, fail } from '../lib/config.mjs';
+import { SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { RAW, canonical } from '../lib/encoding.mjs';
 import { ids, quoted, rawRun, vectorFile } from '../lib/io.mjs';
 
@@ -196,8 +196,11 @@ function tariffVectors() {
     const accept = (id, description, requestObj, result) =>
         vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'accepted', request: canonical(requestObj), result });
 
-    const refuse = (id, description, requestObj, controlObj, reason) =>
-        vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'refused', reason, request: canonical(requestObj), control: canonical(controlObj) });
+    const refuse = (id, description, requestObj, controlObj, reason, deviates) => {
+        if (canonical(requestObj) === canonical(controlObj))
+            fail(`tariff-${id}: the request is not changed`);
+        vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'refused', reason, request: canonical(requestObj), control: canonical(controlObj), ...(deviates === undefined ? {} : deviation(deviates)) });
+    };
 
     // 1. Anchor on the settled EV Taler session of example A16 in the frozen run (8.214 kWh in 34 minutes at 0.59 EUR/kWh -> 4.85 EUR).
     {
@@ -629,6 +632,113 @@ function tariffVectors() {
              ] },
            powerParkingControl,
            "energyKWh must be 0 when mode is 'parking'!");
+
+    // ---- The request itself, one rule after the other: a session taken, changed in one place, so that nothing but the change
+    //      is wrong with it.
+
+    quoted(SPEC, '`energyKWh` a non-negative decimal (`0` when `mode != "charging"`)', 'the energy of a period');
+    quoted(SPEC, '`minDuration`/`maxDuration` with more than `7` fractional decimal places are refused', 'the precision of a duration');
+
+    const session = (minutes, more = {}) => ({ startTimestamp: '2026-10-17T10:00:00.000Z', endTimestamp: new Date(Date.parse('2026-10-17T10:00:00.000Z') + minutes * 60000).toISOString(), energyKWh: dec('10.000'), ...more });
+    const perKWh  = (more = {}) => ({ priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ], ...more });
+    const plain   = { periods: [ session(30) ], tariff: makeTariff([ perKWh() ]) };
+    const TIMESTAMP = (property) => `The '${property}' must be a UTC millisecond timestamp ('yyyy-MM-ddTHH:mm:ss.fffZ')!`;
+
+    /** The plain session, or another control, changed in one place. */
+    const refusedRequest = (id, description, change, reason, control = plain, deviates) => refuse(`refused-${id}`, description, change(control), control, reason, deviates);
+    /** Its only period changed. */
+    const refusedPeriod  = (id, description, more, reason, deviates) => refusedRequest(`period-${id}`, description, request => ({ ...request, periods: [ Object.fromEntries(Object.entries({ ...request.periods[0], ...more }).filter(([ , value ]) => value !== undefined)) ] }), reason, plain, deviates);
+
+    refusedRequest('property-unknown',        "The request names a property 'comment'.",                              request => ({ ...request, comment: 'more' }),      "Unknown tariff calculation request property 'comment'!");
+    refusedRequest('periods-missing',         'The request has no periods.',                                          ({ tariff }) => ({ tariff }),                      "The tariff calculation request needs 'periods' as a JSON array!");
+    refusedRequest('periods-object',          'The periods are one period, not an array.',                            request => ({ ...request, periods: request.periods[0] }), "The tariff calculation request needs 'periods' as a JSON array!");
+    refusedRequest('periods-empty',           'The periods are an empty array.',                                      request => ({ ...request, periods: [] }),          "The 'periods' array must contain between 1 and 1024 entries!");
+    const everySecond = (count) => Array.from({ length: count }, (_, index) => ({ startTimestamp: new Date(Date.parse('2026-10-17T10:00:00.000Z') + index * 1000).toISOString(), endTimestamp: new Date(Date.parse('2026-10-17T10:00:01.000Z') + index * 1000).toISOString(), energyKWh: dec('0.01') }));
+    const mostPeriods = { ...plain, periods: everySecond(1024) };
+    refusedRequest('periods-1025',            '1025 periods of a second: at most 1024.',                              request => ({ ...request, periods: everySecond(1025) }), "The 'periods' array must contain between 1 and 1024 entries!", mostPeriods);
+    refusedRequest('period-text',             'A period is a text.',                                                  request => ({ ...request, periods: [ 'charging' ] }), "Every entry of 'periods' must be a JSON object!");
+    refusedRequest('tariff-text',             'The tariff is its identification, not the tariff.',                    request => ({ ...request, tariff: 'DE*GEF*T1' }),  "The 'tariff' must be a JSON object!");
+    refusedRequest('tariff-null',             'The tariff is null.',                                                  request => ({ ...request, tariff: null }),         "The 'tariff' must be a JSON object!");
+    refusedRequest('time-zone-number',        'The time zone is a number.',                                           request => ({ ...request, timeZone: 1 }),          "The 'timeZone' must be a JSON string!");
+    refusedRequest('time-zone-null',          'The time zone is null.',                                               request => ({ ...request, timeZone: null }),       "The 'timeZone' must be a JSON string!");
+    refusedRequest('time-zone-empty',         'The time zone is an empty text.',                                      request => ({ ...request, timeZone: '' }),         'is no time zone of a region of the IANA time zone database this reader knows!');
+    refusedRequest('without-tariff-and-offer', 'Neither a tariff nor an offer is given.',                             ({ periods }) => ({ periods }),                    "At least one of a complete 'tariff' or an 'offer' with its own 'chargingTariff' is required!");
+    refusedRequest('tariff-without-currency', 'The tariff names no currency.',                                        request => ({ ...request, tariff: without(request.tariff, 'currency') }), 'An effective charging tariff must have a currency and at least one element!');
+    refusedRequest('tariff-without-elements', 'The tariff has no elements.',                                          request => ({ ...request, tariff: without(request.tariff, 'elements') }), 'An effective charging tariff must have a currency and at least one element!');
+
+    // ---- A period
+    refusedPeriod('property-unknown',         "The period names a property 'comment'.",                               { comment: 'more' },                                       "Unknown charging session period property 'comment'!");
+    refusedPeriod('start-missing',            'The period has no startTimestamp.',                                    { startTimestamp: undefined },                             TIMESTAMP('startTimestamp'));
+    refusedPeriod('end-number',               'The endTimestamp of the period is a number, milliseconds since 1970.', { endTimestamp: Date.parse('2026-10-17T10:30:00.000Z') },  TIMESTAMP('endTimestamp'));
+    refusedPeriod('start-without-milliseconds', 'The startTimestamp is given in whole seconds.',                      { startTimestamp: '2026-10-17T10:00:00Z' },                TIMESTAMP('startTimestamp'));
+    refusedPeriod('start-offset',             'The startTimestamp is given with an offset.',                          { startTimestamp: '2026-10-17T12:00:00.000+02:00' },       TIMESTAMP('startTimestamp'));
+    refusedPeriod('end-no-day',               'The endTimestamp is on the 31st of November, which there is none of.', { endTimestamp: '2026-11-31T10:30:00.000Z' },              TIMESTAMP('endTimestamp'));
+    refusedPeriod('end-hour-24',              'The endTimestamp is at 24:00.',                                        { endTimestamp: '2026-10-17T24:00:00.000Z' },              TIMESTAMP('endTimestamp'), 'timestamp-at-24-hours');
+    refusedPeriod('start-year-0',             'The startTimestamp is in the year 0.',                                 { startTimestamp: '0000-01-01T00:00:00.000Z' },            TIMESTAMP('startTimestamp'));
+    refusedPeriod('end-leap-second',          'The endTimestamp is in a leap second.',                                { endTimestamp: '2026-10-17T10:30:60.000Z' },              TIMESTAMP('endTimestamp'));
+    refusedPeriod('end-before-start',         'The period ends a millisecond before it starts.',                      { endTimestamp: '2026-10-17T09:59:59.999Z' },              'Period 0: endTimestamp must not be before startTimestamp!');
+    refusedPeriod('mode-unknown',             "The mode of the period is 'idle'.",                                    { mode: 'idle' },                                          "Invalid charging session period mode 'idle'!");
+    refusedPeriod('mode-upper-case',          "The mode of the period is 'Charging'.",                                { mode: 'Charging' },                                      "Invalid charging session period mode 'Charging'!");
+    refusedPeriod('mode-number',              'The mode of the period is the number 0.',                              { mode: 0 },                                               "Invalid charging session period mode '0'!");
+    refusedPeriod('mode-null',                'The mode of the period is null.',                                      { mode: null },                                            "Invalid charging session period mode '");
+    refusedPeriod('mode-digit',               "The mode of the period is the text '0'.",                              { mode: '0' },                                             "Invalid charging session period mode '0'!");
+    refusedPeriod('mode-signed-digit',        "The mode of the period is the text '+0'.",                             { mode: '+0' },                                            "Invalid charging session period mode '+0'!", 'period-mode-read-as-an-enum');
+    refusedPeriod('mode-two',                 "The mode of the period names two modes, 'charging, charging'.",        { mode: 'charging, charging' },                            "Invalid charging session period mode 'charging, charging'!", 'period-mode-read-as-an-enum');
+    refusedPeriod('mode-untrimmed',           "The mode of the period is 'charging ', with a space after it.",        { mode: 'charging ' },                                     "Invalid charging session period mode 'charging '!", 'period-mode-read-as-an-enum');
+    refusedPeriod('energy-text',              'The energy of the period is a text.',                                  { energyKWh: '10.000' },                                   "The 'energyKWh' must be a number!");
+    refusedPeriod('energy-negative',          'The energy of the period is below 0.',                                 { energyKWh: dec('-0.001') },                              'Period 0: energyKWh must not be negative!');
+    refusedPeriod('energy-above-decimal',     'The energy of the period is 79228162514264337593543950336, one above the largest decimal.', { energyKWh: dec('79228162514264337593543950336') }, "The 'energyKWh' exceeds Decimal range!", 'number-above-the-range-throws');
+    refusedPeriod('power-text',               'The power of the period is a text.',                                   { powerW: '11000' },                                       "The 'powerW' must be a number!");
+    refusedPeriod('power-negative',           'The power of the period is below 0.',                                  { powerW: -1 },                                            'Period 0: powerW must not be negative!');
+    refusedPeriod('current-negative',         'The current of the period is below 0.',                                { currentA: -1 },                                          'Period 0: currentA must not be negative!');
+
+    // ---- The longest period: 366 days, a millisecond more is refused.
+    const longest = { ...plain, periods: [ session(366 * 24 * 60) ] };
+    refusedRequest('period-above-366-days',   'The period is a millisecond longer than 366 days.', request => ({ ...request, periods: [ { ...request.periods[0], endTimestamp: '2027-10-18T10:00:00.001Z' } ] }), 'Period 0: duration must not exceed 366 days!', longest);
+
+    // ---- The order of periods
+    const reserved = {
+        periods: [ { startTimestamp: '2026-10-17T09:30:00.000Z', endTimestamp: '2026-10-17T09:45:00.000Z', mode: 'reservation' },
+                   { startTimestamp: '2026-10-17T09:45:00.000Z', endTimestamp: '2026-10-17T10:00:00.000Z', mode: 'reservation' },
+                   session(30) ],
+        tariff:  makeTariff([ { priceComponents: [ { type: 'TIME', price: dec('2.00'), vat: 19, stepSize: 60 } ], restrictions: { reservation: 'RESERVATION' } }, perKWh() ]),
+    };
+    const expired  = { periods: [ { startTimestamp: '2026-10-17T09:30:00.000Z', endTimestamp: '2026-10-17T10:00:00.000Z', mode: 'reservationExpires' } ],
+                       tariff:  makeTariff([ { priceComponents: [ { type: 'FLAT', price: dec('5.00'), vat: 19 } ], restrictions: { reservation: 'RESERVATION_EXPIRES' } } ]) };
+    refusedRequest('reservation-expires-and-charging', 'A reservation expired, and a period of charging after it.', request => ({ ...request, periods: [ ...request.periods, session(30, { energyKWh: 0 }) ] }), "A session with mode 'reservationExpires' must consist of a single period!", expired);
+    refusedRequest('reservation-after-charging', 'A reservation after the charging.', request => ({ ...request, periods: [ request.periods[2], { startTimestamp: '2026-10-17T10:30:00.000Z', endTimestamp: '2026-10-17T10:45:00.000Z', mode: 'reservation' } ] }), "Period 1: a 'reservation' period must not follow charging or parking periods!", reserved);
+    refusedRequest('reservations-with-a-gap', 'Two reservations with a gap of a millisecond.', request => ({ ...request, periods: [ request.periods[0], { ...request.periods[1], startTimestamp: '2026-10-17T09:45:00.001Z' }, request.periods[2] ] }), 'Period 1: contiguous reservation periods must match endTimestamp to next startTimestamp!', reserved);
+    refusedRequest('reservation-into-charging', 'A reservation ending a millisecond after the charging starts.', request => ({ ...request, periods: [ request.periods[0], { ...request.periods[1], endTimestamp: '2026-10-17T10:00:00.001Z' }, request.periods[2] ] }), 'Period 2: reservation endTimestamp must not exceed the startTimestamp of charging!', reserved);
+
+    // ---- The elements of a price statement, in place of those of the tariff
+    const stated = { ...plain, priceStatementElements: [ perKWh() ] };
+    refusedRequest('statement-elements-empty', 'The elements of the price statement are an empty array.', request => ({ ...request, priceStatementElements: [] }), "The 'priceStatementElements' must be a non-empty JSON array!", stated);
+    refusedRequest('statement-elements-object', 'The elements of the price statement are one element, not an array.', request => ({ ...request, priceStatementElements: perKWh() }), "The 'priceStatementElements' must be a non-empty JSON array!", stated);
+    refusedRequest('statement-element-text',  'An element of the price statement is a text.', request => ({ ...request, priceStatementElements: [ 'ENERGY' ] }), "Every entry of 'priceStatementElements' must be a JSON object!", stated);
+    refusedRequest('statement-elements-without-tariff', 'The elements of a price statement without the tariff they are of, an offer with a tariff of its own beside them.', request => ({ periods: request.periods, priceStatementElements: request.priceStatementElements, offer: ownOfferFullControl.offer }), "Price statement elements require a base 'tariff'!", { ...stated, periods: ownOfferFullControl.periods });
+
+    // ---- The offer
+    const discounted = { ...plain, offer: makeOffer('all-25-off', { discount: { percent: 25 } }) };
+    refusedRequest('offer-text',              'The offer is its identification, not the offer.', request => ({ ...request, offer: 'all-25-off' }), "The 'offer' must be a JSON object!", discounted);
+    refusedRequest('discount-without-tariff', 'An offer of a discount without the tariff it is of.', request => without(request, 'tariff'), "At least one of a complete 'tariff' or an 'offer' with its own 'chargingTariff' is required!", discounted);
+
+    // ---- The validity of the tariff, of the session
+    const fromTen = { ...plain, tariff: makeTariff([ perKWh() ], { validFrom: '2026-10-17T10:00:00.000Z', validUntil: '2026-10-17T10:30:00.000Z' }) };
+    refusedRequest('before-tariff-valid-from', 'The session starts a millisecond before the validFrom of the tariff.', request => ({ ...request, periods: [ { ...request.periods[0], startTimestamp: '2026-10-17T09:59:59.999Z' } ] }), "Period 0: slice at '2026-10-17T09:59:59.999Z' is before the tariff's validFrom '2026-10-17T10:00:00.000Z'!", fromTen);
+    refusedRequest('tariff-valid-until-24-hours', 'The validUntil of the tariff is at 24:00.', request => ({ ...request, tariff: { ...request.tariff, validUntil: '2026-10-17T24:00:00.000Z' } }), "Invalid end of the validity '2026-10-17T24:00:00.000Z'!", fromTen, 'timestamp-at-24-hours');
+    refusedRequest('tariff-created-24-hours', 'The tariff was created at 24:00.', request => ({ ...request, tariff: { ...request.tariff, created: '2025-12-31T24:00:00.000Z' } }), "Invalid creation timestamp '2025-12-31T24:00:00.000Z'!", fromTen, 'timestamp-at-24-hours');
+
+    // ---- What a restriction or a component needs of a period
+    const byCurrent = { periods: [ session(30, { currentA: 16 }) ], tariff: makeTariff([ perKWh({ restrictions: { maxCurrent: 32 } }), perKWh() ]) };
+    refusedRequest('missing-current-for-restriction', 'An element has a maxCurrent, the period names no currentA.', request => ({ ...request, periods: [ session(30) ] }), "Period 0: missing 'currentA' required to evaluate current restrictions!", byCurrent);
+    const leastCurrent = { periods: [ session(30, { currentA: 16 }) ], tariff: makeTariff([ { priceComponents: [ { type: 'MIN_CURRENT', price: dec('0.05'), vat: 19, stepSize: 1 } ] } ]) };
+    refusedRequest('missing-current-for-min-current', 'An element bills MIN_CURRENT, the period names no currentA.', request => ({ ...request, periods: [ session(30) ] }), "Period 0: missing 'currentA' required to bill a MIN_CURRENT price component!", leastCurrent);
+    const PRECISION = (seconds) => `Duration restriction '${seconds}' has sub-100ns precision or exceeds supported range!`;
+    const lasting = (restrictions) => ({ ...plain, tariff: makeTariff([ perKWh(), { priceComponents: [ { type: 'TIME', price: dec('6.00'), vat: 19, stepSize: 1 } ], restrictions } ]) });
+    refusedRequest('min-duration-8-places',   'A minDuration of 8 decimal places: 100 ns are the 7th one.', () => lasting({ minDuration: dec('600.00000001') }), PRECISION('600.00000001'), lasting({ minDuration: dec('600.0000001') }));
+    refusedRequest('max-duration-8-places',   'A maxDuration of 8 decimal places.',                         () => lasting({ maxDuration: dec('600.00000001') }), PRECISION('600.00000001'), lasting({ maxDuration: dec('600.0000001') }));
+    refusedRequest('min-duration-of-ages',    'A minDuration of 10^12 seconds, more than 100 ns can be counted of.',  () => lasting({ minDuration: 1000000000000 }), PRECISION('1000000000000'), lasting({ minDuration: 100000000000 }));
+    refusedRequest('min-duration-above-decimal', 'A minDuration of which the count of 100 ns is no decimal any more.', () => lasting({ minDuration: dec('7922816251426433759354395033.5') }), PRECISION('7922816251426433759354395033.5'), lasting({ minDuration: 100000000000 }), 'number-above-the-range-throws');
 
     return vectorFile(
         `WWCP POI 3 SPECIFICATION.md, section 14.8 (${SPEC}); WWCP_POI3 ChargingSessionCost and WWCP_POI.TS calculateChargingSessionCost`,

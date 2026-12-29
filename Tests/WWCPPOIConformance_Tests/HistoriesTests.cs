@@ -45,7 +45,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         [Test]
         public void VectorsAreLoaded()
         {
-            Assert.That(Replays().Count(),            Is.GreaterThanOrEqualTo(1));
+            Assert.That(Replays().Count(),            Is.GreaterThanOrEqualTo(300));
             Assert.That(AnchoredSnapshots().Count(),  Is.GreaterThanOrEqualTo(1));
             Assert.That(HeadSelections().Count(),     Is.GreaterThanOrEqualTo(8));
         }

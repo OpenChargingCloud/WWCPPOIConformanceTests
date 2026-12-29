@@ -83,7 +83,7 @@ const FILE_SCHEMAS = {
     'poi-histories.json': {
         lists: {
             histories:          { min: 1 },
-            replays:            { min: 1, expected: [ 'accepted', 'refused' ], control: true },
+            replays:            { min: 300, expected: [ 'accepted', 'refused' ], control: true },
             anchoredSnapshots:  { min: 1, expected: [ 'accepted', 'refused' ], control: true },
             headSelections:     { min: 8, expected: [ 'accepted', 'refused' ], control: true },
         },
@@ -98,7 +98,7 @@ const FILE_SCHEMAS = {
     'poi-verifier.json': {
         requiredStrings: [ 'run' ],
         lists: {
-            vectors:            { min: 50, expected: [ 'accepted', 'refused' ], control: true },
+            vectors:            { min: 350, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-evtaler.json': {
@@ -114,7 +114,7 @@ const FILE_SCHEMAS = {
     },
     'poi-tariffs.json': {
         lists: {
-            vectors:            { min: 25, expected: [ 'accepted', 'refused' ], control: true },
+            vectors:            { min: 80, expected: [ 'accepted', 'refused' ], control: true },
         },
     },
     'poi-status.json': {

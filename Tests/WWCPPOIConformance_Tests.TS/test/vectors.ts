@@ -669,7 +669,7 @@ assertLoaded('poi-history.json',        'versions',          history.versions,  
 assertLoaded('poi-history.json',        'commits',           history.commits,               40);
 assertLoaded('poi-history.json',        'stationProofs',     history.stationProofs,          4);
 assertLoaded('poi-refusals.json',       'vectors',           refusals.vectors,              30);
-assertLoaded('poi-histories.json',      'replays',           histories.replays,              1);
+assertLoaded('poi-histories.json',      'replays',           histories.replays,            300);
 assertLoaded('poi-histories.json',      'anchoredSnapshots', histories.anchoredSnapshots,    1);
 assertLoaded('poi-histories.json',      'headSelections',    histories.headSelections,       8);
 assertLoaded('poi-qidigital.json',      'vectors',           qiDigital.vectors,              1);
@@ -783,7 +783,7 @@ export interface TariffVector extends Applicability {
 
 export const tariffs = load<{ vectors: TariffVector[] }>('poi-tariffs.json');
 
-assertLoaded('poi-tariffs.json', 'vectors', tariffs.vectors, 25);
+assertLoaded('poi-tariffs.json', 'vectors', tariffs.vectors, 80);
 
 
 // ---- poi-status.json --------------------------------------------------------------------------------------------
