@@ -68,6 +68,7 @@ export const DEVIATIONS = {
     'number-above-the-range-throws':          { implementations: [ CSHARP ],     anchor: 'd59-number-above-the-range-throws' },
     'basic-constraints-writing-false':       { implementations: [ CSHARP ],     anchor: 'd60-basic-constraints-writing-false' },
     'public-url-backslash-in-path':          { implementations: [ TYPESCRIPT ], anchor: 'd61-public-url-backslash-in-path' },
+    'tariff-validity-of-every-slice':        { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd62-tariff-validity-of-every-slice' },
 };
 
 export function fail(message) {

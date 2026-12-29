@@ -193,8 +193,8 @@ function tariffVectors() {
         };
     }
 
-    const accept = (id, description, requestObj, result, basis = BASIS) =>
-        vectors.push({ id: `tariff-${id}`, description, basis, expected: 'accepted', request: canonical(requestObj), result });
+    const accept = (id, description, requestObj, result, basis = BASIS, deviates) =>
+        vectors.push({ id: `tariff-${id}`, description, basis, expected: 'accepted', request: canonical(requestObj), result, ...(deviates === undefined ? {} : deviation(deviates)) });
 
     const refuse = (id, description, requestObj, controlObj, reason, deviates) => {
         if (canonical(requestObj) === canonical(controlObj))
@@ -588,8 +588,8 @@ function tariffVectors() {
                                  { validUntil: '2026-10-17T12:00:00.000Z' }) },
            "is not before the tariff's validUntil");
 
-    // The start decides whether a tariff applies: a session beginning before its validUntil and ending after it is priced
-    // whole (Achim, 2026-12-29), where 14.8 asks for the whole slice. Of a session cut after the validUntil see O10.
+    // The start of the session decides whether a tariff applies: one beginning before its validUntil and ending after it is
+    // priced whole (Achim, 2026-12-29, O10), where 14.8 asks for the whole slice.
     for (const [ id, description, validUntil ] of [
         [ 'past-valid-until',           'One period of 30 minutes, the tariff valid until its 15th: priced whole, as it begins before the validUntil.', '2026-10-17T11:45:00.000Z' ],
         [ 'past-valid-until-at-once',   'One period of 30 minutes, the tariff valid until a millisecond after its start: priced whole.',               '2026-10-17T11:30:00.001Z' ],
@@ -600,6 +600,22 @@ function tariffVectors() {
                buildResult('EUR', { energy: '10', chargingSec: '1800' }, [
                    { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.40', vat: '19' },
                ]), `${BASIS} (proposed)`);
+
+    // Also where a slice begins after the validUntil: at the next period, at a local midnight (D62).
+    for (const [ id, description, validUntil, seconds, ...periods ] of [
+        [ 'past-valid-until-second-period', 'Two periods, the tariff valid until a time within the first: both priced, as the session begins before the validUntil.',
+          '2026-10-17T11:45:00.000Z', '1800', [ '2026-10-17T11:30:00.000Z', '2026-10-17T11:50:00.000Z', '7.000' ], [ '2026-10-17T11:50:00.000Z', '2026-10-17T12:00:00.000Z', '3.000' ] ],
+        [ 'past-valid-until-midnight',      'One period from 23:50 to 0:10, the tariff valid until midnight: priced whole.',
+          '2026-10-18T00:00:00.000Z', '1200', [ '2026-10-17T23:50:00.000Z', '2026-10-18T00:10:00.000Z', '10.000' ] ],
+        [ 'past-valid-until-next-day',      'One period from 11:00 to 2:00 of the next day, the tariff valid until noon: priced whole.',
+          '2026-10-17T12:00:00.000Z', '54000', [ '2026-10-17T11:00:00.000Z', '2026-10-18T02:00:00.000Z', '10.000' ] ],
+    ])
+        accept(id, description,
+               { periods: periods.map(([ startTimestamp, endTimestamp, energy ]) => ({ startTimestamp, endTimestamp, energyKWh: dec(energy) })),
+                 tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ], { validUntil }) },
+               buildResult('EUR', { energy: '10', chargingSec: seconds }, [
+                   { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.40', vat: '19' },
+               ]), `${BASIS} (proposed)`, 'tariff-validity-of-every-slice');
 
     refuse('refused-partial-offer-without-base-tariff',
            'Offer with its own chargingTariff ends mid-session (notAfter 18:30Z) and no base tariff was supplied for 18:30-19:00Z.',

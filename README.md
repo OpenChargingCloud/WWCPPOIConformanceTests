@@ -22,14 +22,14 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `5fdeb29`, WWCP_POI.TS `1ca1310`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 61 deviations found, 5 are open, D57 to D61
+`82cc7c1`). Of the 62 deviations found, 6 are open, D57 to D62
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2279 | 2321 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2279 | 2278 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2282 | 2324 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2282 | 2281 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -120,11 +120,12 @@ Their vectors hold both implementations to it - see
 | D59 | A number above the largest decimal is not refused: the calculation of a session throws (WWCP_POI3) |
 | D60 | A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken (WWCP_POI3) |
 | D61 | A public URL with a backslash in its path is taken (WWCP_POI.TS) |
+| D62 | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it (both) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
 D8, D9, D10 and D12 to D41 are new and fixed, D29 to D39 the parity decisions of WWCP_POI.TS 0.8.0, made into vectors
-before the fixes; D42 to D56 are new and fixed, D57 to D61 new and open. Which of its 23 findings the vectors
+before the fixes; D42 to D56 are new and fixed, D57 to D62 new and open. Which of its 23 findings the vectors
 hold, and why the rest is out of their reach, is listed in [docs/implementation-deviations.md](docs/implementation-deviations.md).
 Findings 20 and 21, custom data held as given, also the custom data of an address, are fixed in Styx `06b592d3`; the
 vectors `spec-2-custom-data-*` hold both implementations to it (against Styx `91901a9`, WWCP_POI3 wrote other
