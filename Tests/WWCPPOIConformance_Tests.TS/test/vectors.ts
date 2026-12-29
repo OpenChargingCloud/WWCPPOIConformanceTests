@@ -76,6 +76,11 @@ export interface Applicability {
 export const deviates = (vector: Applicability): boolean =>
     vector.knownDeviations?.includes(IMPLEMENTATION_NAME) ?? false;
 
+/** What this implementation refuses the vector for: its reason of its own, or the one both share. */
+export function reasonOf(vector: { readonly reason?: string | undefined, readonly reasons?: Readonly<Record<string, string>> | undefined }): string | undefined {
+    return vector.reasons?.[IMPLEMENTATION_NAME] ?? vector.reason;
+}
+
 /**
  * A refusal names its reason, and the implementation gives it, as written (case and all): the one of its `reasons`
  * where the implementations word it otherwise, else the `reason` both give. With the environment variable
@@ -91,7 +96,7 @@ export function expectRefusal(run: () => unknown, vector: { readonly id: string,
         message = error instanceof Error ? error.message : String(error);
     }
 
-    const reason = vector.reasons?.[IMPLEMENTATION_NAME] ?? vector.reason;
+    const reason = reasonOf(vector);
 
     const dump = process.env['POI_REASON_DUMP'];
     if (dump !== undefined && dump !== '')
@@ -630,6 +635,7 @@ export interface EVTalerContractTermsVector extends Applicability {
         readonly startEnergy?:  string;
     };
     readonly reason?:       string;
+    readonly reasons?:      Readonly<Record<string, string>>;
 }
 
 export interface EVTalerSettlementVector extends Applicability {
@@ -653,6 +659,7 @@ export interface EVTalerSettlementVector extends Applicability {
         readonly endEnergy:      string;
     };
     readonly reason?:       string;
+    readonly reasons?:      Readonly<Record<string, string>>;
 }
 
 export const evTaler = load<{

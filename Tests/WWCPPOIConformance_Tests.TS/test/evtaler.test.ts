@@ -46,7 +46,7 @@ import {
     type VerifiedChargingStation,
 } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { deviates, evTaler, patched, runDocument, runText, skipReason, type EVTalerRatesGiven, type EVTalerVector } from './vectors.ts';
+import { deviates, evTaler, expectRefusal, patched, reasonOf, runDocument, runText, skipReason, type EVTalerRatesGiven, type EVTalerVector } from './vectors.ts';
 
 
 /** The rates of the charging tariff of a vector, priced by its own elements, or why it has none. */
@@ -202,7 +202,10 @@ describe('poi-evtaler.json: the amounts of EV Taler, what a step and a session c
 
 // ---- Helpers for EV Taler documents (payURIs, steps, signedMeterValues, contractTerms, settlements) --------------
 
-function expectRefusalReason(actual: string, expected: string): void {
+/** The reason of the vector is the whole message, or, ending with a colon, its beginning. */
+function expectRefusalReason(actual: string, vector: { readonly id: string, readonly reason?: string | undefined, readonly reasons?: Readonly<Record<string, string>> | undefined }): void {
+    expectRefusal(() => { throw new Error(actual); }, vector);
+    const expected = reasonOf(vector)!;
     if (expected.endsWith(':'))
         expect(actual.startsWith(expected), `Expected reason starting with "${expected}", got "${actual}"`).toBe(true);
     else
@@ -348,7 +351,7 @@ describe('poi-evtaler.json: taler://pay URIs (EVTalerPayURI)', () => {
                 if (deviates(vector)) { expect(result.ok).toBe(true); return; }
                 expect(result.ok).toBe(false);
                 if (!result.ok)
-                    expectRefusalReason(result.reason, vector.reason!);
+                    expectRefusalReason(result.reason, vector);
                 return;
             }
 
@@ -388,7 +391,7 @@ describe('poi-evtaler.json: EV Taler steps (EVTalerStep)', () => {
                 if (deviates(vector)) { expect(result.ok).toBe(true); return; }
                 expect(result.ok).toBe(false);
                 if (!result.ok)
-                    expectRefusalReason(result.reason, vector.reason!);
+                    expectRefusalReason(result.reason, vector);
                 return;
             }
 
@@ -427,7 +430,7 @@ describe('poi-evtaler.json: EV Taler signed meter values (EVTalerSignedMeterValu
                 if (deviates(vector)) { expect(result.ok).toBe(true); return; }
                 expect(result.ok).toBe(false);
                 if (!result.ok)
-                    expectRefusalReason(result.reason, vector.reason!);
+                    expectRefusalReason(result.reason, vector);
                 return;
             }
 
@@ -477,7 +480,7 @@ describe('poi-evtaler.json: EV Taler contract terms (EVTalerContractTerms)', () 
                 if (deviates(vector)) { expect(result.ok).toBe(true); return; }
                 expect(result.ok).toBe(false);
                 if (!result.ok)
-                    expectRefusalReason(result.reason, vector.reason!);
+                    expectRefusalReason(result.reason, vector);
                 return;
             }
 
@@ -530,10 +533,11 @@ describe('poi-evtaler.json: EV Taler settlement statements (EVTalerSettlement)',
             const result = runCheck(() => EVTalerSettlement.parse(doc).verify(station, steps, verifyOCMF));
 
             if (vector.expected === 'refused') {
-                if (deviates(vector)) { expect(result.ok).toBe(true); return; }
+                // Taken, or thrown for something else than what it is about (D65).
+                if (deviates(vector)) { expect(result.ok || result.reason !== reasonOf(vector)).toBe(true); return; }
                 expect(result.ok).toBe(false);
                 if (!result.ok)
-                    expectRefusalReason(result.reason, vector.reason!);
+                    expectRefusalReason(result.reason, vector);
                 return;
             }
 

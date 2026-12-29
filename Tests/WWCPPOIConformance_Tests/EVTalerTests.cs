@@ -207,12 +207,19 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         #region Helpers for EV Taler documents (payURIs, steps, signedMeterValues, contractTerms, settlements)
 
-        private static void AssertRefusalReason(String? Actual, String Expected)
+        /// <summary>The reason of the vector is the whole message, or, ending with a colon, its beginning.</summary>
+        private static void AssertRefusalReason(String? Actual, JObject Vector)
         {
-            if (Expected.EndsWith(':'))
-                Assert.That(Actual, Does.StartWith(Expected));
+
+            VectorFiles.AssertReason(Vector, Actual);
+
+            var expected = VectorFiles.ReasonOf(Vector)!;
+
+            if (expected.EndsWith(':'))
+                Assert.That(Actual, Does.StartWith(expected));
             else
-                Assert.That(Actual, Is.EqualTo(Expected));
+                Assert.That(Actual, Is.EqualTo(expected));
+
         }
 
         private static EVTalerMerchant MerchantOf(String BaseURL)
@@ -403,7 +410,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
                 if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
                 Assert.That(ok, Is.False, $"The taler://pay URI '{uri}' was accepted");
-                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                AssertRefusalReason(error, Vector);
                 return;
             }
 
@@ -450,7 +457,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
                 if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
                 Assert.That(ok, Is.False, "The step document was accepted");
-                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                AssertRefusalReason(error, Vector);
                 return;
             }
 
@@ -497,7 +504,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
                 if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
                 Assert.That(ok, Is.False, "The signed meter value was accepted");
-                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                AssertRefusalReason(error, Vector);
                 return;
             }
 
@@ -564,7 +571,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
                 if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
                 Assert.That(ok, Is.False, "The contract terms were accepted");
-                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                AssertRefusalReason(error, Vector);
                 return;
             }
 
@@ -631,7 +638,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
                 if (deviates) { Assert.That(ok, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
                 Assert.That(ok, Is.False, "The settlement statement was accepted");
-                AssertRefusalReason(error, Vector["reason"]!.Value<String>()!);
+                AssertRefusalReason(error, Vector);
                 return;
             }
 

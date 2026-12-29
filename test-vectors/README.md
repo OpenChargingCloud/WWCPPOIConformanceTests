@@ -270,10 +270,10 @@ first calculates of the frozen run and of RFC 6979, against what is written ther
 - `contractTerms`: `EVTalerContractTerms` documents of step 1 and chained step 2 (patched), verified against the station
   proof, price statements, optional previous step (`stepIndex`), OCMF verifier, and optional `payURI`; accepted with
   `verified` (`orderId`, `currency`, `amount`, `amountCheck`, `stepPrice`, optional `flatFee`, `reserve`,
-  `startEnergy`), or refused with `reason`.
+  `startEnergy`), or refused with `reason` or `reasons`.
 - `settlements`: `EVTalerSettlement` documents (the ML-DSA-65 signed settlement of the run patched), verified against
   the station proof, `stepCount` verified steps, and OCMF verifier; accepted with `verified` (`energy`, `computedPrice`,
-  `priceCheck`, `paid`, `refunded`, `startEnergy`, `endEnergy`), or refused with `reason`.
+  `priceCheck`, `paid`, `refunded`, `startEnergy`, `endEnergy`), or refused with `reason` or `reasons`.
 
 `poi-qidigital.json` (a proof of concept of WWCP_POI3, no part of SPECIFICATION.md; example A14 says what is checked):
 

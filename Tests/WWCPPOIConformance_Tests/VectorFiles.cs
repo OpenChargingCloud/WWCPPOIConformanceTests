@@ -177,6 +177,13 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         private static readonly Object reasonDumpLock = new();
 
         /// <summary>
+        /// What this implementation refuses the vector for: its reason of its own, or the one both share.
+        /// </summary>
+        public static String? ReasonOf(JObject Vector)
+
+            => Vector["reasons"]?[ImplementationName]?.Value<String>() ?? Vector["reason"]?.Value<String>();
+
+        /// <summary>
         /// A refusal names its reason, and the implementation gives it, as written (ordinal, case and all): the one of
         /// its `reasons` where the implementations word it otherwise, else the `reason` both give. With the environment
         /// variable POI_REASON_DUMP naming a file, every error is written there as a JSON line, to compare what both
@@ -185,7 +192,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         public static void AssertReason(JObject Vector, String? Error)
         {
 
-            var reason = Vector["reasons"]?[ImplementationName]?.Value<String>() ?? Vector["reason"]?.Value<String>();
+            var reason = ReasonOf(Vector);
 
             if (Environment.GetEnvironmentVariable("POI_REASON_DUMP") is String dump && dump.Length > 0)
                 lock (reasonDumpLock)

@@ -87,7 +87,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D62](#d62-tariff-validity-of-every-slice) | ✅ A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it: **fixed** in WWCP_POI `49f2971` and WWCP_POI.TS `5297066` | both | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day`, `-reservation`, `tariff-refused-tariff-valid-during-offer` | medium | new |
 | [D63](#d63-tariff-limits-of-zero) | A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration | both | `tariff-energy-limits-of-zero`, `tariff-duration-limits-of-zero` | low | new |
 | [D64](#d64-trust-anchor-host-as-written) | A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken | WWCP_POI.TS | `trust-anchor-host-umlaut`, `-umlaut-second`, `-kelvin-sign`, `-full-stop`, `-percent`, `-percent-umlaut` | medium | new |
-| [D65](#d65-evtaler-price-beyond-decimal) | An EV Taler price beyond the largest decimal is not refused: the calculation throws | WWCP_POI.TS, WWCP_POI3 before | `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`, `-largest-decimal`, `-price-beyond-decimal` | low | new |
+| [D65](#d65-evtaler-price-beyond-decimal) | An EV Taler price beyond the largest decimal is not refused: the calculation throws | WWCP_POI.TS, WWCP_POI3 before | `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`, `-largest-decimal`, `-price-beyond-decimal`, `evtaler-settlement-orders-beyond-decimal` | low | new |
 | [D66](#d66-trust-anchor-quorum-null) | A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1 | WWCP_POI.TS | `trust-anchor-json-quorum-null` | medium | new |
 | [D67](#d67-trust-anchor-name-no-text) | A trust anchor in JSON whose `name` gives a number for a language is taken | WWCP_POI3 | `trust-anchor-json-name-number` | low | new |
 
@@ -135,10 +135,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2464 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2597 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 2 of D63, on which both deviate alike, the 6 of D64, the 5 of D65, the one of D66 and the one of D67 (see
+- and both agree on every one of them but the 2 of D63, on which both deviate alike, the 6 of D64, the 6 of D65, the one of D66 and the one of D67 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -154,7 +154,8 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided since (D62), and
 [O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one, decided since, and
 [O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63), and
-[O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read.
+[O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read, and
+[O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999.
 
 
 <a id="d1-lenient-json"></a>
@@ -1729,7 +1730,7 @@ Both take a host in Punycode, one with a port, an IPv4 address and an IPv6 addre
 ## D65. An EV Taler price beyond the largest decimal
 
 **Vectors:** `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`,
-`evtaler-session-largest-decimal` and `evtaler-session-price-beyond-decimal` of `poi-evtaler.json`. `concepts/EVTaler.md`, section 7, since WWCP_POI
+`evtaler-session-largest-decimal`, `evtaler-session-price-beyond-decimal` and `evtaler-settlement-orders-beyond-decimal` of `poi-evtaler.json`. `concepts/EVTaler.md`, section 7, since WWCP_POI
 `a275078`: where the price components are in the range of a decimal, but not what is calculated of them, the step or the settlement
 statement is refused.
 
@@ -1739,8 +1740,9 @@ step covers, ..., exceeds the range it can be calculated in!", "The price of the
 
 **Why it matters:** low: no price comes of it, and no session gets there; as [D59](#d59-number-above-the-range-throws), it ends whoever calls it unprepared.
 
-Up to the largest decimal both price alike (`evtaler-step-below-largest-decimal`, `evtaler-session-below-largest-decimal`). Contract terms and settlement
-statements of such amounts, refused by WWCP_POI3 as well, would have to be signed anew: no vector holds them.
+Up to the largest decimal both price alike (`evtaler-step-below-largest-decimal`, `evtaler-session-below-largest-decimal`). A settlement statement whose orders add up to
+more than a decimal holds is refused as it is read, before its signature is looked at (`evtaler-settlement-orders-beyond-decimal`): WWCP_POI3 says that what was paid
+is not their sum, WWCP_POI.TS throws the same `DecimalRangeError`. What is checked after its signature would have to be signed anew: no vector holds it.
 
 <a id="d66-trust-anchor-quorum-null"></a>
 ## D66. A trust anchor whose minConsensus is null
@@ -1996,20 +1998,20 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   the verification or before the key statement, a trust transition without a quorum, tampered, out of order or accepted
   before it was signed, keys of a CPO for prices only, of another CPO or after the verification, a receipt of a private
   source;
-- 116 of the 121 vectors of EV Taler, all but those of D65 (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
-  no part of SPECIFICATION.md): 57 vectors of the amounts, calculated by the generator with fractions of integers and
+- 254 of the 260 vectors of EV Taler, all but those of D65 (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
+  no part of SPECIFICATION.md): 64 vectors of the amounts, calculated by the generator with fractions of integers and
   anchored on the EV Taler session of the frozen run - the gross rates of the simple profile, with VAT, not rounded, and
   14 tariffs that have none, in the same words; what a step costs, rounded up to the minor unit - half a cent and a tenth
   of a cent up, an exact amount not a cent more, an hour in minutes at 0.40 € not a cent more (multiplied before divided,
   WWCP_POI `a374855`), the yen without a minor unit, the dinar with a thousandth, the Unidad de Fomento with four places,
   and a step of a unit the tariff does not price; and the price of a session, to the nearest minor unit, a half away from
   zero and not to the even digit, its energy and time billed in whole step sizes, a minute begun by a second or a
-  millisecond, steps that do not divide a kWh or an hour -, plus 57 document vectors anchored on
+  millisecond, steps that do not divide a kWh or an hour -, plus 196 document vectors anchored on
   `driver/evidence-DE_GEF_E1_1-evTaler.json` and `published/QA-trustAnchor-mldsa.txt`: `taler://pay` URIs (12),
   `EVTalerStep` documents and canonical round-trips including non-canonical 22-character base64url `sessionId` bits (14),
-  `EVTalerSignedMeterValue` OCMF P-256 verification against the station proof (8), `EVTalerContractTerms` verification of
-  step 1 and chained step 2 (13), and `EVTalerSettlement` ML-DSA-65 verification against verified steps and OCMF meter
-  values (10).
+  `EVTalerSignedMeterValue` OCMF P-256 verification against the station proof (14), `EVTalerContractTerms` verification of
+  step 1 and chained step 2 (90), and `EVTalerSettlement` ML-DSA-65 verification against verified steps and OCMF meter
+  values (66).
 
 
 ## Observations
@@ -2263,6 +2265,15 @@ Found with the vectors of the trust anchors by themselves (2026-12-29), of no ve
 | the roaming network `rn%1` or `rn%FF`, no valid percent encoding | taken as written | a `URIError`, "URI malformed", in place of its own words |
 
 8.6 says that a QR code holds deterministic CBOR, not that a reader refuses another; of the `key` of a key it does say so.
+
+<a id="o14-taler-time-after-9999"></a>
+### O14. A time of GNU Taler after the year 9999
+
+Contract terms give their times as `{ "t_s": … }`, seconds since 1970. Up to the last second of the year 9999, 253402300799, both take a refund
+deadline (`evtaler-terms-refund-deadline-9999`). For a later one `EVTalerContractTerms.TryParse` of WWCP_POI3 throws an `ArgumentOutOfRangeException` of
+`DateTimeOffset.FromUnixTimeSeconds` instead of answering, WWCP_POI.TS takes it (probed with 253402300800 and 2^53 - 1, 2026-12-29).
+`concepts/EVTaler.md` does not say whether such contract terms are to be taken or refused, so no vector holds them; that a `TryParse` throws is
+wrong either way.
 
 ## The findings of csharp-review and their vectors
 

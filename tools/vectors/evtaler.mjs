@@ -20,6 +20,7 @@ import { RUN, SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { sha256, utf8 } from '../lib/crypto.mjs';
 import { RAW, canonical, parseRaw } from '../lib/encoding.mjs';
 import { at, ids, jsonRun, quoted, rawRun, vectorFile } from '../lib/io.mjs';
+import { contractTermsRefusals, settlementRefusals } from './evtaler-refusals.mjs';
 
 
 // =====================================================================================================================
@@ -970,6 +971,10 @@ function evTalerVectors() {
         },
     ];
 
+    const given  = { basis: EVIDENCE_BASIS, evidenceFile: EVIDENCE, trustAnchor: TRUST_ANCHOR, at: EVIDENCE_AT, evseId: EVSE_ID };
+    const valueOf = (pointer) => JSON.parse(canonical(at(evidence, pointer)));
+    contractTerms.push(...contractTermsRefusals(given, stepRef, valueOf));
+
     // 5. EVTalerSettlement (verified against the stationProof, steps 1 & 2, and OCMF verifier of the run)
     const flipFirstBase64Char = (b64) => (b64[0] === 'A' ? 'B' : 'A') + b64.slice(1);
     const settlements = [
@@ -1104,6 +1109,7 @@ function evTalerVectors() {
             reason: 'The settlement statement names the orders of the steps of its session, in their order, each with what it took!',
         },
     ];
+    settlements.push(...settlementRefusals(given, stepRef, valueOf));
 
     return vectorFile(
         `WWCP POI 3: EV Taler (${CONCEPT}, sections 5 to 9 and open point 3), a concept of WWCP_POI, no part of SPECIFICATION.md; the session of example A16 in test-vectors/runs/${RUN}`,
