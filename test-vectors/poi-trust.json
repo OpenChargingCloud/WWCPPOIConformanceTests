@@ -2807,11 +2807,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://bücher.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://xn--bcher-kva.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The host of the URL 'https://bücher.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d64-trust-anchor-host-as-written"
+      "reason": "The host of the URL 'https://bücher.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!"
     },
     {
       "id": "trust-anchor-host-umlaut-second",
@@ -2821,11 +2817,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://bücher.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://xn--bcher-kva.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The host of the URL 'https://bücher.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d64-trust-anchor-host-as-written"
+      "reason": "The host of the URL 'https://bücher.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!"
     },
     {
       "id": "trust-anchor-host-kelvin-sign",
@@ -2835,11 +2827,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://Kiosk.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://kiosk.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The host of the URL 'https://Kiosk.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d64-trust-anchor-host-as-written"
+      "reason": "The host of the URL 'https://Kiosk.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!"
     },
     {
       "id": "trust-anchor-host-full-stop",
@@ -2849,11 +2837,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub。example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The host of the URL 'https://hub。example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d64-trust-anchor-host-as-written"
+      "reason": "The host of the URL 'https://hub。example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!"
     },
     {
       "id": "trust-anchor-host-percent",
@@ -2863,11 +2847,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://h%75b.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The host of the URL 'https://h%75b.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d64-trust-anchor-host-as-written"
+      "reason": "The host of the URL 'https://h%75b.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!"
     },
     {
       "id": "trust-anchor-host-percent-umlaut",
@@ -2877,11 +2857,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://b%C3%BCcher.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://xn--bcher-kva.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The host of the URL 'https://b%C3%BCcher.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d64-trust-anchor-host-as-written"
+      "reason": "The host of the URL 'https://b%C3%BCcher.example/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!"
     }
   ]
 }

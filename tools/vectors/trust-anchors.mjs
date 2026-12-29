@@ -267,7 +267,7 @@ function trustAnchorVectors(identities) {
     const refusedHost = (id, description, control, ...hosts) => {
         const refusedOne = hosts.find(name => !/^[\x00-\x7f]*$/.test(name) || name.includes('%')) ?? fail(`trust-anchor-host-${id}: every host is written as 8.6 asks for`);
         refused(`host-${id}`, description, 'json', json(anchorOf(...hosts)), json(anchorOf(...control)),
-                `The host of the URL 'https://${refusedOne}/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!`, 'trust-anchor-host-as-written');
+                `The host of the URL 'https://${refusedOne}/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!`);
     };
     host('punycode',             'The host xn--bcher-kva.example, bücher.example in Punycode.',                             'xn--bcher-kva.example');
     host('port',                 'A host with a port.',                                                                     'hub.example:8443');

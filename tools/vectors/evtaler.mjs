@@ -16,7 +16,7 @@
  */
 
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { RUN, SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
+import { RUN, SPEC, anchor, fail, without } from '../lib/config.mjs';
 import { sha256, utf8 } from '../lib/crypto.mjs';
 import { RAW, canonical, parseRaw } from '../lib/encoding.mjs';
 import { at, ids, jsonRun, quoted, rawRun, vectorFile } from '../lib/io.mjs';
@@ -205,7 +205,7 @@ function evTalerVectors() {
         if (price !== expected)
             fail(`poi-evtaler.json, ${id}: the step costs ${price}, not ${expected}`);
         vectors.push(price === BEYOND
-                         ? { id, description, basis: BASIS, check: 'step', currency, tariff, covers, expected: 'notPriced', reason: `The price of what a step covers, ${from} to ${to} ${unit}, exceeds the range it can be calculated in!`, ...deviation('evtaler-price-beyond-decimal') }
+                         ? { id, description, basis: BASIS, check: 'step', currency, tariff, covers, expected: 'notPriced', reason: `The price of what a step covers, ${from} to ${to} ${unit}, exceeds the range it can be calculated in!` }
                          : price === undefined
                          ? { id, description, basis: BASIS, check: 'step', currency, tariff, covers, expected: 'notPriced', reason: `The charging tariff does not price what a step covers, '${unit}'!` }
                          : { id, description, basis: BASIS, check: 'step', currency, tariff, covers, expected: 'priced', price });
@@ -218,7 +218,7 @@ function evTalerVectors() {
         if (price !== expected)
             fail(`poi-evtaler.json, ${id}: the session costs ${price}, not ${expected}`);
         vectors.push(price === BEYOND
-                         ? { id, description, basis: BASIS, check: 'session', currency, tariff, energy, durationMs, expected: 'notPriced', reason: 'The price of the session exceeds the range it can be calculated in!', ...deviation('evtaler-price-beyond-decimal') }
+                         ? { id, description, basis: BASIS, check: 'session', currency, tariff, energy, durationMs, expected: 'notPriced', reason: 'The price of the session exceeds the range it can be calculated in!' }
                          : { id, description, basis: BASIS, check: 'session', currency, tariff, energy, durationMs, expected: 'priced', price });
         return price;
     }

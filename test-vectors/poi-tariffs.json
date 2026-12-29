@@ -2184,12 +2184,7 @@
             "grossAmount": "2.975"
           }
         ]
-      },
-      "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d63-tariff-limits-of-zero"
+      }
     },
     {
       "id": "tariff-energy-limits-of-zero-charged",
@@ -2325,12 +2320,7 @@
             "grossAmount": "2.975"
           }
         ]
-      },
-      "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d63-tariff-limits-of-zero"
+      }
     },
     {
       "id": "tariff-duration-limits-of-zero-half-hour",

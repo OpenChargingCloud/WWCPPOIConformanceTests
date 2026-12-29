@@ -585,11 +585,7 @@
         "unit": "kWh"
       },
       "expected": "notPriced",
-      "reason": "The price of what a step covers, 0 to 39614081257132168796771975168 kWh, exceeds the range it can be calculated in!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+      "reason": "The price of what a step covers, 0 to 39614081257132168796771975168 kWh, exceeds the range it can be calculated in!"
     },
     {
       "id": "evtaler-step-of-time-beyond-decimal",
@@ -604,11 +600,7 @@
         "unit": "min"
       },
       "expected": "notPriced",
-      "reason": "The price of what a step covers, 0 to 79228162514264337593543950335 min, exceeds the range it can be calculated in!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+      "reason": "The price of what a step covers, 0 to 79228162514264337593543950335 min, exceeds the range it can be calculated in!"
     },
     {
       "id": "evtaler-session-below-largest-decimal",
@@ -632,11 +624,7 @@
       "energy": "79228162514264337593543950.34",
       "durationMs": 0,
       "expected": "notPriced",
-      "reason": "The price of the session exceeds the range it can be calculated in!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+      "reason": "The price of the session exceeds the range it can be calculated in!"
     },
     {
       "id": "evtaler-session-largest-decimal",
@@ -648,11 +636,7 @@
       "energy": "79228162514264337593543950335",
       "durationMs": 0,
       "expected": "notPriced",
-      "reason": "The price of the session exceeds the range it can be calculated in!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+      "reason": "The price of the session exceeds the range it can be calculated in!"
     },
     {
       "id": "evtaler-session-price-beyond-decimal",
@@ -664,11 +648,7 @@
       "energy": "79228162514264337593543950",
       "durationMs": 0,
       "expected": "notPriced",
-      "reason": "The price of the session exceeds the range it can be calculated in!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+      "reason": "The price of the session exceeds the range it can be calculated in!"
     },
     {
       "id": "evtaler-rates-energy-and-time",
@@ -4957,11 +4937,7 @@
         ]
       },
       "expected": "refused",
-      "reason": "What a settlement statement says was paid is the sum of its orders, and what was refunded the paid amount less the price!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+      "reason": "What a settlement statement says was paid is the sum of its orders, and what was refunded the paid amount less the price!"
     },
     {
       "id": "evtaler-settlement-refunded-although-below",

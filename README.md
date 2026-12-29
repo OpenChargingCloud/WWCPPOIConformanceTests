@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `02881da`, WWCP_POI.TS `5297066`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `2199608`, WWCP_POI.TS `483ef10`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 67 deviations found, 5 are open: D63 in both, D64 to D66 in WWCP_POI.TS, D67 in WWCP_POI3
+`82cc7c1`). Of the 67 deviations found, 2 are open: D66 in WWCP_POI.TS, D67 in WWCP_POI3
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -121,9 +121,9 @@ Their vectors hold both implementations to it - see
 | D60 | ✅ A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken: **fixed** in WWCP_POI `49f2971` (WWCP_POI3) |
 | D61 | ✅ A public URL with a backslash in its path is taken: **fixed** in WWCP_POI.TS `e5520d3` (WWCP_POI.TS) |
 | D62 | ✅ A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it: **fixed** in WWCP_POI `49f2971` and WWCP_POI.TS `5297066` (both) |
-| D63 | A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration (both) |
-| D64 | A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken (WWCP_POI.TS) |
-| D65 | An EV Taler price beyond the largest decimal is not refused: the calculation throws (WWCP_POI.TS) |
+| D63 | ✅ A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration: **fixed** in WWCP_POI `2199608` and WWCP_POI.TS `483ef10` (both) |
+| D64 | ✅ A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken: **fixed** in WWCP_POI.TS `483ef10` (WWCP_POI.TS) |
+| D65 | ✅ An EV Taler price beyond the largest decimal is not refused: the calculation throws: **fixed** in WWCP_POI.TS `483ef10` (WWCP_POI.TS) |
 | D66 | A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1 (WWCP_POI.TS) |
 | D67 | A trust anchor in JSON whose `name` gives a number for a language is taken (WWCP_POI3) |
 

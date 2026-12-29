@@ -533,8 +533,7 @@ describe('poi-evtaler.json: EV Taler settlement statements (EVTalerSettlement)',
             const result = runCheck(() => EVTalerSettlement.parse(doc).verify(station, steps, verifyOCMF));
 
             if (vector.expected === 'refused') {
-                // Taken, or thrown for something else than what it is about (D65).
-                if (deviates(vector)) { expect(result.ok || result.reason !== reasonOf(vector)).toBe(true); return; }
+                if (deviates(vector)) { expect(result.ok).toBe(true); return; }
                 expect(result.ok).toBe(false);
                 if (!result.ok)
                     expectRefusalReason(result.reason, vector);

@@ -16,7 +16,7 @@
  */
 
 
-import { CSHARP, TYPESCRIPT, deviation } from '../lib/config.mjs';
+import { CSHARP, TYPESCRIPT } from '../lib/config.mjs';
 
 
 // ---- What contract terms of a step and settlement statements are refused for (concepts/EVTaler.md, 5.4, 6 and 7)
@@ -161,9 +161,9 @@ function contractTermsRefusals(given, ref, value) {
 function settlementRefusals(given, ref, value) {
 
     const vectors = [];
-    const refused = (id, description, patch, reason, deviates) =>
+    const refused = (id, description, patch, reason) =>
         vectors.push({ id: `evtaler-settlement-${id}`, description, ...given, stepCount: 2, document: ref('/settlement', patch), expected: 'refused',
-                       ...(typeof reason === 'string' ? { reason } : { reasons: reason }), ...(deviates === undefined ? {} : deviation(deviates)) });
+                       ...(typeof reason === 'string' ? { reason } : { reasons: reason }) });
 
     const CONTEXT = 'Unsupported context or role of a settlement statement!';
     const VALUES  = 'A settlement statement names both signed meter values, at the start and at the end!';
@@ -210,7 +210,7 @@ function settlementRefusals(given, ref, value) {
     refused('order-without-amount', 'An order without its amount.',                                        [ remove('/orders/0/amount') ], ORDER);
     refused('order-amount-number',  'The amount of an order is a number.',                                 [ put('/orders/0/amount', 3.95) ], ORDER);
     refused('order-further-property', 'An order names something besides.',                                 [ add('/orders/0/step', 1) ], ORDER);
-    refused('orders-beyond-decimal', 'Orders whose sum no decimal holds.',                                 [ put('/orders/0/amount', '79228162514264337593543950335') ], SUM, 'evtaler-price-beyond-decimal');
+    refused('orders-beyond-decimal', 'Orders whose sum no decimal holds.',                                 [ put('/orders/0/amount', '79228162514264337593543950335') ], SUM);
     refused('refunded-although-below', 'A refund although less was paid than the price.',                  [ put('/price', '8.95') ], SUM);
     refused('other-key',            'A key the operator does not have.',                                   [ put('/keyId', '0'.repeat(64)) ], 'The settlement statement is not signed with a key of the operator for payments, valid when it was signed!');
     refused('algorithm-unknown',    'Signed with an algorithm that is none.',                              [ put('/algorithm', 'ML-DSA-66') ], 'Unknown or noncanonical signature algorithm of the settlement statement!');
