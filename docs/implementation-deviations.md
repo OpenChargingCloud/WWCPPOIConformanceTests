@@ -63,7 +63,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D38](#d38-composite-meter-keys) | ✅ A composite ML-DSA meter key (RFC 10073) is refused: **fixed** in WWCP_POI `aa474ac` | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 | [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS `487d9b9` | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
 | [D40](#d40-case-beyond-ascii) | ✅ Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ`: **fixed** in WWCP_POI.TS `77a31ba` | WWCP_POI.TS | `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body`, `version-certificate-long-s-not-under-its-body` | low (interop) | new |
-| [D41](#) | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` | WWCP_POI.TS | `grid-connection-point-handed-on-by-keys-of-two-kinds` | low-medium | new |
+| [D41](#d41-quorum-by-kind) | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` | WWCP_POI.TS | `grid-connection-point-handed-on-by-keys-of-two-kinds` | low-medium | new |
 | [D42](#d42-merge-of-an-ancestor) | ✅ A merge commit of a commit and one it follows is taken: **fixed** in WWCP_POI `9826377` | WWCP_POI3 | `history-merge-of-an-ancestor`, `head-selection-merge-of-an-ancestor` | medium | new |
 | [D43](#d43-head-signatures-given-again) | ✅ The signatures of a commit given again are passed over by the head selection, which chooses another head: **fixed** in WWCP_POI.TS `007391e` | WWCP_POI.TS | `head-selection-commit-signatures-given-later` | medium | new |
 | [D44](#d44-checkpoint-given-again) | ✅ A checkpoint given again with further signatures is refused: **fixed** in WWCP_POI.TS `007391e` | WWCP_POI.TS | `history-checkpoint-signature-given-later`, `head-selection-checkpoint-signatures-given-later` | low (interop) | new |
@@ -1287,6 +1287,7 @@ engine, which knows characters .NET 11 does not fold; checked against `string.Eq
 two are one, a version one takes the other refuses.
 
 
+<a id="d41-quorum-by-kind"></a>
 ## D41. ✅ The holders of the quorum of the RNO counted by kind of key
 
 **Vectors:** `grid-connection-point-handed-on-by-keys-of-two-kinds` of `poi-histories.json`. The roaming network
