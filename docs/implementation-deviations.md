@@ -1632,8 +1632,9 @@ somebody else published. No wrong price comes of it.
 "The certificate 1 of the measurement public key has an invalid basicConstraints extension!". SPECIFICATION.md 14.1 asks for "a
 valid DER `basicConstraints` extension when present".
 
-**Why it matters:** low (interop): the certificate means the same either way. Certificates in the field are known to write it, so
-whether to refuse it is worth a decision before the fix.
+**Why it matters:** low (interop): the certificate means the same either way. Certificates in the field are known to write it.
+
+**Decided** (Achim, 2026-12-29): such a certificate is refused, as 14.1 asks for valid DER. WWCP_POI3 is to follow.
 
 <a id="d61-public-url-backslash-in-path"></a>
 ## D61. ✅ A backslash in the path of a public URL
