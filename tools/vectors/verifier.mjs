@@ -203,7 +203,7 @@ function anchorTheChargyRun() {
     quoted(`${VERIFIER}/PricePublication.cs`,      'The signature input: the canonical JSON of what it names, but its value.', 'the signature input of a receipt');
     quoted(`${VERIFIER}/PricePublication.cs`,      'JSON of the complete original price statement, its signature included, and of the complete tariff selected, its', 'what a receipt binds');
     quoted(`${VERIFIER}/TrustTransition.cs`,       'signed["side"]       = Side;', 'that a signature of a transition signs its side');
-    quoted(`${VERIFIER}/TrustTransition.cs`,       "new Uri(url.ToString()).AbsoluteUri.TrimEnd('/')).", 'the URLs of the policy identity');
+    quoted(`${VERIFIER}/TrustTransition.cs`,       'WHATWGURL.ForHashing(url.ToString())', 'the URLs of the policy identity');
     quoted(`${VERIFIER}/TrustTransition.cs`,       'Order(StringComparer.Ordinal)', 'the order of the URLs of the policy identity');
 
     // What holds, by kind; what does not, as `file: what`.

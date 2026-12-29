@@ -73,16 +73,17 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D48](#d48-snapshot-previous-epoch) | ✅ A snapshot naming as the epoch before one that is not just before is taken: **fixed** in WWCP_POI.TS `007391e` | WWCP_POI.TS | `history-epoch-snapshot-previous-not-before` | low | new |
 | [D49](#d49-final-checkpoint-not-of-the-head) | ✅ A final checkpoint that is not of the head of whoever takes it is refused: **fixed** in WWCP_POI.TS `b4b6e70` | WWCP_POI.TS | `history-final-checkpoint-commits-following`, `history-final-checkpoint-commits-beside` | medium | new |
 | [D50](#d50-snapshot-of-a-genesis-without-epoch) | ✅ A snapshot of the genesis of a later epoch that names no epoch is refused: **fixed** in WWCP_POI.TS `b4b6e70` | WWCP_POI.TS | `history-epoch-snapshot-without-epoch` | low (interop) | new |
-| [D51](#d51-line-feed-after-a-digest) | A digest, a key identification and a country code are taken with a line feed after them | WWCP_POI3 | `trustlist-refuse-curator-holder-key-line-feed`, `trustlist-refuse-previous-line-feed`, `trustlist-refuse-network-jurisdiction-line-feed`, `trustlist-refuse-signature-key-line-feed` | low | new |
+| [D51](#d51-line-feed-after-a-digest) | ✅ A digest, a key identification and a country code are taken with a line feed after them: **fixed** in WWCP_POI `be7d25e` | WWCP_POI3 | `trustlist-refuse-curator-holder-key-line-feed`, `trustlist-refuse-previous-line-feed`, `trustlist-refuse-network-jurisdiction-line-feed`, `trustlist-refuse-signature-key-line-feed` | low | new |
 | [D52](#d52-trust-list-key-written-otherwise) | ✅ A key of a trust list with a property POI does not know is taken: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `trustlist-refuse-issuer-key-property-unknown` | low (interop) | new |
-| [D53](#d53-public-url-of-an-address) | A public URL of an IPv4 address with a dot after it is taken | WWCP_POI3 | `trustlist-refuse-issuer-url-ipv4-dot` | medium (SSRF) | new |
+| [D53](#d53-public-url-of-an-address) | ✅ A public URL of an IPv4 address with a dot after it is taken: **fixed** in WWCP_POI `be7d25e` | WWCP_POI3 | `trustlist-refuse-issuer-url-ipv4-dot` | medium (SSRF) | new |
 | [D54](#d54-public-url-repaired) | ✅ A public URL that is none as written is repaired and taken: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `trustlist-refuse-issuer-url-fragment-empty`, `-one-slash`, `-backslashes`, `-tab` | low (interop) | new |
 | [D55](#d55-historical-commit-proof-unread) | ✅ A commit proof that is no JSON object is not noticed in a version no reading is of: **fixed** in WWCP_POI.TS `1ca1310` | WWCP_POI.TS | `historical-version-commit-proof-text-unused` | low (interop) | new |
-| [D56](#d56-url-normalized-otherwise) | The URLs of a curator fingerprint and of a policy identity are normalized as .NET writes them, not as the WHATWG URL standard | WWCP_POI3 | `trustlist-accept-curator-urls-escaped-unreserved`, `-escaped-lower-case`, `-vertical-bar`, `-query-apostrophe`, `-host-umlaut`, `-host-sharp-s`, `-escaped-and-not`, `trustlist-refuse-curator-urls-twice-punycode`, `trustlist-accept-network-urls-escaped` | medium (interop) | new |
+| [D56](#d56-url-normalized-otherwise) | ✅ The URLs of a curator fingerprint and of a policy identity are normalized as .NET writes them, not as the WHATWG URL standard: **fixed** in WWCP_POI `5fdeb29` | WWCP_POI3 | `trustlist-accept-curator-urls-escaped-unreserved`, `-escaped-lower-case`, `-vertical-bar`, `-query-apostrophe`, `-host-umlaut`, `-host-sharp-s`, `-escaped-and-not`, `trustlist-refuse-curator-urls-twice-punycode`, `trustlist-accept-network-urls-escaped` | medium (interop) | new |
 | [D57](#d57-timestamp-at-24-hours) | A timestamp at `24:00:00.000` is taken, as midnight of the next day | WWCP_POI3 | `tariff-refused-period-end-hour-24`, `tariff-refused-tariff-valid-until-24-hours`, `tariff-refused-tariff-created-24-hours` | low (interop) | new |
 | [D58](#d58-period-mode-read-as-an-enum) | The mode of a charging session period is taken with a sign, with a space, or naming two | WWCP_POI3 | `tariff-refused-period-mode-signed-digit`, `-two`, `-untrimmed` | low (interop) | new |
 | [D59](#d59-number-above-the-range-throws) | A number above the largest decimal is not refused: the calculation throws | WWCP_POI3 | `tariff-refused-period-energy-above-decimal`, `tariff-refused-min-duration-above-decimal` | medium | new |
 | [D60](#d60-basic-constraints-writing-false) | A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken | WWCP_POI3 | `meterKey-refused-leaf-basic-false` | low (interop) | new |
+| [D61](#d61-public-url-backslash-in-path) | A public URL with a backslash in its path is taken | WWCP_POI.TS | `trustlist-refuse-issuer-url-backslash-path` | low (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -128,10 +129,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2267 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2279 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 23 of D51, D53 and D56 to D60 (see
+- and both agree on every one of them but the 10 of D57 to D61 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1470,20 +1471,22 @@ later commit, which names the number of its epoch alone, both refuse without it
 
 
 <a id="d51-line-feed-after-a-digest"></a>
-## D51. A line feed after a digest
+## D51. ✅ A line feed after a digest
 
 **Vectors:** `trustlist-refuse-curator-holder-key-line-feed`, `trustlist-refuse-previous-line-feed`,
 `trustlist-refuse-network-jurisdiction-line-feed` and `trustlist-refuse-signature-key-line-feed` of `poi-discovery.json`.
 A key of a curator anchor, the digest of the list before, a jurisdiction and the `keyId` of a signature, each with a line
-feed after it, all signed so. WWCP_POI3 takes them, WWCP_POI.TS refuses them.
+feed after it, all signed so. WWCP_POI3 took them, WWCP_POI.TS refuses them.
 
 **Where:** `[GeneratedRegex("^[0-9a-f]{64}$")]` and `"^[A-Z]{3}$"` in `WWCP_POI3/Verifier/TrustList.cs`: `$` of .NET matches
-before a line feed at the end as well, `\z` does not. The same pattern stands in `SessionPriceAgreement.cs`,
+before a line feed at the end as well, `\z` does not. The same pattern stood in `SessionPriceAgreement.cs`,
 `SessionPriceEvidence.cs`, `TrustTransition.cs`, `CheckpointEvidenceChain.cs`, `EVTalerStep.cs` and `EVTalerPricing.cs`,
 read in the code, not shown by a vector.
 
 **Why it matters:** low: 13.4 asks for 64 lowercase hexadecimal digits and `[A-Z]{3}`. A list one of the two takes the
 other one refuses, and one digest has two spellings.
+
+**Fixed** in WWCP_POI `be7d25e`: all of these patterns end with `\z`, and a test there looks for others.
 
 <a id="d52-trust-list-key-written-otherwise"></a>
 ## D52. ✅ A key of a trust list with a property POI does not know
@@ -1499,7 +1502,7 @@ key with the JSON it was read from, which holds the further property as well.
 **Fixed** in WWCP_POI.TS `1ca1310`: a property beside those of 4.1 is refused.
 
 <a id="d53-public-url-of-an-address"></a>
-## D53. A public URL of an address with a dot after it
+## D53. ✅ A public URL of an address with a dot after it
 
 **Vectors:** `trustlist-refuse-issuer-url-ipv4-dot` of `poi-discovery.json`: `https://127.0.0.1./poi`. WWCP_POI.TS refuses
 it, its URL parser reads the host as the address `127.0.0.1`; so do both for `https://0x7f000001/poi`
@@ -1510,6 +1513,10 @@ its pattern of an IPv4 literal nor `IPAddress.TryParse` knows, and which contain
 
 **Why it matters:** medium: 14.6 refuses IPv4 literals, so that a list does not lead whoever fetches from it to an address
 of its own network; what resolves the host may take it as the address.
+
+**Fixed** in WWCP_POI `be7d25e`: the dot at the end of a host is left out of the check, as 14.6 says since, so that
+`https://localhost./` and `https://a.local./` are refused as well (`trustlist-refuse-issuer-url-*-dot`). `5fdeb29` refuses hosts
+whose last label is a number, no address either (`-five-numbers`, `-last-label-*`), and a backslash (D61).
 
 <a id="d54-public-url-repaired"></a>
 ## D54. ✅ A public URL that is none as written
@@ -1525,7 +1532,7 @@ parser takes a tab out, a backslash as a slash and one slash as two, and gives a
 takes the other one refuses.
 
 **Fixed** in WWCP_POI.TS `1ca1310`: the text is held to the form of such a URL before it is parsed. It refuses `localhost.`,
-`*.local.` and `*.localhost.` as well, which WWCP_POI3 `cf40bd9` takes ([O9](#o9-spelling-of-texts-and-urls)).
+`*.local.` and `*.localhost.` as well, as WWCP_POI3 does since `be7d25e`.
 
 <a id="d55-historical-commit-proof-unread"></a>
 ## D55. ✅ A commit proof of a version no reading is of
@@ -1543,7 +1550,7 @@ properties; that it refuses a value of another type it does not say in words.
 **Fixed** in WWCP_POI.TS `1ca1310`, which says so in the words of WWCP_POI3, also where the version is used.
 
 <a id="d56-url-normalized-otherwise"></a>
-## D56. A URL normalized otherwise before it is hashed
+## D56. ✅ A URL normalized otherwise before it is hashed
 
 **Vectors:** `trustlist-accept-curator-urls-*`, `trustlist-refuse-curator-urls-twice-punycode` and
 `trustlist-accept-network-urls-*` of `poi-discovery.json`. Those marked give another fingerprint or policy identity in
@@ -1565,8 +1572,8 @@ So WWCP_POI3 takes `/~poi` and `/%7Epoi` for one URL and refuses the curator nam
 for two.
 
 **Decided** (Achim, 2026-12-28): as the WHATWG URL standard serializes a URL. SPECIFICATION.md 13.3 says "standard absolute
-URIs (lowercase scheme and host, no default port)" and 13.4 "normalized", which leaves it open; the vectors are marked
-`(proposed)` until it says so.
+URIs (lowercase scheme and host, no default port)" and 13.4 "normalized", which left it open; since
+WWCP_POI `5fdeb29` 13.3 defines the normalized URL so.
 
 **Why it matters:** medium (interop): the fingerprint is what a user compares when pinning a curator, and a trust transition
 names the policy it continues by its identity. Of a URL of ASCII letters without percent-encoding both calculate the same.
@@ -1574,6 +1581,8 @@ names the policy it continues by its identity. Of a URL of ASCII letters without
 **What a fix has to mind:** .NET has no WHATWG parser. `Uri.IdnHost` gives the Punycode; path and query have to be taken as
 written, percent-encoding only what the standard's path and special-query sets name. `^` in a path is
 not encoded by every version of the standard: no vector holds it.
+
+**Fixed** in WWCP_POI `5fdeb29`, with a serializer of its own, `WWCP_POI3/Verifier/WHATWGURL.cs`.
 
 <a id="d57-timestamp-at-24-hours"></a>
 ## D57. A timestamp at 24:00
@@ -1624,6 +1633,17 @@ valid DER `basicConstraints` extension when present".
 
 **Why it matters:** low (interop): the certificate means the same either way. Certificates in the field are known to write it, so
 whether to refuse it is worth a decision before the fix.
+
+<a id="d61-public-url-backslash-in-path"></a>
+## D61. A backslash in the path of a public URL
+
+**Vector:** `trustlist-refuse-issuer-url-backslash-path` of `poi-discovery.json`: `https://metrology.example.eu/…\eu`.
+SPECIFICATION.md 14.6 says since WWCP_POI `5fdeb29` that a public URL is written without a `\`; WWCP_POI3 refuses it.
+
+**Where:** `PUBLIC_URL` of `src/verifier/pricePublication.ts` of WWCP_POI.TS excludes a `\` before and within the host only; `URL`
+makes a slash of the one in the path.
+
+**Why it matters:** low (interop): two spellings of one URL.
 
 
 ## What both do alike
@@ -2038,8 +2058,6 @@ Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does no
   them, one of the two takes what the other one refuses.
 - **Control characters:** both take U+007F to U+009F in an identifier; 14.6 excludes what is below U+0020, 13.4 says
   "without control characters".
-- **`localhost` with a dot after it:** WWCP_POI3 `cf40bd9` takes `https://localhost./` and `https://a.local./`, which 14.6
-  refuses without the dot; WWCP_POI.TS refuses them since `1ca1310`.
 - **An integer beyond Int64** (`sequence`, `clockErrorMs`, `minConsensus`): both refuse it, WWCP_POI3 with "Object must
   implement IConvertible." in place of its own words.
 

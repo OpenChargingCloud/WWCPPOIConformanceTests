@@ -63,13 +63,11 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'line-feed-after-a-digest':               { implementations: [ CSHARP ],     anchor: 'd51-line-feed-after-a-digest' },
-    'public-url-of-an-address':               { implementations: [ CSHARP ],     anchor: 'd53-public-url-of-an-address' },
-    'url-normalized-otherwise':               { implementations: [ CSHARP ],     anchor: 'd56-url-normalized-otherwise' },
     'timestamp-at-24-hours':                  { implementations: [ CSHARP ],     anchor: 'd57-timestamp-at-24-hours' },
     'period-mode-read-as-an-enum':            { implementations: [ CSHARP ],     anchor: 'd58-period-mode-read-as-an-enum' },
     'number-above-the-range-throws':          { implementations: [ CSHARP ],     anchor: 'd59-number-above-the-range-throws' },
     'basic-constraints-writing-false':       { implementations: [ CSHARP ],     anchor: 'd60-basic-constraints-writing-false' },
+    'public-url-backslash-in-path':          { implementations: [ TYPESCRIPT ], anchor: 'd61-public-url-backslash-in-path' },
 };
 
 export function fail(message) {

@@ -914,21 +914,33 @@ export function discoveryVectors() {
 
     // ---- A digest, a key identification and a code are what they are to their last character: a line feed after them, which
     //      a regular expression ending with $ passes over in .NET.
-    const LINE_FEED = { deviates: 'line-feed-after-a-digest' };
-    curatorRefused('holder-key-line-feed',   'with a second holder whose key ends with a line feed.',                     anchor => ({ ...anchor, holders: [ ...anchor.holders, [ `${someId('second')}\n` ] ] }), 'Invalid curator holders!', LINE_FEED.deviates);
-    listRefused('previous-line-feed',        'of the sequence 1 naming the list before by a digest ending with a line feed.', list => ({ ...list, sequence: 1, previous: `${someId('previous')}\n` }), 'Invalid trust list previous digest!', LINE_FEED);
-    networkRefused('jurisdiction-line-feed', 'whose jurisdiction ends with a line feed.',                                 entry => ({ ...entry, jurisdictions: [ 'DEU\n' ] }),                         JURISDICTIONS, LINE_FEED);
-    signsRefused('key-line-feed',            'of a further signature naming its key, which it does not know, with a line feed after it.', given => [ ...given, { ...ofNobody('line feed'), keyId: `${someId('line feed')}\n` } ], 'Invalid signature fields on trust list!', LINE_FEED);
+    curatorRefused('holder-key-line-feed',   'with a second holder whose key ends with a line feed.',                     anchor => ({ ...anchor, holders: [ ...anchor.holders, [ `${someId('second')}\n` ] ] }), 'Invalid curator holders!');
+    listRefused('previous-line-feed',        'of the sequence 1 naming the list before by a digest ending with a line feed.', list => ({ ...list, sequence: 1, previous: `${someId('previous')}\n` }), 'Invalid trust list previous digest!');
+    networkRefused('jurisdiction-line-feed', 'whose jurisdiction ends with a line feed.',                                 entry => ({ ...entry, jurisdictions: [ 'DEU\n' ] }),                         JURISDICTIONS);
+    signsRefused('key-line-feed',            'of a further signature naming its key, which it does not know, with a line feed after it.', given => [ ...given, { ...ofNobody('line feed'), keyId: `${someId('line feed')}\n` } ], 'Invalid signature fields on trust list!');
 
     // ---- A public URL is an absolute https URL as RFC 3986 writes it, without a fragment, its host no address (14.6): what a
     //      parser repairs is none, and an address with a dot after it is still one.
-    S('whose lowercase host contains a `.` and is neither `localhost`,', 'what the host of a public URL is, 14.6');
+    S('(13.3) contains a `.` and is neither `localhost`, `*.localhost`, `*.local`, an IPv6 literal nor an IPv4\n  address in any spelling', 'what the host of a public URL is, 14.6');
+    S('A host whose last label is a number, decimal or hexadecimal after `0x`, is an IPv4\n  address or none, and refused', 'hosts ending with a number, 14.6');
+    S('A dot at the end of the host is left out of these checks', 'a dot at the end of a host, 14.6');
     issuerRefused('url-fragment-empty',      'whose issuer has a url with an empty fragment.',                            issuer => ({ ...issuer, url: `${issuer.url}#` }),                            NOT_PUBLIC);
     issuerRefused('url-one-slash',           'whose issuer has a url with one slash before its host.',                    issuer => ({ ...issuer, url: issuer.url.replace('//', '/') }),               NOT_PUBLIC);
     issuerRefused('url-backslashes',         'whose issuer has a url with backslashes in place of slashes.',              issuer => ({ ...issuer, url: issuer.url.replaceAll('/', '\\') }),            NOT_PUBLIC);
     issuerRefused('url-tab',                 'whose issuer has a url with a tab within its host.',                        issuer => ({ ...issuer, url: issuer.url.replace('metrology', 'metro\tlogy') }), NOT_PUBLIC);
-    issuerRefused('url-ipv4-dot',            'whose issuer has a url of the loopback address 127.0.0.1 with a dot after it.', issuer => ({ ...issuer, url: 'https://127.0.0.1./poi' }),                NOT_PUBLIC, { deviates: 'public-url-of-an-address' });
+    issuerRefused('url-ipv4-dot',            'whose issuer has a url of the loopback address 127.0.0.1 with a dot after it.', issuer => ({ ...issuer, url: 'https://127.0.0.1./poi' }),                NOT_PUBLIC);
     issuerRefused('url-ipv4-hexadecimal',    'whose issuer has a url of the loopback address written as 0x7f000001.',     issuer => ({ ...issuer, url: 'https://0x7f000001/poi' }),                    NOT_PUBLIC);
+    issuerRefused('url-backslashes-host',           'whose issuer has a url with backslashes in place of the slashes before its host alone.', issuer => ({ ...issuer, url: issuer.url.replace('//', '\\\\') }), NOT_PUBLIC);
+    issuerRefused('url-slash-backslash',            'whose issuer has a url with a slash and a backslash before its host.', issuer => ({ ...issuer, url: issuer.url.replace('//', '/\\') }), NOT_PUBLIC);
+    issuerRefused('url-backslash-path',             'whose issuer has a url with a backslash in its path.', issuer => ({ ...issuer, url: `${issuer.url}\\eu` }), NOT_PUBLIC, { deviates: 'public-url-backslash-in-path' });
+    issuerRefused('url-host-escaped',               'whose issuer has a url with a letter of its host percent-encoded.', issuer => ({ ...issuer, url: issuer.url.replace('metrology', 'metrolog%79') }), NOT_PUBLIC);
+    issuerRefused('url-localhost-dot',              'whose issuer has a url with the host localhost with a dot after it.', issuer => ({ ...issuer, url: 'https://localhost./poi' }), NOT_PUBLIC);
+    issuerRefused('url-of-localhost-dot',           'whose issuer has a url with a host of *.localhost with a dot after it.', issuer => ({ ...issuer, url: 'https://curator.localhost./poi' }), NOT_PUBLIC);
+    issuerRefused('url-local-dot',                  'whose issuer has a url with a host of the local network with a dot after it.', issuer => ({ ...issuer, url: 'https://curator.local./poi' }), NOT_PUBLIC);
+    issuerRefused('url-host-without-dot-dot',       'whose issuer has a url with a host without a domain, with a dot after it.', issuer => ({ ...issuer, url: 'https://curator./poi' }), NOT_PUBLIC);
+    issuerRefused('url-five-numbers',               'whose issuer has a url with a host of five numbers.', issuer => ({ ...issuer, url: 'https://1.2.3.4.5/poi' }), NOT_PUBLIC);
+    issuerRefused('url-last-label-number',          'whose issuer has a url with a host whose last label is the number 1.', issuer => ({ ...issuer, url: 'https://curator.1/poi' }), NOT_PUBLIC);
+    issuerRefused('url-last-label-hexadecimal',     'whose issuer has a url with a host whose last label is the number 0x1.', issuer => ({ ...issuer, url: 'https://curator.0x1/poi' }), NOT_PUBLIC);
 
     // ---- A number is an integer only if written as one.
     listRefused('sequence-decimal',          'of the sequence 0.0: an integer is written without decimal places.',        list => ({ ...list, sequence: parseRaw('0.0') }),                            'Invalid trust list sequence!');
@@ -959,16 +971,17 @@ export function discoveryVectors() {
     //      case, the host in Punycode, no default port, dot segments resolved, what is percent-encoded left as it is written.
     //      Then without its trailing slashes, in ordinal order: the fingerprint of a curator (13.4), the policy of a network (13.3).
     //      What the standard changed over the years (a ^ in a path) is in none of them: two runtimes may differ on it.
-    S('(`urls` normalized without trailing `/`\n  and sorted in ordinal order, `[]` when absent)', 'the URLs of a curator fingerprint');
-    S('URIs (lowercase scheme and host, no default port) without trailing `/` and sorted in ordinal order', 'the URLs of a policy identity');
-    const OTHERWISE   = 'url-normalized-otherwise';
-    const WHATWG      = 'WHATWG URL Standard, URL serializing (proposed)';
-    const curatorURLs = (id, description, urls, href, deviates) => {
+    S('(`urls` normalized as in 13.3,\n  without trailing `/` and sorted in ordinal order, `[]` when absent)', 'the URLs of a curator fingerprint');
+    S('`urls` normalized without trailing `/`\nand sorted in ordinal order', 'the URLs of a policy identity');
+    S('**Normalized URL:** a URL is normalized as the [WHATWG URL standard](https://url.spec.whatwg.org/) serializes it', 'what a normalized URL is, 13.3');
+    S('and `/~poi`, or `%c3` and `%C3`, are different URLs', 'that what is percent-encoded stays as it is written');
+    const WHATWG      = `${SPEC}, 13.3, "Normalized URL"; WHATWG URL Standard, URL serializing`;
+    const curatorURLs = (id, description, urls, href) => {
         const calculated = urls.map(url => new URL(url).href.replace(/\/+$/u, '')).sort(ordinal);
         if (canonical(calculated) !== canonical(href))
             fail(`trustlist-accept-curator-urls-${id}: normalized as ${calculated.join(', ')}`);
         const inputs = { ...metroControl, curator: canonical({ ...JSON.parse(metroAnchorText), urls }) };
-        trustLists.push({ id: `trustlist-accept-curator-urls-${id}`, description: `Accepts a curator anchor ${description}`, basis: `${CURATOR_RULES}; ${WHATWG}`, expected: 'accepted', ...inputs, result: trustListControl(inputs), ...deviating(deviates) });
+        trustLists.push({ id: `trustlist-accept-curator-urls-${id}`, description: `Accepts a curator anchor ${description}`, basis: `${CURATOR_RULES}; ${WHATWG}`, expected: 'accepted', ...inputs, result: trustListControl(inputs) });
     };
     const METRO = 'https://metrology.example.eu';
     curatorURLs('port-and-case',      'whose url has an upper case scheme and host, the port 443 and two slashes at its end: its fingerprint is of the url without them.', [ 'HTTPS://METROLOGY.example.eu:443/Poi//' ], [ `${METRO}/Poi` ]);
@@ -976,25 +989,26 @@ export function discoveryVectors() {
     curatorURLs('host-alone',         'whose url is a host alone, without a slash after it.',                                 [ METRO ],                            [ METRO ]);
     curatorURLs('dot-segments',       'whose url has dot segments, one of them percent-encoded: they are resolved.',          [ `${METRO}/a/../b/%2e%2e/./poi` ],   [ `${METRO}/poi` ]);
     curatorURLs('path-umlaut',        'whose url has an umlaut in its path: it is percent-encoded in UTF-8.',                 [ `${METRO}/pr\u00fcfung` ],           [ `${METRO}/pr%C3%BCfung` ]);
-    curatorURLs('escaped-unreserved', 'whose url has a tilde and a letter percent-encoded: they stay as written.',            [ `${METRO}/%7Epoi/%41` ],            [ `${METRO}/%7Epoi/%41` ],             OTHERWISE);
-    curatorURLs('escaped-lower-case', 'whose url is percent-encoded in lower case digits: they stay as written.',             [ `${METRO}/pr%c3%bcfung` ],          [ `${METRO}/pr%c3%bcfung` ],           OTHERWISE);
-    curatorURLs('vertical-bar',       'whose url has a vertical bar in its path: it stays as written.',                       [ `${METRO}/poi|eu` ],                [ `${METRO}/poi|eu` ],                 OTHERWISE);
-    curatorURLs('query-apostrophe',   'whose url has an apostrophe in its path, which stays, and one in its query, which is percent-encoded.', [ `${METRO}/l'eu?of='eu` ], [ `${METRO}/l'eu?of=%27eu` ], OTHERWISE);
-    curatorURLs('host-umlaut',        'whose url has an umlaut in its host: the host is written in Punycode.',                [ 'https://b\u00fccher.example.eu/poi' ], [ 'https://xn--bcher-kva.example.eu/poi' ], OTHERWISE);
-    curatorURLs('host-sharp-s',       'whose url has a sharp s in its host: it is no ss (UTS #46, nontransitional).',         [ 'https://stra\u00dfe.example.eu/poi' ], [ 'https://xn--strae-oqa.example.eu/poi' ], OTHERWISE);
+    curatorURLs('escaped-unreserved', 'whose url has a tilde and a letter percent-encoded: they stay as written.',            [ `${METRO}/%7Epoi/%41` ],            [ `${METRO}/%7Epoi/%41` ]);
+    curatorURLs('escaped-lower-case', 'whose url is percent-encoded in lower case digits: they stay as written.',             [ `${METRO}/pr%c3%bcfung` ],          [ `${METRO}/pr%c3%bcfung` ]);
+    curatorURLs('vertical-bar',       'whose url has a vertical bar in its path: it stays as written.',                       [ `${METRO}/poi|eu` ],                [ `${METRO}/poi|eu` ]);
+    curatorURLs('query-apostrophe',   'whose url has an apostrophe in its path, which stays, and one in its query, which is percent-encoded.', [ `${METRO}/l'eu?of='eu` ], [ `${METRO}/l'eu?of=%27eu` ]);
+    curatorURLs('host-umlaut',        'whose url has an umlaut in its host: the host is written in Punycode.',                [ 'https://b\u00fccher.example.eu/poi' ], [ 'https://xn--bcher-kva.example.eu/poi' ]);
+    curatorURLs('host-sharp-s',       'whose url has a sharp s in its host: it is no ss (UTS #46, nontransitional).',         [ 'https://stra\u00dfe.example.eu/poi' ], [ 'https://xn--strae-oqa.example.eu/poi' ]);
+    curatorURLs('host-dot',           'whose url has a dot after its host, which its fingerprint keeps.',                     [ 'https://metrology.example.eu./poi' ], [ 'https://metrology.example.eu./poi' ]);
     curatorURLs('order-normalized',   'whose urls are in another order once normalized: the order is the one of the normalized ones.', [ 'https://Z.example.eu/poi', 'https://a.example.eu/poi' ], [ 'https://a.example.eu/poi', 'https://z.example.eu/poi' ]);
-    curatorURLs('escaped-and-not',    'of two urls, one of them with its tilde percent-encoded: they are two.',               [ `${METRO}/~poi`, `${METRO}/%7Epoi` ], [ `${METRO}/%7Epoi`, `${METRO}/~poi` ], OTHERWISE);
-    curatorRefused('urls-twice-punycode', 'naming one of its urls twice, the second time with its host in Punycode.',         anchor => ({ ...anchor, urls: [ 'https://b\u00fccher.example.eu/poi', 'https://xn--bcher-kva.example.eu/poi' ] }), 'Invalid curator URLs!', OTHERWISE);
+    curatorURLs('escaped-and-not',    'of two urls, one of them with its tilde percent-encoded: they are two.',               [ `${METRO}/~poi`, `${METRO}/%7Epoi` ], [ `${METRO}/%7Epoi`, `${METRO}/~poi` ]);
+    curatorRefused('urls-twice-punycode', 'naming one of its urls twice, the second time with its host in Punycode.',         anchor => ({ ...anchor, urls: [ 'https://b\u00fccher.example.eu/poi', 'https://xn--bcher-kva.example.eu/poi' ] }), 'Invalid curator URLs!');
 
     /** The network of the list served at other URLs: the policy its trust anchor is of. */
-    const networkURLs = (id, description, urls, deviates) => {
+    const networkURLs = (id, description, urls) => {
         const inputs = metroWith(list => ({ ...list, networks: [ { ...list.networks[0], trustAnchor: { ...list.networks[0].trustAnchor, urls } } ] }));
         trustLists.push({ id: `trustlist-accept-network-urls-${id}`, description: `Accepts a discovery list of a network ${description}`, basis: `${LIST_RULES}; ${SPEC}, 13.3, "Policy identity"; TrustTransition.PolicyIdOf; trustPolicyId; ${WHATWG}`,
-                          expected: 'accepted', ...inputs, result: trustListControl(inputs), ...deviating(deviates) });
+                          expected: 'accepted', ...inputs, result: trustListControl(inputs) });
     };
     networkURLs('port-and-order', 'served at two urls, the first one with the port 443: its policy names both without it, in their order.', [ 'https://hub.example.de:443/poi/RNs/rn-de', 'https://backup.hub.example.de/poi/RNs/rn-de' ]);
     networkURLs('host-punycode',  'whose url has its host in Punycode: its policy names it as written.',                 [ 'https://xn--bcher-kva.example.de/poi/RNs/rn-de' ]);
-    networkURLs('escaped',        'whose url has a tilde percent-encoded: its policy names it as written.',              [ 'https://hub.example.de/%7Epoi/RNs/rn-de' ],         OTHERWISE);
+    networkURLs('escaped',        'whose url has a tilde percent-encoded: its policy names it as written.',              [ 'https://hub.example.de/%7Epoi/RNs/rn-de' ]);
 
     // ---- 2. Review-before-trust & selection materialization vectors -------------------------------------------------
 

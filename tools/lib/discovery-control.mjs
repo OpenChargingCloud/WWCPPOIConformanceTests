@@ -39,16 +39,19 @@ const time    = (text) => Date.parse(text);
 const ordinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const refuse  = (message) => { throw new Error(message); };
 
-/** A public HTTPS URL (14.6): absolute as RFC 3986 writes it, no user, no fragment, a host of a name with a dot, no address. */
+/**
+ * A public HTTPS URL (14.6): written with `https://`, no user, no fragment, no backslash, no blank or control character, its
+ * host not percent-encoded; and the host once normalized, without a dot at its end, a name with a dot, neither local nor an
+ * address, nor ending with a number.
+ */
 function isPublicHTTPS(text) {
+    if (typeof text !== 'string' || text.length > 2048 || !/^https:\/\/[^/?#%@]+(?:[/?]|$)/iu.test(text) || /[\\#\x00-\x20\x7f]/u.test(text))
+        return false;
     let url;
     try { url = new URL(text); } catch { return false; }
-    if (!/^https:\/\/[^/\\]/iu.test(text) || /[\u0000-\u0020\u007f\\#]/u.test(text))
-        return false;
-    const host = url.hostname.toLowerCase().replace(/^\[|\]$/gu, '');
-    return typeof text === 'string' && text.length <= 2048 && text.trim() === text && url.protocol === 'https:' && url.username === '' && url.password === '' && url.hash === '' &&
-           host !== 'localhost' && !host.endsWith('.localhost') && !host.endsWith('.local') && !host.includes(':') &&
-           !/^\d{1,3}(\.\d{1,3}){3}$/u.test(host) && host.includes('.');
+    const host = url.hostname.replace(/\.$/u, '');
+    return url.protocol === 'https:' && host.includes('.') && !host.includes(':') && !/(?:^|\.)(?:localhost|local)$/u.test(host) &&
+           !/(?:^|\.)(?:\d+|0x[\da-f]*)$/u.test(host);
 }
 
 const isObject   = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
