@@ -83,7 +83,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D58](#d58-period-mode-read-as-an-enum) | The mode of a charging session period is taken with a sign, with a space, or naming two | WWCP_POI3 | `tariff-refused-period-mode-signed-digit`, `-two`, `-untrimmed` | low (interop) | new |
 | [D59](#d59-number-above-the-range-throws) | A number above the largest decimal is not refused: the calculation throws | WWCP_POI3 | `tariff-refused-period-energy-above-decimal`, `tariff-refused-min-duration-above-decimal` | medium | new |
 | [D60](#d60-basic-constraints-writing-false) | A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken | WWCP_POI3 | `meterKey-refused-leaf-basic-false` | low (interop) | new |
-| [D61](#d61-public-url-backslash-in-path) | A public URL with a backslash in its path is taken | WWCP_POI.TS | `trustlist-refuse-issuer-url-backslash-path` | low (interop) | new |
+| [D61](#d61-public-url-backslash-in-path) | ✅ A public URL with a backslash in its path is taken: **fixed** in WWCP_POI.TS `e5520d3` | WWCP_POI.TS | `trustlist-refuse-issuer-url-backslash-path` | low (interop) | new |
 | [D62](#d62-tariff-validity-of-every-slice) | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it | both | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day`, `-reservation` | medium | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
@@ -133,7 +133,7 @@ the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWC
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2284 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 10 of D57 to D61, and deviate alike on the 4 of D62 (see
+- and both agree on every one of them but the 9 of D57 to D60, and deviate alike on the 4 of D62 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1517,7 +1517,7 @@ of its own network; what resolves the host may take it as the address.
 
 **Fixed** in WWCP_POI `be7d25e`: the dot at the end of a host is left out of the check, as 14.6 says since, so that
 `https://localhost./` and `https://a.local./` are refused as well (`trustlist-refuse-issuer-url-*-dot`). `5fdeb29` refuses hosts
-whose last label is a number, no address either (`-five-numbers`, `-last-label-*`), and a backslash (D61).
+whose last label is a number, no address either (`-five-numbers`, `-last-label-*`), and a backslash (D61, fixed since).
 
 <a id="d54-public-url-repaired"></a>
 ## D54. ✅ A public URL that is none as written
@@ -1636,15 +1636,17 @@ valid DER `basicConstraints` extension when present".
 whether to refuse it is worth a decision before the fix.
 
 <a id="d61-public-url-backslash-in-path"></a>
-## D61. A backslash in the path of a public URL
+## D61. ✅ A backslash in the path of a public URL
 
 **Vector:** `trustlist-refuse-issuer-url-backslash-path` of `poi-discovery.json`: `https://metrology.example.eu/…\eu`.
 SPECIFICATION.md 14.6 says since WWCP_POI `5fdeb29` that a public URL is written without a `\`; WWCP_POI3 refuses it.
 
-**Where:** `PUBLIC_URL` of `src/verifier/pricePublication.ts` of WWCP_POI.TS excludes a `\` before and within the host only; `URL`
-makes a slash of the one in the path.
+**Where:** `PUBLIC_URL` of `src/verifier/pricePublication.ts` of WWCP_POI.TS excluded a `\` before and within the host only; `URL`
+made a slash of the one in the path.
 
 **Why it matters:** low (interop): two spellings of one URL.
+
+**Fixed** in WWCP_POI.TS `e5520d3`, which excludes it from the path and the query as well.
 
 <a id="d62-tariff-validity-of-every-slice"></a>
 ## D62. The validity of a tariff, asked of every slice

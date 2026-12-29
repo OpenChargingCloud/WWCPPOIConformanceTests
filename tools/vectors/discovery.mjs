@@ -932,7 +932,7 @@ export function discoveryVectors() {
     issuerRefused('url-ipv4-hexadecimal',    'whose issuer has a url of the loopback address written as 0x7f000001.',     issuer => ({ ...issuer, url: 'https://0x7f000001/poi' }),                    NOT_PUBLIC);
     issuerRefused('url-backslashes-host',           'whose issuer has a url with backslashes in place of the slashes before its host alone.', issuer => ({ ...issuer, url: issuer.url.replace('//', '\\\\') }), NOT_PUBLIC);
     issuerRefused('url-slash-backslash',            'whose issuer has a url with a slash and a backslash before its host.', issuer => ({ ...issuer, url: issuer.url.replace('//', '/\\') }), NOT_PUBLIC);
-    issuerRefused('url-backslash-path',             'whose issuer has a url with a backslash in its path.', issuer => ({ ...issuer, url: `${issuer.url}\\eu` }), NOT_PUBLIC, { deviates: 'public-url-backslash-in-path' });
+    issuerRefused('url-backslash-path',             'whose issuer has a url with a backslash in its path.', issuer => ({ ...issuer, url: `${issuer.url}\\eu` }), NOT_PUBLIC);
     issuerRefused('url-host-escaped',               'whose issuer has a url with a letter of its host percent-encoded.', issuer => ({ ...issuer, url: issuer.url.replace('metrology', 'metrolog%79') }), NOT_PUBLIC);
     issuerRefused('url-localhost-dot',              'whose issuer has a url with the host localhost with a dot after it.', issuer => ({ ...issuer, url: 'https://localhost./poi' }), NOT_PUBLIC);
     issuerRefused('url-of-localhost-dot',           'whose issuer has a url with a host of *.localhost with a dot after it.', issuer => ({ ...issuer, url: 'https://curator.localhost./poi' }), NOT_PUBLIC);
