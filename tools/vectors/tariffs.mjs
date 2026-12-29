@@ -193,8 +193,8 @@ function tariffVectors() {
         };
     }
 
-    const accept = (id, description, requestObj, result) =>
-        vectors.push({ id: `tariff-${id}`, description, basis: BASIS, expected: 'accepted', request: canonical(requestObj), result });
+    const accept = (id, description, requestObj, result, basis = BASIS) =>
+        vectors.push({ id: `tariff-${id}`, description, basis, expected: 'accepted', request: canonical(requestObj), result });
 
     const refuse = (id, description, requestObj, controlObj, reason, deviates) => {
         if (canonical(requestObj) === canonical(controlObj))
@@ -587,6 +587,19 @@ function tariffVectors() {
              tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ],
                                  { validUntil: '2026-10-17T12:00:00.000Z' }) },
            "is not before the tariff's validUntil");
+
+    // The start decides whether a tariff applies: a session beginning before its validUntil and ending after it is priced
+    // whole (Achim, 2026-12-29), where 14.8 asks for the whole slice. Of a session cut after the validUntil see O10.
+    for (const [ id, description, validUntil ] of [
+        [ 'past-valid-until',           'One period of 30 minutes, the tariff valid until its 15th: priced whole, as it begins before the validUntil.', '2026-10-17T11:45:00.000Z' ],
+        [ 'past-valid-until-at-once',   'One period of 30 minutes, the tariff valid until a millisecond after its start: priced whole.',               '2026-10-17T11:30:00.001Z' ],
+    ])
+        accept(id, description,
+               { periods: [ { startTimestamp: '2026-10-17T11:30:00.000Z', endTimestamp: '2026-10-17T12:00:00.000Z', energyKWh: dec('10.000') } ],
+                 tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ], { validUntil }) },
+               buildResult('EUR', { energy: '10', chargingSec: '1800' }, [
+                   { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.40', vat: '19' },
+               ]), `${BASIS} (proposed)`);
 
     refuse('refused-partial-offer-without-base-tariff',
            'Offer with its own chargingTariff ends mid-session (notAfter 18:30Z) and no base tariff was supplied for 18:30-19:00Z.',

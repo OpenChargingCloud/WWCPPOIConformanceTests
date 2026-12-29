@@ -927,6 +927,76 @@
       "control": "{\"periods\":[{\"endTimestamp\":\"2026-10-17T12:00:00.000Z\",\"energyKWh\":10.000,\"startTimestamp\":\"2026-10-17T11:30:00.000Z\"}],\"tariff\":{\"@id\":\"DE*GEF*T1\",\"created\":\"2026-01-01T00:00:00.000Z\",\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":0.40,\"stepSize\":1,\"type\":\"ENERGY\",\"vat\":19}]}],\"lastChange\":\"2026-01-01T00:00:00.000Z\",\"validUntil\":\"2026-10-17T12:00:00.000Z\"}}"
     },
     {
+      "id": "tariff-past-valid-until",
+      "description": "One period of 30 minutes, the tariff valid until its 15th: priced whole, as it begins before the validUntil.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 14.8 (\"wwcp-poi-tariff-calculation/v1\"); WWCP_POI3 ChargingSessionCost.TryCalculate; WWCP_POI.TS calculateChargingSessionCost (proposed)",
+      "expected": "accepted",
+      "request": "{\"periods\":[{\"endTimestamp\":\"2026-10-17T12:00:00.000Z\",\"energyKWh\":10.000,\"startTimestamp\":\"2026-10-17T11:30:00.000Z\"}],\"tariff\":{\"@id\":\"DE*GEF*T1\",\"created\":\"2026-01-01T00:00:00.000Z\",\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":0.40,\"stepSize\":1,\"type\":\"ENERGY\",\"vat\":19}]}],\"lastChange\":\"2026-01-01T00:00:00.000Z\",\"validUntil\":\"2026-10-17T11:45:00.000Z\"}}",
+      "result": {
+        "currency": "EUR",
+        "totalEnergyKWh": "10",
+        "chargingDurationSeconds": "1800",
+        "parkingDurationSeconds": "0",
+        "reservationDurationSeconds": "0",
+        "subtotalExcludingVAT": "4",
+        "subtotalIncludingVAT": "4.76",
+        "minPriceApplied": false,
+        "maxPriceApplied": false,
+        "totalExcludingVAT": "4.00",
+        "totalIncludingVAT": "4.76",
+        "totalVAT": "0.76",
+        "lines": [
+          {
+            "source": "tariff",
+            "elementIndex": 0,
+            "dimension": "ENERGY",
+            "rawQuantity": "10000",
+            "billedQuantity": "10000",
+            "stepSize": "1",
+            "unitPrice": "0.4",
+            "vatPercent": "19",
+            "netAmount": "4",
+            "grossAmount": "4.76"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tariff-past-valid-until-at-once",
+      "description": "One period of 30 minutes, the tariff valid until a millisecond after its start: priced whole.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 14.8 (\"wwcp-poi-tariff-calculation/v1\"); WWCP_POI3 ChargingSessionCost.TryCalculate; WWCP_POI.TS calculateChargingSessionCost (proposed)",
+      "expected": "accepted",
+      "request": "{\"periods\":[{\"endTimestamp\":\"2026-10-17T12:00:00.000Z\",\"energyKWh\":10.000,\"startTimestamp\":\"2026-10-17T11:30:00.000Z\"}],\"tariff\":{\"@id\":\"DE*GEF*T1\",\"created\":\"2026-01-01T00:00:00.000Z\",\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":0.40,\"stepSize\":1,\"type\":\"ENERGY\",\"vat\":19}]}],\"lastChange\":\"2026-01-01T00:00:00.000Z\",\"validUntil\":\"2026-10-17T11:30:00.001Z\"}}",
+      "result": {
+        "currency": "EUR",
+        "totalEnergyKWh": "10",
+        "chargingDurationSeconds": "1800",
+        "parkingDurationSeconds": "0",
+        "reservationDurationSeconds": "0",
+        "subtotalExcludingVAT": "4",
+        "subtotalIncludingVAT": "4.76",
+        "minPriceApplied": false,
+        "maxPriceApplied": false,
+        "totalExcludingVAT": "4.00",
+        "totalIncludingVAT": "4.76",
+        "totalVAT": "0.76",
+        "lines": [
+          {
+            "source": "tariff",
+            "elementIndex": 0,
+            "dimension": "ENERGY",
+            "rawQuantity": "10000",
+            "billedQuantity": "10000",
+            "stepSize": "1",
+            "unitPrice": "0.4",
+            "vatPercent": "19",
+            "netAmount": "4",
+            "grossAmount": "4.76"
+          }
+        ]
+      }
+    },
+    {
       "id": "tariff-refused-partial-offer-without-base-tariff",
       "description": "Offer with its own chargingTariff ends mid-session (notAfter 18:30Z) and no base tariff was supplied for 18:30-19:00Z.",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 14.8 (\"wwcp-poi-tariff-calculation/v1\"); WWCP_POI3 ChargingSessionCost.TryCalculate; WWCP_POI.TS calculateChargingSessionCost",

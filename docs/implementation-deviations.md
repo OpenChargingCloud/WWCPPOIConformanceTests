@@ -128,7 +128,7 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2265 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2267 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
 - and both agree on every one of them but the 23 of D51, D53 and D56 to D60 (see
@@ -144,7 +144,7 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O7](#o7-ordinal-ignore-case), what `OrdinalIgnoreCase` folds on which platform, and
 [O8](#o8-final-checkpoint-not-of-the-head), a final checkpoint that is not of the head, decided since, and
 [O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, and
-[O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, both open.
+[O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided in part.
 
 
 <a id="d1-lenient-json"></a>
@@ -2047,9 +2047,19 @@ Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does no
 ### O10. A session running past the `validUntil` of its tariff
 
 SPECIFICATION.md 14.8 says of a slice of a session that it "MUST lie within `[tariff.validFrom, tariff.validUntil)`". Both
-implementations check only its start: a session of one period beginning before `validUntil` and ending after it is priced
-whole by both, in the same words. No vector holds it, as it is open which one is right: that they refuse it, or that the
-specification asks for the start only.
+implementations check only its start. **Decided** (Achim, 2026-12-29): only the start counts. A session of one period
+beginning before `validUntil` and ending after it is priced whole (`tariff-past-valid-until`, `tariff-past-valid-until-at-once`
+of `poi-tariffs.json`, `(proposed)` until the specification says so).
+
+**Open** is the start of what. Both check the start of every slice, not of the session, and cut a period at every local
+midnight, at the times and durations its tariff names and where the next period begins. So both refuse, probed and of no vector:
+
+| Session | Tariff valid until | Both |
+|---|---|---|
+| one period, 11:30 to 12:00 | 11:45 | priced whole |
+| the same with a meter reading at 11:50, two periods | 11:45 | refused |
+| one period, 23:50 to 0:10 | midnight | refused |
+| one period, 11:00 to 2:00 of the next day | noon | refused, for its slice after midnight |
 
 ## The findings of csharp-review and their vectors
 
