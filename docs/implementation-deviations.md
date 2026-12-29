@@ -2071,6 +2071,10 @@ Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does no
 - **A trust anchor of a host with an umlaut** (`https://bücher.example.de/poi/RNs/rn-de`): WWCP_POI3 refuses it ("A trust anchor
   names the absolute URLs of its roaming network!"), as `URLHost` of Hermod takes ASCII only; WWCP_POI.TS takes it. In Punycode
   both take it (`trustlist-accept-network-urls-host-punycode`). SPECIFICATION.md 8.6 does not say which hosts it may name.
+- **Further URLs of a trust anchor** (8.6), found by WWCP_POI.TS comparing the two at `e5520d3` and `5fdeb29`: WWCP_POI.TS takes a host with
+  an empty label (`https://a..org/RNs/rn1`) or a percent-encoded letter (`a%62.org`), the port 99999 and a backslash in the path,
+  which WWCP_POI3 refuses; WWCP_POI3 takes a space or a tab in the path, which WWCP_POI.TS refuses. The side of WWCP_POI.TS was
+  probed here as well, that of WWCP_POI3 is as reported. The public URLs of 14.6 both read alike.
 - **A host of mixed writing directions** (`\u0663.example`, an Arabic digit): Node refuses it, as UTS #46 checks the rule of
   writing directions (CheckBidi); WWCP_POI3 takes it, as `IdnMapping` of .NET does not, reported by WWCP_POI with `5fdeb29`.
 - **A trimmed text:** .NET trims U+0085, not U+FEFF; JavaScript U+FEFF, not U+0085. Of an identifier ending with one of
