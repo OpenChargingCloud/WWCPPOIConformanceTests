@@ -231,6 +231,41 @@ function trustAnchorVectors(identities) {
     inQR('name-text',              'The name is a text, in a QR code.',                  { name: 'Example' }, { [CSHARP]: 'A multi-language string must be a CBOR map!', [TYPESCRIPT]: TEXTS });
     inQR('name-number',            'The English name is a number, in a QR code.',        { name: { en: 1 } }, { [CSHARP]: "The text of the language 'en' must be a CBOR text!", [TYPESCRIPT]: TEXTS });
 
+    // ---- Read as it is written (O13, decided by Achim on 2026-12-29): one trust anchor has one QR code, one roaming network one name
+
+    const NAMES         = (id, network) => `The trust anchor of the roaming network '${id}' names the URL of '${network}'!`;
+    const NOT_IN_ORDER  = 'Invalid deterministic CBOR: The keys of a map are not in bytewise lexicographic order.';
+    const DETERMINISTIC = 'trust-anchor-cbor-not-deterministic';
+    const AS_WRITTEN    = 'trust-anchor-network-as-written';
+    /** The QR code with one part of its CBOR, hexadecimal, written otherwise. */
+    const rewritten     = (from, to) => {
+        const parts = cbor(full).toString('hex').split(from);
+        return parts.length === 2 ? qrCode(Buffer.from(parts.join(to), 'hex')) : fail(`trust anchor: ${from} is not once in its CBOR`);
+    };
+    const quorumKey     = cborOf('minConsensus').toString('hex');
+    const network       = cborOf('rn1').toString('hex');
+
+    inText('qr-code-out-of-order',    'The keys of the map in the order of the JSON.',        qrCode(map(entriesOf(full), false)),                NOT_IN_ORDER, scanned, DETERMINISTIC);
+    inText('qr-code-long-integer',    'The minConsensus of 2 in two bytes, where one does.',  rewritten(`${quorumKey}02`, `${quorumKey}1802`),    'Invalid deterministic CBOR: The argument 2 is not written in the shortest form.', scanned, DETERMINISTIC);
+    inText('qr-code-long-length',     'The length of the @id in two bytes, where one does.',  rewritten(network, `7803${network.slice(2)}`),      'Invalid deterministic CBOR: The argument 3 is not written in the shortest form.', scanned, DETERMINISTIC);
+    inText('qr-code-indefinite-text', 'The @id as a text of indefinite length.',              rewritten(network, `7f${network}ff`),               'Invalid deterministic CBOR: An indefinite-length item, which a deterministic encoding does not contain.', scanned, DETERMINISTIC);
+
+    inJSON('id-number',            'The @id is the number 1, its URL the one of the roaming network 1.', { '@id': 1, urls: [ 'https://hub.example/poi/RNs/1' ] }, 'The roaming network of a trust anchor must be a text!', AS_WRITTEN);
+    inJSON('id-upper-case',        'The @id RN1 beside the URLs of rn1.',                { '@id': 'RN1' }, NAMES('RN1', 'rn1'), AS_WRITTEN);
+    inQR('id-upper-case',          'The @id RN1 beside the URLs of rn1, in a QR code.',  { '@id': 'RN1' }, NAMES('RN1', 'rn1'), AS_WRITTEN);
+    inJSON('id-with-spaces',       'The @id with a space before and after it.',          { '@id': ' rn1 ' }, NAMES(' rn1 ', 'rn1'), AS_WRITTEN);
+    inJSON('url-upper-case-id',    'The second URL is the one of RN1.',                  { urls: [ HUB, 'https://mirror.example/poi/RNs/RN1' ] }, "The URLs of a trust anchor name one roaming network, not 'rn1' and 'RN1'!", AS_WRITTEN);
+    inJSON('url-id-with-space',    'The second URL is the one of rn1 and an escaped space.', { urls: [ HUB, MIRROR + '%20' ] }, "The URLs of a trust anchor name one roaming network, not 'rn1' and 'rn1 '!", AS_WRITTEN);
+    inJSON('url-after-space',      'A URL with a space before it.',                      { urls: [ HUB, ` ${MIRROR}` ] }, `The URL ' ${MIRROR}' of a trust anchor is no http or https URL`, AS_WRITTEN);
+
+    const broken = (id, description, name) => {
+        const urls = [ `https://hub.example/poi/RNs/${name}` ];
+        inJSON(id, description, { '@id': name, urls }, OF_NETWORK(urls[0]), 'trust-anchor-broken-escape');
+    };
+    broken('url-broken-escape',    'The roaming network rn%1, of a percent sign and one digit.',         'rn%1');
+    broken('url-escape-no-utf-8',  'The roaming network rn%FF, an escaped byte that is no valid UTF-8.', 'rn%FF');
+    inText('url-key-broken-escape', 'A percent sign after the last key.',                `${HUB}?keys=${a},${b}%`, KEY_IDS, url(full), 'trust-anchor-broken-escape-of-a-key');
+
     // ---- The URL
 
     const PARAMETER = 'A trust anchor names its minConsensus at most once, as a whole number from 1 to 255!';

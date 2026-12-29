@@ -65,6 +65,10 @@ export const CONTEXTS = {
 export const DEVIATIONS = {
     'trust-anchor-quorum-null':              { implementations: [ TYPESCRIPT ], anchor: 'd66-trust-anchor-quorum-null' },
     'trust-anchor-name-no-text':             { implementations: [ CSHARP ],     anchor: 'd67-trust-anchor-name-no-text' },
+    'trust-anchor-cbor-not-deterministic':   { implementations: [ CSHARP ],     anchor: 'd68-trust-anchor-cbor-not-deterministic' },
+    'trust-anchor-network-as-written':       { implementations: [ CSHARP ],     anchor: 'd69-trust-anchor-network-as-written' },
+    'trust-anchor-broken-escape':            { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd70-trust-anchor-broken-escape' },
+    'trust-anchor-broken-escape-of-a-key':   { implementations: [ TYPESCRIPT ], anchor: 'd70-trust-anchor-broken-escape' },
 };
 
 export function fail(message) {

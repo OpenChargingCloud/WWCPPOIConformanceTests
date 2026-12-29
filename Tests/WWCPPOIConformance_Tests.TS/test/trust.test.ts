@@ -19,7 +19,18 @@ import { describe, expect, it } from 'vitest';
 
 import { canonicalJSON, ChargingStationProof, etagToText, KeyStatement, parseJSON, parseJSONObject, POIPublicKey, TrustAnchor, verifyChargingStation, verifyChargingTariffOffers, type JSONObject, type VerifiedChargingTariffOffers } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { deviates, expectRefusal, skipReason, trust } from './vectors.ts';
+import { deviates, expectRefusal, reasonOf, skipReason, trust } from './vectors.ts';
+
+/** What the given check ends with, or undefined where it passes. */
+function messageOf(run: () => unknown): string | undefined {
+    try {
+        run();
+        return undefined;
+    }
+    catch (error) {
+        return error instanceof Error ? error.message : String(error);
+    }
+}
 
 
 describe('poi-trust.json: station proofs of the example network, against a trust anchor', () => {
@@ -66,7 +77,8 @@ describe('poi-trust.json: trust anchors by themselves', () => {
                 if (vector.expected === 'accepted')
                     expect(() => read(vector.trustAnchor)).toThrow();
                 else
-                    read(vector.trustAnchor);
+                    // Taken, or ended by something else than what it is about, e.g. a URIError (D70).
+                    expect(messageOf(() => read(vector.trustAnchor)) ?? '').not.toContain(reasonOf(vector));
                 return;
             }
 

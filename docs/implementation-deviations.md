@@ -90,6 +90,9 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D65](#d65-evtaler-price-beyond-decimal) | ✅ An EV Taler price beyond the largest decimal is not refused: the calculation throws: **fixed** in WWCP_POI.TS `483ef10` | WWCP_POI.TS, WWCP_POI3 before | `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`, `-largest-decimal`, `-price-beyond-decimal`, `evtaler-settlement-orders-beyond-decimal` | low | new |
 | [D66](#d66-trust-anchor-quorum-null) | A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1 | WWCP_POI.TS | `trust-anchor-json-quorum-null` | medium | new |
 | [D67](#d67-trust-anchor-name-no-text) | A trust anchor in JSON whose `name` gives a number for a language is taken | WWCP_POI3 | `trust-anchor-json-name-number` | low | new |
+| [D68](#d68-trust-anchor-cbor-not-deterministic) | A QR code of a trust anchor whose CBOR is not deterministic is taken | WWCP_POI3 | `trust-anchor-qr-code-out-of-order`, `-long-integer`, `-long-length`, `-indefinite-text` | low (interop) | new |
+| [D69](#d69-trust-anchor-network-as-written) | The roaming network of a trust anchor is compared without case and trimmed, and taken as a number | WWCP_POI3 | `trust-anchor-json-id-number`, `-id-upper-case`, `-id-with-spaces`, `-url-upper-case-id`, `-url-id-with-space`, `-url-after-space`, `trust-anchor-qr-code-id-upper-case` | low (interop) | new |
+| [D70](#d70-trust-anchor-broken-escape) | A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform | both | `trust-anchor-json-url-broken-escape`, `-url-escape-no-utf-8`, `trust-anchor-url-key-broken-escape` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -135,10 +138,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2597 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2611 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D66 and the one of D67 (see
+- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69 and the 3 of D70 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -154,7 +157,7 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided since (D62), and
 [O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one, decided since, and
 [O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63), and
-[O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read, and
+[O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read, decided since (D68 to D70), and
 [O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999.
 
 
@@ -1774,6 +1777,43 @@ and so does WWCP_POI3 itself in a QR code (`trust-anchor-qr-code-name-number`). 
 
 **Why it matters:** low: name and description are to show only, and not trusted (8.6).
 
+<a id="d68-trust-anchor-cbor-not-deterministic"></a>
+## D68. A QR code whose CBOR is not deterministic
+
+**Vectors:** `trust-anchor-qr-code-out-of-order`, `-long-integer`, `-long-length` and `-indefinite-text` of `poi-trust.json`: the keys of the map in another
+order, an integer and a length in two bytes where one does, a text of indefinite length. SPECIFICATION.md 8.6: the QR code holds the
+Base45 of the deterministic CBOR; decided (Achim, 2026-12-29, [O13](#o13-reading-a-trust-anchor)): another one is refused.
+
+**Where:** `RoamingNetworkTrustAnchor.TryParse(String)` of WWCP_POI3 reads the CBOR with `CBORValue.Parse`, which takes any well-formed one.
+WWCP_POI.TS refuses each, "Invalid deterministic CBOR: …".
+
+**Why it matters:** low: it says the same trust anchor, but one of them has then many QR codes, and only one verifier of two reads them.
+
+<a id="d69-trust-anchor-network-as-written"></a>
+## D69. A trust anchor whose roaming network is written otherwise
+
+**Vectors:** `trust-anchor-json-id-number`, `-json-id-upper-case`, `-json-id-with-spaces`, `-json-url-upper-case-id`, `-json-url-id-with-space`,
+`-json-url-after-space` and `trust-anchor-qr-code-id-upper-case` of `poi-trust.json`: `RN1` beside `rn1`, in the `@id` or in a further URL, spaces around the `@id`, behind the
+roaming network of a URL or before a URL, and the `@id` as the number 1. Decided (Achim, 2026-12-29, [O13](#o13-reading-a-trust-anchor)): refused.
+
+**Where:** WWCP_POI3 reads the `@id` and the roaming network of each URL as `RoamingNetwork_Id`, which trims and compares without case, the
+`@id` in JSON also from a number, and `URL.TryParse` trims. WWCP_POI.TS compares them as written.
+
+**Why it matters:** low: such a trust anchor names no other keys, but two verifiers of one QR code disagree whether it is one.
+
+<a id="d70-trust-anchor-broken-escape"></a>
+## D70. A broken percent escape in a trust anchor
+
+**Vectors:** `trust-anchor-json-url-broken-escape` (`…/RNs/rn%1`), `trust-anchor-json-url-escape-no-utf-8` (`…/RNs/rn%FF`) and
+`trust-anchor-url-key-broken-escape` (a percent sign after the last key of a URL) of `poi-trust.json`. Decided (Achim, 2026-12-29,
+[O13](#o13-reading-a-trust-anchor)): refused, the first two as URLs of no roaming network, the third as a key that is none.
+
+**Where:** WWCP_POI3 takes the first two, `Uri.UnescapeDataString` leaving what it cannot read, so the roaming network is one named `rn%1`; the third it refuses
+rightly. WWCP_POI.TS ends all three in the `URIError` of `decodeURIComponent`, "URI malformed", which says nothing of a trust anchor and is no `POIError`. The TS
+harness holds it to ending in anything but the reason.
+
+**Why it matters:** low: an app that catches a `POIError` alone is ended by a QR code it scans.
+
 
 ## What both do alike
 
@@ -1804,7 +1844,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
-- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 143 vectors but the 2 of D66 and D67; 8.6), as JSON, as the text of
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 157 vectors but the 16 of D66 to D70; 8.6), as JSON, as the text of
   a QR code and as a URL: 27 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
@@ -2260,7 +2300,8 @@ exception ([D63](#d63-tariff-limits-of-zero)).
 <a id="o13-reading-a-trust-anchor"></a>
 ### O13. How leniently a trust anchor is read
 
-Found with the vectors of the trust anchors by themselves (2026-12-29), of no vector as SPECIFICATION.md 8.6 does not say which is right:
+Found with the vectors of the trust anchors by themselves (2026-12-29): SPECIFICATION.md 8.6 does not say how a trust anchor written otherwise is read, and the
+two differed:
 
 | Trust anchor | WWCP_POI3 | WWCP_POI.TS |
 |---|---|---|
@@ -2270,7 +2311,9 @@ Found with the vectors of the trust anchors by themselves (2026-12-29), of no ve
 | the `@id` ` rn1 `, a URL ending with `rn1%20`, a URL beginning with a space | taken, trimmed | refused |
 | the roaming network `rn%1` or `rn%FF`, no valid percent encoding | taken as written | a `URIError`, "URI malformed", in place of its own words |
 
-8.6 says that a QR code holds deterministic CBOR, not that a reader refuses another; of the `key` of a key it does say so.
+**Decided** (Achim, 2026-12-29): each is refused, so that every verifier reads one trust anchor alike ([D68](#d68-trust-anchor-cbor-not-deterministic),
+[D69](#d69-trust-anchor-network-as-written), [D70](#d70-trust-anchor-broken-escape)). 8.6 does not say so yet. Outside a trust anchor,
+identifications are compared as before.
 
 <a id="o14-taler-time-after-9999"></a>
 ### O14. A time of GNU Taler after the year 9999

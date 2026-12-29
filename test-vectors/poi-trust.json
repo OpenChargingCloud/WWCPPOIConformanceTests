@@ -2534,6 +2534,204 @@
       }
     },
     {
+      "id": "trust-anchor-qr-code-out-of-order",
+      "description": "The keys of the map in the order of the JSON.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "text",
+      "trustAnchor": "WWCP/TA-2:B7LJ684VC:KE3B6D68-3E7WEBAFB9FA9DIWENPEJ/5/3E1$C+%5 8D$KEZED:1DRPC34E.TCUPCG/DB$CLWE10684F98E0LEBECZEDV2D7$CK4F-KE/:56LE QEAC8NPC04E006UG66%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DCVCC$C5REF6B4-3B8GGOS3PGC7IF/U6XMN1QVMMJ$F/%STG1M4ULVAS:O BNNLGJ44FEFQSB9M5N2FPIA9.TK9U8/0PD9VXL3 O3IEEGC$YL4NIU*7T54Q7HF*NPN7OKD$L51UINR2:.DADAM481.G*2PEBVLOKX/8 08J$DC.D-3ELQEF/D7%ERD0..DF$D4IK1$CM2D$9FQ$DTVD.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9EB2",
+      "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
+      "reason": "Invalid deterministic CBOR: The keys of a map are not in bytewise lexicographic order.",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d68-trust-anchor-cbor-not-deterministic"
+    },
+    {
+      "id": "trust-anchor-qr-code-long-integer",
+      "description": "The minConsensus of 2 in two bytes, where one does.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "text",
+      "trustAnchor": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%EQ13",
+      "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
+      "reason": "Invalid deterministic CBOR: The argument 2 is not written in the shortest form.",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d68-trust-anchor-cbor-not-deterministic"
+    },
+    {
+      "id": "trust-anchor-qr-code-long-length",
+      "description": "The length of the @id in two bytes, where one does.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "text",
+      "trustAnchor": "WWCP/TA-2:B7LJ68PVCRJ0*-DCVCC$C5REF6B4-3B8GGOS3PGC7IF/U6XMN1QVMMJ$F/%STG1M4ULVAS:O BNNLGJ44FEFQSB9M5N2FPIA9.TK9U8/0PD9VXL3 O3IEEGC$YL4NIU*7T54Q7HF*NPN7OKD$L51UINR2:.DADAM481.G*2PEBVLOKX/8S08..DF$D4IK1$CM2D$9FQ$DTVDMVC.KE5REG8FA9DIWENPEJ/5B9DOICB$CBECP9ESZCS9EHDDAIACPE:KEJB6XF4MWEW9E0G7 :5*ED0LEPJEB$CBECP9ESZCS9EHDDAIACPE:KE3B6D68-3E7WEBAFB9FA9DIWENPEJ/5/3E1$C+%5 8D$KEZED:1DRPC34E.TCUPCG/DB$CLWE10684F98E0LEBECZEDV2D7$CK4F-KE/:56LE QEAC8NPC04E006$G66VCJQE*KEX9E EDG:DYJC6/DAC8D44$9FQ$DTVD$VDZEDSN8F/D1$C$QECOE",
+      "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
+      "reason": "Invalid deterministic CBOR: The argument 3 is not written in the shortest form.",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d68-trust-anchor-cbor-not-deterministic"
+    },
+    {
+      "id": "trust-anchor-qr-code-indefinite-text",
+      "description": "The @id as a text of indefinite length.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "text",
+      "trustAnchor": "WWCP/TA-2:B7LJ68WVCXPC*-D+CW/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
+      "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
+      "reason": "Invalid deterministic CBOR: An indefinite-length item, which a deterministic encoding does not contain.",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d68-trust-anchor-cbor-not-deterministic"
+    },
+    {
+      "id": "trust-anchor-json-id-number",
+      "description": "The @id is the number 1, its URL the one of the roaming network 1.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":1,\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The roaming network of a trust anchor must be a text!",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d69-trust-anchor-network-as-written"
+    },
+    {
+      "id": "trust-anchor-json-id-upper-case",
+      "description": "The @id RN1 beside the URLs of rn1.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"RN1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The trust anchor of the roaming network 'RN1' names the URL of 'rn1'!",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d69-trust-anchor-network-as-written"
+    },
+    {
+      "id": "trust-anchor-qr-code-id-upper-case",
+      "description": "The @id RN1 beside the URLs of rn1, in a QR code.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "text",
+      "trustAnchor": "WWCP/TA-2:B7LJ684VCAIA:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
+      "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
+      "reason": "The trust anchor of the roaming network 'RN1' names the URL of 'rn1'!",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d69-trust-anchor-network-as-written"
+    },
+    {
+      "id": "trust-anchor-json-id-with-spaces",
+      "description": "The @id with a space before and after it.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\" rn1 \",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The trust anchor of the roaming network ' rn1 ' names the URL of 'rn1'!",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d69-trust-anchor-network-as-written"
+    },
+    {
+      "id": "trust-anchor-json-url-upper-case-id",
+      "description": "The second URL is the one of RN1.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/RN1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The URLs of a trust anchor name one roaming network, not 'rn1' and 'RN1'!",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d69-trust-anchor-network-as-written"
+    },
+    {
+      "id": "trust-anchor-json-url-id-with-space",
+      "description": "The second URL is the one of rn1 and an escaped space.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1%20\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The URLs of a trust anchor name one roaming network, not 'rn1' and 'rn1 '!",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d69-trust-anchor-network-as-written"
+    },
+    {
+      "id": "trust-anchor-json-url-after-space",
+      "description": "A URL with a space before it.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\" https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The URL ' https://mirror.example/poi/RNs/rn1' of a trust anchor is no http or https URL",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d69-trust-anchor-network-as-written"
+    },
+    {
+      "id": "trust-anchor-json-url-broken-escape",
+      "description": "The roaming network rn%1, of a percent sign and one digit.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn%1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn%1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The URL 'https://hub.example/poi/RNs/rn%1' of a trust anchor is not the one of a roaming network, ~/RNs/{RN_Id}, without a query!",
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d70-trust-anchor-broken-escape"
+    },
+    {
+      "id": "trust-anchor-json-url-escape-no-utf-8",
+      "description": "The roaming network rn%FF, an escaped byte that is no valid UTF-8.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn%FF\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn%FF\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
+      "reason": "The URL 'https://hub.example/poi/RNs/rn%FF' of a trust anchor is not the one of a roaming network, ~/RNs/{RN_Id}, without a query!",
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d70-trust-anchor-broken-escape"
+    },
+    {
+      "id": "trust-anchor-url-key-broken-escape",
+      "description": "A percent sign after the last key.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "text",
+      "trustAnchor": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e%",
+      "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
+      "reason": "A trust anchor names at least one identity key by its @id, 64 lowercase hexadecimal digits, each once, and every holder with at least one!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d70-trust-anchor-broken-escape"
+    },
+    {
       "id": "trust-anchor-url-without-query",
       "description": "The URL of the roaming network alone.",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
