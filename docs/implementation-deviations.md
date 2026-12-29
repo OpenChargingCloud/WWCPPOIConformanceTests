@@ -84,7 +84,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D59](#d59-number-above-the-range-throws) | ✅ A number above the largest decimal is not refused: the calculation throws: **fixed** in WWCP_POI `d063004` | WWCP_POI3 | `tariff-refused-period-energy-above-decimal`, `tariff-refused-min-duration-above-decimal` | medium | new |
 | [D60](#d60-basic-constraints-writing-false) | ✅ A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken: **fixed** in WWCP_POI `49f2971` | WWCP_POI3 | `meterKey-refused-leaf-basic-false` | low (interop) | new |
 | [D61](#d61-public-url-backslash-in-path) | ✅ A public URL with a backslash in its path is taken: **fixed** in WWCP_POI.TS `e5520d3` | WWCP_POI.TS | `trustlist-refuse-issuer-url-backslash-path` | low (interop) | new |
-| [D62](#d62-tariff-validity-of-every-slice) | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it: fixed in WWCP_POI `49f2971` | WWCP_POI.TS, WWCP_POI3 before | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day`, `-reservation`, `tariff-refused-tariff-valid-during-offer` | medium | new |
+| [D62](#d62-tariff-validity-of-every-slice) | ✅ A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it: **fixed** in WWCP_POI `49f2971` and WWCP_POI.TS `5297066` | both | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day`, `-reservation`, `tariff-refused-tariff-valid-during-offer` | medium | new |
+| [D63](#d63-tariff-limits-of-zero) | A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration | both | `tariff-energy-limits-of-zero`, `tariff-duration-limits-of-zero` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -130,10 +131,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2306 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2314 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 5 of D62 (see
+- and both agree on every one of them but the 2 of D63, on which both deviate alike (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -148,7 +149,7 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, and
 [O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided since (D62), and
 [O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one, decided since, and
-[O12](#o12-zero-energy-and-duration), one whose energy and duration are limited to 0.
+[O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63).
 
 
 <a id="d1-lenient-json"></a>
@@ -1631,7 +1632,7 @@ and names with blanks around them; only a digit in front is refused. `POIJSON` r
 somebody else published. No wrong price comes of it.
 
 **Fixed** in WWCP_POI `d063004`; 14.8 says since then that a number given, or calculated on the way, which the arithmetic does not
-hold MUST be refused. Both refuse an energy whose Wh are no decimal any more, each in its own words
+hold MUST be refused. Both refuse an energy whose Wh are no decimal any more, in the same words since WWCP_POI.TS `5297066`
 (`tariff-refused-period-energy-largest-decimal`), and calculate with whole numbers beyond Int64 (`tariff-energy-beyond-int64`).
 A session on the last day of the year 9999, which WWCP_POI3 refused as its calendar ends there, it prices since `49f2971`, as 14.8
 says since (`tariff-first-day`, `tariff-last-day`, `tariff-last-day-next-in-time-zone`).
@@ -1667,10 +1668,10 @@ made a slash of the one in the path.
 **Fixed** in WWCP_POI.TS `e5520d3`, which excludes it from the path and the query as well.
 
 <a id="d62-tariff-validity-of-every-slice"></a>
-## D62. The validity of a tariff, asked of every slice
+## D62. ✅ The validity of a tariff, asked of every slice
 
 **Vectors:** `tariff-past-valid-until-second-period`, `-midnight`, `-next-day` and `-reservation` of `poi-tariffs.json`, and
-`tariff-refused-tariff-valid-during-offer`, which WWCP_POI.TS prices. SPECIFICATION.md 14.8, since WWCP_POI `49f2971`: a session is priced by its tariff when its first period, also a reservation,
+`tariff-refused-tariff-valid-during-offer`, which both priced. SPECIFICATION.md 14.8, since WWCP_POI `49f2971`: a session is priced by its tariff when its first period, also a reservation,
 begins within `[validFrom, validUntil)`, however long it lasts and however it is cut (Achim, 2026-12-29,
 [O10](#o10-session-past-the-tariff)).
 
@@ -1680,7 +1681,26 @@ every slice the tariff prices, not that of the session. Given without its `valid
 
 **Why it matters:** medium: whether a session has a price hung on a meter reading within it, or on its passing midnight.
 
-**Fixed** in WWCP_POI `49f2971`, in the same words, naming the start of the session. Open in WWCP_POI.TS.
+**Fixed** in WWCP_POI `49f2971`, in the same words, naming the start of the session, and in WWCP_POI.TS `5297066`.
+
+<a id="d63-tariff-limits-of-zero"></a>
+## D63. A tariff element whose energy or duration is limited to 0
+
+**Vectors:** `tariff-energy-limits-of-zero` and `tariff-duration-limits-of-zero` of `poi-tariffs.json`. SPECIFICATION.md 14.8: an
+element applies while `cumulativeEnergyWh < maxEnergy` and `elapsedSeconds < maxDuration`; 0 is not below 0. Decided (Achim,
+2026-12-29, [O12](#o12-zero-energy-and-duration)): the text stays, the implementations follow.
+
+**Where:** both except it alike: `ChargingSessionCost.cs` (`!PositiveEnergy && ...`, `!PositiveDuration && ...`) and `src/verifier/sessionCost.ts`
+(`zeroEnergyMatch`, `zeroPointMatch`). A period without energy, at the cumulative energy 0, is priced by an element of `minEnergy` and `maxEnergy` 0,
+a period without duration, at the start of the session, by one of `minDuration` and `maxDuration` 0: another cost than that of the vector, no
+refusal. The harnesses hold a deviating implementation to giving another cost, or none.
+
+**Why it matters:** low: such an element is rare, but it would bill a flat fee by a rule the text does not have.
+
+What both do right already: an element up to 1 Wh or 1 s applies to such a period (`tariff-no-energy-below-max-energy`,
+`tariff-no-duration-below-max-duration`), one limited to 0 to no other (`tariff-energy-limits-of-zero-charged`,
+`tariff-duration-limits-of-zero-half-hour`), and one of other equal limits to none at all (`tariff-energy-of-equal-limits`,
+`tariff-duration-of-equal-limits`).
 
 
 ## What both do alike
@@ -2158,8 +2178,10 @@ changed in WWCP_POI, neither implementation. The vectors, of `poi-tariffs.json`,
 Found with the vectors of O11 (2026-12-29): both implementations have an exception 14.8 does not name. An element of
 `minEnergy == maxEnergy == 0` applies to a period without energy at the cumulative energy 0, one of `minDuration == maxDuration == 0`
 to a period without duration as the session starts. By the text (`cumulativeEnergyWh < maxEnergy`, `elapsedSeconds < maxDuration`)
-neither ever applies. Probed in both with a `FLAT` of such an element. Any other equal limits of energy or duration never apply, in the text as in
-both. Not decided, so no vector holds it.
+neither ever applies. Any other equal limits of energy or duration never apply, in the text as in both.
+
+**Decided** (Achim, 2026-12-29): unlike the limits of power and current (O11), the text stays and both implementations drop their
+exception ([D63](#d63-tariff-limits-of-zero)).
 
 ## The findings of csharp-review and their vectors
 

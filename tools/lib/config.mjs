@@ -63,7 +63,7 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'tariff-validity-of-every-slice':        { implementations: [ TYPESCRIPT ], anchor: 'd62-tariff-validity-of-every-slice' },
+    'tariff-limits-of-zero':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd63-tariff-limits-of-zero' },
 };
 
 export function fail(message) {

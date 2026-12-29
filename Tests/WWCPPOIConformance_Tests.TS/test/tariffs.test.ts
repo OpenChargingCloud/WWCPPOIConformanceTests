@@ -62,10 +62,18 @@ describe('poi-tariffs.json: deterministic session cost calculation (14.8, wwcp-p
             const run = (): ChargingSessionCost => calculateChargingSessionCostFromJSON(parseJSON(vector.request));
 
             if (deviates(vector)) {
-                if (vector.expected === 'accepted')
-                    expect(run).toThrow();
-                else
+                if (vector.expected === 'refused') {
                     run();
+                    return;
+                }
+                // Another cost is a deviation as well as none.
+                let cost: ChargingSessionCost;
+                try {
+                    cost = run();
+                } catch {
+                    return;
+                }
+                expect(normalizeCost(cost), 'The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!').not.toEqual(vector.result);
                 return;
             }
 

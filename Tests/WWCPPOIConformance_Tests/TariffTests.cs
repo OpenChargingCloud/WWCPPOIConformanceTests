@@ -72,7 +72,12 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             if (VectorFiles.Deviates(Vector))
             {
-                Assert.That(taken, Is.EqualTo(!accepted), () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                // Of a session to be calculated, another cost is a deviation as well as none.
+                var asExpected = accepted
+                                     ? taken && CanonicalJSON.Serialize(Normalize(cost!)) == CanonicalJSON.Serialize((JObject) Vector["result"]!)
+                                     : !taken;
+
+                Assert.That(asExpected, Is.False, () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
                 return;
             }
 

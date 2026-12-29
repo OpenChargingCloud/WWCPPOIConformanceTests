@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CSHARP, SPEC, TYPESCRIPT, anchor, deviation, fail, without } from '../lib/config.mjs';
+import { SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { RAW, canonical } from '../lib/encoding.mjs';
 import { ids, quoted, rawRun, vectorFile } from '../lib/io.mjs';
 
@@ -616,7 +616,7 @@ function tariffVectors() {
                  tariff:  makeTariff([ { priceComponents: [ { type: 'ENERGY', price: dec('0.40'), vat: 19, stepSize: 1 } ] } ], { validUntil }) },
                buildResult('EUR', { energy: '10', chargingSec: seconds }, [
                    { source: 'tariff', elementIndex: 0, dimension: 'ENERGY', raw: '10000', step: '1', price: '0.40', vat: '19' },
-               ]), BASIS, 'tariff-validity-of-every-slice');
+               ]), BASIS);
 
     // A reservation counts: it begins the session (Achim, 2026-12-29), the charging after it may begin at the validUntil.
     accept('past-valid-until-reservation', 'A reservation of 15 minutes and the charging after it, the tariff valid until the charging begins: both priced, as the reservation begins the session.',
@@ -631,7 +631,7 @@ function tariffVectors() {
            buildResult('EUR', { energy: '10', chargingSec: '1800', reservationSec: '900' }, [
                { source: 'tariff', elementIndex: 0, dimension: 'TIME',   raw: '900',   step: '60', price: '2.00', vat: '19' },
                { source: 'tariff', elementIndex: 1, dimension: 'ENERGY', raw: '10000', step: '1',  price: '0.40', vat: '19' },
-           ]), BASIS, 'tariff-validity-of-every-slice');
+           ]), BASIS);
 
     refuse('refused-partial-offer-without-base-tariff',
            'Offer with its own chargingTariff ends mid-session (notAfter 18:30Z) and no base tariff was supplied for 18:30-19:00Z.',
@@ -773,7 +773,7 @@ function tariffVectors() {
     refusedRequest('reservation-before-tariff-valid-from', 'The tariff is valid from a time within the reservation, before the charging: the reservation begins the session.', request => ({ ...request, tariff: { ...request.tariff, validFrom: '2026-10-17T09:40:00.000Z' } }), "Period 0: slice at '2026-10-17T09:30:00.000Z' is before the tariff's validFrom '2026-10-17T09:40:00.000Z'!", { ...reserved, tariff: { ...reserved.tariff, validFrom: '2026-10-17T09:30:00.000Z' } });
     const ownPrice = (more) => makeOffer('own-price', { chargingTariff: { currency: 'EUR', elements: [ { priceComponents: [ { type: 'ENERGY', price: dec('0.30'), vat: 19, stepSize: 1 } ] } ] }, ...more });
     const thenBase = { periods: [ session(15), { ...session(30), startTimestamp: '2026-10-17T10:15:00.000Z' } ], offer: ownPrice({ notAfter: '2026-10-17T10:15:00.000Z' }), tariff: makeTariff([ perKWh() ], { validFrom: '2026-10-17T10:00:00.000Z' }) };
-    refusedRequest('tariff-valid-during-offer', 'An offer of its own price for the first of two periods, the tariff pricing the second valid from a time within the first: the session begins before it.', request => ({ ...request, tariff: { ...request.tariff, validFrom: '2026-10-17T10:10:00.000Z' } }), "Period 0: slice at '2026-10-17T10:00:00.000Z' is before the tariff's validFrom '2026-10-17T10:10:00.000Z'!", thenBase, 'tariff-validity-of-every-slice');
+    refusedRequest('tariff-valid-during-offer', 'An offer of its own price for the first of two periods, the tariff pricing the second valid from a time within the first: the session begins before it.', request => ({ ...request, tariff: { ...request.tariff, validFrom: '2026-10-17T10:10:00.000Z' } }), "Period 0: slice at '2026-10-17T10:00:00.000Z' is before the tariff's validFrom '2026-10-17T10:10:00.000Z'!", thenBase);
     refusedRequest('discount-of-tariff-over', 'A discount throughout the session, of a tariff that is over as the session begins.', request => ({ ...request, tariff: { ...request.tariff, validUntil: '2026-10-17T10:00:00.000Z' } }), "Period 0: slice at '2026-10-17T10:00:00.000Z' is not before the tariff's validUntil '2026-10-17T10:00:00.000Z'!", { ...discounted, tariff: makeTariff([ perKWh() ], { validUntil: '2026-10-17T10:00:00.001Z' }) });
     accept('offer-throughout-tariff-over', 'An offer of its own price throughout the session, the tariff given along with it over since the day before: its validity is not evaluated.',
            { ...plain, offer: ownPrice(), tariff: makeTariff([ perKWh() ], { validUntil: '2026-10-16T00:00:00.000Z' }) },
@@ -808,6 +808,24 @@ function tariffVectors() {
     between('current-zero-of-equal-limits',  'An element of minCurrent and maxCurrent 0 A applies to a period of 0 A.',                 { minCurrent: 0, maxCurrent: 0 },                 { currentA: 0 },                true);
     between('current-at-max-current',        'An element from 6 A up to 16 A does not apply to a period of 16 A.',                      { minCurrent: 6, maxCurrent: 16 },                { currentA: 16 },               false);
 
+    // ---- The least and the greatest energy, or duration, of an element: the greatest is never one of it (O12, D63).
+    quoted(SPEC, '`cumulativeEnergyWh >= minEnergy` and `cumulativeEnergyWh < maxEnergy`', 'the limits of energy');
+    const flatWithin = (id, description, limits, { minutes = 30, energyKWh = 0 }, applies, deviates) =>
+        accept(id, description,
+               { periods: [ session(minutes, { energyKWh }) ], tariff: makeTariff([ { priceComponents: [ { type: 'FLAT', price: dec('1.25'), vat: 19 } ], restrictions: limits }, { priceComponents: [ { type: 'FLAT', price: dec('2.50'), vat: 19 } ] } ]) },
+               buildResult('EUR', { energy: String(energyKWh), chargingSec: String(minutes * 60) }, [
+                   { source: 'tariff', elementIndex: applies ? 0 : 1, dimension: 'FLAT', raw: '1', step: undefined, price: applies ? '1.25' : '2.50', vat: '19' },
+               ]),
+               undefined, deviates);
+    flatWithin('energy-limits-of-zero',             'An element of minEnergy and maxEnergy 0 Wh does not apply to a period without energy: 0 is not below 0.',             { minEnergy: 0, maxEnergy: 0 },             {},                              false, 'tariff-limits-of-zero');
+    flatWithin('energy-limits-of-zero-charged',     'An element of minEnergy and maxEnergy 0 Wh does not apply to a period of 10 kWh.',                                    { minEnergy: 0, maxEnergy: 0 },             { energyKWh: 10 },               false);
+    flatWithin('no-energy-below-max-energy',        'An element from 0 Wh up to 1 Wh applies to a period without energy.',                                                 { minEnergy: 0, maxEnergy: 1 },             {},                              true);
+    flatWithin('energy-of-equal-limits',            'An element of minEnergy and maxEnergy 5000 Wh does not apply to a period of 10 kWh passing them.',                    { minEnergy: 5000, maxEnergy: 5000 },       { energyKWh: 10 },               false);
+    flatWithin('duration-limits-of-zero',           'An element of minDuration and maxDuration 0 s does not apply to a period without duration: 0 is not below 0.',        { minDuration: 0, maxDuration: 0 },         { minutes: 0 },                  false, 'tariff-limits-of-zero');
+    flatWithin('duration-limits-of-zero-half-hour', 'An element of minDuration and maxDuration 0 s does not apply to a period of half an hour.',                           { minDuration: 0, maxDuration: 0 },         {},                              false);
+    flatWithin('no-duration-below-max-duration',    'An element from 0 s up to 1 s applies to a period without duration.',                                                 { minDuration: 0, maxDuration: 1 },         { minutes: 0 },                  true);
+    flatWithin('duration-of-equal-limits',          'An element of minDuration and maxDuration 600 s does not apply to a period of half an hour passing them.',            { minDuration: 600, maxDuration: 600 },     {},                              false);
+
     const PRECISION = (seconds) => `Duration restriction '${seconds}' has sub-100ns precision or exceeds supported range!`;
     const lasting = (restrictions) => ({ ...plain, tariff: makeTariff([ perKWh(), { priceComponents: [ { type: 'TIME', price: dec('6.00'), vat: 19, stepSize: 1 } ], restrictions } ]) });
     refusedRequest('min-duration-8-places',   'A minDuration of 8 decimal places: 100 ns are the 7th one.', () => lasting({ minDuration: dec('600.00000001') }), PRECISION('600.00000001'), lasting({ minDuration: dec('600.0000001') }));
@@ -836,7 +854,7 @@ function tariffVectors() {
     // ---- What a decimal holds, given and calculated on the way
     quoted(SPEC, 'A number given, or calculated on the way, which it does not hold MUST be', 'the range of the arithmetic');
     refusedPeriod('energy-largest-decimal', 'The energy of the period is the largest decimal: its Wh are no decimal any more.', { energyKWh: dec('79228162514264337593543950335') },
-                  { [CSHARP]: 'The cost of the charging session exceeds the range it can be calculated in!', [TYPESCRIPT]: 'Value was either too large or too small for a Decimal.' });
+                  'The cost of the charging session exceeds the range it can be calculated in!');
     accept('energy-beyond-int64', 'The energy of the period is 2^63 kWh, a whole number no 64 bit integer holds and a decimal does.',
            { ...plain, periods: [ session(30, { energyKWh: dec('9223372036854775808') }) ] },
            buildResult('EUR', { energy: '9223372036854775808', chargingSec: '1800' }, [
