@@ -22,14 +22,14 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `02881da`, WWCP_POI.TS `5297066`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 65 deviations found, 3 are open: D63 in both, D64 and D65 in WWCP_POI.TS
+`82cc7c1`). Of the 67 deviations found, 5 are open: D63 in both, D64 to D66 in WWCP_POI.TS, D67 in WWCP_POI3
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2331 | 2374 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2331 | 2330 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2464 | 2507 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2464 | 2463 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -124,6 +124,8 @@ Their vectors hold both implementations to it - see
 | D63 | A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration (both) |
 | D64 | A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken (WWCP_POI.TS) |
 | D65 | An EV Taler price beyond the largest decimal is not refused: the calculation throws (WWCP_POI.TS) |
+| D66 | A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1 (WWCP_POI.TS) |
+| D67 | A trust anchor in JSON whose `name` gives a number for a language is taken (WWCP_POI3) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

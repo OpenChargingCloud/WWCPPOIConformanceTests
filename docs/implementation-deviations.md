@@ -88,6 +88,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D63](#d63-tariff-limits-of-zero) | A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration | both | `tariff-energy-limits-of-zero`, `tariff-duration-limits-of-zero` | low | new |
 | [D64](#d64-trust-anchor-host-as-written) | A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken | WWCP_POI.TS | `trust-anchor-host-umlaut`, `-umlaut-second`, `-kelvin-sign`, `-full-stop`, `-percent`, `-percent-umlaut` | medium | new |
 | [D65](#d65-evtaler-price-beyond-decimal) | An EV Taler price beyond the largest decimal is not refused: the calculation throws | WWCP_POI.TS, WWCP_POI3 before | `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`, `-largest-decimal`, `-price-beyond-decimal` | low | new |
+| [D66](#d66-trust-anchor-quorum-null) | A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1 | WWCP_POI.TS | `trust-anchor-json-quorum-null` | medium | new |
+| [D67](#d67-trust-anchor-name-no-text) | A trust anchor in JSON whose `name` gives a number for a language is taken | WWCP_POI3 | `trust-anchor-json-name-number` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -133,10 +135,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2331 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2464 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 2 of D63, on which both deviate alike, the 6 of D64 and the 5 of D65 (see
+- and both agree on every one of them but the 2 of D63, on which both deviate alike, the 6 of D64, the 5 of D65, the one of D66 and the one of D67 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -151,7 +153,8 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O9](#o9-spelling-of-texts-and-urls), what a trimmed text is and which hosts a URL may name, and
 [O10](#o10-session-past-the-tariff), a session running past the `validUntil` of its tariff, decided since (D62), and
 [O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one, decided since, and
-[O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63).
+[O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63), and
+[O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read.
 
 
 <a id="d1-lenient-json"></a>
@@ -1720,8 +1723,7 @@ for another reason and took a Kelvin sign, U+212A, for the letter k, as reported
 two servers. The proofs are signed, so none of them is believed for its name.
 
 Both take a host in Punycode, one with a port, an IPv4 address and an IPv6 address in brackets
-(`trust-anchor-host-punycode`, `-port`, `-ipv4`, `-ipv6`). The vectors give trust anchors as JSON; the text of a QR code and a URL naming the
-keys, which WWCP_POI3 checks alike, no vector gives.
+(`trust-anchor-host-punycode`, `-port`, `-ipv4`, `-ipv6`). The vectors of the hosts give trust anchors as JSON.
 
 <a id="d65-evtaler-price-beyond-decimal"></a>
 ## D65. An EV Taler price beyond the largest decimal
@@ -1739,6 +1741,30 @@ step covers, ..., exceeds the range it can be calculated in!", "The price of the
 
 Up to the largest decimal both price alike (`evtaler-step-below-largest-decimal`, `evtaler-session-below-largest-decimal`). Contract terms and settlement
 statements of such amounts, refused by WWCP_POI3 as well, would have to be signed anew: no vector holds them.
+
+<a id="d66-trust-anchor-quorum-null"></a>
+## D66. A trust anchor whose minConsensus is null
+
+**Vector:** `trust-anchor-json-quorum-null` of `poi-trust.json`: a trust anchor of two holders in JSON, its `minConsensus` `null`.
+SPECIFICATION.md 8.6: a trust anchor names its `minConsensus`, unless 1; section 2: absent values are left out.
+
+**Where:** `TrustAnchor.fromJSON` (`src/proofs/trustAnchor.ts`) reads `get(...) ?? 1`, which takes `null` for one not given, so of 1. WWCP_POI3 refuses it,
+"The minConsensus of a trust anchor must be a whole number from 1 to 255!", and so does WWCP_POI.TS itself in a QR code
+(`trust-anchor-qr-code-quorum-null`).
+
+**Why it matters:** medium: it falls to the weaker side. One holder of the two then vouches for the network alone.
+
+<a id="d67-trust-anchor-name-no-text"></a>
+## D67. A trust anchor whose name is no text
+
+**Vector:** `trust-anchor-json-name-number` of `poi-trust.json`: the `name` is `{ "en": 1 }`. SPECIFICATION.md 8.6 and section 2: a multi-language
+text, keyed by the code of a language.
+
+**Where:** WWCP_POI3 reads the name and the description with `ImmutableI18NString.TryParse` of Styx, which takes a number, `true`, `null` or an object for a
+text, the one behind [D10](#d10-text-of-no-language). WWCP_POI.TS refuses it, "The name and the description of a trust anchor are multilingual texts!",
+and so does WWCP_POI3 itself in a QR code (`trust-anchor-qr-code-name-number`). `null`, `true` and an object were probed, not made vectors.
+
+**Why it matters:** low: name and description are to show only, and not trusted (8.6).
 
 
 ## What both do alike
@@ -1770,6 +1796,10 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 143 vectors but the 8 of D64, D66 and D67; 8.6), as JSON, as the text of
+  a QR code and as a URL: 27 taken, with the same canonical JSON and the same QR code, and the refusal of a
+  context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
+  and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
   Succession, WWCP_POI `bec7f08` and `5219653`): Alpha alone, Beta and Gamma joining, Gamma leaving, against the keys
   of the first, the second and the last statement, a statement left out, one signed by the holder leaving and one
@@ -2218,6 +2248,21 @@ neither ever applies. Any other equal limits of energy or duration never apply, 
 
 **Decided** (Achim, 2026-12-29): unlike the limits of power and current (O11), the text stays and both implementations drop their
 exception ([D63](#d63-tariff-limits-of-zero)).
+
+<a id="o13-reading-a-trust-anchor"></a>
+### O13. How leniently a trust anchor is read
+
+Found with the vectors of the trust anchors by themselves (2026-12-29), of no vector as SPECIFICATION.md 8.6 does not say which is right:
+
+| Trust anchor | WWCP_POI3 | WWCP_POI.TS |
+|---|---|---|
+| a QR code of CBOR that is not deterministic: its keys out of order, an integer or a length not in the shortest form, a text of indefinite length | taken | refused |
+| the `@id` `RN1`, or a further URL of `RN1`, beside a URL of `rn1` | taken, compared without case | refused |
+| the `@id` in JSON is the number 1, the URL of the roaming network `1` | taken | refused |
+| the `@id` ` rn1 `, a URL ending with `rn1%20`, a URL beginning with a space | taken, trimmed | refused |
+| the roaming network `rn%1` or `rn%FF`, no valid percent encoding | taken as written | a `URIError`, "URI malformed", in place of its own words |
+
+8.6 says that a QR code holds deterministic CBOR, not that a reader refuses another; of the `key` of a key it does say so.
 
 ## The findings of csharp-review and their vectors
 

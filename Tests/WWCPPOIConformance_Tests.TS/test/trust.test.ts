@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { ChargingStationProof, etagToText, KeyStatement, parseJSON, parseJSONObject, POIPublicKey, TrustAnchor, verifyChargingStation, verifyChargingTariffOffers, type JSONObject, type VerifiedChargingTariffOffers } from '../../../libs/WWCP_POI.TS/src/index.ts';
+import { canonicalJSON, ChargingStationProof, etagToText, KeyStatement, parseJSON, parseJSONObject, POIPublicKey, TrustAnchor, verifyChargingStation, verifyChargingTariffOffers, type JSONObject, type VerifiedChargingTariffOffers } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
 import { deviates, expectRefusal, skipReason, trust } from './vectors.ts';
 
@@ -54,7 +54,7 @@ describe('poi-trust.json: trust anchors by themselves', () => {
     for (const vector of trust.trustAnchors) {
         it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
 
-            const read = (text: string): TrustAnchor => TrustAnchor.fromJSON(parseJSON(text));
+            const read = (text: string): TrustAnchor => vector.form === 'text' ? TrustAnchor.parse(text) : TrustAnchor.fromJSON(parseJSON(text));
 
             if (vector.expected === 'refused') {
                 expect(vector.control).toBeDefined();
@@ -62,12 +62,22 @@ describe('poi-trust.json: trust anchors by themselves', () => {
             }
 
             // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.
-            if ((vector.expected === 'accepted') !== deviates(vector))
-                read(vector.trustAnchor);
-            else if (deviates(vector))
-                expect(() => read(vector.trustAnchor)).toThrow();
-            else
+            if (deviates(vector)) {
+                if (vector.expected === 'accepted')
+                    expect(() => read(vector.trustAnchor)).toThrow();
+                else
+                    read(vector.trustAnchor);
+                return;
+            }
+
+            if (vector.expected === 'refused') {
                 expectRefusal(() => read(vector.trustAnchor), vector);
+                return;
+            }
+
+            const anchor = read(vector.trustAnchor);
+            expect(canonicalJSON(anchor.toJSON())).toBe(vector.json);
+            expect(anchor.toQRCode()).toBe(vector.qrCode);
 
         });
     }

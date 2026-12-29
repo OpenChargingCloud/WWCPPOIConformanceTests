@@ -242,15 +242,22 @@ export interface OfferProofVector extends Applicability {
     readonly result?:               OfferProofResult;
 }
 
-/** A trust anchor by itself, JSON text, taken or refused as it is read (8.6), a refused one next to its control. */
+/**
+ * A trust anchor by itself (8.6), its JSON text or what is scanned, the text of its QR code or its URL: taken, with its
+ * canonical JSON and its QR code, or refused as it is read, next to its control.
+ */
 export interface TrustAnchorVector extends Applicability {
     readonly id:           string;
     readonly description:  string;
     readonly basis:        string;
     readonly expected:     'accepted' | 'refused';
+    readonly form:         'json' | 'text';
     readonly trustAnchor:  string;
+    readonly json?:        string;
+    readonly qrCode?:      string;
     readonly control?:     string;
     readonly reason?:      string;
+    readonly reasons?:     Readonly<Record<string, string>>;
 }
 
 export const trust = load<{ stationProofs: TrustVector[], keyStatementChains: KeyStatementChainVector[], offerProofs: OfferProofVector[], trustAnchors: TrustAnchorVector[] }>('poi-trust.json');

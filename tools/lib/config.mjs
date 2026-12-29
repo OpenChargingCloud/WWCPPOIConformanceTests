@@ -66,6 +66,8 @@ export const DEVIATIONS = {
     'tariff-limits-of-zero':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd63-tariff-limits-of-zero' },
     'trust-anchor-host-as-written':          { implementations: [ TYPESCRIPT ], anchor: 'd64-trust-anchor-host-as-written' },
     'evtaler-price-beyond-decimal':          { implementations: [ TYPESCRIPT ], anchor: 'd65-evtaler-price-beyond-decimal' },
+    'trust-anchor-quorum-null':              { implementations: [ TYPESCRIPT ], anchor: 'd66-trust-anchor-quorum-null' },
+    'trust-anchor-name-no-text':             { implementations: [ CSHARP ],     anchor: 'd67-trust-anchor-name-no-text' },
 };
 
 export function fail(message) {

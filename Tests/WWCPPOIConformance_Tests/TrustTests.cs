@@ -21,6 +21,8 @@ using Newtonsoft.Json.Linq;
 
 using NUnit.Framework;
 
+using org.GraphDefined.Vanaheimr.Illias;
+
 #endregion
 
 namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
@@ -94,7 +96,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
 
         /// <summary>
-        /// A trust anchor by itself, taken or refused as it is read (8.6), a refused one next to its control.
+        /// A trust anchor by itself, as JSON or as the text of its QR code or its URL (8.6): taken, its JSON and its QR code
+        /// those of the vector, or refused as it is read, next to its control.
         /// </summary>
         [TestCaseSource(nameof(TrustAnchors))]
         public void A_trust_anchor_by_itself(JObject Vector)
@@ -104,10 +107,17 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             var text      = (String Name) => Vector[Name]!.Value<String>()!;
             var accepted  = text("expected") == "accepted";
-            var taken     = RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(text("trustAnchor")), out _, out var error);
+            var scanned   = text("form") == "text";
+
+            Boolean Read(String Given, out RoamingNetworkTrustAnchor? Anchor, out String? Error)
+                => scanned
+                       ? RoamingNetworkTrustAnchor.TryParse(Given,                         out Anchor, out Error)
+                       : RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(Given), out Anchor, out Error);
+
+            var taken     = Read(text("trustAnchor"), out var anchor, out var error);
 
             if (!accepted)
-                Assert.That(RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(text("control")), out _, out var controlError), Is.True, () => $"{Vector["id"]}: its control must be accepted, got: {controlError}");
+                Assert.That(Read(text("control"), out _, out var controlError), Is.True, () => $"{Vector["id"]}: its control must be accepted, got: {controlError}");
 
             if (VectorFiles.Deviates(Vector))
             {
@@ -118,7 +128,16 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             Assert.That(taken, Is.EqualTo(accepted), () => $"{text("description")} ({text("basis")}): {(taken ? "taken" : error)}");
 
             if (!accepted)
+            {
                 VectorFiles.AssertReason(Vector, error);
+                return;
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(CanonicalJSON.Serialize(anchor!.ToJSON()),  Is.EqualTo(text("json")));
+                Assert.That(anchor.ToQRCode(),                          Is.EqualTo(text("qrCode")));
+            }
 
         }
 
