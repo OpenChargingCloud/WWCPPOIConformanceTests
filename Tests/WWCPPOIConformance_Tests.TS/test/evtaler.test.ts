@@ -71,6 +71,16 @@ function pricedBy(vector: EVTalerVector): EVTalerRates {
     return rates;
 }
 
+/** What a calculation gives, or the message it refuses with, returned or thrown. */
+function outcomeOf(calculate: () => NetDecimal | string): NetDecimal | string {
+    try {
+        return calculate();
+    }
+    catch (error) {
+        return error instanceof Error ? error.message : String(error);
+    }
+}
+
 function decimalOf(text: string | undefined): NetDecimal {
     const value = text === undefined ? undefined : NetDecimal.parse(text);
     if (value === undefined)
@@ -125,10 +135,18 @@ describe('poi-evtaler.json: the amounts of EV Taler, what a step and a session c
 
                 case 'step': {
 
-                    const price = pricedBy(vector).stepPrice(EVTalerCovers.parse(vector.covers));
+                    const covers = EVTalerCovers.parse(vector.covers);
+                    const rates  = pricedBy(vector);
+
+                    // Priced, or thrown instead of refused: a deviation as well.
+                    if (vector.expected === 'notPriced' && deviates(vector)) {
+                        expect(outcomeOf(() => rates.stepPrice(covers))).not.toBe(vector.reason);
+                        return;
+                    }
+
+                    const price = rates.stepPrice(covers);
 
                     if (vector.expected === 'notPriced') {
-                        if (deviates(vector)) { expect(price).toBeInstanceOf(NetDecimal); return; }
                         expect(price).toBe(vector.reason);
                         return;
                     }
@@ -145,10 +163,23 @@ describe('poi-evtaler.json: the amounts of EV Taler, what a step and a session c
 
                 case 'session': {
 
-                    if (vector.expected !== 'priced' || vector.durationMs === undefined)
-                        throw new Error('The price of a session is calculated, of its duration: the vector files are newer than the harness!');
+                    if (vector.durationMs === undefined)
+                        throw new Error('The price of a session is calculated of its duration: the vector files are newer than the harness!');
 
-                    const price = writeAmount(pricedBy(vector).sessionPrice(decimalOf(vector.energy), vector.durationMs), vector.currency);
+                    const rates      = pricedBy(vector);
+                    const energy     = decimalOf(vector.energy);
+                    const durationMs = vector.durationMs;
+
+                    if (vector.expected === 'notPriced') {
+                        const outcome = outcomeOf(() => rates.sessionPrice(energy, durationMs));
+                        if (deviates(vector))
+                            expect(outcome).not.toBe(vector.reason);
+                        else
+                            expect(outcome).toBe(vector.reason);
+                        return;
+                    }
+
+                    const price = writeAmount(rates.sessionPrice(energy, durationMs), vector.currency);
 
                     if (deviates(vector)) { expect(price).not.toBe(vector.price); return; }
 

@@ -84,6 +84,45 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
         }
 
 
+        public static IEnumerable<TestCaseData> TrustAnchors()  => VectorFiles.Cases(VectorFiles.Trust, "trustAnchors");
+
+
+        [Test]
+        public void TrustAnchorsAreLoaded()
+
+            => Assert.That(TrustAnchors().Count(), Is.GreaterThanOrEqualTo(8));
+
+
+        /// <summary>
+        /// A trust anchor by itself, taken or refused as it is read (8.6), a refused one next to its control.
+        /// </summary>
+        [TestCaseSource(nameof(TrustAnchors))]
+        public void A_trust_anchor_by_itself(JObject Vector)
+        {
+
+            VectorFiles.SkipUnlessApplicable(Vector);
+
+            var text      = (String Name) => Vector[Name]!.Value<String>()!;
+            var accepted  = text("expected") == "accepted";
+            var taken     = RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(text("trustAnchor")), out _, out var error);
+
+            if (!accepted)
+                Assert.That(RoamingNetworkTrustAnchor.TryParse((JObject) POIJSON.Read(text("control")), out _, out var controlError), Is.True, () => $"{Vector["id"]}: its control must be accepted, got: {controlError}");
+
+            if (VectorFiles.Deviates(Vector))
+            {
+                Assert.That(taken, Is.EqualTo(!accepted), () => $"The known deviation is gone ({error ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                return;
+            }
+
+            Assert.That(taken, Is.EqualTo(accepted), () => $"{text("description")} ({text("basis")}): {(taken ? "taken" : error)}");
+
+            if (!accepted)
+                VectorFiles.AssertReason(Vector, error);
+
+        }
+
+
         public static IEnumerable<TestCaseData> KeyStatementChains()  => VectorFiles.Cases(VectorFiles.Trust, "keyStatementChains");
 
 

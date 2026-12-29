@@ -64,6 +64,8 @@ export const CONTEXTS = {
  */
 export const DEVIATIONS = {
     'tariff-limits-of-zero':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd63-tariff-limits-of-zero' },
+    'trust-anchor-host-as-written':          { implementations: [ TYPESCRIPT ], anchor: 'd64-trust-anchor-host-as-written' },
+    'evtaler-price-beyond-decimal':          { implementations: [ TYPESCRIPT ], anchor: 'd65-evtaler-price-beyond-decimal' },
 };
 
 export function fail(message) {

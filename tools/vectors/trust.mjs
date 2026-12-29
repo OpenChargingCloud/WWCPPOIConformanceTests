@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, anchor, fail } from '../lib/config.mjs';
+import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, anchor, deviation, fail } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, ed25519Verify, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, childArrays, effectiveTreeOf, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
@@ -988,10 +988,33 @@ function trustVectors() {
                 'The discount of gef-evening is changed from 15% to 50% after the RNO attested the root: the proof leads to another root than its attestations sign.',
                 { text: canonical(tamperedParsed), root: tamperedRoot }, berlinControl, attested(0)(tamperedRoot));
 
+    // ---- Trust anchors by themselves: the hosts of their URLs (8.6)
+    S('MUST be written in ASCII and not percent-encoded, an internationalized one in Punycode, e.g. `xn--bcher-kva.example`', 'how the host of a trust anchor is written');
+    const trustAnchors = [];
+    const anchorOf = (...hosts) => JSON.stringify({ ...JSON.parse(trustAnchor()), urls: hosts.map(host => `https://${host}/poi/RNs/rn1`) });
+    const host = (id, description, ...hosts) =>
+        trustAnchors.push({ id: `trust-anchor-host-${id}`, description, basis: B('8.6'), expected: 'accepted', trustAnchor: anchorOf(...hosts) });
+    const refusedHost = (id, description, control, ...hosts) => {
+        const refused = hosts.find(name => !/^[\x00-\x7f]*$/.test(name) || name.includes('%')) ?? fail(`trust-anchor-host-${id}: every host is written as 8.6 asks for`);
+        trustAnchors.push({ id: `trust-anchor-host-${id}`, description, basis: B('8.6'), expected: 'refused', trustAnchor: anchorOf(...hosts), control: anchorOf(...control),
+                            reason: `The host of the URL 'https://${refused}/poi/RNs/rn1' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!`,
+                            ...deviation('trust-anchor-host-as-written') });
+    };
+    host('punycode',             'The host xn--bcher-kva.example, bücher.example in Punycode.',                             'xn--bcher-kva.example');
+    host('port',                 'A host with a port.',                                                                     'hub.example:8443');
+    host('ipv4',                 'An IPv4 address.',                                                                        '192.0.2.1');
+    host('ipv6',                 'An IPv6 address in brackets.',                                                            '[2001:db8::1]');
+    refusedHost('umlaut',        'The host bücher.example, not in Punycode.',                                               [ 'xn--bcher-kva.example' ],  'bücher.example');
+    refusedHost('umlaut-second', 'The second of two URLs with the host bücher.example.',                                    [ 'hub.example', 'xn--bcher-kva.example' ], 'hub.example', 'bücher.example');
+    refusedHost('kelvin-sign',   'A host with a Kelvin sign, U+212A, which some take for the letter k.',                    [ 'kiosk.example' ],          '\u212Aiosk.example');
+    refusedHost('full-stop',     'A host with an ideographic full stop, U+3002, which some take for a dot.',                [ 'hub.example' ],            'hub\u3002example');
+    refusedHost('percent',       'A host with a percent-encoded letter, h%75b.example for hub.example.',                    [ 'hub.example' ],            'h%75b.example');
+    refusedHost('percent-umlaut', 'The host bücher.example percent-encoded.',                                               [ 'xn--bcher-kva.example' ],  'b%C3%BCcher.example');
+
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 8.4 to 8.6 and 14.7 (libs/WWCP_POI/SPECIFICATION.md)',
         'Station proofs, key statement chains, and charging tariff offer proofs of the example network of section 6, its operator holding the quorum of section 6, signed with the Ed25519 keys of section 6 and two seeds of their own: what a verifier must take and refuse, checked against a trust anchor at a point in time. Trust anchors and proofs are JSON text, to be read as POI reads JSON.',
-        { stationProofs: ids(vectors, 'trust'), keyStatementChains: ids(chains, 'trust (keyStatementChains)'), offerProofs: ids(offerProofs, 'trust (offerProofs)') });
+        { stationProofs: ids(vectors, 'trust'), keyStatementChains: ids(chains, 'trust (keyStatementChains)'), offerProofs: ids(offerProofs, 'trust (offerProofs)'), trustAnchors: ids(trustAnchors, 'trust (trustAnchors)') });
 
 }
 

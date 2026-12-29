@@ -16,7 +16,7 @@
  */
 
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { RUN, SPEC, anchor, fail, without } from '../lib/config.mjs';
+import { RUN, SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { sha256, utf8 } from '../lib/crypto.mjs';
 import { RAW, canonical, parseRaw } from '../lib/encoding.mjs';
 import { at, ids, jsonRun, quoted, rawRun, vectorFile } from '../lib/io.mjs';
@@ -143,9 +143,18 @@ function evTalerVectors() {
 
     }
 
+    // Each number calculated on the way is one of System.Decimal, below 2^96 (section 7, "Numbers out of range"), or the price is refused.
+    quoted(CONCEPT, 'the Wh of the kWh, the step or the settlement statement is refused', 'the range of the EV Taler amounts');
+    const LARGEST = (1n << 96n) - 1n;
+    const BEYOND  = 'beyond the range of a decimal';
+    const beyond  = (...values) => values.some(value => value.n > LARGEST * value.d);
+
     /** What a step covers at the price of its dimension, rounded up to the minor unit; undefined where it is not priced. */
     function stepPriceOf(rates, currency, covers) {
         const quantity = Fraction.minus(Fraction.of(covers.to), Fraction.of(covers.from));
+        const rate     = covers.unit === 'kWh' ? rates.energyPerKWh : rates.timePerHour;
+        if (rate !== undefined && beyond(Fraction.times(quantity, rate)))
+            return BEYOND;
         const price    = covers.unit === 'kWh' ? (rates.energyPerKWh && Fraction.times(quantity, rates.energyPerKWh))
                                                : (rates.timePerHour  && Fraction.by(Fraction.times(quantity, rates.timePerHour), Fraction.of('60')));
         return price === undefined ? undefined : Fraction.rounded(price, digitsOf(currency), true);
@@ -155,6 +164,11 @@ function evTalerVectors() {
     function sessionPriceOf(rates, currency, energy, durationMs) {
         const billed = (quantity, step) => Fraction.times(Fraction.ceiling(Fraction.by(quantity, step)), step);
         let price = rates.flatFee ?? Fraction.of('0');
+        if (rates.energyPerKWh !== undefined) {
+            const wh = Fraction.times(Fraction.of(energy), Fraction.of('1000'));
+            if (beyond(wh, billed(wh, rates.energyStepWh), Fraction.times(rates.energyPerKWh, billed(wh, rates.energyStepWh))))
+                return BEYOND;
+        }
         if (rates.energyPerKWh !== undefined)
             price = Fraction.plus(price, Fraction.by(Fraction.times(rates.energyPerKWh, billed(Fraction.times(Fraction.of(energy), Fraction.of('1000')), rates.energyStepWh)), Fraction.of('1000')));
         if (rates.timePerHour !== undefined)
@@ -189,7 +203,9 @@ function evTalerVectors() {
         const price  = stepPriceOf(pricedBy(tariff), currency, covers);
         if (price !== expected)
             fail(`poi-evtaler.json, ${id}: the step costs ${price}, not ${expected}`);
-        vectors.push(price === undefined
+        vectors.push(price === BEYOND
+                         ? { id, description, basis: BASIS, check: 'step', currency, tariff, covers, expected: 'notPriced', reason: `The price of what a step covers, ${from} to ${to} ${unit}, exceeds the range it can be calculated in!`, ...deviation('evtaler-price-beyond-decimal') }
+                         : price === undefined
                          ? { id, description, basis: BASIS, check: 'step', currency, tariff, covers, expected: 'notPriced', reason: `The charging tariff does not price what a step covers, '${unit}'!` }
                          : { id, description, basis: BASIS, check: 'step', currency, tariff, covers, expected: 'priced', price });
         return price;
@@ -200,7 +216,9 @@ function evTalerVectors() {
         const price = sessionPriceOf(pricedBy(tariff), currency, energy, durationMs);
         if (price !== expected)
             fail(`poi-evtaler.json, ${id}: the session costs ${price}, not ${expected}`);
-        vectors.push({ id, description, basis: BASIS, check: 'session', currency, tariff, energy, durationMs, expected: 'priced', price });
+        vectors.push(price === BEYOND
+                         ? { id, description, basis: BASIS, check: 'session', currency, tariff, energy, durationMs, expected: 'notPriced', reason: 'The price of the session exceeds the range it can be calculated in!', ...deviation('evtaler-price-beyond-decimal') }
+                         : { id, description, basis: BASIS, check: 'session', currency, tariff, energy, durationMs, expected: 'priced', price });
         return price;
     }
 
@@ -308,6 +326,18 @@ function evTalerVectors() {
     session('evtaler-session-dinar-half',         '0.1 kWh at 0.0455 Bahraini dinar: 0.00455, the half away from zero 0.005 - not to the even thousandth, 0.004.',
                                                                                                                                                                              'BHD', DINAR,           '0.1',   0,           '0.005');
     session('evtaler-session-unidad-de-fomento',  '1.1 kWh at 0.00125 Unidades de Fomento: 0.001375, to the nearest of four decimal places 0.0014.',                        'CLF', UF,              '1.1',   0,           '0.0014');
+
+    // ---- Up to what a decimal holds, 2^96 - 1, and beyond it -------------------------------------------------------------------
+
+    const TWO_EURO = '{"currency":"EUR","elements":[{"priceComponents":[{"price":2.00,"stepSize":1,"type":"ENERGY"}]}]}';
+
+    step('evtaler-step-below-largest-decimal',    '79228162514264337593543950 kWh at 2.00 €: 158456325028528675187087900 €, which a decimal holds, with its cents.',        'EUR', TWO_EURO,        '0', '79228162514264337593543950',    'kWh', '158456325028528675187087900.00');
+    step('evtaler-step-beyond-decimal',           '39614081257132168796771975168 kWh at 2.00 €: 2^96 €, one more than the largest decimal.',                              'EUR', TWO_EURO,        '0', '39614081257132168796771975168', 'kWh', BEYOND);
+    step('evtaler-step-of-time-beyond-decimal',   'The largest decimal of minutes at 2.40 € an hour: multiplied before divided, no decimal any more.',                    'EUR', TIME_ALONE,      '0', '79228162514264337593543950335', 'min', BEYOND);
+    session('evtaler-session-below-largest-decimal', '79228162514264337593543950.335 kWh at 0.59 €: its Wh are the largest decimal.',                                     'EUR', RUN_DC,          '79228162514264337593543950.335', 0, '46744615883415959180190930.70');
+    session('evtaler-session-beyond-decimal',     '79228162514264337593543950.34 kWh at 0.59 €: its Wh are no decimal any more.',                                         'EUR', RUN_DC,          '79228162514264337593543950.34',  0, BEYOND);
+    session('evtaler-session-largest-decimal',    'The largest decimal of kWh.',                                                                                          'EUR', RUN_DC,          '79228162514264337593543950335',  0, BEYOND);
+    session('evtaler-session-price-beyond-decimal', '79228162514264337593543950 kWh at 2.00 €: its Wh are a decimal, not what they are multiplied with the price.',       'EUR', TWO_EURO,        '79228162514264337593543950',     0, BEYOND);
 
     // ---- Which prices are recalculated: the simple profile ----------------------------------------------------------------------
 

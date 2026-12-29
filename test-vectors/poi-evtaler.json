@@ -558,6 +558,119 @@
       "price": "0.0014"
     },
     {
+      "id": "evtaler-step-below-largest-decimal",
+      "description": "79228162514264337593543950 kWh at 2.00 €: 158456325028528675187087900 €, which a decimal holds, with its cents.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",
+      "check": "step",
+      "currency": "EUR",
+      "tariff": "{\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":2.00,\"stepSize\":1,\"type\":\"ENERGY\"}]}]}",
+      "covers": {
+        "from": "0",
+        "to": "79228162514264337593543950",
+        "unit": "kWh"
+      },
+      "expected": "priced",
+      "price": "158456325028528675187087900.00"
+    },
+    {
+      "id": "evtaler-step-beyond-decimal",
+      "description": "39614081257132168796771975168 kWh at 2.00 €: 2^96 €, one more than the largest decimal.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",
+      "check": "step",
+      "currency": "EUR",
+      "tariff": "{\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":2.00,\"stepSize\":1,\"type\":\"ENERGY\"}]}]}",
+      "covers": {
+        "from": "0",
+        "to": "39614081257132168796771975168",
+        "unit": "kWh"
+      },
+      "expected": "notPriced",
+      "reason": "The price of what a step covers, 0 to 39614081257132168796771975168 kWh, exceeds the range it can be calculated in!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+    },
+    {
+      "id": "evtaler-step-of-time-beyond-decimal",
+      "description": "The largest decimal of minutes at 2.40 € an hour: multiplied before divided, no decimal any more.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",
+      "check": "step",
+      "currency": "EUR",
+      "tariff": "{\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":2.40,\"stepSize\":60,\"type\":\"TIME\"}]}]}",
+      "covers": {
+        "from": "0",
+        "to": "79228162514264337593543950335",
+        "unit": "min"
+      },
+      "expected": "notPriced",
+      "reason": "The price of what a step covers, 0 to 79228162514264337593543950335 min, exceeds the range it can be calculated in!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+    },
+    {
+      "id": "evtaler-session-below-largest-decimal",
+      "description": "79228162514264337593543950.335 kWh at 0.59 €: its Wh are the largest decimal.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",
+      "check": "session",
+      "currency": "EUR",
+      "tariff": "{\"@id\":\"DE*GEF*T_DC\",\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":0.59,\"stepSize\":1,\"type\":\"ENERGY\"}]}]}",
+      "energy": "79228162514264337593543950.335",
+      "durationMs": 0,
+      "expected": "priced",
+      "price": "46744615883415959180190930.70"
+    },
+    {
+      "id": "evtaler-session-beyond-decimal",
+      "description": "79228162514264337593543950.34 kWh at 0.59 €: its Wh are no decimal any more.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",
+      "check": "session",
+      "currency": "EUR",
+      "tariff": "{\"@id\":\"DE*GEF*T_DC\",\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":0.59,\"stepSize\":1,\"type\":\"ENERGY\"}]}]}",
+      "energy": "79228162514264337593543950.34",
+      "durationMs": 0,
+      "expected": "notPriced",
+      "reason": "The price of the session exceeds the range it can be calculated in!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+    },
+    {
+      "id": "evtaler-session-largest-decimal",
+      "description": "The largest decimal of kWh.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",
+      "check": "session",
+      "currency": "EUR",
+      "tariff": "{\"@id\":\"DE*GEF*T_DC\",\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":0.59,\"stepSize\":1,\"type\":\"ENERGY\"}]}]}",
+      "energy": "79228162514264337593543950335",
+      "durationMs": 0,
+      "expected": "notPriced",
+      "reason": "The price of the session exceeds the range it can be calculated in!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+    },
+    {
+      "id": "evtaler-session-price-beyond-decimal",
+      "description": "79228162514264337593543950 kWh at 2.00 €: its Wh are a decimal, not what they are multiplied with the price.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",
+      "check": "session",
+      "currency": "EUR",
+      "tariff": "{\"currency\":\"EUR\",\"elements\":[{\"priceComponents\":[{\"price\":2.00,\"stepSize\":1,\"type\":\"ENERGY\"}]}]}",
+      "energy": "79228162514264337593543950",
+      "durationMs": 0,
+      "expected": "notPriced",
+      "reason": "The price of the session exceeds the range it can be calculated in!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d65-evtaler-price-beyond-decimal"
+    },
+    {
       "id": "evtaler-rates-energy-and-time",
       "description": "A charging tariff of an ENERGY and a TIME component, each once with its step size: 0.59 € a kWh billed by the Wh, 0.40 € an hour billed by the minute.",
       "basis": "libs/WWCP_POI/concepts/EVTaler.md, section 9 and open point 3; WWCP_POI3/EVTaler/EVTalerPricing.cs (EVTalerRates, EVTalerAmounts), WWCP_POI.TS src/evTaler/amounts.ts",

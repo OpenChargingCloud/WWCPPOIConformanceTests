@@ -20,16 +20,16 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `49f2971`, WWCP_POI.TS `5297066`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `02881da`, WWCP_POI.TS `5297066`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 63 deviations found, 1 is open, D63, in both
+`82cc7c1`). Of the 65 deviations found, 3 are open: D63 in both, D64 and D65 in WWCP_POI.TS
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2314 | 2356 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2314 | 2313 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2331 | 2374 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2331 | 2330 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -120,7 +120,10 @@ Their vectors hold both implementations to it - see
 | D59 | ✅ A number above the largest decimal is not refused: the calculation of a session throws: **fixed** in WWCP_POI `d063004` (WWCP_POI3) |
 | D60 | ✅ A certificate of a meter key whose `basicConstraints` writes the default `cA` FALSE is taken: **fixed** in WWCP_POI `49f2971` (WWCP_POI3) |
 | D61 | ✅ A public URL with a backslash in its path is taken: **fixed** in WWCP_POI.TS `e5520d3` (WWCP_POI.TS) |
-| D62 | A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it (WWCP_POI.TS; of both before, fixed in WWCP_POI `49f2971`) |
+| D62 | ✅ A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it: **fixed** in WWCP_POI `49f2971` and WWCP_POI.TS `5297066` (both) |
+| D63 | A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration (both) |
+| D64 | A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken (WWCP_POI.TS) |
+| D65 | An EV Taler price beyond the largest decimal is not refused: the calculation throws (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

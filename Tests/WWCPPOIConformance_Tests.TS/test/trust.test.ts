@@ -49,6 +49,32 @@ describe('poi-trust.json: station proofs of the example network, against a trust
 });
 
 
+describe('poi-trust.json: trust anchors by themselves', () => {
+
+    for (const vector of trust.trustAnchors) {
+        it.skipIf(skipReason(vector) !== undefined)(`${vector.id} (${vector.expected}): ${vector.description}`, () => {
+
+            const read = (text: string): TrustAnchor => TrustAnchor.fromJSON(parseJSON(text));
+
+            if (vector.expected === 'refused') {
+                expect(vector.control).toBeDefined();
+                read(vector.control ?? '{}');
+            }
+
+            // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.
+            if ((vector.expected === 'accepted') !== deviates(vector))
+                read(vector.trustAnchor);
+            else if (deviates(vector))
+                expect(() => read(vector.trustAnchor)).toThrow();
+            else
+                expectRefusal(() => read(vector.trustAnchor), vector);
+
+        });
+    }
+
+});
+
+
 describe('poi-trust.json: the key statements of an operator one after the other, against the identity keys trusted', () => {
 
     for (const vector of trust.keyStatementChains) {

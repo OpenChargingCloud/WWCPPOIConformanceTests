@@ -242,7 +242,18 @@ export interface OfferProofVector extends Applicability {
     readonly result?:               OfferProofResult;
 }
 
-export const trust = load<{ stationProofs: TrustVector[], keyStatementChains: KeyStatementChainVector[], offerProofs: OfferProofVector[] }>('poi-trust.json');
+/** A trust anchor by itself, JSON text, taken or refused as it is read (8.6), a refused one next to its control. */
+export interface TrustAnchorVector extends Applicability {
+    readonly id:           string;
+    readonly description:  string;
+    readonly basis:        string;
+    readonly expected:     'accepted' | 'refused';
+    readonly trustAnchor:  string;
+    readonly control?:     string;
+    readonly reason?:      string;
+}
+
+export const trust = load<{ stationProofs: TrustVector[], keyStatementChains: KeyStatementChainVector[], offerProofs: OfferProofVector[], trustAnchors: TrustAnchorVector[] }>('poi-trust.json');
 
 
 // ---- poi-history.json -------------------------------------------------------------------------------------------
@@ -664,6 +675,7 @@ assertLoaded('poi-specification.json',  'priceStatements',   specification.price
 assertLoaded('poi-specification.json',  'trustAnchors',      specification.trustAnchors,     1);
 assertLoaded('poi-trust.json',          'stationProofs',     trust.stationProofs,           15);
 assertLoaded('poi-trust.json',          'keyStatementChains', trust.keyStatementChains,     25);
+assertLoaded('poi-trust.json',          'trustAnchors',       trust.trustAnchors,           8);
 assertLoaded('poi-trust.json',          'offerProofs',       trust.offerProofs,             15);
 assertLoaded('poi-history.json',        'versions',          history.versions,              10);
 assertLoaded('poi-history.json',        'commits',           history.commits,               40);

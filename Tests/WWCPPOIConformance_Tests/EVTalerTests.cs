@@ -175,10 +175,19 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
                     var energy    = Decimal.Parse(Vector["energy"]!.Value<String>()!, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
                     var duration  = TimeSpan.FromTicks(Vector["durationMs"]!.Value<Int64>() * TimeSpan.TicksPerMillisecond);
-                    var price     = EVTalerAmounts.Write(PricedBy(Vector).SessionPrice(energy, duration), currency);
+                    var priced    = PricedBy(Vector).TryGetSessionPrice(energy, duration, out var amount, out var error);
 
-                    if (expected != "priced")
-                        Assert.Fail("The price of a session is calculated: the vector files are newer than the harness!");
+                    if (expected == "notPriced")
+                    {
+                        if (deviates) { Assert.That(priced, Is.True, "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
+                        Assert.That(priced, Is.False, $"The session costs {EVTalerAmounts.Write(amount, currency)}");
+                        Assert.That(error,  Is.EqualTo(Vector["reason"]!.Value<String>()));
+                        return;
+                    }
+
+                    Assert.That(priced, Is.True, error);
+
+                    var price     = EVTalerAmounts.Write(amount, currency);
 
                     if (deviates) { Assert.That(price, Is.Not.EqualTo(Vector["price"]!.Value<String>()), "Pinned: the known deviation no longer holds - remove the marker in the generator"); return; }
 

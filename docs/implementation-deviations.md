@@ -63,7 +63,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D38](#d38-composite-meter-keys) | ✅ A composite ML-DSA meter key (RFC 10073) is refused: **fixed** in WWCP_POI `aa474ac` | WWCP_POI3 | the 5 `meterKey-composite-*` | medium (interop) | new |
 | [D39](#d39-declared-measurement-key-algorithm) | ✅ A measurement key declaring an `algorithm` other than its own (another curve, another name, no text) is taken: **fixed** in WWCP_POI.TS `487d9b9` | WWCP_POI.TS | the 4 `meterKey-declared-algorithm-*` | low (interop) | new |
 | [D40](#d40-case-beyond-ascii) | ✅ Identifications compared without case beyond ASCII are compared by another rule than OrdinalIgnoreCase: `ı` taken as `I` and `ſ` as `S`, `ᾳ` not as `ᾼ`: **fixed** in WWCP_POI.TS `77a31ba` | WWCP_POI.TS | `version-twice-body-ypogegrammeni`, `version-certificate-dotless-i-not-under-its-body`, `version-certificate-long-s-not-under-its-body` | low (interop) | new |
-| [D41](#d41-quorum-by-kind) | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` | WWCP_POI.TS | `grid-connection-point-handed-on-by-keys-of-two-kinds` | low-medium | new |
+| [D41](#) | ✅ The holders of the quorum of the RNO counted by kind of key: one holder signing with its signing key, the other with its identity key, where either may sign, refused: **fixed** in WWCP_POI.TS `d889c35` | WWCP_POI.TS | `grid-connection-point-handed-on-by-keys-of-two-kinds` | low-medium | new |
 | [D42](#d42-merge-of-an-ancestor) | ✅ A merge commit of a commit and one it follows is taken: **fixed** in WWCP_POI `9826377` | WWCP_POI3 | `history-merge-of-an-ancestor`, `head-selection-merge-of-an-ancestor` | medium | new |
 | [D43](#d43-head-signatures-given-again) | ✅ The signatures of a commit given again are passed over by the head selection, which chooses another head: **fixed** in WWCP_POI.TS `007391e` | WWCP_POI.TS | `head-selection-commit-signatures-given-later` | medium | new |
 | [D44](#d44-checkpoint-given-again) | ✅ A checkpoint given again with further signatures is refused: **fixed** in WWCP_POI.TS `007391e` | WWCP_POI.TS | `history-checkpoint-signature-given-later`, `head-selection-checkpoint-signatures-given-later` | low (interop) | new |
@@ -86,6 +86,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D61](#d61-public-url-backslash-in-path) | ✅ A public URL with a backslash in its path is taken: **fixed** in WWCP_POI.TS `e5520d3` | WWCP_POI.TS | `trustlist-refuse-issuer-url-backslash-path` | low (interop) | new |
 | [D62](#d62-tariff-validity-of-every-slice) | ✅ A session beginning before the `validUntil` of its tariff is refused for a slice beginning after it: **fixed** in WWCP_POI `49f2971` and WWCP_POI.TS `5297066` | both | `tariff-past-valid-until-second-period`, `-midnight`, `-next-day`, `-reservation`, `tariff-refused-tariff-valid-during-offer` | medium | new |
 | [D63](#d63-tariff-limits-of-zero) | A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration | both | `tariff-energy-limits-of-zero`, `tariff-duration-limits-of-zero` | low | new |
+| [D64](#d64-trust-anchor-host-as-written) | A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken | WWCP_POI.TS | `trust-anchor-host-umlaut`, `-umlaut-second`, `-kelvin-sign`, `-full-stop`, `-percent`, `-percent-umlaut` | medium | new |
+| [D65](#d65-evtaler-price-beyond-decimal) | An EV Taler price beyond the largest decimal is not refused: the calculation throws | WWCP_POI.TS, WWCP_POI3 before | `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`, `-largest-decimal`, `-price-beyond-decimal` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -131,10 +133,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2314 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2331 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 2 of D63, on which both deviate alike (see
+- and both agree on every one of them but the 2 of D63, on which both deviate alike, the 6 of D64 and the 5 of D65 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1702,6 +1704,41 @@ What both do right already: an element up to 1 Wh or 1 s applies to such a perio
 `tariff-duration-limits-of-zero-half-hour`), and one of other equal limits to none at all (`tariff-energy-of-equal-limits`,
 `tariff-duration-of-equal-limits`).
 
+<a id="d64-trust-anchor-host-as-written"></a>
+## D64. A trust anchor naming a host not in ASCII
+
+**Vectors:** `trust-anchor-host-umlaut`, `-umlaut-second`, `-kelvin-sign`, `-full-stop`, `-percent` and `-percent-umlaut` of `poi-trust.json`
+(`trustAnchors`), each next to its control. SPECIFICATION.md 8.6, since WWCP_POI `4f842c8`: the host of each URL is written in
+ASCII and not percent-encoded, an internationalized one in Punycode; a trust anchor naming another is refused.
+
+**Where:** `URL_PATTERN` of `src/proofs/trustAnchor.ts` takes any host without white space. WWCP_POI3 refuses each since `4f842c8` ("The host of the
+URL '...' of a trust anchor must be written in ASCII, an internationalized one in Punycode, 'xn--…'!"); before, it refused an umlaut
+for another reason and took a Kelvin sign, U+212A, for the letter k, as reported by WWCP_POI.
+
+**Why it matters:** medium: a trust anchor says whom to trust and where to ask. Of a host each verifier maps by itself, two may ask
+two servers. The proofs are signed, so none of them is believed for its name.
+
+Both take a host in Punycode, one with a port, an IPv4 address and an IPv6 address in brackets
+(`trust-anchor-host-punycode`, `-port`, `-ipv4`, `-ipv6`). The vectors give trust anchors as JSON; the text of a QR code and a URL naming the
+keys, which WWCP_POI3 checks alike, no vector gives.
+
+<a id="d65-evtaler-price-beyond-decimal"></a>
+## D65. An EV Taler price beyond the largest decimal
+
+**Vectors:** `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`,
+`evtaler-session-largest-decimal` and `evtaler-session-price-beyond-decimal` of `poi-evtaler.json`. `concepts/EVTaler.md`, section 7, since WWCP_POI
+`a275078`: where the price components are in the range of a decimal, but not what is calculated of them, the step or the settlement
+statement is refused.
+
+**Where:** `stepPrice` and `sessionPrice` of `EVTalerRates` (`src/evTaler/amounts.ts`) throw a `DecimalRangeError`, "Value was either too large or
+too small for a Decimal.", which does not say what of. WWCP_POI3 threw an `OverflowException` before and refuses since `a275078`: "The price of what a
+step covers, ..., exceeds the range it can be calculated in!", "The price of the session exceeds the range it can be calculated in!".
+
+**Why it matters:** low: no price comes of it, and no session gets there; as [D59](#d59-number-above-the-range-throws), it ends whoever calls it unprepared.
+
+Up to the largest decimal both price alike (`evtaler-step-below-largest-decimal`, `evtaler-session-below-largest-decimal`). Contract terms and settlement
+statements of such amounts, refused by WWCP_POI3 as well, would have to be signed anew: no vector holds them.
+
 
 ## What both do alike
 
@@ -1928,7 +1965,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   the verification or before the key statement, a trust transition without a quorum, tampered, out of order or accepted
   before it was signed, keys of a CPO for prices only, of another CPO or after the verification, a receipt of a private
   source;
-- all 114 vectors of EV Taler (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
+- 116 of the 121 vectors of EV Taler, all but those of D65 (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
   no part of SPECIFICATION.md): 57 vectors of the amounts, calculated by the generator with fractions of integers and
   anchored on the EV Taler session of the frozen run - the gross rates of the simple profile, with VAT, not rounded, and
   14 tariffs that have none, in the same words; what a step costs, rounded up to the minor unit - half a cent and a tenth
@@ -2108,11 +2145,9 @@ the RNO did not have when it closed the epoch. Achim decided that it takes it, S
 Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does not say which is right:
 
 - **How a URL is normalized** before it is hashed is decided, see [D56](#d56-url-normalized-otherwise).
-- **A trust anchor of a host with an umlaut** (`https://bücher.example.de/poi/RNs/rn-de`): WWCP_POI3 refuses it ("A trust anchor
-  names the absolute URLs of its roaming network!"), as `URLHost` of Hermod takes ASCII only; WWCP_POI.TS takes it. In Punycode
-  both take it (`trustlist-accept-network-urls-host-punycode`). SPECIFICATION.md 8.6 does not say which hosts it may name.
+- **The host of a trust anchor** not in ASCII or percent-encoded is decided, see [D64](#d64-trust-anchor-host-as-written).
 - **Further URLs of a trust anchor** (8.6), found by WWCP_POI.TS comparing the two at `e5520d3` and `5fdeb29`: WWCP_POI.TS takes a host with
-  an empty label (`https://a..org/RNs/rn1`) or a percent-encoded letter (`a%62.org`), the port 99999 and a backslash in the path,
+  an empty label (`https://a..org/RNs/rn1`), the port 99999 and a backslash in the path,
   which WWCP_POI3 refuses; WWCP_POI3 takes a space or a tab in the path, which WWCP_POI.TS refuses. The side of WWCP_POI.TS was
   probed here as well, that of WWCP_POI3 is as reported. The public URLs of 14.6 both read alike.
 - **A host of mixed writing directions** (`\u0663.example`, an Arabic digit): Node refuses it, as UTS #46 checks the rule of
@@ -2160,7 +2195,7 @@ same of 16 A. Probed with WWCP_POI.TS and read in both (`sessionCost.ts`, `Charg
 does not apply at 11000 W, as the text says.
 
 **Decided** (Achim, 2026-12-29): the text follows the implementations, an element that never applies is meant by nobody. 14.8 is
-changed in WWCP_POI, neither implementation. The vectors, of `poi-tariffs.json`, hold both as they are:
+changed in WWCP_POI `02881da`, neither implementation. The vectors, of `poi-tariffs.json`, hold both as they are:
 
 | Limits | Applies | Does not apply |
 |---|---|---|
