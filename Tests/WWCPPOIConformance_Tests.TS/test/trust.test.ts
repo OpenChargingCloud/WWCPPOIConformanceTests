@@ -165,7 +165,7 @@ describe('poi-trust.json: charging tariff offer proofs of an EVSE, against a tru
 
             if (vector.expected === 'refused') {
                 expect(vector.control).toBeDefined();
-                verifyChargingTariffOffers(anchor, parseJSONObject(vector.control ?? '{}'), options);
+                verifyChargingTariffOffers(anchor, parseJSONObject(vector.control ?? '{}'), vector.controlQuery === undefined ? options : { ...vector.controlQuery, at: vector.at });
                 expectRefusal(verify, vector);
                 return;
             }

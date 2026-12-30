@@ -22,14 +22,15 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `2199608`, WWCP_POI.TS `483ef10`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 70 deviations found, 5 are open: D66 in WWCP_POI.TS, D67 to D69 in WWCP_POI3, D70 in both
+`82cc7c1`). Of the 81 deviations found, 16 are open: D66, D71, D72 and D76 in WWCP_POI.TS, D67 to D69,
+D73, D74 and D77 to D81 in WWCP_POI3, D70 and D75 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2611 | 2654 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2611 | 2610 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2861 | 2904 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2861 | 2860 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -129,6 +130,17 @@ Their vectors hold both implementations to it - see
 | D68 | A QR code of a trust anchor whose CBOR is not deterministic is taken (WWCP_POI3) |
 | D69 | The roaming network of a trust anchor is compared without case and trimmed, and taken as a number (WWCP_POI3) |
 | D70 | A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform (both) |
+| D71 | A child array given completely as an empty array proves no absence (WWCP_POI.TS) |
+| D72 | The path of a proof of absence goes on through a complete array out of order, or naming an entity twice (WWCP_POI.TS) |
+| D73 | Below an absent ancestor, a path naming an `@id` with a space behind it is taken (WWCP_POI3) |
+| D74 | A proof of absence of a roaming network whose `@id` is a number is taken (WWCP_POI3) |
+| D75 | The `hashAlgorithm` left out of a pruned base is refused, or read as `sha256`; `null` is read as left out (both) |
+| D76 | An archive segment giving its archived statements as an empty array is taken (WWCP_POI.TS) |
+| D77 | The `number`, `size` and `archivedAt` of an archive segment are not checked (WWCP_POI3) |
+| D78 | A redacted commit of another `@context` is taken (WWCP_POI3) |
+| D79 | What is no object, or names no checkpoint, is passed over in an archive segment (WWCP_POI3) |
+| D80 | What was redacted is named by a number, or by an object, which throws (WWCP_POI3) |
+| D81 | A checkpoint given twice beside an archive segment throws (WWCP_POI3) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

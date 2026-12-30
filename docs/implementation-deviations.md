@@ -93,6 +93,17 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D68](#d68-trust-anchor-cbor-not-deterministic) | A QR code of a trust anchor whose CBOR is not deterministic is taken | WWCP_POI3 | `trust-anchor-qr-code-out-of-order`, `-long-integer`, `-long-length`, `-indefinite-text` | low (interop) | new |
 | [D69](#d69-trust-anchor-network-as-written) | The roaming network of a trust anchor is compared without case and trimmed, and taken as a number | WWCP_POI3 | `trust-anchor-json-id-number`, `-id-upper-case`, `-id-with-spaces`, `-url-upper-case-id`, `-url-id-with-space`, `-url-after-space`, `trust-anchor-qr-code-id-upper-case` | low (interop) | new |
 | [D70](#d70-trust-anchor-broken-escape) | A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform | both | `trust-anchor-json-url-broken-escape`, `-url-escape-no-utf-8`, `trust-anchor-url-key-broken-escape` | low | new |
+| [D71](#d71-absence-empty-complete-array) | A child array given completely as an empty array proves no absence | WWCP_POI.TS | `lifecycle-absence-empty-complete-array` | low | new |
+| [D72](#d72-absence-path-out-of-order) | The path of a proof of absence goes on through a complete array out of order, or naming an entity twice | WWCP_POI.TS | `lifecycle-absence-refused-path-station-twice` | **high** (soundness) | new |
+| [D73](#d73-absence-path-below-absent-ancestor) | Below an absent ancestor, a path naming an `@id` with a space behind it is taken | WWCP_POI3 | `lifecycle-absence-refused-path-untrimmed-id-below-absent` | low | new |
+| [D74](#d74-absence-network-id-number) | A proof of absence of a roaming network whose `@id` is a number is taken | WWCP_POI3 | `lifecycle-absence-refused-network-id-number` | low | new |
+| [D75](#d75-archive-hash-algorithm-default) | The `hashAlgorithm` left out of a pruned base is refused, or read as `sha256`; `null` is read as left out | both | `lifecycle-archive-pruned-base-without-hash-algorithm`, `-pruned-base-of-sha384-without-hash-algorithm`, `lifecycle-archive-refused-base-hash-algorithm-null` | medium (interop) | new |
+| [D76](#d76-archive-empty-statement-batches) | An archive segment giving its archived statements as an empty array is taken | WWCP_POI.TS | `lifecycle-archive-refused-price-batches-empty`, `-status-batches-empty` | low | new |
+| [D77](#d77-archive-info-as-written) | The `number`, `size` and `archivedAt` of an archive segment are not checked | WWCP_POI3 | `lifecycle-archive-refused-info-number-zero`, `-info-another-size`, `-info-archived-at-without-milliseconds` | low | new |
+| [D78](#d78-archive-redacted-commit-context) | A redacted commit of another `@context` is taken | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-another-context` | low | new |
+| [D79](#d79-archive-other-elements) | What is no object, or names no checkpoint, is passed over in an archive segment | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-parent-number`, `-price-batch-text`, `-price-batch-without-checkpoint`, `-price-statement-text`, `-status-batch-text`, `-status-batch-without-checkpoint`, `-status-statement-text` | medium | new |
+| [D80](#d80-archive-texts-of-another-type) | What was redacted is named by a number, or by an object, which throws | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-marker-entity-id-number`, `-marker-entity-type-object` | low | new |
+| [D81](#d81-archive-checkpoint-twice) | A checkpoint given twice beside an archive segment throws | WWCP_POI3 | `lifecycle-archive-checkpoint-elsewhere-twice` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -138,10 +149,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2611 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2861 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69 and the 3 of D70 (see
+- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69, the 3 of D70 and the 23 of D71 to D81 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -158,7 +169,8 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one, decided since, and
 [O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63), and
 [O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read, decided since (D68 to D70), and
-[O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999.
+[O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999, and
+[O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases.
 
 
 <a id="d1-lenient-json"></a>
@@ -1814,6 +1826,132 @@ harness holds it to ending in anything but the reason.
 
 **Why it matters:** low: an app that catches a `POIError` alone is ended by a QR code it scans.
 
+<a id="d71-absence-empty-complete-array"></a>
+## D71. A child array given completely as an empty array proves no absence
+
+**Vector:** `lifecycle-absence-empty-complete-array` of `poi-lifecycle.json`: the EVSEs of a station given completely, as an empty array, prove that
+DE*GEF*E1*2 is none of them. SPECIFICATION.md 14.12: a complete array that contains no element of that `@id` proves its absence (`"complete-array"`),
+and the root of an empty child array is defined (8.2).
+
+**Where:** `resolveTargetAbsenceInForm` of WWCP_POI.TS (`absenceProof.ts`): "Complete child array 'EVSEs' must not be an empty JSON array; empty arrays
+are omitted!". WWCP_POI3 takes it.
+
+**Why it matters:** low: a content leaves empty arrays out (section 1), so no server of ours gives one. If it is to be refused, 14.12 has to say so.
+
+<a id="d72-absence-path-out-of-order"></a>
+## D72. The path of a proof of absence goes on through a complete array out of order, or naming an entity twice
+
+**Vector:** `lifecycle-absence-refused-path-station-twice` of `poi-lifecycle.json`: the path goes through charging stations given completely, naming
+DE*GEF*S1 twice; the EVSE asked for is at the second one only. SPECIFICATION.md 14.12: the `@id`s of a complete array are in strict ordinal order.
+
+**Where:** `findEntityInForm` of WWCP_POI.TS takes the first entity of that `@id` and never looks at the order of the array; it checks the order only of
+the array the target would be in. WWCP_POI3 refuses it: "Complete child array 'chargingStations' is not in strict ordinal @id order!".
+
+**Why it matters:** high: the proof says an EVSE is absent that the same document gives. It takes a network whose operator signed it that way, but that a proof of absence
+holds whatever a server gives is what it is for.
+
+<a id="d73-absence-path-below-absent-ancestor"></a>
+## D73. Below an absent ancestor, a path naming an `@id` with a space behind it is taken
+
+**Vector:** `lifecycle-absence-refused-path-untrimmed-id-below-absent` of `poi-lifecycle.json`: below the absent charging pool DE*GEF*P9 the path goes on to
+a charging station with a space behind its `@id`. SPECIFICATION.md 14.12: the rest of the request is checked all the same below an absent ancestor.
+
+**Where:** `VerifiedAbsenceProof` of WWCP_POI3 checks the text of a step only where it reaches it, below an absent ancestor only its child array
+([D22](#d22-below-an-absent-ancestor-an-unknown-child-array-is-taken) added that). WWCP_POI.TS refuses it: "Invalid absence proof path step!".
+
+**Why it matters:** low: nothing is proven that is not so; a mistake in a request goes unnoticed.
+
+<a id="d74-absence-network-id-number"></a>
+## D74. A proof of absence of a roaming network whose `@id` is a number is taken
+
+**Vector:** `lifecycle-absence-refused-network-id-number` of `poi-lifecycle.json`: the `@id` of the roaming network of the proof is the number 1, the
+network asked for `1`.
+
+**Where:** WWCP_POI3 reads the `@id` with `Value<String>()`, which makes a text of a number. WWCP_POI.TS refuses it: "Absence proof roamingNetwork '@id'
+does not match '1'!".
+
+**Why it matters:** low: the root is that of the number, so an operator must have signed it.
+
+<a id="d75-archive-hash-algorithm-default"></a>
+## D75. The `hashAlgorithm` left out of a pruned base is refused, or read as `sha256`; `null` is read as left out
+
+**Vectors:** of `poi-lifecycle.json`, `lifecycle-archive-pruned-base-without-hash-algorithm` (the base of a sha256 history) and
+`lifecycle-archive-pruned-base-of-sha384-without-hash-algorithm`: `base.prunedRoamingNetwork` without `hashAlgorithm`, which is then the one of the first
+`effectiveTree` ETag of `base.commit.eTags` (SPECIFICATION.md 10.6); and `lifecycle-archive-refused-base-hash-algorithm-null`, `null`, which is not left out.
+
+**Where:** WWCP_POI.TS requires it: "Redacted archive segment base requires a valid 'hashAlgorithm'!" (`archiveRedaction.ts`). WWCP_POI3 reads one left
+out, and `null`, as `sha256` (`ArchiveRedaction.cs`), so the base of sha384 "does not reconstruct base commit effectiveTree ETag!".
+
+**Why it matters:** medium: a segment written as 10.6 allows is refused by one, and by both where the history is not of SHA-256. Both write it themselves.
+
+<a id="d76-archive-empty-statement-batches"></a>
+## D76. An archive segment giving its archived statements as an empty array is taken
+
+**Vectors:** `lifecycle-archive-refused-price-batches-empty` and `-status-batches-empty` of `poi-lifecycle.json`: `checkpointPriceStatements` or
+`checkpointStatusStatements` as `[]`. SPECIFICATION.md 10.6: both omitted when empty, so that a segment without them stays as it was, byte for byte.
+
+**Where:** WWCP_POI.TS reads an empty array as none. WWCP_POI3 refuses it: "checkpointPriceStatements must be a non-empty array when present!".
+
+**Why it matters:** low: two writings of one segment.
+
+<a id="d77-archive-info-as-written"></a>
+## D77. The `number`, `size` and `archivedAt` of an archive segment are not checked
+
+**Vectors:** of `poi-lifecycle.json`, `lifecycle-archive-refused-info-number-zero` (segments are numbered from 1, SPECIFICATION.md 10.6),
+`-info-another-size` (a `size` of 3 beside two `commitIds`) and `-info-archived-at-without-milliseconds` (section 1, timestamps).
+
+**Where:** `ArchiveSegmentRedactor.TryVerify` of WWCP_POI3 compares the `commitIds`, the root and the end of `info` with the commits, not these three.
+WWCP_POI.TS refuses each.
+
+**Why it matters:** low: the commits are what they are; an app showing `info` shows what no one checked.
+
+<a id="d78-archive-redacted-commit-context"></a>
+## D78. A redacted commit of another `@context` is taken
+
+**Vector:** `lifecycle-archive-refused-redacted-commit-another-context` of `poi-lifecycle.json`. SPECIFICATION.md 1.1: a reader refuses a context it does
+not know.
+
+**Where:** WWCP_POI3 allows `@context` on a redacted commit and does not look at it. WWCP_POI.TS: "Invalid @context on redacted archived commit!".
+
+**Why it matters:** low.
+
+<a id="d79-archive-other-elements"></a>
+## D79. What is no object, or names no checkpoint, is passed over in an archive segment
+
+**Vectors:** of `poi-lifecycle.json`, a text beside the batches of price or status statements (`lifecycle-archive-refused-price-batch-text`,
+`-status-batch-text`), a batch without its `checkpointId` (`-price-batch-without-checkpoint`, `-status-batch-without-checkpoint`), a text beside the
+statements of a batch (`-price-statement-text`, `-status-statement-text`), and the number 1 beside the parent of a redacted commit
+(`-redacted-commit-parent-number`).
+
+**Where:** WWCP_POI3 goes through them with `OfType<JObject>()` and reads a `checkpointId` left out as an empty text, which no checkpoint given has.
+WWCP_POI.TS refuses each.
+
+**Why it matters:** medium: that archived statements are complete is told by the root of their checkpoint, but a batch no checkpoint can be found for is passed over
+without a word.
+
+<a id="d80-archive-texts-of-another-type"></a>
+## D80. What was redacted is named by a number, or by an object, which throws
+
+**Vectors:** `lifecycle-archive-refused-redacted-commit-marker-entity-id-number` and `-marker-entity-type-object` of `poi-lifecycle.json`: `redacted.entities`
+naming an entity by the number 1, or its type by an object.
+
+**Where:** WWCP_POI3 reads both with `Value<String>()`: the number is taken, at the object it throws an `InvalidCastException`, "Cannot cast
+Newtonsoft.Json.Linq.JObject to Newtonsoft.Json.Linq.JToken.", from a `TryVerify`. WWCP_POI.TS: "The property 'entityId' must be a text!".
+
+**Why it matters:** low, but a `TryVerify` that throws ends an app given a segment of a stranger.
+
+<a id="d81-archive-checkpoint-twice"></a>
+## D81. A checkpoint given twice beside an archive segment throws
+
+**Vector:** `lifecycle-archive-checkpoint-elsewhere-twice` of `poi-lifecycle.json`: beside its own, the segment is given twice a checkpoint of a commit it
+does not hold, which given once is passed over (`lifecycle-archive-checkpoint-elsewhere`).
+
+**Where:** `ArchiveSegmentRedactor.TryVerify` of WWCP_POI3 makes a dictionary of the checkpoints, `ToDictionary` throws: "An item with the same key has
+already been added." WWCP_POI.TS verifies the segment.
+
+**Why it matters:** low, but as with [D80](#d80-archive-texts-of-another-type): a `TryVerify` that throws. If a checkpoint given twice is to be refused, as a trusted archive
+does (10.6), 10.6 has to say so here as well.
+
 
 ## What both do alike
 
@@ -1848,6 +1986,13 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   a QR code and as a URL: 27 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
+- charging tariff offer proofs (`offerProofs` of `poi-trust.json`, 132 vectors; 14.7), without a deviation: 23 taken, at the edges of time, with offers of ad hoc
+  sessions beside those with a contract, groups of other providers given or proven absent, and a provider absent before the first, after the last or among all;
+  and the refusal of what is asked for, of parties, groups and offers that are none, out of order, given twice or of another owner, of a station not given completely
+  or twice, of time zones and tariffs, of offers overlapping, naming what they must not or a group not given, and of an absence not proven, in the same words;
+- general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors but the 4 of D71 to D74; 14.12) and archive segments, redacted or not
+  (`archiveSegments`, 107 vectors but the 19 of D75 to D81; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
+  information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
   Succession, WWCP_POI `bec7f08` and `5219653`): Alpha alone, Beta and Gamma joining, Gamma leaving, against the keys
   of the first, the second and the last statement, a statement left out, one signed by the holder leaving and one
@@ -2323,6 +2468,22 @@ deadline (`evtaler-terms-refund-deadline-9999`). For a later one `EVTalerContrac
 `DateTimeOffset.FromUnixTimeSeconds` instead of answering, WWCP_POI.TS takes it (probed with 253402300800 and 2^53 - 1, 2026-12-29).
 `concepts/EVTaler.md` does not say whether such contract terms are to be taken or refused, so no vector holds them; that a `TryParse` throws is
 wrong either way.
+
+<a id="o15-erasing-with-children"></a>
+### O15. What the redaction of an archive segment leaves of the children of what it erases
+
+Found with the vectors of archive segments (2026-12-30), in both alike. SPECIFICATION.md 10.6 redacts "any commit whose `changeSet` touched an erased entity", so that
+personal data can be erased (GDPR Art. 17). Both take a commit as touching it where a change names the entity itself, or holds its `@id` as that of an entity in
+`oldValue` or `newValue`. In `base` an erased entity goes with all its children. Not so in the commits: redacting the charging pool DE*GEF*P1 of the segment of
+`poi-lifecycle.json` erases it with its stations from `base`, but no commit is redacted, though the first one removes its station DE*GEF*S2 - the commit names the pool
+as `parentEntityId` and holds the whole station as `oldValue` (tried with WWCP_POI.TS, read in WWCP_POI3). The same with the operator DE*GEF, whose archived price
+statements stay as well.
+
+What is erased can so be read on in the commits, unless every child is named by whoever redacts. Open: whether 10.6 is to say that erasing an entity erases what
+is below it, also in the commits naming it as a parent, and what is to become of the statements; a vector follows the decision.
+
+Also read in the code, without a vector as 10.6 does not say: a `base` or a batch of archived statements naming a property POI does not know is refused by WWCP_POI.TS and
+taken by WWCP_POI3; both refuse one of the segment, of a redacted commit and of its marker.
 
 ## The findings of csharp-review and their vectors
 

@@ -248,6 +248,9 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             Assert.That(network!.TryCalculateETag(out var root, out error),                                                              Is.True, error);
             Assert.That(root.ToString(),                                                                                                  Is.EqualTo(text("root")));
 
+            // The control is asked for the same, or for what a "controlQuery" names.
+            var controlQuery = (JObject) (Vector["controlQuery"] ?? Vector);
+
             VerifiedChargingTariffOffers? offers = null;
             var taken    = RoamingNetworkProof.TryParse(proofJSON, out var proof, out error) &&
                            VerifiedChargingTariffOffers.TryVerify(anchor!, proof, text("evseId"), out offers, out error, providerId, at);
@@ -263,7 +266,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
                 var controlJSON = (JObject) POIJSON.Read(text("control"));
                 Assert.That(RoamingNetworkProof.TryParse(controlJSON, out var controlProof, out var controlError) &&
-                            VerifiedChargingTariffOffers.TryVerify(anchor!, controlProof, text("evseId"), out _, out controlError, providerId, at),
+                            VerifiedChargingTariffOffers.TryVerify(anchor!, controlProof, controlQuery["evseId"]!.Value<String>()!, out _, out controlError, controlQuery["eMobilityProviderId"]?.Value<String>(), at),
                             Is.True,
                             () => $"{Vector["id"]}: its control must be accepted, got: {controlError}");
 

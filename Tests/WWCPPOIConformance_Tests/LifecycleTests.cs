@@ -96,13 +96,32 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             VectorFiles.SkipUnlessApplicable(Vector);
 
             var expected = Vector["expected"]!.Value<String>()!;
-            var ok       = Runner(Vector, out var actual, out var error);
 
             if (VectorFiles.Deviates(Vector))
             {
-                Assert.That(ok, Is.EqualTo(expected != "accepted"));
+
+                // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.
+                // Neither taken nor refused, but ended by an exception, is a deviation as well.
+                String? found;
+                Boolean asExpected;
+                try
+                {
+                    var taken   = Runner(Vector, out _, out found);
+                    asExpected  = taken == (expected == "accepted");
+                }
+                catch (Exception exception)
+                {
+                    found       = exception.Message;
+                    asExpected  = false;
+                }
+
+                TestContext.Out.WriteLine($"known deviation: {found ?? "taken"}");
+                Assert.That(asExpected, Is.False, () => $"The known deviation is gone ({found ?? "taken"}): remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
                 return;
+
             }
+
+            var ok       = Runner(Vector, out var actual, out var error);
 
             if (expected == "refused")
             {

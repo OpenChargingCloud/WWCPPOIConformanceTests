@@ -237,9 +237,12 @@ export interface OfferProofVector extends Applicability {
     readonly basis:                 string;
     readonly expected:              'accepted' | 'refused';
     readonly reason?:               string;
+    readonly reasons?:              Readonly<Record<string, string>>;
     readonly trustAnchor:           string;
     readonly proof:                 string;
     readonly control?:              string;
+    /** What the control is asked for, where it is not the same. */
+    readonly controlQuery?:         { readonly evseId: string, readonly eMobilityProviderId?: string };
     readonly at:                    string;
     readonly evseId:                string;
     readonly eMobilityProviderId?:  string;
@@ -971,6 +974,7 @@ export interface LifecycleAbsenceVector extends Applicability, LifecycleAbsenceC
     readonly basis:       string;
     readonly expected:    'accepted' | 'refused';
     readonly reason?:     string;
+    readonly reasons?:    Readonly<Record<string, string>>;
     readonly control?:    LifecycleAbsenceCase;
     readonly result?:     JSONObject;
 }
@@ -989,6 +993,7 @@ export interface LifecycleArchiveVector extends Applicability, LifecycleArchiveC
     readonly basis:       string;
     readonly expected:    'accepted' | 'refused';
     readonly reason?:     string;
+    readonly reasons?:    Readonly<Record<string, string>>;
     readonly control?:    LifecycleArchiveCase;
     readonly result?:     JSONObject;
 }

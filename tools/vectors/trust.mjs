@@ -20,6 +20,7 @@ import { coseKeyOf, ed25519, ed25519Verify, sha256, utf8, verifiesWith } from '.
 import { CHILD_PARENTS, RAW, canonical, childArrays, effectiveTreeOf, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { INVALID_SIGNATURE, chainControlOf, keyOf, seedOf } from '../lib/poi.mjs';
+import { offerRefusals } from './offer-refusals.mjs';
 import { trustAnchorVectors } from './trust-anchors.mjs';
 
 
@@ -526,7 +527,8 @@ function trustVectors() {
 
     /**
      * Prunes a complete effective entity according to `plan`:
-     * for each child array `k`, `plan[k]` is `'complete'`, `'pruned'` (default when omitted), or `{ ids: [...], children?: { [id]: subPlan } }`.
+     * for each child array `k`, `plan[k]` is `'complete'`, `'pruned'` (default when omitted), `{ all: { [id]: subPlan } }`,
+     * complete with these children not pruned, or `{ ids: [...], children?: { [id]: subPlan } }`.
      */
     function pruneEntity(entity, parent, plan = {}) {
         const result = { ...entity };
@@ -539,6 +541,8 @@ function trustVectors() {
             const mode      = plan[array] ?? 'pruned';
             if (mode === 'complete')
                 result[array] = items.map(item => pruneEntity(item, childKind, {}));
+            else if (mode.all !== undefined)
+                result[array] = items.map(item => pruneEntity(item, childKind, mode.all[item['@id']] ?? {}));
             else if (mode === 'pruned')
                 result[array] = { '@merkleRoot': mth(sha256Fn, leafBytes).toString('hex'), '@size': items.length };
             else {
@@ -648,20 +652,21 @@ function trustVectors() {
     const offerProofs = [];
     const OB = `${SPEC}, 8.4 and 14.7; WWCP_POI3 VerifiedChargingTariffOffers.TryVerify; WWCP_POI.TS verifyChargingTariffOffers`;
 
-    const acceptOffer = (id, description, proof, { eMobilityProviderId, at = '2026-10-17T18:05:00.000Z', result }) =>
+    const acceptOffer = (id, description, proof, { evseId = 'DE*GEF*E1*1', eMobilityProviderId, at = '2026-10-17T18:05:00.000Z', result }) =>
         offerProofs.push({
             id: `offer-${id}`, description, basis: OB, expected: 'accepted',
-            trustAnchor: trustAnchor(), at, evseId: 'DE*GEF*E1*1',
+            trustAnchor: trustAnchor(), at, evseId,
             ...(eMobilityProviderId === undefined ? {} : { eMobilityProviderId }),
             root: `effectiveTree:sha256:hex:${proof.root}`,
             proof: proof.text,
             result,
         });
 
-    const refuseOffer = (id, description, proof, control, reason, { eMobilityProviderId, at = '2026-10-17T18:05:00.000Z' } = {}) =>
+    /** `reason` alone, or what else a refusal carries with it; `controlQuery`, where its control is asked for something else. */
+    const refuseOffer = (id, description, proof, control, reason, { evseId = 'DE*GEF*E1*1', eMobilityProviderId, at = '2026-10-17T18:05:00.000Z' } = {}) =>
         offerProofs.push({
-            id: `offer-${id}`, description, basis: OB, expected: 'refused', reason,
-            trustAnchor: trustAnchor(), at, evseId: 'DE*GEF*E1*1',
+            id: `offer-${id}`, description, basis: OB, expected: 'refused', ...(typeof reason === 'string' ? { reason } : reason),
+            trustAnchor: trustAnchor(), at, evseId,
             ...(eMobilityProviderId === undefined ? {} : { eMobilityProviderId }),
             root: `effectiveTree:sha256:hex:${proof.root}`,
             proof: proof.text,
@@ -988,6 +993,12 @@ function trustVectors() {
     refuseOffer('refused-tampered-discount',
                 'The discount of gef-evening is changed from 15% to 50% after the RNO attested the root: the proof leads to another root than its attestations sign.',
                 { text: canonical(tamperedParsed), root: tamperedRoot }, berlinControl, attested(0)(tamperedRoot));
+
+    offerRefusals({
+        operatorOnly: { network: berlinNetwork,   control: berlinControl },
+        withProvider: { network: providerNetwork, control: providerControl },
+        buildProof: buildAttestedOfferProof, offersPlan: baseGefPlan, offer: offerEntity, meta: TS_META, accept: acceptOffer, refuse: refuseOffer,
+    });
 
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 8.4 to 8.6 and 14.7 (libs/WWCP_POI/SPECIFICATION.md)',

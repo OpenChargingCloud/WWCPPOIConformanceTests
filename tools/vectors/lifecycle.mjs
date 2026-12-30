@@ -33,6 +33,8 @@ import {
 } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { epochRecoveryControl, evidenceChainControl, evidenceRecordControl, trustedArchiveSegmentControl } from '../lib/lifecycle-control.mjs';
+import { absenceRefusals } from './absence-refusals.mjs';
+import { archiveRefusals } from './archive-refusals.mjs';
 import { changeSetIdOf, checkAgainstControl, commitIdOf, commitSignatureInput, keyOf, policyIdOf, seedOf } from '../lib/poi.mjs';
 
 
@@ -583,6 +585,14 @@ export function lifecycleVectors() {
                 targetIds:  [ 'DE*GEF*E15*1' ],
             },
         },
+        ...absenceRefusals({
+            basis:   BASIS_ABSENCE,
+            network: net0,
+            makeProof,
+            partial: (children, array, leaves) => partialArrayOf(sha256Fn, children, array, leaves),
+            pruned:  (entity, parent) => skeletonOf(entity, parent, sha256Fn),
+            pathToS1,
+        }),
     ];
 
 
@@ -987,6 +997,13 @@ export function lifecycleVectors() {
             checkpoints: baseArchiveCase.checkpoints,
             control:     baseArchiveCase,
         },
+        ...archiveRefusals({
+            basis:          BASIS_ARCHIVE,
+            segment:        unredactedSegment,
+            redacted:       preRedactedSegment,
+            checkpoints:    [ cp0Json, cp1Json ],
+            makeCheckpoint: (content) => signCheckpoint(content, '2026-10-20T12:05:00.000Z'),
+        }),
     ];
 
 

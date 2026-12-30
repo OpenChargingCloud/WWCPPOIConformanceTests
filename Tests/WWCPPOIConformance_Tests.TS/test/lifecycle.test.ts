@@ -398,6 +398,7 @@ describe('poi-lifecycle.json: absence proofs, GDPR archive redaction, PQ evidenc
         readonly description: string;
         readonly expected: 'accepted' | 'refused';
         readonly reason?: string;
+        readonly reasons?: Readonly<Record<string, string>>;
         readonly control?: C;
         readonly result?: JSONObject;
         readonly knownDeviations?: readonly string[];
