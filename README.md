@@ -20,17 +20,17 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `94d02a9`, WWCP_POI.TS `cb08784`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `f8325c9`, WWCP_POI.TS `120d067`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 87 deviations found, 14 are open: D73 to D75 and D77 to D81 in WWCP_POI3,
-D84 to D86 in WWCP_POI.TS, D82, D83 and D87 in both
+`82cc7c1`). Of the 89 deviations found, 8 are open: D81, D84 to D86, D88 and D89 in WWCP_POI.TS,
+D83 and D87 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2939 | 2982 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2939 | 2938 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2986 | 3029 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2986 | 2959 tests | 37: 26 of archived statements erased (10.6), which it does not read yet (D88); 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -132,21 +132,23 @@ Their vectors hold both implementations to it - see
 | D70 | ✅ A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform: **fixed** in WWCP_POI `94d02a9` and WWCP_POI.TS `1c829bb` (both) |
 | D71 | ✅ A child array given completely as an empty array proves no absence: **fixed** in WWCP_POI.TS `1c829bb` (WWCP_POI.TS) |
 | D72 | ✅ The path of a proof of absence goes on through a complete array out of order, or naming an entity twice: **fixed** in WWCP_POI.TS `1c829bb` (WWCP_POI.TS) |
-| D73 | Below an absent ancestor, a path naming an `@id` with a space behind it is taken (WWCP_POI3) |
-| D74 | A proof of absence of a roaming network whose `@id` is a number is taken (WWCP_POI3) |
-| D75 | The `hashAlgorithm` left out of a pruned base is read as `sha256`, whatever the history; `null` is read as left out (WWCP_POI3, WWCP_POI.TS before) |
+| D73 | ✅ Below an absent ancestor, a path naming an `@id` with a space behind it is taken: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
+| D74 | ✅ A proof of absence of a roaming network whose `@id` is a number is taken: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
+| D75 | ✅ The `hashAlgorithm` left out of a pruned base is read as `sha256`, whatever the history; `null` is read as left out: **fixed** in WWCP_POI.TS `1c829bb` and WWCP_POI `f8325c9` (both) |
 | D76 | ✅ An archive segment giving its archived statements as an empty array is taken: **fixed** in WWCP_POI.TS `1c829bb` (WWCP_POI.TS) |
-| D77 | The `number`, `size` and `archivedAt` of an archive segment are not checked (WWCP_POI3) |
-| D78 | A redacted commit of another `@context` is taken (WWCP_POI3) |
-| D79 | What is no object, or names no checkpoint, is passed over in an archive segment (WWCP_POI3) |
-| D80 | What was redacted is named by a number, or by an object, which throws (WWCP_POI3) |
-| D81 | A checkpoint given twice beside an archive segment throws (WWCP_POI3) |
-| D82 | Redacting an entity leaves the commits that touch what is below it (both) |
+| D77 | ✅ The `number`, `size` and `archivedAt` of an archive segment are not checked: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
+| D78 | ✅ A redacted commit of another `@context` is taken: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
+| D79 | ✅ What is no object, or names no checkpoint, is passed over in an archive segment: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
+| D80 | ✅ What was redacted is named by a number, or by an object, which throws: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
+| D81 | A checkpoint given twice beside an archive segment is taken (WWCP_POI.TS); it threw in WWCP_POI3 before `f8325c9` |
+| D82 | ✅ Redacting an entity leaves the commits that touch what is below it: **fixed** in WWCP_POI `f8325c9` and WWCP_POI.TS `120d067` (both) |
 | D83 | A segment redacted already is not redacted further in its base, without a word (both) |
 | D84 | A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken (WWCP_POI.TS) |
 | D85 | A roaming network naming URLs its trust anchor would not take is taken (WWCP_POI.TS) |
 | D86 | EV Taler contract terms naming a time after the year 9999 are taken (WWCP_POI.TS) |
 | D87 | A trust anchor whose URL names a user is taken (both) |
+| D88 | The archived statements of what is erased are left as they are, and an erased one is not read (WWCP_POI.TS) |
+| D89 | A publication identifier holding a control character from U+007F to U+009F is taken (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

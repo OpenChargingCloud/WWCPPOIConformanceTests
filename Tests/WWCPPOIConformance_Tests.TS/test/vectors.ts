@@ -48,6 +48,7 @@ export const KNOWN_CAPABILITIES: ReadonlySet<string> = new Set([
     'evidenceChain',
     'trustedArchive',
     'ptbCalibrationCertificate',
+    'erasedStatements',
 ]);
 
 
@@ -985,6 +986,8 @@ export interface LifecycleArchiveCase {
     readonly redactTargets?: readonly { readonly entityType: string; readonly entityId: string }[];
     readonly erasedAt?:      string;
     readonly reasonText?:    string;
+    /** The archived statements of the segment once redacted, as canonical JSON. */
+    readonly redactedStatements?: string;
 }
 
 export interface LifecycleArchiveVector extends Applicability, LifecycleArchiveCase {

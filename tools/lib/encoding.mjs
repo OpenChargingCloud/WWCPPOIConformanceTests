@@ -51,7 +51,9 @@ function canonicalString(text) {
         else if (code >= 0x20 && code < 0x7f) result += char;
         else if (char === '\b')   result += '\\b';
         else if (char === '\f')   result += '\\f';
-        else if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) result += `\\u${code.toString(16).toUpperCase().padStart(4, '0')}`;
+        else if (code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0xfeff || code > 0xffff || /[\p{Zs}\p{Zl}\p{Zp}]/u.test(char))
+            for (const unit of char.split(''))
+                result += `\\u${unit.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
         else if (char === 'ü' || char === 'ä' || char === 'ö' || char === 'ß' || char === 'é' || char === '€' || code === 0x200b || char === '­') result += char;
         else fail(`canonical JSON of U+${code.toString(16).toUpperCase().padStart(4, '0')}: not known to this script, extend canonicalString()`);
     }

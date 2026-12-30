@@ -875,6 +875,8 @@ export function discoveryVectors() {
     witnessRefused('no-object',              'whose witness is a text, not an entry.',                                    () => 'WITNESS-DE-1',                                                        { csharp: 'Each witness entry in a trust list must be a JSON object!', typescript: 'A trust list witness entry must be a JSON object!' });
     witnessRefused('property-unknown',       "whose witness names a property 'comment', which no witness has.",           witness => ({ ...witness, comment: 'more' }),                                mustNotName('A trust list witness entry'));
     witnessRefused('id-513',                 'whose witness has an id of 513 characters: it has at most 512.',            witness => ({ ...witness, id: TOO_LONG(512) }),                              'Invalid witness identifier or organization!');
+    witnessRefused('id-c1-control',          'whose witness has an id holding a control character, U+0080.',               witness => ({ ...witness, id: 'WITNESS\u0080DE-1' }),                        'Invalid witness identifier or organization!', { deviates: 'publication-id-control' });
+    witnessRefused('organization-byte-order-mark', 'whose witness names an organization beginning with a byte order mark, U+FEFF.', witness => ({ ...witness, organization: `\ufeff${witness.organization}` }), 'Invalid witness identifier or organization!');
     witnessRefused('organization-missing',   'whose witness names no organization, so that nobody could tell independent ones.', witness => without(witness, 'organization'),                           'Invalid witness identifier or organization!');
     witnessRefused('name-untrimmed-language', "whose witness has a name of the language 'en ', with a space.",            witness => ({ ...witness, name: { 'en ': 'Witness' } }),                     NAME);
     const SCOPES = 'Witness networks must be strictly ordered explicit network identifications!';
@@ -965,6 +967,27 @@ export function discoveryVectors() {
     accepted('at-valid-until',       'a discovery list evaluated at its validUntil.', { ...metroControl, at: T0_EXP });
     accepted('sequence-max',         'a discovery list of the sequence 9007199254740991, the largest one.', metroWith(list => ({ ...list, sequence: Number.MAX_SAFE_INTEGER, previous: someId('previous') })));
     accepted('clock-errors',         'a discovery list of two witnesses of one organization sharing a key, with a clockErrorMs of 0 and of 300000.', metroWith(list => ({ ...list, witnesses: [ { ...list.witnesses[0], clockErrorMs: 0 }, { ...list.witnesses[0], id: 'WITNESS-DE-2', clockErrorMs: 300000 } ] })));
+    const issuedBy = (issuerId) => ({ ...metroWith(list => ({ ...list, issuer: { ...list.issuer, id: issuerId } })), curator: canonical({ ...JSON.parse(metroAnchorText), issuerId }) });
+    // An identifier of a publication (14.6): counted in UTF-16, no control character, also none of U+007F to U+009F, no White_Space nor U+FEFF at its edges.
+    S('- **Publication identifier:** a string of `1` to `512` characters, counted in UTF-16 code units. It MUST NOT contain', 'how a publication identifier is counted');
+    S('control characters, `U+0000` to `U+001F` and `U+007F` to `U+009F`, and MUST NOT begin or end with white space: a', 'what a publication identifier must not hold');
+    S('- `issuerId` is a publication identifier (14.6);', 'that an issuerId is a publication identifier');
+    const ISSUERS = [ [ 'delete',                 'holds a control character, U+007F',                             'EU\u007fMETROLOGY',        'publication-id-control' ],
+                      [ 'c1-control',             'holds a control character, U+0080',                             'EU\u0080METROLOGY',        'publication-id-control' ],
+                      [ 'last-c1-control',        'holds a control character, U+009F',                             'EU\u009fMETROLOGY',        'publication-id-control' ],
+                      [ 'next-line-before',       'begins with U+0085, a control character and white space',       '\u0085EU-METROLOGY',       'publication-id-control' ],
+                      [ 'no-break-space-after',   'ends with a no-break space',                                    'EU-METROLOGY\u00a0' ],
+                      [ 'ideographic-space-before', 'begins with an ideographic space',                            '\u3000EU-METROLOGY' ],
+                      [ 'line-separator-after',   'ends with a line separator, U+2028',                            'EU-METROLOGY\u2028' ],
+                      [ 'byte-order-mark-after',  'ends with a byte order mark, U+FEFF, which is no white space',  'EU-METROLOGY\ufeff' ],
+                      [ '514-in-utf-16',          'has 257 characters beyond the BMP: they are counted as UTF-16 has them, 514', '\u{1f50c}'.repeat(257) ] ];
+    // The list is of the same issuer, so that nothing else is wrong of it.
+    for (const [ id, what, issuerId, deviates ] of ISSUERS)
+        trustLists.push({ id: `trustlist-refuse-curator-issuer-${id}`, description: `Refuses a curator anchor whose issuerId ${what}.`, basis: `${CURATOR_RULES}; 14.6, "Publication identifier"`, expected: 'refused',
+                          reason: 'Invalid curator issuerId!', ...issuedBy(issuerId), control: metroControl, ...deviating(deviates) });
+    accepted('issuer-512-in-utf-16',  'a discovery list of an issuer whose id has 256 characters beyond the BMP: 512, as UTF-16 has them.', issuedBy('\u{1f50c}'.repeat(256)));
+    accepted('issuer-spaces-within',  'a discovery list of an issuer whose id has a no-break space and a byte order mark within: at its edges alone they are refused.', issuedBy('EU\u00a0METRO\ufeffLOGY'));
+    accepted('issuer-zero-width-space', 'a discovery list of an issuer whose id ends with a zero width space, U+200B, which is no white space.', issuedBy('EU-METROLOGY\u200b'));
     accepted('previous-same-signed-at', 'sequence 1 signed at the time the list before was.', { ...napV1Control, previous: { ...napPreviousState, signedAt: T1 } });
 
     // ---- A URL is normalized as the URL standard of the WHATWG serializes it, as every browser does: scheme and host in lower

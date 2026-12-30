@@ -63,18 +63,11 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'absence-path-below-absent-ancestor':    { implementations: [ CSHARP ],     anchor: 'd73-absence-path-below-absent-ancestor' },
-    'absence-network-id-number':             { implementations: [ CSHARP ],     anchor: 'd74-absence-network-id-number' },
-    'archive-hash-algorithm-default-of-the-commit': { implementations: [ CSHARP ], anchor: 'd75-archive-hash-algorithm-default' },
-    'archive-hash-algorithm-null':           { implementations: [ CSHARP ],     anchor: 'd75-archive-hash-algorithm-default' },
-    'archive-info-as-written':               { implementations: [ CSHARP ],     anchor: 'd77-archive-info-as-written' },
-    'archive-redacted-commit-context':       { implementations: [ CSHARP ],     anchor: 'd78-archive-redacted-commit-context' },
-    'archive-other-elements':                { implementations: [ CSHARP ],     anchor: 'd79-archive-other-elements' },
-    'archive-batch-without-checkpoint':      { implementations: [ CSHARP ],     anchor: 'd79-archive-other-elements' },
-    'archive-texts-of-another-type':         { implementations: [ CSHARP ],     anchor: 'd80-archive-texts-of-another-type' },
-    'archive-checkpoint-twice':              { implementations: [ CSHARP ],     anchor: 'd81-archive-checkpoint-twice' },
-    'archive-redaction-below':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd82-archive-redaction-below' },
+    'archive-checkpoint-twice':              { implementations: [ TYPESCRIPT ],     anchor: 'd81-archive-checkpoint-twice' },
+    'archive-erased-statements':             { implementations: [ TYPESCRIPT ], anchor: 'd88-archive-erased-statements' },
+    'archive-erased-last-changes':           { implementations: [ TYPESCRIPT ], anchor: 'd88-archive-erased-statements' },
     'archive-redaction-again':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd83-archive-redaction-again' },
+    'publication-id-control':                { implementations: [ TYPESCRIPT ], anchor: 'd89-publication-id-control' },
     'trust-anchor-url-as-written':           { implementations: [ TYPESCRIPT ], anchor: 'd84-trust-anchor-url-as-written' },
     'trust-anchor-url-user':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd87-trust-anchor-url-user' },
     'network-urls-as-written':               { implementations: [ TYPESCRIPT ], anchor: 'd85-network-urls-as-written' },

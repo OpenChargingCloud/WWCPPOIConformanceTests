@@ -248,6 +248,20 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                         return false;
                     }
                 }
+
+                if (Case["redactedStatements"]?.Value<String>() is String expectedStatements)
+                {
+                    var statements = CanonicalJSON.Serialize(new JObject(
+                                         new JProperty("checkpointPriceStatements",   redacted["checkpointPriceStatements"]),
+                                         new JProperty("checkpointStatusStatements",  redacted["checkpointStatusStatements"])
+                                     ));
+                    if (statements != expectedStatements)
+                    {
+                        Error = "The archived statements of the redacted segment are not the expected ones!";
+                        return false;
+                    }
+                }
+
                 segObj = redacted;
             }
 

@@ -61,7 +61,7 @@ const isDigest   = (value) => typeof value === 'string' && /^[0-9a-f]{64}$/u.tes
 const only       = (value, what, properties) => Object.keys(value).forEach(name => properties.includes(name) || refuse(`${what} must not name the property '${name}'!`));
 
 /** A publication identifier: a trimmed text of 1 to max characters, none of them a control character. */
-const isPublicationId = (value, max) => typeof value === 'string' && value.length >= 1 && value.length <= max && value.trim() === value && !/[\u0000-\u001f]/u.test(value);
+const isPublicationId = (value, max) => typeof value === 'string' && value.length >= 1 && value.length <= max && value.trim() === value && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 
 /** A localized name: at least one text, none of them blank, each under a language. */
 const checkName = (name) => {

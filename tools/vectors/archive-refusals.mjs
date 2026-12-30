@@ -24,9 +24,10 @@ import { changeSetIdOf, commitIdOf } from '../lib/poi.mjs';
 /**
  * What an archive segment (10.6) is refused for, unredacted or redacted, one change of it each, and what is taken at the
  * edges. `segment` is the unredacted segment of the genesis commit and two commits, `redacted` the same with DE*GEF*S2
- * erased from its base and its first commit, `checkpoints` the two of its commits, `makeCheckpoint` signs another one.
+ * erased from its base and its first commit, `checkpoints` the two of its commits, `makeCheckpoint` signs another one,
+ * `statementOf` a price or status statement of an EVSE.
  */
-export function archiveRefusals({ basis, segment, redacted, checkpoints, makeCheckpoint }) {
+export function archiveRefusals({ basis, segment, redacted, checkpoints, makeCheckpoint, statementOf }) {
 
     quoted(SPEC, 'digests, `base.prunedRoamingNetwork` still computes', 'the pruned base of a redacted segment, 10.6');
     quoted(SPEC, 'hashed with `hashAlgorithm`, default the first', 'the hash algorithm of a pruned base not given, 10.6');
@@ -88,8 +89,8 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     whole('another-context',       'Refuses a segment of another @context.', one => { one['@context'] = CONTEXT; }, 'Invalid archive segment @context!');
     whole('without-info',          'Refuses a segment without its info.', one => without(one, 'info'), [ 'Invalid archive segment info!', 'The information of an archive segment must be a JSON object!' ]);
     whole('info-another-context',  'Refuses a segment whose info is of the @context of a segment.', one => { one.info['@context'] = one['@context']; }, 'The JSON-LD context of the information of an archive segment must be');
-    whole('info-number-zero',      'Refuses the segment 0: segments are numbered from 1.', one => { one.info.number = 0; }, "The property 'number' must be a whole number from 1 to 9007199254740991!", 'archive-info-as-written');
-    whole('info-another-size',     'Refuses an info of the size 3 naming two commits.', one => { one.info.size = 3; }, NAMES(2, c2['@id'], 3, c2['@id']), 'archive-info-as-written');
+    whole('info-number-zero',      'Refuses the segment 0: segments are numbered from 1.', one => { one.info.number = 0; }, [ 'The number of an archive segment must be a whole number, beginning with 1!', "The property 'number' must be a whole number from 1 to 9007199254740991!" ]);
+    whole('info-another-size',     'Refuses an info of the size 3 naming two commits.', one => { one.info.size = 3; }, [ 'The size of the archive segment 1 must be the number of its commitIds, 2!', NAMES(2, c2['@id'], 3, c2['@id']) ]);
     whole('info-another-root',     'Refuses a segment whose base commit is not the rootId of its info.', one => { one.info.rootId = c1['@id']; },
           [ 'Archive segment base commit does not match info.rootId and info.fromRevision!', 'Archive segment base commit does not match info rootId / fromRevision!' ]);
     whole('info-another-from-revision', 'Refuses a segment whose base commit is not at the fromRevision of its info.', one => { one.info.fromRevision = 1; },
@@ -99,7 +100,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     whole('info-another-to-revision', 'Refuses a segment whose last commit is not at the toRevision of its info.', one => { one.info.toRevision = 3; }, 'Archive segment does not terminate at info.endId / info.toRevision!');
     whole('info-one-commit-id',    'Refuses a segment of two commits whose info names the last one alone.', one => { one.info.commitIds = [ c2['@id'] ]; one.info.size = 1; },
           [ COUNT, 'Archive segment commits count (2) does not match info.size (1)!' ]);
-    whole('info-archived-at-without-milliseconds', 'Refuses an archivedAt without milliseconds.', one => { one.info.archivedAt = '2026-10-20T12:06:00Z'; }, "The timestamp 'archivedAt'", 'archive-info-as-written');
+    whole('info-archived-at-without-milliseconds', 'Refuses an archivedAt without milliseconds.', one => { one.info.archivedAt = '2026-10-20T12:06:00Z'; }, "The timestamp 'archivedAt'");
 
 
     // ---- Its base
@@ -111,10 +112,10 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     whole('base-without-commit',   'Refuses a base without its commit.', one => { delete one.base.commit; }, [ BASE, 'must be a JSON object!' ]);
     whole('base-without-network',  'Refuses a base of its commit alone.', one => { delete one.base.roamingNetwork; }, EITHER);
     whole('base-another-network',  'Refuses a base whose roaming network is not the one of its commit.', one => { one.base.roamingNetwork.name.en = 'Another Name'; }, 'Archive segment base roamingNetwork does not match base commit ETags!');
-    erased('base-unknown-hash-algorithm',  'Refuses a pruned base of the hash algorithm md5.', one => { one.base.hashAlgorithm = 'md5'; }, [ 'Invalid prunedRoamingNetwork in archive segment base!', "Redacted archive segment base requires a valid 'hashAlgorithm'!" ]);
+    erased('base-unknown-hash-algorithm',  'Refuses a pruned base of the hash algorithm md5.', one => { one.base.hashAlgorithm = 'md5'; }, "Redacted archive segment base requires a valid 'hashAlgorithm'!");
     erased('base-another-hash-algorithm',  'Refuses a pruned base of the hash algorithm sha512, which its commit names no effectiveTree ETag of.', one => { one.base.hashAlgorithm = 'sha512'; },
            [ 'its audit path must be an array of lowercase hexadecimal digests of sha512!', 'must be 128 lowercase hexadecimal digits!' ]);
-    erased('base-hash-algorithm-null', 'Refuses a pruned base of the hashAlgorithm null: null is not left out.', one => { one.base.hashAlgorithm = null; }, "Redacted archive segment base requires a valid 'hashAlgorithm'!", 'archive-hash-algorithm-null');
+    erased('base-hash-algorithm-null', 'Refuses a pruned base of the hashAlgorithm null: null is not left out.', one => { one.base.hashAlgorithm = null; }, "Redacted archive segment base requires a valid 'hashAlgorithm'!");
     erased('base-pruned-text',     'Refuses a pruned base that is a text.', one => { one.base.prunedRoamingNetwork = 'x'; }, [ 'Invalid prunedRoamingNetwork in archive segment base!', 'Archive segment base prunedRoamingNetwork must be a JSON object!' ]);
 
     taken('pruned-base-without-hash-algorithm', 'Verifies a pruned base giving no hashAlgorithm: it is the one of the first effectiveTree ETag of its commit, sha256.',
@@ -158,7 +159,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
 
     stub('with-signatures',      'Refuses a redacted commit giving signatures, an empty array.', one => { one.signatures = []; }, `Redacted commit '${c1['@id']}' must omit changeSet and signatures!`);
     stub('unknown-property',     'Refuses a redacted commit naming a property it does not have.', one => { one.note = 'x'; }, "A redacted archive commit must not name the property 'note'!");
-    stub('another-context',      'Refuses a redacted commit of another @context.', one => { one['@context'] = one['@context'].replace('/v3', '/v2'); }, 'Invalid @context on redacted archived commit!', 'archive-redacted-commit-context');
+    stub('another-context',      'Refuses a redacted commit of another @context.', one => { one['@context'] = one['@context'].replace('/v3', '/v2'); }, 'Invalid @context on redacted archived commit!');
     stub('another-id',           'Refuses a redacted commit of another @id than its info names.', one => { one['@id'] = c2['@id']; }, [ STUB, `Redacted commit @id '${c2['@id']}' does not match info.commitIds[0]!` ]);
     stub('another-network',      'Refuses a redacted commit of another roaming network.', one => { one.roamingNetworkId = 'rn-other'; }, 'Redacted commit roamingNetworkId mismatch!');
     stub('revision-two',         'Refuses a redacted commit of the revision 2 after the root of the revision 0.', one => { one.revision = 2; }, `Redacted commit '${c1['@id']}' revision mismatch!`);
@@ -166,7 +167,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     stub('another-parent',       'Refuses a redacted commit whose parent is not the commit before it.', one => { one.parentIds = [ c2['@id'] ]; }, `Redacted commit '${c1['@id']}' parentIds do not reference previous commit!`);
     stub('no-parents',           'Refuses a redacted commit of no parents.', one => { one.parentIds = []; }, `Redacted commit '${c1['@id']}' parentIds do not reference previous commit!`);
     stub('without-parents',      'Refuses a redacted commit without its parentIds.', one => without(one, 'parentIds'), [ `Redacted commit '${c1['@id']}' parentIds do not reference previous commit!`, 'Redacted commit parentIds must be a JSON array!' ]);
-    stub('parent-number',        'Refuses a redacted commit naming the number 1 as a parent beside the commit before it.', one => { one.parentIds.push(1); }, "The property 'p' must be a text!", 'archive-other-elements');
+    stub('parent-number',        'Refuses a redacted commit naming the number 1 as a parent beside the commit before it.', one => { one.parentIds.push(1); }, [ `The parentIds of redacted commit '${c1['@id']}' must be texts!`, "The property 'p' must be a text!" ]);
     stub('no-etags',             'Refuses a redacted commit of no ETags.', one => { one.eTags = []; }, [ 'Commit eTags must be non-empty!', `Redacted commit '${c1['@id']}' must carry hex eTags!` ]);
     stub('without-etags',        'Refuses a redacted commit without its eTags.', one => without(one, 'eTags'), [ STUB, 'Redacted commit eTags must be a JSON array!' ]);
     stub('etag-in-base64',       'Refuses a redacted commit giving an ETag in Base64.', one => { one.eTags[0] = [ 'json', 'sha256', 'base64', Buffer.from(one.eTags[0][3], 'hex').toString('base64') ]; }, "must be written in hex, not in 'base64'");
@@ -193,8 +194,8 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     marker('entity-type-space',           'Refuses a redaction of an entity whose type is a space.', one => { one.entities[0].entityType = ' '; }, REFERENCE);
     marker('entity-without-id',           'Refuses a redaction of an entity without its identification.', one => { delete one.entities[0].entityId; }, [ REFERENCE, TEXT('entityId') ]);
     marker('entity-id-empty',             'Refuses a redaction of an entity of an empty identification.', one => { one.entities[0].entityId = ''; }, REFERENCE);
-    marker('entity-id-number',            'Refuses a redaction of an entity whose identification is a number.', one => { one.entities[0].entityId = 2; }, TEXT('entityId'), 'archive-texts-of-another-type');
-    marker('entity-type-object',          'Refuses a redaction of an entity whose type is an object.', one => { one.entities[0].entityType = {}; }, TEXT('entityType'), 'archive-texts-of-another-type');
+    marker('entity-id-number',            'Refuses a redaction of an entity whose identification is a number.', one => { one.entities[0].entityId = 2; }, TEXT('entityId'));
+    marker('entity-type-object',          'Refuses a redaction of an entity whose type is an object.', one => { one.entities[0].entityType = {}; }, TEXT('entityType'));
     marker('reason-empty',                'Refuses a redaction for an empty reason.', one => { one.reason = ''; }, REASON);
     marker('reason-number',               'Refuses a redaction whose reason is the number 17.', one => { one.reason = 17; }, [ REASON, TEXT('reason') ]);
 
@@ -202,15 +203,18 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     // ---- The checkpoints given: each covers the commits since the one before
 
     /** A checkpoint of a commit the segment does not hold. */
+    const TWICE     = (checkpoint) => `The checkpoint '${checkpoint['@id']}' is given more than once!`;
     const elsewhere = makeCheckpoint({ ...without(cp1, '@id', 'signatures', 'commits'), sequence: 7, commitId: 'a'.repeat(64), revision: 40, commits: cp1.commits });
 
     taken('first-checkpoint-alone',   'Verifies the redacted segment against its first checkpoint alone: it proves the one redacted commit.', given(redacted, { checkpoints: [ canonical(cp0) ] }), resultOf({ verifiedCheckpointIds: [ cp0['@id'] ] }));
     taken('checkpoints-out-of-order', 'Verifies the redacted segment against its checkpoints, the last one first.', given(redacted, { checkpoints: [ canonical(cp1), canonical(cp0) ] }), resultOf());
     taken('checkpoint-elsewhere',     'Verifies the redacted segment given a checkpoint of a commit it does not hold beside its own.', given(redacted, { checkpoints: [ cp0, cp1, elsewhere ].map(checkpoint => canonical(checkpoint)) }), resultOf());
-    taken('checkpoint-elsewhere-twice', 'Verifies the redacted segment given a checkpoint of a commit it does not hold twice beside its own.', given(redacted, { checkpoints: [ cp0, cp1, elsewhere, elsewhere ].map(checkpoint => canonical(checkpoint)) }), resultOf(), 'archive-checkpoint-twice');
 
     ofRedacted('second-checkpoint-alone', 'Refuses the redacted segment given its second checkpoint alone: it proves the second commit, not both.', given(redacted, { checkpoints: [ canonical(cp1) ] }), `Checkpoint '${cp1['@id']}' commits size 1 does not match segment slice size 2!`);
-    ofRedacted('checkpoint-twice',        'Refuses the redacted segment given its first checkpoint twice.', given(redacted, { checkpoints: [ cp0, cp0, cp1 ].map(checkpoint => canonical(checkpoint)) }), `Checkpoint '${cp0['@id']}' commits size 2 does not match segment slice size 1!`);
+    ofRedacted('checkpoint-twice',        'Refuses the redacted segment given its first checkpoint twice.', given(redacted, { checkpoints: [ cp0, cp0, cp1 ].map(checkpoint => canonical(checkpoint)) }),
+               [ TWICE(cp0), `Checkpoint '${cp0['@id']}' commits size 2 does not match segment slice size 1!` ]);
+    ofRedacted('checkpoint-elsewhere-twice', 'Refuses the redacted segment given a checkpoint of a commit it does not hold twice beside its own.', given(redacted, { checkpoints: [ cp0, cp1, elsewhere, elsewhere ].map(checkpoint => canonical(checkpoint)) }),
+               TWICE(elsewhere), 'archive-checkpoint-twice');
 
 
     // ---- The statements archived of a checkpoint, of prices and of status alike
@@ -229,11 +233,11 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
 
         whole(`${kind}-batches-empty`,          `Refuses a segment giving ${list} as an empty array: they are omitted when empty.`, one => { one[list] = []; }, `${list} must be a non-empty array when present!`);
         whole(`${kind}-batches-object`,         `Refuses a segment giving ${list} as an object.`, one => { one[list] = one[list][0]; }, [ `${list} must be a non-empty array when present!`, `${list} must be a JSON array!` ]);
-        whole(`${kind}-batch-text`,             `Refuses a segment giving a text beside a batch of ${field}.`, one => { one[list].push('x'); }, `An archived ${field} entry must be a JSON object!`, 'archive-other-elements');
-        whole(`${kind}-batch-without-checkpoint`, `Refuses a batch of ${field} not telling its checkpoint.`, batch(one => without(one, 'checkpointId')), TEXT('checkpointId'), 'archive-batch-without-checkpoint');
+        whole(`${kind}-batch-text`,             `Refuses a segment giving a text beside a batch of ${field}.`, one => { one[list].push('x'); }, `An archived ${field} entry must be a JSON object!`);
+        whole(`${kind}-batch-without-checkpoint`, `Refuses a batch of ${field} not telling its checkpoint.`, batch(one => without(one, 'checkpointId')), TEXT('checkpointId'));
         whole(`${kind}-batch-without-statements`, `Refuses a batch without its ${field}.`, batch(one => without(one, field)), [ ENTRY(cp0['@id']), `Archived ${field} must be a JSON array!` ]);
         whole(`${kind}-batch-of-no-statements`, `Refuses a batch of no ${field}.`, batch(one => { one[field] = []; }), [ ENTRY(cp0['@id']), `Archived ${field} for checkpoint '${cp0['@id']}' must be non-empty!` ]);
-        whole(`${kind}-statement-text`,         `Refuses a batch giving a text beside one of its ${field}.`, batch(one => { one[field].push('x'); }), 'must be a JSON object!', 'archive-other-elements');
+        whole(`${kind}-statement-text`,         `Refuses a batch giving a text beside one of its ${field}.`, batch(one => { one[field].push('x'); }), 'must be a JSON object!');
         whole(`${kind}-batch-of-another-checkpoint`, `Refuses ${field} given as those of the second checkpoint, which names none.`, batch(one => { one.checkpointId = cp1['@id']; }), `Archived ${field} root mismatch for checkpoint '${cp1['@id']}'!`);
 
     }
@@ -310,10 +314,10 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     const STATION_NAMED = changed(STATION_ADDED, one => { poolIn(one).chargingStations[2].name = { en: 'Garage of Jane Doe' }; });
     const stationNamed  = commitAfter(stationAdded, STATION_NAMED, { kind: 'UpdateProperty', entityType: 'ChargingStation', entityId: station['@id'], propertyName: 'name', newValue: { en: 'Garage of Jane Doe' } });
 
-    redacts('station-below-the-pool',     'Redacts the charging pool DE*GEF*P1, and with it the commit removing its station DE*GEF*S2, which holds the whole station as its oldValue.', [ c1 ], [ POOL ], [ c1 ], 'archive-redaction-below');
-    redacts('station-below-the-operator', 'Redacts the operator DE*GEF, and with it the commit removing a station of its charging pool: two levels below.', [ c1 ], [ { entityType: 'ChargingStationOperator', entityId: 'DE*GEF' } ], [ c1 ], 'archive-redaction-below');
-    redacts('evse-below-the-station',     'Redacts the charging station DE*GEF*S1, and with it the commit changing its EVSE DE*GEF*E1*1: the change names no parent, the version before the commit has it below the station.', [ evseChanged ], [ S1 ], [ evseChanged ], 'archive-redaction-below');
-    redacts('station-added-below-the-pool', 'Redacts the charging pool DE*GEF*P1, and with it the commit adding the station DE*GEF*S3 to it and the one naming that station, which the base does not have.', [ stationAdded, stationNamed ], [ POOL ], [ stationAdded, stationNamed ], 'archive-redaction-below');
+    redacts('station-below-the-pool',     'Redacts the charging pool DE*GEF*P1, and with it the commit removing its station DE*GEF*S2, which holds the whole station as its oldValue.', [ c1 ], [ POOL ], [ c1 ]);
+    redacts('station-below-the-operator', 'Redacts the operator DE*GEF, and with it the commit removing a station of its charging pool: two levels below.', [ c1 ], [ { entityType: 'ChargingStationOperator', entityId: 'DE*GEF' } ], [ c1 ]);
+    redacts('evse-below-the-station',     'Redacts the charging station DE*GEF*S1, and with it the commit changing its EVSE DE*GEF*E1*1: the change names no parent, the version before the commit has it below the station.', [ evseChanged ], [ S1 ], [ evseChanged ]);
+    redacts('station-added-below-the-pool', 'Redacts the charging pool DE*GEF*P1, and with it the commit adding the station DE*GEF*S3 to it and the one naming that station, which the base does not have.', [ stationAdded, stationNamed ], [ POOL ], [ stationAdded, stationNamed ]);
     redacts('sibling-alone',              'Redacts the charging station DE*GEF*S1 alone: the commit removing DE*GEF*S2 beside it stays.', [ c1 ], [ S1 ], []);
     redacts('evse-of-a-removed-station',  'Redacts the EVSE DE*GEF*E2*1, and with it the commit removing its station, which holds it.', [ c1 ], [ { entityType: 'EVSE', entityId: 'DE*GEF*E2*1' } ], [ c1 ]);
 
@@ -328,13 +332,97 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     again('the-same',         'Redacts DE*GEF*S2 of a segment it is erased from already: the segment stays valid.', S2);
     again('nothing',          'Redacts a charging station a redacted segment does not hold: the segment stays valid.', { entityType: 'ChargingStation', entityId: 'DE*GEF*S7' });
 
+
+    // ---- The archived statements of what is erased: at its place in the batch of its checkpoint, which stays proven, its digest
+
+    quoted(SPEC, "`{ \"digest\": \"…\", \"redacted\": { \"erasedAt\": \"…\", \"entities\": [ … ], \"reason\"?: \"…\" } }`: its digest (12.2, 12.6) in", 'an erased statement, 10.6');
+    quoted(SPEC, 'the root of the checkpoint still proves every other statement of the batch', 'what proves the other statements, 10.6');
+    quoted(SPEC, 'claim. A checkpoint given twice MUST be refused.', 'that a checkpoint given twice is refused, 10.6');
+
+    const E1       = { entityType: 'EVSE', entityId: 'DE*GEF*E1*1' };
+    const KINDS    = [ [ 'price',  'checkpointPriceStatements',  'priceStatements',  'priceStatement'  ],
+                       [ 'status', 'checkpointStatusStatements', 'statusStatements', 'statusStatement' ] ];
+    const digestOf = (statement) => hashOf('sha256')(utf8(canonical(without(statement, 'value')))).toString('hex');
+    const ERASED   = '2026-10-20T12:10:00.000Z';
+    const erasedOf = (statement, target) => ({ digest: digestOf(statement), redacted: { erasedAt: ERASED, entities: [ target ] } });
+
+    // Statements of three EVSEs, two of DE*GEF*S1, one of DE*GEF*S2: in the order of the tree, by the identifications of the EVSEs.
+    const EVSEs      = [ 'DE*GEF*E1*1', 'DE*GEF*E1*3', 'DE*GEF*E2*1' ];
+    const statements = Object.fromEntries(KINDS.map(([ kind ]) => [ kind, EVSEs.map(id => statementOf(kind, id)) ]));
+    const treeOf     = (list) => ({ '@merkleRoot': mth(hashOf('sha256'), list.map(statement => Buffer.from(digestOf(statement), 'hex'))).toString('hex'), '@size': list.length });
+    const cpOfThree  = makeCheckpoint({ ...without(cp0, '@id', 'signatures'), priceStatements: treeOf(statements.price), statusStatements: treeOf(statements.status) });
+    const batchesOf  = (change) => Object.fromEntries(KINDS.map(([ kind, list, field ]) => [ list, [ { checkpointId: cpOfThree['@id'], [field]: change(statements[kind]) } ] ]));
+    const ofThree    = (change = (list) => list, one = alone(c1)) => ({ ...one, ...batchesOf(change) });
+    const besides    = { checkpoints: [ canonical(cpOfThree) ] };
+    const THREE      = { verifiedCheckpointIds: [ cpOfThree['@id'] ] };
+
+    // What the batches hold once redacted is told by the vector (`redactedStatements`): that nothing was erased of them shows in no count.
+    const erases = (id, description, target, change, result, name, given = ofThree()) =>
+        taken(`redacted-statements-${id}`, description, { segment: canonical(given), ...besides, redactTargets: [ target ], erasedAt: ERASED, redactedStatements: canonical(batchesOf(change)) }, resultOf({ ...THREE, ...result }), name);
+    const NONE = { redactedCommitIds: [] };
+
+    erases('of-an-evse',      'Redacts the EVSE DE*GEF*E1*1, and with it its price and its status statement, of each of which the digest stays at its place.', E1,
+           ([ one, two, three ]) => [ erasedOf(one, E1), two, three ], NONE, 'archive-erased-statements');
+    erases('below-a-station', 'Redacts the charging station DE*GEF*S1, and with it the statements of its two EVSEs, each naming the station as what was to be erased.', S1,
+           ([ one, two, three ]) => [ erasedOf(one, S1), erasedOf(two, S1), three ], NONE, 'archive-erased-statements');
+    erases('below-the-pool',  'Redacts the charging pool DE*GEF*P1, and with it every statement of the checkpoint: its root proves their digests.', POOL,
+           (list) => list.map(one => erasedOf(one, POOL)), {}, 'archive-erased-statements');
+    erases('given-in-another-order', 'Redacts the charging station DE*GEF*S2 of a segment giving its statements the last one first: once one is erased, they are in the order of the tree.', S2,
+           ([ one, two, three ]) => [ one, two, erasedOf(three, S2) ], {}, 'archive-erased-statements', ofThree(list => [ ...list ].reverse()));
+    erases('of-nothing-erased', 'Redacts a charging station the segment does not hold: its statements stay as they were.', { entityType: 'ChargingStation', entityId: 'DE*GEF*S7' },
+           (list) => list, { ...NONE, baseRedacted: false });
+
+    // A segment giving the statements of DE*GEF*E1*1 erased, verified as it is.
+    const withErased = (kind, change) => {
+        const one   = ofThree(([ first, ...others ]) => [ erasedOf(first, E1), ...others ]);
+        const index = KINDS.find(([ of ]) => of === kind);
+        return change === undefined ? one : changed(one, copy => { const batch = copy[index[1]][0]; batch[index[2]] = change(batch[index[2]], batch) ?? batch[index[2]]; });
+    };
+    const erasedGiven = (kind, change, more = besides) => ({ segment: canonical(withErased(kind, change)), ...more });
+
+    taken('erased-statements', 'Verifies a segment giving the statements of an EVSE erased: the root of its checkpoint is of their digests and of the other statements.',
+          erasedGiven(), resultOf({ ...UNREDACTED, ...THREE }), 'archive-erased-statements');
+
+    for (const [ kind, , field, name ] of KINDS) {
+
+        const words   = `${kind} statement`;
+        const refuses = (id, description, change, reason, more) => vectors.push({
+            id: `lifecycle-archive-refused-erased-${kind}-${id}`, description, basis, expected: 'refused', reason, requires: [ 'erasedStatements' ], ...erasedGiven(kind, change, more), control: erasedGiven() });
+        const first   = (change) => (list) => { list[0] = change(list[0]) ?? list[0]; };
+        const mark    = (change) => first(one => { one.redacted = change(one.redacted) ?? one.redacted; });
+        const DIGEST  = `The digest of an erased ${words} must be 64 lowercase hexadecimal digits!`;
+        const ROOT    = `Archived ${field} root mismatch for checkpoint '${cpOfThree['@id']}'!`;
+
+        refuses('digest-upper-case',  `Refuses an erased ${words} whose digest is in upper case.`,                 first(one => { one.digest = one.digest.toUpperCase(); }), DIGEST);
+        refuses('digest-short',       `Refuses an erased ${words} whose digest lacks a digit.`,                    first(one => { one.digest = one.digest.slice(1); }), DIGEST);
+        refuses('without-digest',     `Refuses an erased ${words} without its digest.`,                            first(one => without(one, 'digest')), DIGEST);
+        refuses('another-digest',     `Refuses an erased ${words} of another digest: the root of the checkpoint is not of it.`, first(one => { one.digest = 'a'.repeat(64); }), ROOT);
+        refuses('unknown-property',   `Refuses an erased ${words} still telling its EVSE.`,                        first(one => { one.entityId = 'DE*GEF*E1*1'; }), `An erased ${words} must not name the property 'entityId'!`);
+        refuses('marker-text',        `Refuses an erased ${words} whose redaction is a text.`,                     mark(() => 'x'), `The redaction marker of an erased ${words} must be a JSON object!`);
+        refuses('marker-unknown-property', `Refuses an erased ${words} telling who erased it.`,                    mark(one => { one.by = 'x'; }), "A statement redaction marker must not name the property 'by'!");
+        refuses('marker-no-entities', `Refuses an erased ${words} of no entities.`,                                mark(one => { one.entities = []; }), ENTITIES);
+        refuses('elsewhere',          `Refuses an erased ${words} given behind the others, not at its place in the tree.`, (list) => [ ...list.slice(1), list[0] ], ROOT);
+        refuses('others-out-of-order', `Refuses a batch holding an erased ${words} whose others are not in the order of the tree.`, ([ one, two, three ]) => [ one, three, two ], `The archived ${field} for checkpoint '${cpOfThree['@id']}' are not in the order of its tree!`);
+        refuses('named-twice',        `Refuses a batch naming an erased ${words} twice.`,                          (list) => [ list[0], ...list ], `The archived ${field} for checkpoint '${cpOfThree['@id']}' name a statement twice!`);
+        refuses('and-given',          `Refuses a batch giving a ${words} beside its erasure.`,                     (list) => [ list[0], statements[kind][0], ...list.slice(1) ], `The archived ${field} for checkpoint '${cpOfThree['@id']}' name a statement twice!`);
+        refuses('of-a-checkpoint-not-given', `Refuses an erased ${words} of a checkpoint not given beside: nothing tells its digest from an invented one.`,
+                (list, batch) => { batch.checkpointId = elsewhere['@id']; }, `Every erased ${words} in an archive segment must be proven by the root of its checkpoint!`);
+
+    }
+
+    // What a server keeps of when an effective content last changed (9.2) names what is erased: it is left out with it.
+    quoted(SPEC, '`effectiveLastChanges` of what is erased are left out.', 'the floors of what is erased, 10.6');
+    const floorOf = (target) => ({ ...target, lastChange: '2026-10-01T00:00:00.000Z' });
+    taken('redacted-effective-last-changes', 'Redacts DE*GEF*S2 of a segment whose base names its effectiveLastChange, and that of DE*GEF*S1: it is left out.',
+          redact(changed(segment, one => { one.base.effectiveLastChanges = [ floorOf(S1), floorOf(S2) ]; }), [ S2 ]), resultOf(), 'archive-erased-last-changes');
+
     // A base of the tree hash algorithm sha384 alone, its hashAlgorithm not given: the default is the one its commit names.
     const network384 = { ...segment.base.roamingNetwork, treeHashAlgorithms: [ 'sha384' ] };
     const root384    = commitOf(one => { one.eTags = eTagsOf(network384); }, root);
     const commit384  = commitOf(one => { one.parentIds = [ root384['@id'] ]; });
     taken('pruned-base-of-sha384-without-hash-algorithm', 'Verifies a base given as prunedRoamingNetwork, nothing erased, without its hashAlgorithm: it is the one of the first effectiveTree ETag of its commit, sha384.',
           { segment: canonical(alone(commit384, { commit: root384, prunedRoamingNetwork: network384 })), checkpoints: [] },
-          { segmentNumber: 1, baseRedacted: true, redactedCommitIds: [], verifiedCheckpointIds: [], archivedPriceCheckpointCount: 0, archivedStatusCheckpointCount: 0 }, 'archive-hash-algorithm-default-of-the-commit');
+          { segmentNumber: 1, baseRedacted: true, redactedCommitIds: [], verifiedCheckpointIds: [], archivedPriceCheckpointCount: 0, archivedStatusCheckpointCount: 0 });
 
     return vectors;
 

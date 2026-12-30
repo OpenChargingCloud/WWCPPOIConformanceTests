@@ -190,6 +190,11 @@ function runArchiveCase(c: LifecycleArchiveCase): JSONObject {
             if (baseText.includes(t.entityId))
                 throw new Error(`Redacted base still contains erased entity '${t.entityId}'!`);
         }
+        if (c.redactedStatements !== undefined) {
+            const statements = Object.fromEntries([ 'checkpointPriceStatements', 'checkpointStatusStatements' ].map(name => [ name, redacted[name] ?? null ]));
+            if (canonicalJSON(statements) !== c.redactedStatements)
+                throw new Error('The archived statements of the redacted segment are not the expected ones!');
+        }
         segment = redacted;
     }
 

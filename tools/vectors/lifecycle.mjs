@@ -1003,6 +1003,10 @@ export function lifecycleVectors() {
             redacted:       preRedactedSegment,
             checkpoints:    [ cp0Json, cp1Json ],
             makeCheckpoint: (content) => signCheckpoint(content, '2026-10-20T12:05:00.000Z'),
+            statementOf:    (kind, entityId) => {
+                const unsigned = { ...(kind === 'price' ? psUnsigned : ssUnsigned), entityId };
+                return { ...unsigned, value: gefSig.sign(canonical(unsigned)) };
+            },
         }),
     ];
 

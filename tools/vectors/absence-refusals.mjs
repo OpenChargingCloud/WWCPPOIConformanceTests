@@ -30,7 +30,7 @@ import { quoted } from '../lib/io.mjs';
 export function absenceRefusals({ basis, network, makeProof, partial, pruned, pathToS1 }) {
 
     quoted(SPEC, 'target `@id` spellings (`targetIds`, 1 to 16 non-empty strings', 'how many targets a proof of absence takes, 14.12');
-    quoted(SPEC, '`childArray` is a complete `JArray` (whose children\'s `@id`s are in strict ordinal order) and contains no element', 'the rule of a complete child array, 14.12');
+    quoted(SPEC, '`childArray` is a complete `JArray` (whose children\'s `@id`s are in strict ordinal order), also an empty one, and', 'the rule of a complete child array, 14.12');
     quoted(SPEC, 'one is `{"@merkleRoot": "<hex of H(\\"\\")>", "@size": 0}`', 'the skeleton of an empty child array, 8.2');
 
     const vectors = [];
@@ -124,7 +124,7 @@ export function absenceRefusals({ basis, network, makeProof, partial, pruned, pa
     refused('path-unknown-array-below-absent', 'Refuses a path going on through an unknown child array below the absent charging pool DE*GEF*P9.', query({ path: beyondP9({ childArray: 'brands' }) }), [ "Unknown child array 'brands' at path depth 2!", "Unknown child array 'brands' on kind 'chargingPool'!" ], undefined, absentP9);
     refused('path-empty-id-below-absent',     'Refuses a path going on to a charging station without an @id below the absent charging pool DE*GEF*P9.', query({ path: beyondP9({ id: '' }) }), [ "Unknown child array 'chargingStations' at path depth 2!", STEP ], undefined, absentP9);
     refused('path-untrimmed-id-below-absent', 'Refuses a path going on to a charging station with a space behind its @id below the absent charging pool DE*GEF*P9: the rest of the request is checked all the same, as above it.',
-            query({ path: beyondP9({ id: 'DE*GEF*S1 ' }) }), STEP, 'absence-path-below-absent-ancestor', absentP9);
+            query({ path: beyondP9({ id: 'DE*GEF*S1 ' }) }), STEP, undefined, absentP9);
     refused('path-station-twice',             'Refuses a path through charging stations naming DE*GEF*S1 twice, the EVSE asked for only at the second: what is absent of one of them is not absent.',
             query({ net: changed(net => {
                 poolOf(net).chargingStations = [ stationOf(net), { ...stationOf(net), EVSEs: [ { ...stationOf(net).EVSEs[0], '@id': ABSENT } ] } ];
@@ -139,7 +139,7 @@ export function absenceRefusals({ basis, network, makeProof, partial, pruned, pa
     refused('network-without-id',      'Refuses the proof of a roaming network without an @id.', query({ net: without(network, '@id') }),
             [ "Absence proof names roaming network '', expected 'rn-life'!", "Absence proof roamingNetwork '@id' does not match 'rn-life'!" ]);
     refused('network-id-number',       "Refuses the proof of a roaming network whose @id is the number 1, asked for as the one of '1'.", query({ net: { ...network, '@id': 1 }, roamingNetworkId: '1' }),
-            "Absence proof roamingNetwork '@id' does not match '1'!", 'absence-network-id-number');
+            "Absence proof roamingNetwork '@id' does not match '1'!");
     refused('etag-of-another-format',  'Refuses the json ETag of the version in place of its effectiveTree ETag.', { ...whole, expectedETag: `json:sha256:hex:${effectiveTreeOf(network, 'sha256')}` },
             'must be an effectiveTree ETag!');
 
