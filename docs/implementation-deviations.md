@@ -2498,8 +2498,20 @@ What is erased can so be read on in the commits, unless every child is named by 
 
 **Decided** (Achim, 2026-12-30): erasing an entity erases all below it, in the commits as well ([D82](#d82-archive-redaction-below)). The vectors read it so: a commit
 touches what is erased where it touches an entity that is below it, at any depth, in the version before the commit or in the one after it, whether the change names its
-parent or not. 10.6 does not say so yet. A redacted commit goes on naming the entity asked for; no vector looks at that. Still open: what is to become of the archived
-price and status statements of an entity erased or below one, which stay as they are; the root of a checkpoint needs their digests alone.
+parent or not. 10.6 does not say so yet. A redacted commit goes on naming the entity asked for; no vector looks at that.
+
+**Decided as well** (Achim, 2026-12-30): the archived price and status statements of an entity erased, or of one below it, are erased too. Today both leave them as
+they are, and there is no writing for it: 10.6 has every statement of a batch in full, so no vector can ask for it yet, and D82 does not cover it. What a writing
+has to keep:
+
+- the root of a checkpoint (12.3, 12.6) is made of the 32 bytes of the digest of each statement, in the order of entity types, identifications and sequences. A
+  statement erased would so be its `digest` with a `redacted` marker as that of a commit, at its place in the batch: the order of an erased one can not be calculated any
+  more, that of the others can still be checked. This is a proposal, not decided;
+- the digest of an erased statement goes on being the `previous` of the next one of its entity, and `GET …/{digest}/proof` can no longer give the statement.
+
+A digest is no anonymous rest. A status statement holds an entity, a few possible states, times to the millisecond, a sequence and the digest before, nothing random but in a reservation,
+and its digest is calculated without its signature: who knows the rest can try the times and compare. The same holds, less so, for the identification of a redacted
+commit. Leaving out the digests as well would take the check against the checkpoint from every other statement of the batch. Open: whether the digest is kept.
 
 Also read in the code, without a vector as 10.6 does not say: a `base` or a batch of archived statements naming a property POI does not know is refused by WWCP_POI.TS and
 taken by WWCP_POI3; both refuse one of the segment, of a redacted commit and of its marker.
