@@ -101,13 +101,14 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             {
 
                 // A known deviation is pinned: the day it is gone, this turns red and the marker is removed in the generator.
-                // Neither taken nor refused, but ended by an exception, is a deviation as well.
+                // Ended by an exception, or taken with another result, is a deviation as well.
                 String? found;
                 Boolean asExpected;
                 try
                 {
-                    var taken   = Runner(Vector, out _, out found);
-                    asExpected  = taken == (expected == "accepted");
+                    var taken   = Runner(Vector, out var result, out found);
+                    asExpected  = taken == (expected == "accepted") &&
+                                  (!taken || CanonicalJSON.Serialize(result!) == CanonicalJSON.Serialize((JObject) Vector["result"]!));
                 }
                 catch (Exception exception)
                 {

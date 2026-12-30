@@ -104,6 +104,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D79](#d79-archive-other-elements) | What is no object, or names no checkpoint, is passed over in an archive segment | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-parent-number`, `-price-batch-text`, `-price-batch-without-checkpoint`, `-price-statement-text`, `-status-batch-text`, `-status-batch-without-checkpoint`, `-status-statement-text` | medium | new |
 | [D80](#d80-archive-texts-of-another-type) | What was redacted is named by a number, or by an object, which throws | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-marker-entity-id-number`, `-marker-entity-type-object` | low | new |
 | [D81](#d81-archive-checkpoint-twice) | A checkpoint given twice beside an archive segment throws | WWCP_POI3 | `lifecycle-archive-checkpoint-elsewhere-twice` | low | new |
+| [D82](#d82-archive-redaction-below) | Redacting an entity leaves the commits that touch what is below it | both | `lifecycle-archive-redacted-station-below-the-pool`, `-station-below-the-operator`, `-evse-below-the-station`, `-station-added-below-the-pool` | **high** (GDPR) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -149,10 +150,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2861 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2867 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69, the 3 of D70 and the 23 of D71 to D81 (see
+- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69, the 3 of D70 and the 27 of D71 to D82 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -170,7 +171,7 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63), and
 [O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read, decided since (D68 to D70), and
 [O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999, and
-[O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases.
+[O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases, decided since (D82).
 
 
 <a id="d1-lenient-json"></a>
@@ -1952,6 +1953,20 @@ already been added." WWCP_POI.TS verifies the segment.
 **Why it matters:** low, but as with [D80](#d80-archive-texts-of-another-type): a `TryVerify` that throws. If a checkpoint given twice is to be refused, as a trusted archive
 does (10.6), 10.6 has to say so here as well.
 
+<a id="d82-archive-redaction-below"></a>
+## D82. Redacting an entity leaves the commits that touch what is below it
+
+**Vectors:** of `poi-lifecycle.json`, redacting the charging pool DE*GEF*P1 or the operator DE*GEF, where a commit removes a station of that pool
+(`lifecycle-archive-redacted-station-below-the-pool`, `-station-below-the-operator`), the charging station DE*GEF*S1, where a commit changes its EVSE without naming
+the station (`-evse-below-the-station`), and that pool, where one commit adds a station to it and the next one names the station (`-station-added-below-the-pool`).
+Decided (Achim, 2026-12-30, [O15](#o15-erasing-with-children)): what is erased is erased with all below it. Not redacted is a commit that touches a sibling alone
+(`-sibling-alone`), which both keep.
+
+**Where:** `ArchiveSegmentRedactor.TryRedact` of WWCP_POI3 and `redactArchiveSegment` of WWCP_POI.TS look for the entity itself in a change, and for its `@id` in
+`oldValue` and `newValue`, not at the parent a change names nor at the place of the entity it changes. Each of these commits stays as it was.
+
+**Why it matters:** high: who erases a private charging pool for its owner takes it as erased, while the archive still gives its stations with all they hold.
+
 
 ## What both do alike
 
@@ -1991,7 +2006,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   and the refusal of what is asked for, of parties, groups and offers that are none, out of order, given twice or of another owner, of a station not given completely
   or twice, of time zones and tariffs, of offers overlapping, naming what they must not or a group not given, and of an absence not proven, in the same words;
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors but the 4 of D71 to D74; 14.12) and archive segments, redacted or not
-  (`archiveSegments`, 107 vectors but the 19 of D75 to D81; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
+  (`archiveSegments`, 113 vectors but the 23 of D75 to D82; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
   Succession, WWCP_POI `bec7f08` and `5219653`): Alpha alone, Beta and Gamma joining, Gamma leaving, against the keys
@@ -2476,11 +2491,15 @@ Found with the vectors of archive segments (2026-12-30), in both alike. SPECIFIC
 personal data can be erased (GDPR Art. 17). Both take a commit as touching it where a change names the entity itself, or holds its `@id` as that of an entity in
 `oldValue` or `newValue`. In `base` an erased entity goes with all its children. Not so in the commits: redacting the charging pool DE*GEF*P1 of the segment of
 `poi-lifecycle.json` erases it with its stations from `base`, but no commit is redacted, though the first one removes its station DE*GEF*S2 - the commit names the pool
-as `parentEntityId` and holds the whole station as `oldValue` (tried with WWCP_POI.TS, read in WWCP_POI3). The same with the operator DE*GEF, whose archived price
+as `parentEntityId` and holds the whole station as `oldValue`. The same with the operator DE*GEF, whose archived price
 statements stay as well.
 
-What is erased can so be read on in the commits, unless every child is named by whoever redacts. Open: whether 10.6 is to say that erasing an entity erases what
-is below it, also in the commits naming it as a parent, and what is to become of the statements; a vector follows the decision.
+What is erased can so be read on in the commits, unless every child is named by whoever redacts.
+
+**Decided** (Achim, 2026-12-30): erasing an entity erases all below it, in the commits as well ([D82](#d82-archive-redaction-below)). The vectors read it so: a commit
+touches what is erased where it touches an entity that is below it, at any depth, in the version before the commit or in the one after it, whether the change names its
+parent or not. 10.6 does not say so yet. A redacted commit goes on naming the entity asked for; no vector looks at that. Still open: what is to become of the archived
+price and status statements of an entity erased or below one, which stay as they are; the root of a checkpoint needs their digests alone.
 
 Also read in the code, without a vector as 10.6 does not say: a `base` or a batch of archived statements naming a property POI does not know is refused by WWCP_POI.TS and
 taken by WWCP_POI3; both refuse one of the segment, of a redacted commit and of its marker.

@@ -16,7 +16,8 @@
  */
 
 import { CSHARP, SPEC, TYPESCRIPT, deviation, without } from '../lib/config.mjs';
-import { canonical, copyOf, eTagsOf } from '../lib/encoding.mjs';
+import { utf8 } from '../lib/crypto.mjs';
+import { canonical, copyOf, eTagsOf, hashOf, mth } from '../lib/encoding.mjs';
 import { quoted } from '../lib/io.mjs';
 import { changeSetIdOf, commitIdOf } from '../lib/poi.mjs';
 
@@ -257,6 +258,64 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     ofRedact('redact-without-base',     'Refuses to redact a segment without its base.', redact(without(segment, 'base'), [ S2 ]), [ BASE, 'The base of an archive segment must be a JSON object!' ]);
     ofRedact('redact-without-commits',  'Refuses to redact a segment without its commits.', redact(without(segment, 'commits'), [ S2 ]), 'Archive segment commits must be a JSON array!');
     ofRedact('redact-commit-text',      'Refuses to redact a segment giving the identification of a commit in its place.', redact(changed(segment, one => { one.commits[1] = c2['@id']; }), [ S2 ]), 'Commit 1 in archive segment must be a JSON object!');
+
+    // What is erased is erased with all below it (Achim, 2026-12-30, O15): a commit touches it where it touches an entity below
+    // it, at any depth, in the version before or the one after the commit, whether the change names the parent or not.
+
+    const POOL    = { entityType: 'ChargingPool',    entityId: 'DE*GEF*P1' };
+    const S1      = { entityType: 'ChargingStation', entityId: 'DE*GEF*S1' };
+    const poolIn  = (network) => network.chargingStationOperators[0].chargingPools[0];
+
+    /** A commit after another one, of the network after it and its one change. */
+    const commitAfter = (before, network, change) => commitOf(one => {
+        const body    = { ...without(one.changeSet, '@id', 'signatures'), changes: [ change ] };
+        one.eTags     = eTagsOf(network);
+        if (body.afterETags !== undefined)
+            body.afterETags = one.eTags.slice(0, body.afterETags.length);
+        if (body.beforeETags !== undefined)
+            body.beforeETags = before.eTags.slice(0, body.beforeETags.length);
+        one.revision  = before.revision + 1;
+        one.parentIds = [ before['@id'] ];
+        one.changeSet = { '@id': changeSetIdOf(body), ...body };
+        delete one.signatures;
+    });
+
+    /** The segment of these commits after the root, without archived statements, and the checkpoint of its last one, of all of them. */
+    const redactOf = (commits, redactTargets) => {
+        const last       = commits.at(-1);
+        const leaves     = [ root, ...commits ].map(one => utf8(canonical({ commitId: one['@id'], eTags: one.eTags, revision: one.revision })));
+        const checkpoint = makeCheckpoint({
+            ...without(cp0, '@id', 'signatures', 'priceStatements', 'statusStatements'),
+            commitId: last['@id'], revision: last.revision, eTags: last.eTags,
+            commits:  { '@merkleRoot': mth(hashOf('sha256'), leaves).toString('hex'), '@size': leaves.length },
+        });
+        const one        = alone(last);
+        return {
+            inputs: { segment: canonical({ ...one, info: { ...one.info, size: commits.length, commitIds: commits.map(commit => commit['@id']) }, commits }),
+                      checkpoints: [ canonical(checkpoint) ], redactTargets, erasedAt: '2026-10-20T12:10:00.000Z' },
+            result: (redactedCommits) => ({ segmentNumber: 1, baseRedacted: true, redactedCommitIds: redactedCommits.map(commit => commit['@id']), verifiedCheckpointIds: [ checkpoint['@id'] ],
+                                            archivedPriceCheckpointCount: 0, archivedStatusCheckpointCount: 0 }),
+        };
+    };
+    const redacts = (id, description, commits, targets, redactedCommits, name) => {
+        const { inputs, result } = redactOf(commits, targets);
+        taken(`redacted-${id}`, description, inputs, result(redactedCommits), name);
+    };
+
+    const EVSE_CHANGED  = changed(segment.base.roamingNetwork, one => { poolIn(one).chargingStations[0].EVSEs[0].maxPower = 22000; });
+    const evseChanged   = commitAfter(root, EVSE_CHANGED, { kind: 'UpdateProperty', entityType: 'EVSE', entityId: 'DE*GEF*E1*1', propertyName: 'maxPower', newValue: 22000 });
+    const station       = { ...without(poolIn(segment.base.roamingNetwork).chargingStations[1], 'EVSEs'), '@id': 'DE*GEF*S3' };
+    const STATION_ADDED = changed(segment.base.roamingNetwork, one => { poolIn(one).chargingStations.push(copyOf(station)); });
+    const stationAdded  = commitAfter(root, STATION_ADDED, { kind: 'Add', entityType: 'ChargingStation', entityId: station['@id'], parentEntityType: 'ChargingPool', parentEntityId: 'DE*GEF*P1', newValue: station });
+    const STATION_NAMED = changed(STATION_ADDED, one => { poolIn(one).chargingStations[2].name = { en: 'Garage of Jane Doe' }; });
+    const stationNamed  = commitAfter(stationAdded, STATION_NAMED, { kind: 'UpdateProperty', entityType: 'ChargingStation', entityId: station['@id'], propertyName: 'name', newValue: { en: 'Garage of Jane Doe' } });
+
+    redacts('station-below-the-pool',     'Redacts the charging pool DE*GEF*P1, and with it the commit removing its station DE*GEF*S2, which holds the whole station as its oldValue.', [ c1 ], [ POOL ], [ c1 ], 'archive-redaction-below');
+    redacts('station-below-the-operator', 'Redacts the operator DE*GEF, and with it the commit removing a station of its charging pool: two levels below.', [ c1 ], [ { entityType: 'ChargingStationOperator', entityId: 'DE*GEF' } ], [ c1 ], 'archive-redaction-below');
+    redacts('evse-below-the-station',     'Redacts the charging station DE*GEF*S1, and with it the commit changing its EVSE DE*GEF*E1*1: the change names no parent, the version before the commit has it below the station.', [ evseChanged ], [ S1 ], [ evseChanged ], 'archive-redaction-below');
+    redacts('station-added-below-the-pool', 'Redacts the charging pool DE*GEF*P1, and with it the commit adding the station DE*GEF*S3 to it and the one naming that station, which the base does not have.', [ stationAdded, stationNamed ], [ POOL ], [ stationAdded, stationNamed ], 'archive-redaction-below');
+    redacts('sibling-alone',              'Redacts the charging station DE*GEF*S1 alone: the commit removing DE*GEF*S2 beside it stays.', [ c1 ], [ S1 ], []);
+    redacts('evse-of-a-removed-station',  'Redacts the EVSE DE*GEF*E2*1, and with it the commit removing its station, which holds it.', [ c1 ], [ { entityType: 'EVSE', entityId: 'DE*GEF*E2*1' } ], [ c1 ]);
 
     // A base of the tree hash algorithm sha384 alone, its hashAlgorithm not given: the default is the one its commit names.
     const network384 = { ...segment.base.roamingNetwork, treeHashAlgorithms: [ 'sha384' ] };

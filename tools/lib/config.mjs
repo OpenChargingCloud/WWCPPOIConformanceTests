@@ -82,6 +82,7 @@ export const DEVIATIONS = {
     'archive-batch-without-checkpoint':      { implementations: [ CSHARP ],     anchor: 'd79-archive-other-elements' },
     'archive-texts-of-another-type':         { implementations: [ CSHARP ],     anchor: 'd80-archive-texts-of-another-type' },
     'archive-checkpoint-twice':              { implementations: [ CSHARP ],     anchor: 'd81-archive-checkpoint-twice' },
+    'archive-redaction-below':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd82-archive-redaction-below' },
     'trust-anchor-broken-escape-of-a-key':   { implementations: [ TYPESCRIPT ], anchor: 'd70-trust-anchor-broken-escape' },
 };
 

@@ -416,8 +416,12 @@ describe('poi-lifecycle.json: absence proofs, GDPR archive redaction, PQ evidenc
                 const exec = (): JSONObject => runner(vector);
 
                 if (deviates(vector)) {
-                    if (vector.expected === 'accepted')
-                        expect(exec).toThrow();
+                    if (vector.expected === 'accepted') {
+                        // Refused, or taken with another result.
+                        let found: JSONObject | undefined;
+                        try { found = exec(); } catch { found = undefined; }
+                        expect(found).not.toEqual(vector.result);
+                    }
                     else
                         exec();
                     return;
