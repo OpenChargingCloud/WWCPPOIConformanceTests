@@ -2949,6 +2949,128 @@
       "reason": "The 'refund_deadline' of contract terms is a time GNU Taler writes as { \"t_s\": … }, not never!"
     },
     {
+      "id": "evtaler-terms-timestamp-after-9999",
+      "description": "Made in the first second of the year 10000, their deadlines later.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, sections 5 to 7; WWCP_POI3/EVTaler/*.cs, WWCP_POI.TS src/evTaler/*.ts",
+      "evidenceFile": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+      "trustAnchor": "published/QA-trustAnchor-mldsa.txt",
+      "at": "2026-12-20T20:11:56.000Z",
+      "evseId": "DE*GEF*E1*1",
+      "stepIndex": 0,
+      "document": {
+        "file": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+        "pointer": "/contractTerms/0",
+        "patch": [
+          {
+            "op": "replace",
+            "path": "/timestamp/t_s",
+            "value": 253402300800
+          },
+          {
+            "op": "replace",
+            "path": "/pay_deadline/t_s",
+            "value": 253402300801
+          },
+          {
+            "op": "replace",
+            "path": "/refund_deadline/t_s",
+            "value": 253402300802
+          }
+        ]
+      },
+      "expected": "refused",
+      "reasons": {
+        "wwcp-poi3": "The 'timestamp' of contract terms is a time after the year 9999!",
+        "wwcp-poi.ts": "The step names the price statement '16eb4f1f43e3822974101bba9480da6bc3031050f97470a692aa716aa76c036f', which is not one current at the start of the session pricing its tariff!"
+      }
+    },
+    {
+      "id": "evtaler-terms-pay-deadline-after-9999",
+      "description": "Paid until the first second of the year 10000, refunded until the next.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, sections 5 to 7; WWCP_POI3/EVTaler/*.cs, WWCP_POI.TS src/evTaler/*.ts",
+      "evidenceFile": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+      "trustAnchor": "published/QA-trustAnchor-mldsa.txt",
+      "at": "2026-12-20T20:11:56.000Z",
+      "evseId": "DE*GEF*E1*1",
+      "stepIndex": 0,
+      "document": {
+        "file": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+        "pointer": "/contractTerms/0",
+        "patch": [
+          {
+            "op": "replace",
+            "path": "/pay_deadline/t_s",
+            "value": 253402300800
+          },
+          {
+            "op": "replace",
+            "path": "/refund_deadline/t_s",
+            "value": 253402300801
+          }
+        ]
+      },
+      "expected": "refused",
+      "reason": "The 'pay_deadline' of contract terms is a time after the year 9999!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d86-evtaler-time-after-9999"
+    },
+    {
+      "id": "evtaler-terms-refund-deadline-after-9999",
+      "description": "Refunded until the first second of the year 10000.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, sections 5 to 7; WWCP_POI3/EVTaler/*.cs, WWCP_POI.TS src/evTaler/*.ts",
+      "evidenceFile": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+      "trustAnchor": "published/QA-trustAnchor-mldsa.txt",
+      "at": "2026-12-20T20:11:56.000Z",
+      "evseId": "DE*GEF*E1*1",
+      "stepIndex": 0,
+      "document": {
+        "file": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+        "pointer": "/contractTerms/0",
+        "patch": [
+          {
+            "op": "replace",
+            "path": "/refund_deadline/t_s",
+            "value": 253402300800
+          }
+        ]
+      },
+      "expected": "refused",
+      "reason": "The 'refund_deadline' of contract terms is a time after the year 9999!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d86-evtaler-time-after-9999"
+    },
+    {
+      "id": "evtaler-terms-refund-deadline-2-53",
+      "description": "Refunded until 2^53 - 1 seconds after 1970, the most of GNU Taler.",
+      "basis": "libs/WWCP_POI/concepts/EVTaler.md, sections 5 to 7; WWCP_POI3/EVTaler/*.cs, WWCP_POI.TS src/evTaler/*.ts",
+      "evidenceFile": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+      "trustAnchor": "published/QA-trustAnchor-mldsa.txt",
+      "at": "2026-12-20T20:11:56.000Z",
+      "evseId": "DE*GEF*E1*1",
+      "stepIndex": 0,
+      "document": {
+        "file": "driver/evidence-DE_GEF_E1_1-evTaler.json",
+        "pointer": "/contractTerms/0",
+        "patch": [
+          {
+            "op": "replace",
+            "path": "/refund_deadline/t_s",
+            "value": 9007199254740991
+          }
+        ]
+      },
+      "expected": "refused",
+      "reason": "The 'refund_deadline' of contract terms is a time after the year 9999!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d86-evtaler-time-after-9999"
+    },
+    {
       "id": "evtaler-terms-auto-refund-number",
       "description": "The auto refund is a number.",
       "basis": "libs/WWCP_POI/concepts/EVTaler.md, sections 5 to 7; WWCP_POI3/EVTaler/*.cs, WWCP_POI.TS src/evTaler/*.ts",

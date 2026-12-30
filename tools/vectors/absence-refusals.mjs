@@ -129,7 +129,7 @@ export function absenceRefusals({ basis, network, makeProof, partial, pruned, pa
             query({ net: changed(net => {
                 poolOf(net).chargingStations = [ stationOf(net), { ...stationOf(net), EVSEs: [ { ...stationOf(net).EVSEs[0], '@id': ABSENT } ] } ];
             }) }),
-            "Complete child array 'chargingStations' is not in strict ordinal @id order!", 'absence-path-out-of-order');
+            "Complete child array 'chargingStations' is not in strict ordinal @id order!");
 
 
     // ---- The network and the ETag
@@ -149,7 +149,7 @@ export function absenceRefusals({ basis, network, makeProof, partial, pruned, pa
     const evses = (change) => query({ net: changed(net => { stationOf(net).EVSEs = change(stationOf(net).EVSEs); }) });
 
     taken('empty-complete-array', 'Proves the absence of DE*GEF*E1*2 by the EVSEs of DE*GEF*S1 given completely, an empty array: it contains no element of that @id, and its tree is the one of an empty child array (8.2).',
-          evses(() => []), [ complete(ABSENT, 0) ], 'absence-empty-complete-array');
+          evses(() => []), [ complete(ABSENT, 0) ]);
 
     refused('complete-target-present', 'Refuses the absence of an EVSE the complete child array holds.', query({ targetIds: [ 'DE*GEF*E1*3' ] }), "Target 'DE*GEF*E1*3' is present in complete child array 'EVSEs'!");
     refused('complete-one-target-present', 'Refuses the absence of two EVSEs of which the complete child array holds one.', query({ targetIds: [ ABSENT, 'DE*GEF*E1*3' ] }), "Target 'DE*GEF*E1*3' is present in complete child array 'EVSEs'!");

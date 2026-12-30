@@ -181,11 +181,11 @@ function trustAnchorVectors(identities) {
     inJSON('quorum-fraction',      'A minConsensus of 1.5.',                             { minConsensus: 1.5 }, QUORUM);
     refused('json-quorum-decimal', 'A minConsensus written 2.0.', 'json', json(full).replace('"minConsensus":2', '"minConsensus":2.0'), json(full), QUORUM);
     inJSON('quorum-text',          'A minConsensus given as a text.',                    { minConsensus: '2' }, QUORUM);
-    inJSON('quorum-null',          'A minConsensus of null.',                            { minConsensus: null }, QUORUM, 'trust-anchor-quorum-null');
+    inJSON('quorum-null',          'A minConsensus of null.',                            { minConsensus: null }, QUORUM);
     inJSON('quorum-true',          'A minConsensus of true.',                            { minConsensus: true }, QUORUM);
     inJSON('name-text',            'The name is a text, of no language.',                { name: 'Example' }, TEXTS);
     inJSON('name-null',            'The name is null.',                                  { name: null }, TEXTS);
-    inJSON('name-number',          'The English name is a number.',                      { name: { en: 1 } }, TEXTS, 'trust-anchor-name-no-text');
+    inJSON('name-number',          'The English name is a number.',                      { name: { en: 1 } }, TEXTS);
     inJSON('description-array',    'The description is an array.',                       { description: [ 'An example' ] }, TEXTS);
 
     // ---- The QR code: Base45 of deterministic CBOR
@@ -231,12 +231,13 @@ function trustAnchorVectors(identities) {
     inQR('name-text',              'The name is a text, in a QR code.',                  { name: 'Example' }, { [CSHARP]: 'A multi-language string must be a CBOR map!', [TYPESCRIPT]: TEXTS });
     inQR('name-number',            'The English name is a number, in a QR code.',        { name: { en: 1 } }, { [CSHARP]: "The text of the language 'en' must be a CBOR text!", [TYPESCRIPT]: TEXTS });
 
+    /** What a URL of a trust anchor must not hold, which WWCP_POI.TS says of what is white space to JavaScript as of no URL. */
+    const NOT_ALLOWED = (text) => ({ [CSHARP]: `The URL '${text}' of a trust anchor must not contain white space, control characters or a backslash!`, [TYPESCRIPT]: `The URL '${text}' of a trust anchor is no http or https URL` });
+
     // ---- Read as it is written (O13, decided by Achim on 2026-12-29): one trust anchor has one QR code, one roaming network one name
 
     const NAMES         = (id, network) => `The trust anchor of the roaming network '${id}' names the URL of '${network}'!`;
-    const NOT_IN_ORDER  = 'Invalid deterministic CBOR: The keys of a map are not in bytewise lexicographic order.';
-    const DETERMINISTIC = 'trust-anchor-cbor-not-deterministic';
-    const AS_WRITTEN    = 'trust-anchor-network-as-written';
+    const NOT_THE_ONE   = (typescript) => ({ [CSHARP]: 'The QR code of a trust anchor is no deterministic CBOR: ', [TYPESCRIPT]: `Invalid deterministic CBOR: ${typescript}` });
     /** The QR code with one part of its CBOR, hexadecimal, written otherwise. */
     const rewritten     = (from, to) => {
         const parts = cbor(full).toString('hex').split(from);
@@ -245,26 +246,26 @@ function trustAnchorVectors(identities) {
     const quorumKey     = cborOf('minConsensus').toString('hex');
     const network       = cborOf('rn1').toString('hex');
 
-    inText('qr-code-out-of-order',    'The keys of the map in the order of the JSON.',        qrCode(map(entriesOf(full), false)),                NOT_IN_ORDER, scanned, DETERMINISTIC);
-    inText('qr-code-long-integer',    'The minConsensus of 2 in two bytes, where one does.',  rewritten(`${quorumKey}02`, `${quorumKey}1802`),    'Invalid deterministic CBOR: The argument 2 is not written in the shortest form.', scanned, DETERMINISTIC);
-    inText('qr-code-long-length',     'The length of the @id in two bytes, where one does.',  rewritten(network, `7803${network.slice(2)}`),      'Invalid deterministic CBOR: The argument 3 is not written in the shortest form.', scanned, DETERMINISTIC);
-    inText('qr-code-indefinite-text', 'The @id as a text of indefinite length.',              rewritten(network, `7f${network}ff`),               'Invalid deterministic CBOR: An indefinite-length item, which a deterministic encoding does not contain.', scanned, DETERMINISTIC);
+    inText('qr-code-out-of-order',    'The keys of the map in the order of the JSON.',        qrCode(map(entriesOf(full), false)),                NOT_THE_ONE('The keys of a map are not in bytewise lexicographic order.'), scanned);
+    inText('qr-code-long-integer',    'The minConsensus of 2 in two bytes, where one does.',  rewritten(`${quorumKey}02`, `${quorumKey}1802`),    NOT_THE_ONE('The argument 2 is not written in the shortest form.'), scanned);
+    inText('qr-code-long-length',     'The length of the @id in two bytes, where one does.',  rewritten(network, `7803${network.slice(2)}`),      NOT_THE_ONE('The argument 3 is not written in the shortest form.'), scanned);
+    inText('qr-code-indefinite-text', 'The @id as a text of indefinite length.',              rewritten(network, `7f${network}ff`),               NOT_THE_ONE('An indefinite-length item, which a deterministic encoding does not contain.'), scanned);
 
-    inJSON('id-number',            'The @id is the number 1, its URL the one of the roaming network 1.', { '@id': 1, urls: [ 'https://hub.example/poi/RNs/1' ] }, 'The roaming network of a trust anchor must be a text!', AS_WRITTEN);
-    inJSON('id-upper-case',        'The @id RN1 beside the URLs of rn1.',                { '@id': 'RN1' }, NAMES('RN1', 'rn1'), AS_WRITTEN);
-    inQR('id-upper-case',          'The @id RN1 beside the URLs of rn1, in a QR code.',  { '@id': 'RN1' }, NAMES('RN1', 'rn1'), AS_WRITTEN);
-    inJSON('id-with-spaces',       'The @id with a space before and after it.',          { '@id': ' rn1 ' }, NAMES(' rn1 ', 'rn1'), AS_WRITTEN);
-    inJSON('url-upper-case-id',    'The second URL is the one of RN1.',                  { urls: [ HUB, 'https://mirror.example/poi/RNs/RN1' ] }, "The URLs of a trust anchor name one roaming network, not 'rn1' and 'RN1'!", AS_WRITTEN);
-    inJSON('url-id-with-space',    'The second URL is the one of rn1 and an escaped space.', { urls: [ HUB, MIRROR + '%20' ] }, "The URLs of a trust anchor name one roaming network, not 'rn1' and 'rn1 '!", AS_WRITTEN);
-    inJSON('url-after-space',      'A URL with a space before it.',                      { urls: [ HUB, ` ${MIRROR}` ] }, `The URL ' ${MIRROR}' of a trust anchor is no http or https URL`, AS_WRITTEN);
+    inJSON('id-number',            'The @id is the number 1, its URL the one of the roaming network 1.', { '@id': 1, urls: [ 'https://hub.example/poi/RNs/1' ] }, 'The roaming network of a trust anchor must be a text!');
+    inJSON('id-upper-case',        'The @id RN1 beside the URLs of rn1.',                { '@id': 'RN1' }, NAMES('RN1', 'rn1'));
+    inQR('id-upper-case',          'The @id RN1 beside the URLs of rn1, in a QR code.',  { '@id': 'RN1' }, NAMES('RN1', 'rn1'));
+    inJSON('id-with-spaces',       'The @id with a space before and after it.',          { '@id': ' rn1 ' }, NAMES(' rn1 ', 'rn1'));
+    inJSON('url-upper-case-id',    'The second URL is the one of RN1.',                  { urls: [ HUB, 'https://mirror.example/poi/RNs/RN1' ] }, "The URLs of a trust anchor name one roaming network, not 'rn1' and 'RN1'!");
+    inJSON('url-id-with-space',    'The second URL is the one of rn1 and an escaped space.', { urls: [ HUB, MIRROR + '%20' ] }, "The URLs of a trust anchor name one roaming network, not 'rn1' and 'rn1 '!");
+    inJSON('url-after-space',      'A URL with a space before it.',                      { urls: [ HUB, ` ${MIRROR}` ] }, NOT_ALLOWED(` ${MIRROR}`));
 
     const broken = (id, description, name) => {
         const urls = [ `https://hub.example/poi/RNs/${name}` ];
-        inJSON(id, description, { '@id': name, urls }, OF_NETWORK(urls[0]), 'trust-anchor-broken-escape');
+        inJSON(id, description, { '@id': name, urls }, OF_NETWORK(urls[0]));
     };
     broken('url-broken-escape',    'The roaming network rn%1, of a percent sign and one digit.',         'rn%1');
     broken('url-escape-no-utf-8',  'The roaming network rn%FF, an escaped byte that is no valid UTF-8.', 'rn%FF');
-    inText('url-key-broken-escape', 'A percent sign after the last key.',                `${HUB}?keys=${a},${b}%`, KEY_IDS, url(full), 'trust-anchor-broken-escape-of-a-key');
+    inText('url-key-broken-escape', 'A percent sign after the last key.',                `${HUB}?keys=${a},${b}%`, KEY_IDS);
 
     // ---- The URL
 
@@ -295,7 +296,7 @@ function trustAnchorVectors(identities) {
     inText('url-ftp',              'A URL of ftp, where a trust anchor is scanned.',     `ftp://hub.example/poi/RNs/rn1?${keysOf}`, NONE);
 
     // ---- The hosts of its URLs
-    S('MUST be written in ASCII and not percent-encoded, an internationalized one in Punycode, e.g. `xn--bcher-kva.example`', 'how the host of a trust anchor is written');
+    S('ASCII and not percent-encoded, an internationalized one in Punycode, e.g. `xn--bcher-kva.example` for', 'how the host of a trust anchor is written');
     const anchorOf = (...hosts) => ({ ...ofOne, urls: hosts.map(host => `https://${host}/poi/RNs/rn1`) });
     const host = (id, description, ...hosts) =>
         taken(`host-${id}`, description, 'json', json(anchorOf(...hosts)), anchorOf(...hosts));
@@ -314,6 +315,82 @@ function trustAnchorVectors(identities) {
     refusedHost('full-stop',     'A host with an ideographic full stop, U+3002, which some take for a dot.',                [ 'hub.example' ],            'hub\u3002example');
     refusedHost('percent',       'A host with a percent-encoded letter, h%75b.example for hub.example.',                    [ 'hub.example' ],            'h%75b.example');
     refusedHost('percent-umlaut', 'The host bücher.example percent-encoded.',                                               [ 'xn--bcher-kva.example' ],  'b%C3%BCcher.example');
+
+    // ---- What a URL of it is written with (8.6 since WWCP_POI 94d02a9): a host, a port from 1 to 65535, no white space, no
+    //      control characters and no backslash
+    S('without a dot at its end, an IPv4 address, or an IPv6 address in brackets without a zone', 'what the host of a trust anchor is');
+    S('`bücher.example`. A URL MUST NOT contain white space, control characters or a `\\`; in a path they are', 'what a URL of a trust anchor must not contain');
+    S('U+0000 to U+001F and U+007F to U+009F. A trust anchor naming another URL MUST be refused, so that every verifier', 'which characters are control characters');
+    const AS_WRITTEN = 'trust-anchor-url-as-written';
+    const HOST_PORT  = (text) => `The URL '${text}' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!`;
+    const NOT_IN_URL = (text) => NOT_ALLOWED(text)[CSHARP];
+    const second     = (id, description, further, reason, deviates) => refused(`url-${id}`, description, 'json', json({ ...ofOne, urls: [ HUB, further ] }), json({ ...ofOne, urls: [ HUB, MIRROR ] }), reason, deviates);
+
+    host('trailing-dot',         'A host with a dot at its end.',                                                           'hub.example.');
+    host('label-63',             'A label of 63 characters, the longest there is.',                                         `${'h'.repeat(63)}.example`);
+    host('port-1',               'The port 1.',                                                                             'hub.example:1');
+    host('port-65535',           'The port 65535, the last there is.',                                                      'hub.example:65535');
+    host('ipv6-port',            'An IPv6 address in brackets with a port.',                                                '[2001:db8::1]:8443');
+    for (const [ id, description, name ] of [
+             [ 'label-empty',        'A host with an empty label between two dots.',              'mirror..example'       ],
+             [ 'label-empty-first',  'A host beginning with a dot.',                              '.mirror.example'       ],
+             [ 'label-empty-last',   'A host with two dots at its end.',                          'mirror.example..'      ],
+             [ 'underscore',         'A host with an underscore.',                                'mirror_1.example'      ],
+             [ 'hyphen-first',       'A host beginning with a hyphen.',                           '-mirror.example'       ],
+             [ 'hyphen-last',        'A label of a host ending with a hyphen.',                   'mirror-.example'       ],
+             [ 'label-64',           'A label of a host of 64 characters, one more than RFC 1123 has.', `${'m'.repeat(64)}.example` ],
+             [ 'port-alone',         'A port without a host.',                                    ':8443'                 ],
+             [ 'ipv6-zone',          'An IPv6 address with a zone, which is one of a machine alone.', '[fe80::1%25eth0]'  ],
+             [ 'ipv6-no-brackets',   'An IPv6 address without brackets.',                         '2001:db8::1'           ],
+             [ 'ipv6-more',          'A letter behind the brackets of an IPv6 address.',          '[2001:db8::1]x'        ],
+             [ 'port-0',             'The port 0.',                                               'mirror.example:0'      ],
+             [ 'port-empty',         'A colon without a port.',                                   'mirror.example:'       ],
+             [ 'port-leading-zero',  'The port 08443.',                                           'mirror.example:08443'  ],
+             [ 'port-sign',          'The port +80.',                                             'mirror.example:+80'    ],
+             [ 'port-65536',         'The port 65536, one too many.',                             'mirror.example:65536'  ],
+             [ 'port-letter',        'The port 8a.',                                              'mirror.example:8a'     ] ])
+        second(`host-${id}`, description, `https://${name}/poi/RNs/rn1`, HOST_PORT(`https://${name}/poi/RNs/rn1`), AS_WRITTEN);
+    second('host-none', 'A URL without a host.', 'https:///poi/RNs/rn1', { [CSHARP]: HOST_PORT('https:///poi/RNs/rn1'), [TYPESCRIPT]: "The URL 'https:///poi/RNs/rn1' of a trust anchor is no http or https URL" });
+
+    for (const [ id, description, character ] of [
+             [ 'space',              'A space in the path of a URL.',                                              ' '      ],
+             [ 'tab',                'A tab in the path of a URL.',                                                '\t'     ],
+             [ 'no-break-space',     'A no-break space, U+00A0, in the path of a URL.',                            '\u00A0' ],
+             [ 'line-separator',     'A line separator, U+2028, in the path of a URL.',                            '\u2028' ],
+             [ 'ideographic-space',  'An ideographic space, U+3000, in the path of a URL.',                        '\u3000' ],
+             [ 'byte-order-mark',    'A byte order mark, U+FEFF, in the path of a URL, white space to JavaScript.', '\uFEFF' ] ])
+        second(id, description, `https://mirror.example/p${character}i/RNs/rn1`, NOT_ALLOWED(`https://mirror.example/p${character}i/RNs/rn1`));
+    for (const [ id, description, character ] of [
+             [ 'null-character',     'The character U+0000 in the path of a URL.',                                 '\u0000' ],
+             [ 'control-1f',         'The control character U+001F in the path of a URL.',                         '\u001F' ],
+             [ 'control-7f',         'The control character U+007F in the path of a URL.',                         '\u007F' ],
+             [ 'next-line',          'The control character U+0085, next line, in the path of a URL: white space to Unicode, not to JavaScript.', '\u0085' ],
+             [ 'control-9f',         'The control character U+009F in the path of a URL.',                         '\u009F' ],
+             [ 'backslash',          'A backslash in the path of a URL, which a browser reads as a slash.',        '\\'     ] ])
+        second(id, description, `https://mirror.example/p${character}i/RNs/rn1`, NOT_IN_URL(`https://mirror.example/p${character}i/RNs/rn1`), AS_WRITTEN);
+    second('backslash-after-host', 'A backslash behind the host, which a browser takes for the end of the host.', 'https://mirror.example\\@hub.example/poi/RNs/rn1', NOT_IN_URL('https://mirror.example\\@hub.example/poi/RNs/rn1'), AS_WRITTEN);
+
+    for (const [ id, description, path ] of [
+             [ 'path-escaped',       'A space and a backslash in the path, percent-encoded.',                      'p%20o%5Ci' ],
+             [ 'path-umlaut',        'A path not in ASCII: 8.6 asks that of the host alone.',                      'pöi'       ],
+             [ 'path-zero-width',    'A zero width space, U+200B, in the path, which is no white space to Unicode.', 'p\u200Bi' ] ]) {
+        const anchor = { ...ofOne, urls: [ HUB, `https://mirror.example/${path}/RNs/rn1` ] };
+        taken(`url-${id}`, description, 'json', json(anchor), anchor);
+    }
+
+    // The same in the other forms: read by themselves, checked alike.
+    const portZero  = 'https://mirror.example:0/poi/RNs/rn1';
+    const backslash = 'https://mirror.example/p\\i/RNs/rn1';
+    inQR('url-port-0',      'The second URL names the port 0, in a QR code.',                 { urls: [ HUB, portZero ] },  HOST_PORT(portZero),   AS_WRITTEN);
+    inQR('url-backslash',   'A backslash in the path of the second URL, in a QR code.',       { urls: [ HUB, backslash ] }, NOT_IN_URL(backslash), AS_WRITTEN);
+    inText('url-scanned-port-0', 'The port 0 in a URL that is scanned.',                           `${HUB.replace('hub.example', 'hub.example:0')}?${keysOf}`, `must name a valid host and, if any, a port from 1 to 65535!`, url(full), AS_WRITTEN);
+    inText('url-scanned-backslash', 'A backslash in the path of a URL that is scanned.',              `${HUB.replace('/poi/', '/p\\i/')}?${keysOf}`, `must not contain white space, control characters or a backslash!`, url(full), AS_WRITTEN);
+    inText('url-also-at-port-0',    'A further URL of the port 0.',                           `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(portZero)}`,  HOST_PORT(portZero),   url(full), AS_WRITTEN);
+    inText('url-also-at-backslash', 'A further URL with a backslash in its path.',            `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(backslash)}`, NOT_IN_URL(backslash), url(full), AS_WRITTEN);
+    for (const [ id, description, escape ] of [
+             [ 'broken-escape',  'A further URL ending with a percent sign.',                             '%'   ],
+             [ 'escape-no-utf-8', 'A further URL ending with an escaped byte that is no valid UTF-8, %FF.', '%FF' ] ])
+        inText(`url-also-at-${id}`, description, `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(MIRROR)}${escape}`, `A further URL of a trust anchor, '${encodeURIComponent(MIRROR)}${escape}', is no URL!`);
 
     return vectors;
 

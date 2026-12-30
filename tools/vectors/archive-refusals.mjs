@@ -118,7 +118,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     erased('base-pruned-text',     'Refuses a pruned base that is a text.', one => { one.base.prunedRoamingNetwork = 'x'; }, [ 'Invalid prunedRoamingNetwork in archive segment base!', 'Archive segment base prunedRoamingNetwork must be a JSON object!' ]);
 
     taken('pruned-base-without-hash-algorithm', 'Verifies a pruned base giving no hashAlgorithm: it is the one of the first effectiveTree ETag of its commit, sha256.',
-          given(changed(redacted, one => { delete one.base.hashAlgorithm; })), resultOf(), 'archive-hash-algorithm-default');
+          given(changed(redacted, one => { delete one.base.hashAlgorithm; })), resultOf());
 
 
     // ---- Its commits
@@ -227,7 +227,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
         taken(`${kind}-statement-twice`, `Verifies the segment giving one of its ${field} twice: the tree of a checkpoint holds each once.`,
               given(changed(segment, batch(one => { one[field].push(one[field][0]); }))), resultOf(UNREDACTED));
 
-        whole(`${kind}-batches-empty`,          `Refuses a segment giving ${list} as an empty array: they are omitted when empty.`, one => { one[list] = []; }, `${list} must be a non-empty array when present!`, 'archive-empty-statement-batches');
+        whole(`${kind}-batches-empty`,          `Refuses a segment giving ${list} as an empty array: they are omitted when empty.`, one => { one[list] = []; }, `${list} must be a non-empty array when present!`);
         whole(`${kind}-batches-object`,         `Refuses a segment giving ${list} as an object.`, one => { one[list] = one[list][0]; }, [ `${list} must be a non-empty array when present!`, `${list} must be a JSON array!` ]);
         whole(`${kind}-batch-text`,             `Refuses a segment giving a text beside a batch of ${field}.`, one => { one[list].push('x'); }, `An archived ${field} entry must be a JSON object!`, 'archive-other-elements');
         whole(`${kind}-batch-without-checkpoint`, `Refuses a batch of ${field} not telling its checkpoint.`, batch(one => without(one, 'checkpointId')), TEXT('checkpointId'), 'archive-batch-without-checkpoint');

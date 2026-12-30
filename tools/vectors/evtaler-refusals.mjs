@@ -16,7 +16,8 @@
  */
 
 
-import { CSHARP, TYPESCRIPT } from '../lib/config.mjs';
+import { CSHARP, TYPESCRIPT, deviation } from '../lib/config.mjs';
+import { quoted } from '../lib/io.mjs';
 
 
 // ---- What contract terms of a step and settlement statements are refused for (concepts/EVTaler.md, 5.4, 6 and 7)
@@ -41,9 +42,9 @@ const otherSignature = (base64) => Buffer.from(Buffer.from(base64, 'base64').toS
 function contractTermsRefusals(given, ref, value) {
 
     const vectors = [];
-    const on      = (stepIndex, verified) => (id, description, patch, expected, says = verified) =>
+    const on      = (stepIndex, verified) => (id, description, patch, expected, says = verified, deviates) =>
         vectors.push({ id: `evtaler-terms-${id}`, description, ...given, stepIndex, document: ref(`/contractTerms/${stepIndex}`, patch),
-                       ...(expected === undefined ? { expected: 'accepted', verified: says } : { expected: 'refused', reason: expected }) });
+                       ...(expected === undefined ? { expected: 'accepted', verified: says } : { expected: 'refused', ...(typeof expected === 'string' ? { reason: expected } : { reasons: expected }) }), ...(deviates === undefined ? {} : deviation(deviates)) });
     const STEP1   = { orderId: '2026.309-01GEF1', currency: 'EUR', amount: '3.95', amountCheck: 'exact', stepPrice: '2.95', flatFee: '0.00', reserve: '1.00' };
     const step1   = on(0, STEP1);
     const step2   = on(1);
@@ -116,6 +117,13 @@ function contractTermsRefusals(given, ref, value) {
     step1('pay-deadline-never',     'It can be paid for ever.',                                            [ put('/pay_deadline/t_s', 'never') ], TIME('pay_deadline'));
     step1('no-refund-deadline',     'Without a refund deadline.',                                          [ remove('/refund_deadline') ], TIME('refund_deadline'));
     step1('refund-deadline-never',  'It can be refunded for ever.',                                        [ put('/refund_deadline/t_s', 'never') ], TIME('refund_deadline'));
+    const AFTER_9999 = (name) => `The '${name}' of contract terms is a time after the year 9999!`;
+    quoted('libs/WWCP_POI/concepts/EVTaler.md', '`timestamp`, `pay_deadline` or `refund_deadline` a `t_s` after the year 9999, above 253402300799, are refused', 'the last time contract terms name');
+    const LATER      = 'evtaler-time-after-9999';
+    step1('timestamp-after-9999',   'Made in the first second of the year 10000, their deadlines later.', [ put('/timestamp/t_s', 253402300800), put('/pay_deadline/t_s', 253402300801), put('/refund_deadline/t_s', 253402300802) ], { [CSHARP]: AFTER_9999('timestamp'), [TYPESCRIPT]: `The step names the price statement '${value('/contractTerms/0/extra/wwcp/priceStatement')}', which is not one current at the start of the session pricing its tariff!` });
+    step1('pay-deadline-after-9999', 'Paid until the first second of the year 10000, refunded until the next.', [ put('/pay_deadline/t_s', 253402300800), put('/refund_deadline/t_s', 253402300801) ], AFTER_9999('pay_deadline'), undefined, LATER);
+    step1('refund-deadline-after-9999', 'Refunded until the first second of the year 10000.',             [ put('/refund_deadline/t_s', 253402300800) ], AFTER_9999('refund_deadline'), undefined, LATER);
+    step1('refund-deadline-2-53',   'Refunded until 2^53 - 1 seconds after 1970, the most of GNU Taler.', [ put('/refund_deadline/t_s', Number.MAX_SAFE_INTEGER) ], AFTER_9999('refund_deadline'), undefined, LATER);
     step1('auto-refund-number',     'The auto refund is a number.',                                        [ put('/auto_refund', 86400000000) ], RELATIVE);
     step1('auto-refund-null',       'The auto refund is null.',                                            [ put('/auto_refund', null) ], RELATIVE);
     step1('auto-refund-negative',   'A negative auto refund.',                                             [ put('/auto_refund/d_us', -1) ], RELATIVE);

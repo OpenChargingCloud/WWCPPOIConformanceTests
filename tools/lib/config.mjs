@@ -63,19 +63,10 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'trust-anchor-quorum-null':              { implementations: [ TYPESCRIPT ], anchor: 'd66-trust-anchor-quorum-null' },
-    'trust-anchor-name-no-text':             { implementations: [ CSHARP ],     anchor: 'd67-trust-anchor-name-no-text' },
-    'trust-anchor-cbor-not-deterministic':   { implementations: [ CSHARP ],     anchor: 'd68-trust-anchor-cbor-not-deterministic' },
-    'trust-anchor-network-as-written':       { implementations: [ CSHARP ],     anchor: 'd69-trust-anchor-network-as-written' },
-    'trust-anchor-broken-escape':            { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd70-trust-anchor-broken-escape' },
-    'absence-empty-complete-array':          { implementations: [ TYPESCRIPT ], anchor: 'd71-absence-empty-complete-array' },
-    'absence-path-out-of-order':             { implementations: [ TYPESCRIPT ], anchor: 'd72-absence-path-out-of-order' },
     'absence-path-below-absent-ancestor':    { implementations: [ CSHARP ],     anchor: 'd73-absence-path-below-absent-ancestor' },
     'absence-network-id-number':             { implementations: [ CSHARP ],     anchor: 'd74-absence-network-id-number' },
-    'archive-hash-algorithm-default':        { implementations: [ TYPESCRIPT ], anchor: 'd75-archive-hash-algorithm-default' },
-    'archive-hash-algorithm-default-of-the-commit': { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd75-archive-hash-algorithm-default' },
+    'archive-hash-algorithm-default-of-the-commit': { implementations: [ CSHARP ], anchor: 'd75-archive-hash-algorithm-default' },
     'archive-hash-algorithm-null':           { implementations: [ CSHARP ],     anchor: 'd75-archive-hash-algorithm-default' },
-    'archive-empty-statement-batches':       { implementations: [ TYPESCRIPT ], anchor: 'd76-archive-empty-statement-batches' },
     'archive-info-as-written':               { implementations: [ CSHARP ],     anchor: 'd77-archive-info-as-written' },
     'archive-redacted-commit-context':       { implementations: [ CSHARP ],     anchor: 'd78-archive-redacted-commit-context' },
     'archive-other-elements':                { implementations: [ CSHARP ],     anchor: 'd79-archive-other-elements' },
@@ -84,7 +75,9 @@ export const DEVIATIONS = {
     'archive-checkpoint-twice':              { implementations: [ CSHARP ],     anchor: 'd81-archive-checkpoint-twice' },
     'archive-redaction-below':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd82-archive-redaction-below' },
     'archive-redaction-again':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd83-archive-redaction-again' },
-    'trust-anchor-broken-escape-of-a-key':   { implementations: [ TYPESCRIPT ], anchor: 'd70-trust-anchor-broken-escape' },
+    'trust-anchor-url-as-written':           { implementations: [ TYPESCRIPT ], anchor: 'd84-trust-anchor-url-as-written' },
+    'network-urls-as-written':               { implementations: [ TYPESCRIPT ], anchor: 'd85-network-urls-as-written' },
+    'evtaler-time-after-9999':               { implementations: [ TYPESCRIPT ], anchor: 'd86-evtaler-time-after-9999' },
 };
 
 export function fail(message) {

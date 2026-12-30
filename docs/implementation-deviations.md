@@ -88,17 +88,17 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D63](#d63-tariff-limits-of-zero) | ✅ A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration: **fixed** in WWCP_POI `2199608` and WWCP_POI.TS `483ef10` | both | `tariff-energy-limits-of-zero`, `tariff-duration-limits-of-zero` | low | new |
 | [D64](#d64-trust-anchor-host-as-written) | ✅ A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken: **fixed** in WWCP_POI.TS `483ef10` | WWCP_POI.TS | `trust-anchor-host-umlaut`, `-umlaut-second`, `-kelvin-sign`, `-full-stop`, `-percent`, `-percent-umlaut` | medium | new |
 | [D65](#d65-evtaler-price-beyond-decimal) | ✅ An EV Taler price beyond the largest decimal is not refused: the calculation throws: **fixed** in WWCP_POI.TS `483ef10` | WWCP_POI.TS, WWCP_POI3 before | `evtaler-step-beyond-decimal`, `evtaler-step-of-time-beyond-decimal`, `evtaler-session-beyond-decimal`, `-largest-decimal`, `-price-beyond-decimal`, `evtaler-settlement-orders-beyond-decimal` | low | new |
-| [D66](#d66-trust-anchor-quorum-null) | A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1 | WWCP_POI.TS | `trust-anchor-json-quorum-null` | medium | new |
-| [D67](#d67-trust-anchor-name-no-text) | A trust anchor in JSON whose `name` gives a number for a language is taken | WWCP_POI3 | `trust-anchor-json-name-number` | low | new |
-| [D68](#d68-trust-anchor-cbor-not-deterministic) | A QR code of a trust anchor whose CBOR is not deterministic is taken | WWCP_POI3 | `trust-anchor-qr-code-out-of-order`, `-long-integer`, `-long-length`, `-indefinite-text` | low (interop) | new |
-| [D69](#d69-trust-anchor-network-as-written) | The roaming network of a trust anchor is compared without case and trimmed, and taken as a number | WWCP_POI3 | `trust-anchor-json-id-number`, `-id-upper-case`, `-id-with-spaces`, `-url-upper-case-id`, `-url-id-with-space`, `-url-after-space`, `trust-anchor-qr-code-id-upper-case` | low (interop) | new |
-| [D70](#d70-trust-anchor-broken-escape) | A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform | both | `trust-anchor-json-url-broken-escape`, `-url-escape-no-utf-8`, `trust-anchor-url-key-broken-escape` | low | new |
-| [D71](#d71-absence-empty-complete-array) | A child array given completely as an empty array proves no absence | WWCP_POI.TS | `lifecycle-absence-empty-complete-array` | low | new |
-| [D72](#d72-absence-path-out-of-order) | The path of a proof of absence goes on through a complete array out of order, or naming an entity twice | WWCP_POI.TS | `lifecycle-absence-refused-path-station-twice` | **high** (soundness) | new |
+| [D66](#d66-trust-anchor-quorum-null) | ✅ A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1: **fixed** in WWCP_POI.TS `1c829bb` | WWCP_POI.TS | `trust-anchor-json-quorum-null` | medium | new |
+| [D67](#d67-trust-anchor-name-no-text) | ✅ A trust anchor in JSON whose `name` gives a number for a language is taken: **fixed** in WWCP_POI `94d02a9` | WWCP_POI3 | `trust-anchor-json-name-number` | low | new |
+| [D68](#d68-trust-anchor-cbor-not-deterministic) | ✅ A QR code of a trust anchor whose CBOR is not deterministic is taken: **fixed** in WWCP_POI `94d02a9` | WWCP_POI3 | `trust-anchor-qr-code-out-of-order`, `-long-integer`, `-long-length`, `-indefinite-text` | low (interop) | new |
+| [D69](#d69-trust-anchor-network-as-written) | ✅ The roaming network of a trust anchor is compared without case and trimmed, and taken as a number: **fixed** in WWCP_POI `94d02a9` | WWCP_POI3 | `trust-anchor-json-id-number`, `-id-upper-case`, `-id-with-spaces`, `-url-upper-case-id`, `-url-id-with-space`, `-url-after-space`, `trust-anchor-qr-code-id-upper-case` | low (interop) | new |
+| [D70](#d70-trust-anchor-broken-escape) | ✅ A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform: **fixed** in WWCP_POI `94d02a9` and WWCP_POI.TS `1c829bb` | both | `trust-anchor-json-url-broken-escape`, `-url-escape-no-utf-8`, `trust-anchor-url-key-broken-escape` | low | new |
+| [D71](#d71-absence-empty-complete-array) | ✅ A child array given completely as an empty array proves no absence: **fixed** in WWCP_POI.TS `1c829bb` | WWCP_POI.TS | `lifecycle-absence-empty-complete-array` | low | new |
+| [D72](#d72-absence-path-out-of-order) | ✅ The path of a proof of absence goes on through a complete array out of order, or naming an entity twice: **fixed** in WWCP_POI.TS `1c829bb` | WWCP_POI.TS | `lifecycle-absence-refused-path-station-twice` | **high** (soundness) | new |
 | [D73](#d73-absence-path-below-absent-ancestor) | Below an absent ancestor, a path naming an `@id` with a space behind it is taken | WWCP_POI3 | `lifecycle-absence-refused-path-untrimmed-id-below-absent` | low | new |
 | [D74](#d74-absence-network-id-number) | A proof of absence of a roaming network whose `@id` is a number is taken | WWCP_POI3 | `lifecycle-absence-refused-network-id-number` | low | new |
-| [D75](#d75-archive-hash-algorithm-default) | The `hashAlgorithm` left out of a pruned base is refused, or read as `sha256`; `null` is read as left out | both | `lifecycle-archive-pruned-base-without-hash-algorithm`, `-pruned-base-of-sha384-without-hash-algorithm`, `lifecycle-archive-refused-base-hash-algorithm-null` | medium (interop) | new |
-| [D76](#d76-archive-empty-statement-batches) | An archive segment giving its archived statements as an empty array is taken | WWCP_POI.TS | `lifecycle-archive-refused-price-batches-empty`, `-status-batches-empty` | low | new |
+| [D75](#d75-archive-hash-algorithm-default) | The `hashAlgorithm` left out of a pruned base is read as `sha256`, whatever the history; `null` is read as left out | WWCP_POI3, WWCP_POI.TS before | `lifecycle-archive-pruned-base-of-sha384-without-hash-algorithm`, `lifecycle-archive-refused-base-hash-algorithm-null` | medium (interop) | new |
+| [D76](#d76-archive-empty-statement-batches) | ✅ An archive segment giving its archived statements as an empty array is taken: **fixed** in WWCP_POI.TS `1c829bb` | WWCP_POI.TS | `lifecycle-archive-refused-price-batches-empty`, `-status-batches-empty` | low | new |
 | [D77](#d77-archive-info-as-written) | The `number`, `size` and `archivedAt` of an archive segment are not checked | WWCP_POI3 | `lifecycle-archive-refused-info-number-zero`, `-info-another-size`, `-info-archived-at-without-milliseconds` | low | new |
 | [D78](#d78-archive-redacted-commit-context) | A redacted commit of another `@context` is taken | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-another-context` | low | new |
 | [D79](#d79-archive-other-elements) | What is no object, or names no checkpoint, is passed over in an archive segment | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-parent-number`, `-price-batch-text`, `-price-batch-without-checkpoint`, `-price-statement-text`, `-status-batch-text`, `-status-batch-without-checkpoint`, `-status-statement-text` | medium | new |
@@ -106,6 +106,9 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D81](#d81-archive-checkpoint-twice) | A checkpoint given twice beside an archive segment throws | WWCP_POI3 | `lifecycle-archive-checkpoint-elsewhere-twice` | low | new |
 | [D82](#d82-archive-redaction-below) | Redacting an entity leaves the commits that touch what is below it | both | `lifecycle-archive-redacted-station-below-the-pool`, `-station-below-the-operator`, `-evse-below-the-station`, `-station-added-below-the-pool` | **high** (GDPR) | new |
 | [D83](#d83-archive-redaction-again) | A segment redacted already is not redacted further in its base, without a word | both | `lifecycle-archive-redacted-again-station`, `-again-evse`, `-again-pool` | **high** (GDPR) | new |
+| [D84](#d84-trust-anchor-url-as-written) | A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken | WWCP_POI.TS | `trust-anchor-url-host-…` (17), `-url-null-character`, `-control-1f`, `-control-7f`, `-next-line`, `-control-9f`, `-backslash`, `-backslash-after-host`, `-scanned-…`, `-also-at-port-0`, `-also-at-backslash`, `trust-anchor-qr-code-url-port-0`, `-url-backslash` | medium | new |
+| [D85](#d85-network-urls-as-written) | A roaming network naming URLs its trust anchor would not take is taken | WWCP_POI.TS | `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty`, `-ipv6-zone` | medium (interop) | new |
+| [D86](#d86-evtaler-time-after-9999) | EV Taler contract terms naming a time after the year 9999 are taken | WWCP_POI.TS | `evtaler-terms-pay-deadline-after-9999`, `-refund-deadline-after-9999`, `-refund-deadline-2-53` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -151,10 +154,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2872 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2932 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69, the 3 of D70 and the 30 of D71 to D83 (see
+- and both agree on every one of them but the 25 of D73 to D75 and D77 to D83, the 30 of D84, the 8 of D85 and the 3 of D86 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -171,9 +174,10 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O11](#o11-equal-power-limits), a tariff element whose least and greatest power are one, decided since, and
 [O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63), and
 [O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read, decided since (D68 to D70), and
-[O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999, and
+[O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999, decided since (D86), and
 [O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases, decided since (D82), and
-[O16](#o16-redacting-again), redacting a segment that is redacted already, decided since (D83).
+[O16](#o16-redacting-again), redacting a segment that is redacted already, decided since (D83), and
+[O17](#o17-user-information-in-a-trust-anchor), a trust anchor whose URL names a user.
 
 
 <a id="d1-lenient-json"></a>
@@ -1769,7 +1773,7 @@ more than a decimal holds is refused as it is read, before its signature is look
 is not their sum, WWCP_POI.TS threw the same `DecimalRangeError`. What is checked after its signature would have to be signed anew: no vector holds it.
 
 <a id="d66-trust-anchor-quorum-null"></a>
-## D66. A trust anchor whose minConsensus is null
+## D66. ✅ A trust anchor whose minConsensus is null
 
 **Vector:** `trust-anchor-json-quorum-null` of `poi-trust.json`: a trust anchor of two holders in JSON, its `minConsensus` `null`.
 SPECIFICATION.md 8.6: a trust anchor names its `minConsensus`, unless 1; section 2: absent values are left out.
@@ -1780,8 +1784,10 @@ SPECIFICATION.md 8.6: a trust anchor names its `minConsensus`, unless 1; section
 
 **Why it matters:** medium: it falls to the weaker side. One holder of the two then vouches for the network alone.
 
+**Fixed** in WWCP_POI.TS `1c829bb`: `null` is given, and no number.
+
 <a id="d67-trust-anchor-name-no-text"></a>
-## D67. A trust anchor whose name is no text
+## D67. ✅ A trust anchor whose name is no text
 
 **Vector:** `trust-anchor-json-name-number` of `poi-trust.json`: the `name` is `{ "en": 1 }`. SPECIFICATION.md 8.6 and section 2: a multi-language
 text, keyed by the code of a language.
@@ -1792,8 +1798,10 @@ and so does WWCP_POI3 itself in a QR code (`trust-anchor-qr-code-name-number`). 
 
 **Why it matters:** low: name and description are to show only, and not trusted (8.6).
 
+**Fixed** in WWCP_POI `94d02a9`: what is no text is refused in the words of WWCP_POI.TS, in the name and in the description.
+
 <a id="d68-trust-anchor-cbor-not-deterministic"></a>
-## D68. A QR code whose CBOR is not deterministic
+## D68. ✅ A QR code whose CBOR is not deterministic
 
 **Vectors:** `trust-anchor-qr-code-out-of-order`, `-long-integer`, `-long-length` and `-indefinite-text` of `poi-trust.json`: the keys of the map in another
 order, an integer and a length in two bytes where one does, a text of indefinite length. SPECIFICATION.md 8.6: the QR code holds the
@@ -1804,8 +1812,10 @@ WWCP_POI.TS refuses each, "Invalid deterministic CBOR: …".
 
 **Why it matters:** low: it says the same trust anchor, but one of them has then many QR codes, and only one verifier of two reads them.
 
+**Fixed** in WWCP_POI `94d02a9`: "The QR code of a trust anchor is no deterministic CBOR: …", with what its CBOR reader says of it ([O6](#o6-reasons)).
+
 <a id="d69-trust-anchor-network-as-written"></a>
-## D69. A trust anchor whose roaming network is written otherwise
+## D69. ✅ A trust anchor whose roaming network is written otherwise
 
 **Vectors:** `trust-anchor-json-id-number`, `-json-id-upper-case`, `-json-id-with-spaces`, `-json-url-upper-case-id`, `-json-url-id-with-space`,
 `-json-url-after-space` and `trust-anchor-qr-code-id-upper-case` of `poi-trust.json`: `RN1` beside `rn1`, in the `@id` or in a further URL, spaces around the `@id`, behind the
@@ -1816,8 +1826,10 @@ roaming network of a URL or before a URL, and the `@id` as the number 1. Decided
 
 **Why it matters:** low: such a trust anchor names no other keys, but two verifiers of one QR code disagree whether it is one.
 
+**Fixed** in WWCP_POI `94d02a9`: the `@id` is a text, it and the roaming network of each URL are compared as written, and no URL is trimmed. SPECIFICATION.md 8.6 says so since `94d02a9`.
+
 <a id="d70-trust-anchor-broken-escape"></a>
-## D70. A broken percent escape in a trust anchor
+## D70. ✅ A broken percent escape in a trust anchor
 
 **Vectors:** `trust-anchor-json-url-broken-escape` (`…/RNs/rn%1`), `trust-anchor-json-url-escape-no-utf-8` (`…/RNs/rn%FF`) and
 `trust-anchor-url-key-broken-escape` (a percent sign after the last key of a URL) of `poi-trust.json`. Decided (Achim, 2026-12-29,
@@ -1829,8 +1841,10 @@ harness holds it to ending in anything but the reason.
 
 **Why it matters:** low: an app that catches a `POIError` alone is ended by a QR code it scans.
 
+**Fixed** in WWCP_POI `94d02a9` and WWCP_POI.TS `1c829bb`: in the same words. So is a further URL whose own escapes are broken, "A further URL of a trust anchor, '…', is no URL!" (`trust-anchor-url-also-at-broken-escape`, `-also-at-escape-no-utf-8`).
+
 <a id="d71-absence-empty-complete-array"></a>
-## D71. A child array given completely as an empty array proves no absence
+## D71. ✅ A child array given completely as an empty array proves no absence
 
 **Vector:** `lifecycle-absence-empty-complete-array` of `poi-lifecycle.json`: the EVSEs of a station given completely, as an empty array, prove that
 DE*GEF*E1*2 is none of them. SPECIFICATION.md 14.12: a complete array that contains no element of that `@id` proves its absence (`"complete-array"`),
@@ -1841,8 +1855,10 @@ are omitted!". WWCP_POI3 takes it.
 
 **Why it matters:** low: a content leaves empty arrays out (section 1), so no server of ours gives one. If it is to be refused, 14.12 has to say so.
 
+**Fixed** in WWCP_POI.TS `1c829bb`: it takes the empty array, as 14.12 reads.
+
 <a id="d72-absence-path-out-of-order"></a>
-## D72. The path of a proof of absence goes on through a complete array out of order, or naming an entity twice
+## D72. ✅ The path of a proof of absence goes on through a complete array out of order, or naming an entity twice
 
 **Vector:** `lifecycle-absence-refused-path-station-twice` of `poi-lifecycle.json`: the path goes through charging stations given completely, naming
 DE*GEF*S1 twice; the EVSE asked for is at the second one only. SPECIFICATION.md 14.12: the `@id`s of a complete array are in strict ordinal order.
@@ -1852,6 +1868,8 @@ the array the target would be in. WWCP_POI3 refuses it: "Complete child array 'c
 
 **Why it matters:** high: the proof says an EVSE is absent that the same document gives. It takes a network whose operator signed it that way, but that a proof of absence
 holds whatever a server gives is what it is for.
+
+**Fixed** in WWCP_POI.TS `1c829bb`: in the words of WWCP_POI3, on the way as at its end.
 
 <a id="d73-absence-path-below-absent-ancestor"></a>
 ## D73. Below an absent ancestor, a path naming an `@id` with a space behind it is taken
@@ -1876,7 +1894,7 @@ does not match '1'!".
 **Why it matters:** low: the root is that of the number, so an operator must have signed it.
 
 <a id="d75-archive-hash-algorithm-default"></a>
-## D75. The `hashAlgorithm` left out of a pruned base is refused, or read as `sha256`; `null` is read as left out
+## D75. The `hashAlgorithm` left out of a pruned base is read as `sha256`, whatever the history; `null` is read as left out
 
 **Vectors:** of `poi-lifecycle.json`, `lifecycle-archive-pruned-base-without-hash-algorithm` (the base of a sha256 history) and
 `lifecycle-archive-pruned-base-of-sha384-without-hash-algorithm`: `base.prunedRoamingNetwork` without `hashAlgorithm`, which is then the one of the first
@@ -1887,8 +1905,10 @@ out, and `null`, as `sha256` (`ArchiveRedaction.cs`), so the base of sha384 "doe
 
 **Why it matters:** medium: a segment written as 10.6 allows is refused by one, and by both where the history is not of SHA-256. Both write it themselves.
 
+**Fixed in part:** WWCP_POI.TS `1c829bb` takes the algorithm of the first `effectiveTree` ETag of the base commit. WWCP_POI3 is open.
+
 <a id="d76-archive-empty-statement-batches"></a>
-## D76. An archive segment giving its archived statements as an empty array is taken
+## D76. ✅ An archive segment giving its archived statements as an empty array is taken
 
 **Vectors:** `lifecycle-archive-refused-price-batches-empty` and `-status-batches-empty` of `poi-lifecycle.json`: `checkpointPriceStatements` or
 `checkpointStatusStatements` as `[]`. SPECIFICATION.md 10.6: both omitted when empty, so that a segment without them stays as it was, byte for byte.
@@ -1896,6 +1916,8 @@ out, and `null`, as `sha256` (`ArchiveRedaction.cs`), so the base of sha384 "doe
 **Where:** WWCP_POI.TS reads an empty array as none. WWCP_POI3 refuses it: "checkpointPriceStatements must be a non-empty array when present!".
 
 **Why it matters:** low: two writings of one segment.
+
+**Fixed** in WWCP_POI.TS `1c829bb`: in the words of WWCP_POI3.
 
 <a id="d77-archive-info-as-written"></a>
 ## D77. The `number`, `size` and `archivedAt` of an archive segment are not checked
@@ -1981,6 +2003,52 @@ is given in its place they go on to the commits, and return the segment as redac
 
 **Why it matters:** high: requests to erase come one after the other, and every one after the first is reported as done while the archive still gives the data.
 
+<a id="d84-trust-anchor-url-as-written"></a>
+## D84. A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken
+
+**Vectors:** 30 of `trustAnchors` of `poi-trust.json`, each a trust anchor whose second URL alone is changed: `trust-anchor-url-host-label-empty`, `-label-empty-first`, `-label-empty-last`,
+`-underscore`, `-hyphen-first`, `-hyphen-last`, `-label-64`, `-port-alone`, `-ipv6-zone`, `-ipv6-no-brackets`, `-ipv6-more`, `-port-0`, `-port-empty`, `-port-leading-zero`, `-port-sign`,
+`-port-65536` and `-port-letter`; `trust-anchor-url-null-character`, `-control-1f`, `-control-7f`, `-next-line`, `-control-9f`, `-backslash` and `-backslash-after-host`; and the port 0 and a
+backslash in the other forms, a QR code (`trust-anchor-qr-code-url-…`), a URL scanned (`trust-anchor-url-scanned-…`) and a further one of it (`trust-anchor-url-also-at-…`).
+SPECIFICATION.md 8.6, since WWCP_POI `94d02a9`: a URL names a host name of RFC 1123, an IPv4 address or an IPv6 address in brackets without a zone, and, if any, a port from 1 to 65535
+without leading zeros; no white space, no control characters and no `\`.
+
+**Where:** `URL_PATTERN` of `src/proofs/trustAnchor.ts` takes for a host whatever has no slash, no `?`, no `#` and no white space, and for a path whatever has no white space to JavaScript.
+WWCP_POI3 refuses each since `94d02a9`: "The URL '…' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!" and "… must not contain white space, control characters or
+a backslash!".
+
+**Why it matters:** medium: whom an app asks is what a trust anchor says. `https://mirror.example\@hub.example/…` is the host `mirror.example` to a browser and `hub.example` to who looks for the
+last `@`. The proofs are signed, so none of the servers is believed.
+
+Both refuse white space JavaScript knows as such, each in its own words (`trust-anchor-url-space`, `-tab`, `-no-break-space`, `-line-separator`, `-ideographic-space`, `-byte-order-mark`), and a
+URL without a host (`-host-none`). Both take a dot at the end of a host, a label of 63 characters, the ports 1 and 65535, an IPv6 address with a port, and in a path a letter not in ASCII, a zero width
+space and what is percent-encoded (`trust-anchor-host-trailing-dot`, `-label-63`, `-port-1`, `-port-65535`, `-ipv6-port`, `trust-anchor-url-path-…`).
+
+<a id="d85-network-urls-as-written"></a>
+## D85. A roaming network naming URLs its trust anchor would not take is taken
+
+**Vectors:** `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty` and `-ipv6-zone` of
+`poi-histories.json`: a change set of rn1 naming such a URL among its `urls`, with the ETags of its result. SPECIFICATION.md 2, since WWCP_POI `94d02a9`: each is written as the trust anchor of
+the roaming network takes it (8.6), its last segment the `@id` of the roaming network as written.
+
+**Where:** `invalidNetworkURLs` of `src/network/reading.ts` reads a URL as Hermod does and compares the roaming network without case. WWCP_POI3 refuses each since `94d02a9`. The vector
+`urls-in-other-forms` named `https://alpha.example/RNs/RN1` before, which both took: it is one with an escaped letter now, `RNs/r%6E1`.
+
+**Why it matters:** medium: the two disagree on a version, and so on every one after it. A network naming such a URL has a trust anchor no verifier takes.
+
+A percent sign behind the roaming network both refuse, each in its own words (`urls-identification-broken-escape`).
+
+<a id="d86-evtaler-time-after-9999"></a>
+## D86. EV Taler contract terms naming a time after the year 9999 are taken
+
+**Vectors:** `evtaler-terms-pay-deadline-after-9999`, `evtaler-terms-refund-deadline-after-9999` and `evtaler-terms-refund-deadline-2-53` of `poi-evtaler.json`. `concepts/EVTaler.md`, since
+WWCP_POI `9569e9b`: contract terms naming as `timestamp`, `pay_deadline` or `refund_deadline` a `t_s` above 253402300799 are refused. Decided (Achim, 2026-12-30, [O14](#o14-taler-time-after-9999)).
+
+**Where:** `timeOf` of `src/evTaler/contractTerms.ts` takes any whole number from 0 on. WWCP_POI3 threw an `ArgumentOutOfRangeException` before and refuses since `9569e9b`: "The '…' of
+contract terms is a time after the year 9999!". Contract terms made after the year 9999 both refuse, WWCP_POI.TS as it finds no price statement of that time (`evtaler-terms-timestamp-after-9999`).
+
+**Why it matters:** low: no merchant makes such contract terms.
+
 
 ## What both do alike
 
@@ -2011,16 +2079,16 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
-- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 157 vectors but the 16 of D66 to D70; 8.6), as JSON, as the text of
-  a QR code and as a URL: 27 taken, with the same canonical JSON and the same QR code, and the refusal of a
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 204 vectors but the 30 of D84; 8.6), as JSON, as the text of
+  a QR code and as a URL: 35 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
 - charging tariff offer proofs (`offerProofs` of `poi-trust.json`, 132 vectors; 14.7), without a deviation: 23 taken, at the edges of time, with offers of ad hoc
   sessions beside those with a contract, groups of other providers given or proven absent, and a provider absent before the first, after the last or among all;
   and the refusal of what is asked for, of parties, groups and offers that are none, out of order, given twice or of another owner, of a station not given completely
   or twice, of time zones and tariffs, of offers overlapping, naming what they must not or a group not given, and of an absence not proven, in the same words;
-- general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors but the 4 of D71 to D74; 14.12) and archive segments, redacted or not
-  (`archiveSegments`, 118 vectors but the 26 of D75 to D83; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
+- general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors but the 2 of D73 and D74; 14.12) and archive segments, redacted or not
+  (`archiveSegments`, 118 vectors but the 23 of D75 and D77 to D83; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
   Succession, WWCP_POI `bec7f08` and `5219653`): Alpha alone, Beta and Gamma joining, Gamma leaving, against the keys
@@ -2399,10 +2467,7 @@ Probed with both on trust lists (13.4), of no vector as SPECIFICATION.md does no
 
 - **How a URL is normalized** before it is hashed is decided, see [D56](#d56-url-normalized-otherwise).
 - **The host of a trust anchor** not in ASCII or percent-encoded is decided, see [D64](#d64-trust-anchor-host-as-written).
-- **Further URLs of a trust anchor** (8.6), found by WWCP_POI.TS comparing the two at `e5520d3` and `5fdeb29`: WWCP_POI.TS takes a host with
-  an empty label (`https://a..org/RNs/rn1`), the port 99999 and a backslash in the path,
-  which WWCP_POI3 refuses; WWCP_POI3 takes a space or a tab in the path, which WWCP_POI.TS refuses. The side of WWCP_POI.TS was
-  probed here as well, that of WWCP_POI3 is as reported. The public URLs of 14.6 both read alike.
+- **How a URL of a trust anchor is written** else is decided, see [D84](#d84-trust-anchor-url-as-written).
 - **A host of mixed writing directions** (`\u0663.example`, an Arabic digit): Node refuses it, as UTS #46 checks the rule of
   writing directions (CheckBidi); WWCP_POI3 takes it, as `IdnMapping` of .NET does not, reported by WWCP_POI with `5fdeb29`.
 - **A trimmed text:** .NET trims U+0085, not U+FEFF; JavaScript U+FEFF, not U+0085. Of an identifier ending with one of
@@ -2486,8 +2551,8 @@ two differed:
 | the roaming network `rn%1` or `rn%FF`, no valid percent encoding | taken as written | a `URIError`, "URI malformed", in place of its own words |
 
 **Decided** (Achim, 2026-12-29): each is refused, so that every verifier reads one trust anchor alike ([D68](#d68-trust-anchor-cbor-not-deterministic),
-[D69](#d69-trust-anchor-network-as-written), [D70](#d70-trust-anchor-broken-escape)). 8.6 does not say so yet. Outside a trust anchor,
-identifications are compared as before.
+[D69](#d69-trust-anchor-network-as-written), [D70](#d70-trust-anchor-broken-escape)). 8.6 says so since WWCP_POI `94d02a9`. Outside a trust anchor and the
+`urls` of a roaming network ([D85](#d85-network-urls-as-written)), identifications are compared as before.
 
 <a id="o14-taler-time-after-9999"></a>
 ### O14. A time of GNU Taler after the year 9999
@@ -2495,8 +2560,9 @@ identifications are compared as before.
 Contract terms give their times as `{ "t_s": … }`, seconds since 1970. Up to the last second of the year 9999, 253402300799, both take a refund
 deadline (`evtaler-terms-refund-deadline-9999`). For a later one `EVTalerContractTerms.TryParse` of WWCP_POI3 throws an `ArgumentOutOfRangeException` of
 `DateTimeOffset.FromUnixTimeSeconds` instead of answering, WWCP_POI.TS takes it (probed with 253402300800 and 2^53 - 1, 2026-12-29).
-`concepts/EVTaler.md` does not say whether such contract terms are to be taken or refused, so no vector holds them; that a `TryParse` throws is
-wrong either way.
+
+**Decided** (Achim, 2026-12-30): refused, as `concepts/EVTaler.md` says since WWCP_POI `9569e9b` ([D86](#d86-evtaler-time-after-9999)). WWCP_POI3 refuses as well an
+auto refund longer than its times can be, above 922337203685477580 microseconds; GNU Taler goes up to 2^53 - 1, which both take, so no vector holds it.
 
 <a id="o15-erasing-with-children"></a>
 ### O15. What the redaction of an archive segment leaves of the children of what it erases
@@ -2538,6 +2604,14 @@ nothing says so. SPECIFICATION.md 10.6 speaks of an entity in `base.roamingNetwo
 
 **Decided** (Achim, 2026-12-30): the pruned base is pruned further ([D83](#d83-archive-redaction-again)). It has all that takes: the hash of what is erased goes into the
 `@auditPath`s of what stays, so its root stays the `effectiveTree` ETag of the commit. 10.6 does not say so yet.
+
+<a id="o17-user-information-in-a-trust-anchor"></a>
+### O17. A trust anchor whose URL names a user
+
+Probed with the vectors of D84 (2026-12-30), in both alike: `https://user@mirror.example/poi/RNs/rn1` is taken as a URL of a trust anchor. SPECIFICATION.md 8.6 says that a URL is written with
+`http://` or `https://`, a host and, if any, a port, which leaves no room for a user, but does not name it as refused; section 2 refuses user information in the `urls` of a roaming network. In
+`https://hub.example@evil.example/…` a reader takes the first host for the one asked. Both take as well `256.1.1.1` and `192.0.2.01` for host names, which are no IPv4 addresses, and which a
+browser refuses or reads as `192.0.2.1`. No vector holds either until it is decided.
 
 ## The findings of csharp-review and their vectors
 

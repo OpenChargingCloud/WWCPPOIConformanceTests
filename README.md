@@ -20,17 +20,17 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `2199608`, WWCP_POI.TS `483ef10`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `94d02a9`, WWCP_POI.TS `cb08784`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 83 deviations found, 18 are open: D66, D71, D72 and D76 in WWCP_POI.TS, D67 to D69,
-D73, D74 and D77 to D81 in WWCP_POI3, D70, D75, D82 and D83 in both
+`82cc7c1`). Of the 86 deviations found, 13 are open: D73 to D75 and D77 to D81 in WWCP_POI3,
+D84 to D86 in WWCP_POI.TS, D82 and D83 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2872 | 2915 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2872 | 2871 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2932 | 2975 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2932 | 2931 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -125,17 +125,17 @@ Their vectors hold both implementations to it - see
 | D63 | ✅ A tariff element of `minEnergy` and `maxEnergy` 0, or of `minDuration` and `maxDuration` 0, applies to a period without energy or duration: **fixed** in WWCP_POI `2199608` and WWCP_POI.TS `483ef10` (both) |
 | D64 | ✅ A trust anchor whose URLs name a host not in ASCII, or percent-encoded, is taken: **fixed** in WWCP_POI.TS `483ef10` (WWCP_POI.TS) |
 | D65 | ✅ An EV Taler price beyond the largest decimal is not refused: the calculation throws: **fixed** in WWCP_POI.TS `483ef10` (WWCP_POI.TS) |
-| D66 | A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1 (WWCP_POI.TS) |
-| D67 | A trust anchor in JSON whose `name` gives a number for a language is taken (WWCP_POI3) |
-| D68 | A QR code of a trust anchor whose CBOR is not deterministic is taken (WWCP_POI3) |
-| D69 | The roaming network of a trust anchor is compared without case and trimmed, and taken as a number (WWCP_POI3) |
-| D70 | A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform (both) |
-| D71 | A child array given completely as an empty array proves no absence (WWCP_POI.TS) |
-| D72 | The path of a proof of absence goes on through a complete array out of order, or naming an entity twice (WWCP_POI.TS) |
+| D66 | ✅ A trust anchor in JSON whose `minConsensus` is `null` is taken as one of 1: **fixed** in WWCP_POI.TS `1c829bb` (WWCP_POI.TS) |
+| D67 | ✅ A trust anchor in JSON whose `name` gives a number for a language is taken: **fixed** in WWCP_POI `94d02a9` (WWCP_POI3) |
+| D68 | ✅ A QR code of a trust anchor whose CBOR is not deterministic is taken: **fixed** in WWCP_POI `94d02a9` (WWCP_POI3) |
+| D69 | ✅ The roaming network of a trust anchor is compared without case and trimmed, and taken as a number: **fixed** in WWCP_POI `94d02a9` (WWCP_POI3) |
+| D70 | ✅ A broken percent escape in a trust anchor is taken as written, or ends in an exception of the platform: **fixed** in WWCP_POI `94d02a9` and WWCP_POI.TS `1c829bb` (both) |
+| D71 | ✅ A child array given completely as an empty array proves no absence: **fixed** in WWCP_POI.TS `1c829bb` (WWCP_POI.TS) |
+| D72 | ✅ The path of a proof of absence goes on through a complete array out of order, or naming an entity twice: **fixed** in WWCP_POI.TS `1c829bb` (WWCP_POI.TS) |
 | D73 | Below an absent ancestor, a path naming an `@id` with a space behind it is taken (WWCP_POI3) |
 | D74 | A proof of absence of a roaming network whose `@id` is a number is taken (WWCP_POI3) |
-| D75 | The `hashAlgorithm` left out of a pruned base is refused, or read as `sha256`; `null` is read as left out (both) |
-| D76 | An archive segment giving its archived statements as an empty array is taken (WWCP_POI.TS) |
+| D75 | The `hashAlgorithm` left out of a pruned base is read as `sha256`, whatever the history; `null` is read as left out (WWCP_POI3, WWCP_POI.TS before) |
+| D76 | ✅ An archive segment giving its archived statements as an empty array is taken: **fixed** in WWCP_POI.TS `1c829bb` (WWCP_POI.TS) |
 | D77 | The `number`, `size` and `archivedAt` of an archive segment are not checked (WWCP_POI3) |
 | D78 | A redacted commit of another `@context` is taken (WWCP_POI3) |
 | D79 | What is no object, or names no checkpoint, is passed over in an archive segment (WWCP_POI3) |
@@ -143,6 +143,9 @@ Their vectors hold both implementations to it - see
 | D81 | A checkpoint given twice beside an archive segment throws (WWCP_POI3) |
 | D82 | Redacting an entity leaves the commits that touch what is below it (both) |
 | D83 | A segment redacted already is not redacted further in its base, without a word (both) |
+| D84 | A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken (WWCP_POI.TS) |
+| D85 | A roaming network naming URLs its trust anchor would not take is taken (WWCP_POI.TS) |
+| D86 | EV Taler contract terms naming a time after the year 9999 are taken (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

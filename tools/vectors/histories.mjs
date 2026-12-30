@@ -1353,11 +1353,12 @@ function signedHistories() {
     O.refused('urls-signed-by-one-holder', 'A roaming network names the URLs of its copies, signed by the signing key of one of the two holders of its operator.', URLS_BASIS,
               'urls-by-one-holder', naming_(minute(1), 'rn1 names the URLs of its copies', [ A_URL, B_URL ], { signers: [ alphaParty ] }), 'urls-named',
               { reason: `needs signatures by signing keys of 2 holders of ${RNO}!` });
-    O.then('urls-in-other-forms', 'A roaming network names the URLs of its copies at a port, under a path, at an IPv6 address and with its identification in another case: each is one of the roaming network.', URLS_BASIS,
-           'urls-other-forms', naming_(minute(1), 'rn1 names the URLs of its copies', [ 'https://alpha.example:8443/RNs/rn1', 'https://alpha.example/api/v1/RNs/rn1', 'https://[::1]/RNs/rn1', 'https://alpha.example/RNs/RN1' ]));
+    O.then('urls-in-other-forms', 'A roaming network names the URLs of its copies at a port, under a path, at an IPv6 address and with a letter of its identification escaped: each is one of the roaming network.', URLS_BASIS,
+           'urls-other-forms', naming_(minute(1), 'rn1 names the URLs of its copies', [ 'https://alpha.example:8443/RNs/rn1', 'https://alpha.example/api/v1/RNs/rn1', 'https://[::1]/RNs/rn1', 'https://alpha.example/RNs/r%6E1' ]));
 
-    const urlsRefused = (id, document, description, urls, reason) =>
-        O.refused(id, description, URLS_BASIS, document, naming_(minute(1), 'rn1 names the URLs of its copies', urls, { content: own.head.content }), 'urls-named', { reason: `Change 0: ${reason}` });
+    const urlsRefused = (id, document, description, urls, reason, { written = false, ...more } = {}) =>
+        O.refused(id, description, URLS_BASIS, document, naming_(minute(1), 'rn1 names the URLs of its copies', urls, written ? {} : { content: own.head.content }), 'urls-named',
+                  { ...(typeof reason === 'string' ? { reason: `Change 0: ${reason}` } : { reasons: Object.fromEntries(Object.entries(reason).map(([ key, value ]) => [ key, `Change 0: ${value}` ])) }), ...more });
 
     urlsRefused('urls-none',              'urls-none',           'A roaming network names its URLs as an empty array: none are left out.',                                    [],
                 `The 'urls' of ${OWN} must name at least one URL, or be left out!`);
@@ -1385,6 +1386,23 @@ function signedHistories() {
                 `the property 'urls' of ${OWN} is not given as the content holds it, '["${A_URL}"]'!`);
     urlsRefused('urls-without-scheme',    'urls-without-scheme', 'A roaming network names a URL without its scheme: not given as the content holds it, with https.',           [ 'alpha.example/RNs/rn1' ],
                 `the property 'urls' of ${OWN} is not given as the content holds it, '["${A_URL}"]'!`);
+
+    // Written as the trust anchor of the roaming network takes them (8.6), since WWCP_POI 94d02a9: it names them. Each
+    // commit has the ETags of its result, so nothing but the URL is wrong of it.
+    S('none. Each is written as the trust anchor of the roaming network takes it (8.6): its host in ASCII, its port one from', 'how the URLs of a roaming network are written');
+    for (const [ id, description, url, reason ] of [
+             [ 'identification-in-another-case', 'with its identification in another case, RN1',      'https://alpha.example/RNs/RN1',         `is one of the roaming network 'RN1'!` ],
+             [ 'space-in-path',                  'with a space in its path',                          'https://alpha.example/a b/RNs/rn1',     'must not contain white space, control characters or a backslash!' ],
+             [ 'backslash-in-path',              'with a backslash in its path',                      'https://alpha.example/a\\b/RNs/rn1',   'must not contain white space, control characters or a backslash!' ],
+             [ 'next-line-in-path',              'with the control character U+0085 in its path',      'https://alpha.example/a\u0085b/RNs/rn1', 'must not contain white space, control characters or a backslash!' ],
+             [ 'port-0',                         'at the port 0',                                     'https://alpha.example:0/RNs/rn1',       'must name a valid host and, if any, a port from 1 to 65535!' ],
+             [ 'port-leading-zero',              'at the port 08443',                                 'https://alpha.example:08443/RNs/rn1',   'must name a valid host and, if any, a port from 1 to 65535!' ],
+             [ 'port-empty',                     'with a colon and no port',                          'https://alpha.example:/RNs/rn1',        'must name a valid host and, if any, a port from 1 to 65535!' ],
+             [ 'ipv6-zone',                      'at an IPv6 address with a zone',                    'https://[fe80::1%25eth0]/RNs/rn1',      'must name a valid host and, if any, a port from 1 to 65535!' ] ])
+        urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}, which its trust anchor would not take.`, [ url ], `The URL '${url}' of ${OWN} ${reason}`, { written: true, ...deviation('network-urls-as-written') });
+    urlsRefused('urls-identification-broken-escape', 'urls-identification-broken-escape', 'A roaming network names a URL with a percent sign behind its identification.', [ `${A_URL}%` ],
+                { [CSHARP]:     `The URL '${A_URL}%' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`,
+                  [TYPESCRIPT]: `The URL '${A_URL}%' of ${OWN} is one of the roaming network 'rn1%'!` }, { written: true });
 
     own.take('urls-named', named1);
 
