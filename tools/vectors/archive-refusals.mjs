@@ -317,6 +317,17 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     redacts('sibling-alone',              'Redacts the charging station DE*GEF*S1 alone: the commit removing DE*GEF*S2 beside it stays.', [ c1 ], [ S1 ], []);
     redacts('evse-of-a-removed-station',  'Redacts the EVSE DE*GEF*E2*1, and with it the commit removing its station, which holds it.', [ c1 ], [ { entityType: 'EVSE', entityId: 'DE*GEF*E2*1' } ], [ c1 ]);
 
+    // Redacting once more: the base is pruned already, without DE*GEF*S2, and is pruned further (Achim, 2026-12-30, O16). The
+    // harnesses look that the base no longer names what is erased.
+
+    const again = (id, description, target, name) => taken(`redacted-again-${id}`, description, redact(redacted, [ target ]), resultOf(), name);
+
+    again('station',          'Redacts DE*GEF*S1 of a segment DE*GEF*S2 is erased from already: no station is left, their array is given by its root and size.', S1, 'archive-redaction-again');
+    again('evse',             'Redacts the EVSE DE*GEF*E1*3 of a segment DE*GEF*S2 is erased from already: its station stays, with its other EVSEs.', { entityType: 'EVSE', entityId: 'DE*GEF*E1*3' }, 'archive-redaction-again');
+    again('pool',             'Redacts the charging pool DE*GEF*P1 of a segment one of its stations is erased from already.', POOL, 'archive-redaction-again');
+    again('the-same',         'Redacts DE*GEF*S2 of a segment it is erased from already: the segment stays valid.', S2);
+    again('nothing',          'Redacts a charging station a redacted segment does not hold: the segment stays valid.', { entityType: 'ChargingStation', entityId: 'DE*GEF*S7' });
+
     // A base of the tree hash algorithm sha384 alone, its hashAlgorithm not given: the default is the one its commit names.
     const network384 = { ...segment.base.roamingNetwork, treeHashAlgorithms: [ 'sha384' ] };
     const root384    = commitOf(one => { one.eTags = eTagsOf(network384); }, root);

@@ -105,6 +105,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D80](#d80-archive-texts-of-another-type) | What was redacted is named by a number, or by an object, which throws | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-marker-entity-id-number`, `-marker-entity-type-object` | low | new |
 | [D81](#d81-archive-checkpoint-twice) | A checkpoint given twice beside an archive segment throws | WWCP_POI3 | `lifecycle-archive-checkpoint-elsewhere-twice` | low | new |
 | [D82](#d82-archive-redaction-below) | Redacting an entity leaves the commits that touch what is below it | both | `lifecycle-archive-redacted-station-below-the-pool`, `-station-below-the-operator`, `-evse-below-the-station`, `-station-added-below-the-pool` | **high** (GDPR) | new |
+| [D83](#d83-archive-redaction-again) | A segment redacted already is not redacted further in its base, without a word | both | `lifecycle-archive-redacted-again-station`, `-again-evse`, `-again-pool` | **high** (GDPR) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -150,10 +151,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2867 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2872 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69, the 3 of D70 and the 27 of D71 to D82 (see
+- and both agree on every one of them but the one of D66, the one of D67, the 4 of D68, the 7 of D69, the 3 of D70 and the 30 of D71 to D83 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -171,7 +172,8 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O12](#o12-zero-energy-and-duration), one whose energy or duration is limited to 0, decided since (D63), and
 [O13](#o13-reading-a-trust-anchor), how leniently a trust anchor is read, decided since (D68 to D70), and
 [O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999, and
-[O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases, decided since (D82).
+[O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases, decided since (D82), and
+[O16](#o16-redacting-again), redacting a segment that is redacted already, decided since (D83).
 
 
 <a id="d1-lenient-json"></a>
@@ -1967,6 +1969,18 @@ Decided (Achim, 2026-12-30, [O15](#o15-erasing-with-children)): what is erased i
 
 **Why it matters:** high: who erases a private charging pool for its owner takes it as erased, while the archive still gives its stations with all they hold.
 
+<a id="d83-archive-redaction-again"></a>
+## D83. A segment redacted already is not redacted further in its base, without a word
+
+**Vectors:** `lifecycle-archive-redacted-again-station`, `-again-evse` and `-again-pool` of `poi-lifecycle.json`: a segment from which the charging station DE*GEF*S2 is erased,
+redacted once more, for the other station of its pool, for an EVSE of that station, and for the pool. Decided (Achim, 2026-12-30, [O16](#o16-redacting-again)):
+the base is pruned further. Erasing DE*GEF*S2 again, or a station the segment does not hold, leaves it valid (`-again-the-same`, `-again-nothing`), as both do.
+
+**Where:** `ArchiveSegmentRedactor.TryRedact` of WWCP_POI3 and `redactArchiveSegment` of WWCP_POI.TS prune `base.roamingNetwork` alone. Where `base.prunedRoamingNetwork`
+is given in its place they go on to the commits, and return the segment as redacted. The harnesses find the entity still named in its base.
+
+**Why it matters:** high: requests to erase come one after the other, and every one after the first is reported as done while the archive still gives the data.
+
 
 ## What both do alike
 
@@ -2006,7 +2020,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   and the refusal of what is asked for, of parties, groups and offers that are none, out of order, given twice or of another owner, of a station not given completely
   or twice, of time zones and tariffs, of offers overlapping, naming what they must not or a group not given, and of an absence not proven, in the same words;
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors but the 4 of D71 to D74; 14.12) and archive segments, redacted or not
-  (`archiveSegments`, 113 vectors but the 23 of D75 to D82; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
+  (`archiveSegments`, 118 vectors but the 26 of D75 to D83; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
   Succession, WWCP_POI `bec7f08` and `5219653`): Alpha alone, Beta and Gamma joining, Gamma leaving, against the keys
@@ -2515,6 +2529,15 @@ commit. Leaving out the digests as well would take the check against the checkpo
 
 Also read in the code, without a vector as 10.6 does not say: a `base` or a batch of archived statements naming a property POI does not know is refused by WWCP_POI.TS and
 taken by WWCP_POI3; both refuse one of the segment, of a redacted commit and of its marker.
+
+<a id="o16-redacting-again"></a>
+### O16. Redacting a segment that is redacted already
+
+Found by WWCP_POI.TS while fixing D82 (2026-12-30), in both alike: a segment whose base is given as `prunedRoamingNetwork` is not pruned for what is to be erased next, and
+nothing says so. SPECIFICATION.md 10.6 speaks of an entity in `base.roamingNetwork` alone.
+
+**Decided** (Achim, 2026-12-30): the pruned base is pruned further ([D83](#d83-archive-redaction-again)). It has all that takes: the hash of what is erased goes into the
+`@auditPath`s of what stays, so its root stays the `effectiveTree` ETag of the commit. 10.6 does not say so yet.
 
 ## The findings of csharp-review and their vectors
 
