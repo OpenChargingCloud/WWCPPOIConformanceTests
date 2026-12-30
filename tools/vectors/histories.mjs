@@ -1399,10 +1399,9 @@ function signedHistories() {
              [ 'port-leading-zero',              'at the port 08443',                                 'https://alpha.example:08443/RNs/rn1',   'must name a valid host and, if any, a port from 1 to 65535!' ],
              [ 'port-empty',                     'with a colon and no port',                          'https://alpha.example:/RNs/rn1',        'must name a valid host and, if any, a port from 1 to 65535!' ],
              [ 'ipv6-zone',                      'at an IPv6 address with a zone',                    'https://[fe80::1%25eth0]/RNs/rn1',      'must name a valid host and, if any, a port from 1 to 65535!' ] ])
-        urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}, which its trust anchor would not take.`, [ url ], `The URL '${url}' of ${OWN} ${reason}`, { written: true, ...deviation('network-urls-as-written') });
+        urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}, which its trust anchor would not take.`, [ url ], `The URL '${url}' of ${OWN} ${reason}`, { written: true });
     urlsRefused('urls-identification-broken-escape', 'urls-identification-broken-escape', 'A roaming network names a URL with a percent sign behind its identification.', [ `${A_URL}%` ],
-                { [CSHARP]:     `The URL '${A_URL}%' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`,
-                  [TYPESCRIPT]: `The URL '${A_URL}%' of ${OWN} is one of the roaming network 'rn1%'!` }, { written: true });
+                `The URL '${A_URL}%' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`, { written: true });
 
     own.take('urls-named', named1);
 

@@ -130,7 +130,6 @@ function trustAnchorVectors(identities) {
     const HOLDERS    = (quorum, holders) => `The minConsensus ${quorum} of a trust anchor needs identity keys of as many holders, not of ${holders}!`;
     const NETWORKS   = "The URLs of a trust anchor name one roaming network, not 'rn1' and 'rn2'!";
     const NO_URLS    = { [CSHARP]: URLS, [TYPESCRIPT]: 'The urls of a trust anchor must be a JSON array!' };
-    const NO_URL     = (text) => ({ [CSHARP]: URLS, [TYPESCRIPT]: `The URL '${text}' of a trust anchor is no http or https URL of a roaming network, ~/RNs/{RN_Id}, without a query!` });
     const NO_KEYS    = { [CSHARP]: KEYS, [TYPESCRIPT]: 'The keys of a trust anchor must be a JSON array!' };
     const NONE       = "A trust anchor is the text of its QR code, 'WWCP/TA-2:' and the Base45 of its CBOR, or its URL!";
     const OF_NETWORK = (text) => `The URL '${text}' of a trust anchor is not the one of a roaming network, ~/RNs/{RN_Id}, without a query!`;
@@ -147,8 +146,8 @@ function trustAnchorVectors(identities) {
     inJSON('urls-text',            'The urls are one URL, not an array.',                { urls: HUB }, NO_URLS);
     inJSON('urls-empty',           'The urls are an empty array.',                       { urls: [] }, 'A trust anchor names at least one URL of its roaming network!');
     inJSON('url-number',           'A URL is a number.',                                 { urls: [ HUB, 1 ] }, URLS);
-    inJSON('url-empty',            'A URL is an empty text.',                            { urls: [ HUB, '' ] }, NO_URL(''));
-    inJSON('url-relative',         'A URL without a scheme and a host.',                 { urls: [ HUB, '/poi/RNs/rn1' ] }, NO_URL('/poi/RNs/rn1'));
+    inJSON('url-empty',            'A URL is an empty text.',                            { urls: [ HUB, '' ] }, URLS);
+    inJSON('url-relative',         'A URL without a scheme and a host.',                 { urls: [ HUB, '/poi/RNs/rn1' ] }, URLS);
     inJSON('url-ftp',              'A URL of ftp.',                                      { urls: [ HUB, 'ftp://mirror.example/poi/RNs/rn1' ] }, "The URL 'ftp://mirror.example/poi/RNs/rn1' of a trust anchor is no http or https URL");
     inJSON('url-twice',            'A URL is given twice.',                              { urls: [ HUB, HUB ] }, 'A trust anchor names each URL of its roaming network once!');
     inJSON('url-with-query',       'A URL with a query.',                                { urls: [ HUB, MIRROR + '?lang=de' ] }, WITHOUT_QUERY);
@@ -231,8 +230,8 @@ function trustAnchorVectors(identities) {
     inQR('name-text',              'The name is a text, in a QR code.',                  { name: 'Example' }, { [CSHARP]: 'A multi-language string must be a CBOR map!', [TYPESCRIPT]: TEXTS });
     inQR('name-number',            'The English name is a number, in a QR code.',        { name: { en: 1 } }, { [CSHARP]: "The text of the language 'en' must be a CBOR text!", [TYPESCRIPT]: TEXTS });
 
-    /** What a URL of a trust anchor must not hold, which WWCP_POI.TS says of what is white space to JavaScript as of no URL. */
-    const NOT_ALLOWED = (text) => ({ [CSHARP]: `The URL '${text}' of a trust anchor must not contain white space, control characters or a backslash!`, [TYPESCRIPT]: `The URL '${text}' of a trust anchor is no http or https URL` });
+    /** What a URL of a trust anchor must not hold. */
+    const NOT_ALLOWED = (text) => `The URL '${text}' of a trust anchor must not contain white space, control characters or a backslash!`;
 
     // ---- Read as it is written (O13, decided by Achim on 2026-12-29): one trust anchor has one QR code, one roaming network one name
 
@@ -290,7 +289,7 @@ function trustAnchorVectors(identities) {
     inText('url-quorum-3-of-2',    'A minConsensus of 3 of two holders, in a URL.',      `${HUB}?${keysOf}&minConsensus=3`, HOLDERS(3, 2));
     inText('url-also-at-another',  'A further URL of another roaming network.',          `${HUB}?${keysOf}&alsoAt=${encodeURIComponent('https://mirror.example/poi/RNs/rn2')}`, NETWORKS);
     inText('url-also-at-itself',   'A further URL that is the first one.',               `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(HUB)}`, 'A trust anchor names each URL of its roaming network once!');
-    inText('url-also-at-relative', 'A further URL without a scheme and a host.',         `${HUB}?${keysOf}&alsoAt=${encodeURIComponent('/poi/RNs/rn1')}`, { [CSHARP]: "A further URL of a trust anchor, '/poi/RNs/rn1', is no URL!", [TYPESCRIPT]: NO_URL('/poi/RNs/rn1')[TYPESCRIPT] });
+    inText('url-also-at-relative', 'A further URL without a scheme and a host.',         `${HUB}?${keysOf}&alsoAt=${encodeURIComponent('/poi/RNs/rn1')}`, "A further URL of a trust anchor, '/poi/RNs/rn1', is no URL!");
     inText('url-also-at-ftp',      'A further URL of ftp.',                              `${HUB}?${keysOf}&alsoAt=${encodeURIComponent('ftp://mirror.example/poi/RNs/rn1')}`, "The URL 'ftp://mirror.example/poi/RNs/rn1' of a trust anchor is no http or https URL");
     inText('url-of-the-server',    'The URL of the server, not of a roaming network.',   `https://hub.example/poi?${keysOf}`, OF_NETWORK('https://hub.example/poi'));
     inText('url-ftp',              'A URL of ftp, where a trust anchor is scanned.',     `ftp://hub.example/poi/RNs/rn1?${keysOf}`, NONE);
@@ -321,9 +320,7 @@ function trustAnchorVectors(identities) {
     S('without a dot at its end, an IPv4 address, or an IPv6 address in brackets without a zone', 'what the host of a trust anchor is');
     S('`bücher.example`. A URL MUST NOT contain white space, control characters or a `\\`; in a path they are', 'what a URL of a trust anchor must not contain');
     S('U+0000 to U+001F and U+007F to U+009F. A trust anchor naming another URL MUST be refused, so that every verifier', 'which characters are control characters');
-    const AS_WRITTEN = 'trust-anchor-url-as-written';
     const HOST_PORT  = (text) => `The URL '${text}' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!`;
-    const NOT_IN_URL = (text) => NOT_ALLOWED(text)[CSHARP];
     const second     = (id, description, further, reason, deviates) => refused(`url-${id}`, description, 'json', json({ ...ofOne, urls: [ HUB, further ] }), json({ ...ofOne, urls: [ HUB, MIRROR ] }), reason, deviates);
 
     host('trailing-dot',         'A host with a dot at its end.',                                                           'hub.example.');
@@ -349,8 +346,8 @@ function trustAnchorVectors(identities) {
              [ 'port-sign',          'The port +80.',                                             'mirror.example:+80'    ],
              [ 'port-65536',         'The port 65536, one too many.',                             'mirror.example:65536'  ],
              [ 'port-letter',        'The port 8a.',                                              'mirror.example:8a'     ] ])
-        second(`host-${id}`, description, `https://${name}/poi/RNs/rn1`, HOST_PORT(`https://${name}/poi/RNs/rn1`), AS_WRITTEN);
-    second('host-none', 'A URL without a host.', 'https:///poi/RNs/rn1', { [CSHARP]: HOST_PORT('https:///poi/RNs/rn1'), [TYPESCRIPT]: "The URL 'https:///poi/RNs/rn1' of a trust anchor is no http or https URL" });
+        second(`host-${id}`, description, `https://${name}/poi/RNs/rn1`, HOST_PORT(`https://${name}/poi/RNs/rn1`));
+    second('host-none', 'A URL without a host.', 'https:///poi/RNs/rn1', HOST_PORT('https:///poi/RNs/rn1'));
 
     for (const [ id, description, character ] of [
              [ 'space',              'A space in the path of a URL.',                                              ' '      ],
@@ -367,8 +364,8 @@ function trustAnchorVectors(identities) {
              [ 'next-line',          'The control character U+0085, next line, in the path of a URL: white space to Unicode, not to JavaScript.', '\u0085' ],
              [ 'control-9f',         'The control character U+009F in the path of a URL.',                         '\u009F' ],
              [ 'backslash',          'A backslash in the path of a URL, which a browser reads as a slash.',        '\\'     ] ])
-        second(id, description, `https://mirror.example/p${character}i/RNs/rn1`, NOT_IN_URL(`https://mirror.example/p${character}i/RNs/rn1`), AS_WRITTEN);
-    second('backslash-after-host', 'A backslash behind the host, which a browser takes for the end of the host.', 'https://mirror.example\\@hub.example/poi/RNs/rn1', NOT_IN_URL('https://mirror.example\\@hub.example/poi/RNs/rn1'), AS_WRITTEN);
+        second(id, description, `https://mirror.example/p${character}i/RNs/rn1`, NOT_ALLOWED(`https://mirror.example/p${character}i/RNs/rn1`));
+    second('backslash-after-host', 'A backslash behind the host, which a browser takes for the end of the host.', 'https://mirror.example\\@hub.example/poi/RNs/rn1', NOT_ALLOWED('https://mirror.example\\@hub.example/poi/RNs/rn1'));
 
     for (const [ id, description, path ] of [
              [ 'path-escaped',       'A space and a backslash in the path, percent-encoded.',                      'p%20o%5Ci' ],
@@ -381,12 +378,12 @@ function trustAnchorVectors(identities) {
     // The same in the other forms: read by themselves, checked alike.
     const portZero  = 'https://mirror.example:0/poi/RNs/rn1';
     const backslash = 'https://mirror.example/p\\i/RNs/rn1';
-    inQR('url-port-0',      'The second URL names the port 0, in a QR code.',                 { urls: [ HUB, portZero ] },  HOST_PORT(portZero),   AS_WRITTEN);
-    inQR('url-backslash',   'A backslash in the path of the second URL, in a QR code.',       { urls: [ HUB, backslash ] }, NOT_IN_URL(backslash), AS_WRITTEN);
-    inText('url-scanned-port-0', 'The port 0 in a URL that is scanned.',                           `${HUB.replace('hub.example', 'hub.example:0')}?${keysOf}`, `must name a valid host and, if any, a port from 1 to 65535!`, url(full), AS_WRITTEN);
-    inText('url-scanned-backslash', 'A backslash in the path of a URL that is scanned.',              `${HUB.replace('/poi/', '/p\\i/')}?${keysOf}`, `must not contain white space, control characters or a backslash!`, url(full), AS_WRITTEN);
-    inText('url-also-at-port-0',    'A further URL of the port 0.',                           `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(portZero)}`,  HOST_PORT(portZero),   url(full), AS_WRITTEN);
-    inText('url-also-at-backslash', 'A further URL with a backslash in its path.',            `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(backslash)}`, NOT_IN_URL(backslash), url(full), AS_WRITTEN);
+    inQR('url-port-0',      'The second URL names the port 0, in a QR code.',                 { urls: [ HUB, portZero ] },  HOST_PORT(portZero));
+    inQR('url-backslash',   'A backslash in the path of the second URL, in a QR code.',       { urls: [ HUB, backslash ] }, NOT_ALLOWED(backslash));
+    inText('url-scanned-port-0', 'The port 0 in a URL that is scanned.',                           `${HUB.replace('hub.example', 'hub.example:0')}?${keysOf}`, `must name a valid host and, if any, a port from 1 to 65535!`, url(full));
+    inText('url-scanned-backslash', 'A backslash in the path of a URL that is scanned.',              `${HUB.replace('/poi/', '/p\\i/')}?${keysOf}`, `must not contain white space, control characters or a backslash!`, url(full));
+    inText('url-also-at-port-0',    'A further URL of the port 0.',                           `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(portZero)}`,  HOST_PORT(portZero),   url(full));
+    inText('url-also-at-backslash', 'A further URL with a backslash in its path.',            `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(backslash)}`, NOT_ALLOWED(backslash), url(full));
     for (const [ id, description, escape ] of [
              [ 'broken-escape',  'A further URL ending with a percent sign.',                             '%'   ],
              [ 'escape-no-utf-8', 'A further URL ending with an escaped byte that is no valid UTF-8, %FF.', '%FF' ] ])

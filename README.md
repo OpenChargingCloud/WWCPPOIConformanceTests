@@ -20,10 +20,10 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `f8325c9`, WWCP_POI.TS `120d067`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `f8325c9`, WWCP_POI.TS `da07eb6`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 89 deviations found, 8 are open: D81, D84 to D86, D88 and D89 in WWCP_POI.TS,
-D83 and D87 in both
+`82cc7c1`). Of the 89 deviations found, 5 are open: D83 in WWCP_POI3, D81, D88 and D89
+in WWCP_POI.TS, D87 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -142,10 +142,10 @@ Their vectors hold both implementations to it - see
 | D80 | ✅ What was redacted is named by a number, or by an object, which throws: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
 | D81 | A checkpoint given twice beside an archive segment is taken (WWCP_POI.TS); it threw in WWCP_POI3 before `f8325c9` |
 | D82 | ✅ Redacting an entity leaves the commits that touch what is below it: **fixed** in WWCP_POI `f8325c9` and WWCP_POI.TS `120d067` (both) |
-| D83 | A segment redacted already is not redacted further in its base, without a word (both) |
-| D84 | A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken (WWCP_POI.TS) |
-| D85 | A roaming network naming URLs its trust anchor would not take is taken (WWCP_POI.TS) |
-| D86 | EV Taler contract terms naming a time after the year 9999 are taken (WWCP_POI.TS) |
+| D83 | A segment redacted already is not redacted further in its base, without a word (WWCP_POI3, WWCP_POI.TS before) |
+| D84 | ✅ A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken: **fixed** in WWCP_POI.TS `da07eb6` (WWCP_POI.TS) |
+| D85 | ✅ A roaming network naming URLs its trust anchor would not take is taken: **fixed** in WWCP_POI.TS `da07eb6` (WWCP_POI.TS) |
+| D86 | ✅ EV Taler contract terms naming a time after the year 9999 are taken: **fixed** in WWCP_POI.TS `da07eb6` (WWCP_POI.TS) |
 | D87 | A trust anchor whose URL names a user is taken (both) |
 | D88 | The archived statements of what is erased are left as they are, and an erased one is not read (WWCP_POI.TS) |
 | D89 | A publication identifier holding a control character from U+007F to U+009F is taken (WWCP_POI.TS) |

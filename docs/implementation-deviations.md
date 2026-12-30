@@ -105,10 +105,10 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D80](#d80-archive-texts-of-another-type) | ✅ What was redacted is named by a number, or by an object, which throws: **fixed** in WWCP_POI `f8325c9` | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-marker-entity-id-number`, `-marker-entity-type-object` | low | new |
 | [D81](#d81-archive-checkpoint-twice) | A checkpoint given twice beside an archive segment is taken; it threw in WWCP_POI3 before `f8325c9` | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-checkpoint-elsewhere-twice` | low | new |
 | [D82](#d82-archive-redaction-below) | ✅ Redacting an entity leaves the commits that touch what is below it: **fixed** in WWCP_POI `f8325c9` and WWCP_POI.TS `120d067` | both | `lifecycle-archive-redacted-station-below-the-pool`, `-station-below-the-operator`, `-evse-below-the-station`, `-station-added-below-the-pool` | **high** (GDPR) | new |
-| [D83](#d83-archive-redaction-again) | A segment redacted already is not redacted further in its base, without a word | both | `lifecycle-archive-redacted-again-station`, `-again-evse`, `-again-pool` | **high** (GDPR) | new |
-| [D84](#d84-trust-anchor-url-as-written) | A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken | WWCP_POI.TS | `trust-anchor-url-host-…` (17), `-url-null-character`, `-control-1f`, `-control-7f`, `-next-line`, `-control-9f`, `-backslash`, `-backslash-after-host`, `-scanned-…`, `-also-at-port-0`, `-also-at-backslash`, `trust-anchor-qr-code-url-port-0`, `-url-backslash` | medium | new |
-| [D85](#d85-network-urls-as-written) | A roaming network naming URLs its trust anchor would not take is taken | WWCP_POI.TS | `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty`, `-ipv6-zone` | medium (interop) | new |
-| [D86](#d86-evtaler-time-after-9999) | EV Taler contract terms naming a time after the year 9999 are taken | WWCP_POI.TS | `evtaler-terms-pay-deadline-after-9999`, `-refund-deadline-after-9999`, `-refund-deadline-2-53` | low | new |
+| [D83](#d83-archive-redaction-again) | A segment redacted already is not redacted further in its base, without a word | WWCP_POI3, WWCP_POI.TS before | `lifecycle-archive-redacted-again-station`, `-again-evse`, `-again-pool` | **high** (GDPR) | new |
+| [D84](#d84-trust-anchor-url-as-written) | ✅ A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `trust-anchor-url-host-…` (17), `-url-null-character`, `-control-1f`, `-control-7f`, `-next-line`, `-control-9f`, `-backslash`, `-backslash-after-host`, `-scanned-…`, `-also-at-port-0`, `-also-at-backslash`, `trust-anchor-qr-code-url-port-0`, `-url-backslash` | medium | new |
+| [D85](#d85-network-urls-as-written) | ✅ A roaming network naming URLs its trust anchor would not take is taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty`, `-ipv6-zone` | medium (interop) | new |
+| [D86](#d86-evtaler-time-after-9999) | ✅ EV Taler contract terms naming a time after the year 9999 are taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `evtaler-terms-pay-deadline-after-9999`, `-refund-deadline-after-9999`, `-refund-deadline-2-53` | low | new |
 | [D87](#d87-trust-anchor-url-user) | A trust anchor whose URL names a user is taken | both | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
 | [D88](#d88-archive-erased-statements) | The archived statements of what is erased are left as they are, and an erased one is not read; the `effectiveLastChanges` of the base go on naming it | WWCP_POI.TS | `lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`, `lifecycle-archive-erased-statements`, `lifecycle-archive-redacted-effective-last-changes`; 26 refusals `require` `erasedStatements` | **high** (GDPR) | new |
 | [D89](#d89-publication-id-control) | A publication identifier holding a control character from U+007F to U+009F is taken | WWCP_POI.TS | `trustlist-refuse-curator-issuer-delete`, `-c1-control`, `-last-c1-control`, `-next-line-before`, `trustlist-refuse-witness-id-c1-control` | low | new |
@@ -160,7 +160,7 @@ the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWC
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2986 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but the 26 requiring `erasedStatements` ([D88](#d88-archive-erased-statements)) and 11 others - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D81, the 3 of D83, the 30 of D84, the 8 of D85, the 3 of D86, the 7 of D87, the 6 of D88 and the 5 of D89 (see
+- and both agree on every one of them but the one of D81, the 3 of D83, the 7 of D87, the 6 of D88 and the 5 of D89 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2022,8 +2022,10 @@ is given in its place they go on to the commits, and return the segment as redac
 
 **Why it matters:** high: requests to erase come one after the other, and every one after the first is reported as done while the archive still gives the data.
 
+**Fixed in part:** WWCP_POI.TS `da07eb6` prunes `base.prunedRoamingNetwork` further. WWCP_POI3 is open, and 10.6 does not say it yet.
+
 <a id="d84-trust-anchor-url-as-written"></a>
-## D84. A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken
+## D84. ✅ A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken
 
 **Vectors:** 30 of `trustAnchors` of `poi-trust.json`, each a trust anchor whose second URL alone is changed: `trust-anchor-url-host-label-empty`, `-label-empty-first`, `-label-empty-last`,
 `-underscore`, `-hyphen-first`, `-hyphen-last`, `-label-64`, `-port-alone`, `-ipv6-zone`, `-ipv6-no-brackets`, `-ipv6-more`, `-port-0`, `-port-empty`, `-port-leading-zero`, `-port-sign`,
@@ -2043,8 +2045,10 @@ Both refuse white space JavaScript knows as such, each in its own words (`trust-
 URL without a host (`-host-none`). Both take a dot at the end of a host, a label of 63 characters, the ports 1 and 65535, an IPv6 address with a port, and in a path a letter not in ASCII, a zero width
 space and what is percent-encoded (`trust-anchor-host-trailing-dot`, `-label-63`, `-port-1`, `-port-65535`, `-ipv6-port`, `trust-anchor-url-path-…`).
 
+**Fixed** in WWCP_POI.TS `da07eb6`: in the words of WWCP_POI3, also where both refused in their own before.
+
 <a id="d85-network-urls-as-written"></a>
-## D85. A roaming network naming URLs its trust anchor would not take is taken
+## D85. ✅ A roaming network naming URLs its trust anchor would not take is taken
 
 **Vectors:** `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty` and `-ipv6-zone` of
 `poi-histories.json`: a change set of rn1 naming such a URL among its `urls`, with the ETags of its result. SPECIFICATION.md 2, since WWCP_POI `94d02a9`: each is written as the trust anchor of
@@ -2057,8 +2061,10 @@ the roaming network takes it (8.6), its last segment the `@id` of the roaming ne
 
 A percent sign behind the roaming network both refuse, each in its own words (`urls-identification-broken-escape`).
 
+**Fixed** in WWCP_POI.TS `da07eb6`: the `urls` of a roaming network are read as those of its trust anchor (`networkURLs.ts`), in the words of WWCP_POI3.
+
 <a id="d86-evtaler-time-after-9999"></a>
-## D86. EV Taler contract terms naming a time after the year 9999 are taken
+## D86. ✅ EV Taler contract terms naming a time after the year 9999 are taken
 
 **Vectors:** `evtaler-terms-pay-deadline-after-9999`, `evtaler-terms-refund-deadline-after-9999` and `evtaler-terms-refund-deadline-2-53` of `poi-evtaler.json`. `concepts/EVTaler.md`, since
 WWCP_POI `9569e9b`: contract terms naming as `timestamp`, `pay_deadline` or `refund_deadline` a `t_s` above 253402300799 are refused. Decided (Achim, 2026-12-30, [O14](#o14-taler-time-after-9999)).
@@ -2068,6 +2074,7 @@ contract terms is a time after the year 9999!". Contract terms made after the ye
 
 **Why it matters:** low: no merchant makes such contract terms.
 
+**Fixed** in WWCP_POI.TS `da07eb6`: in the words of WWCP_POI3, a `timestamp` after the year 9999 as well.
 
 <a id="d87-trust-anchor-url-user"></a>
 ## D87. A trust anchor whose URL names a user is taken
@@ -2144,7 +2151,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
-- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 211 vectors but the 37 of D84 and D87; 8.6), as JSON, as the text of
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 211 vectors but the 7 of D87; 8.6), as JSON, as the text of
   a QR code and as a URL: 35 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;

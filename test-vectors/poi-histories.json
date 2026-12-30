@@ -8427,11 +8427,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://alpha.example/RNs/RN1' of the roaming network 'rn1' is one of the roaming network 'RN1'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://alpha.example/RNs/RN1' of the roaming network 'rn1' is one of the roaming network 'RN1'!"
     },
     {
       "id": "urls-space-in-path",
@@ -8451,11 +8447,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://alpha.example/a b/RNs/rn1' of the roaming network 'rn1' must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://alpha.example/a b/RNs/rn1' of the roaming network 'rn1' must not contain white space, control characters or a backslash!"
     },
     {
       "id": "urls-backslash-in-path",
@@ -8475,11 +8467,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://alpha.example/a\\b/RNs/rn1' of the roaming network 'rn1' must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://alpha.example/a\\b/RNs/rn1' of the roaming network 'rn1' must not contain white space, control characters or a backslash!"
     },
     {
       "id": "urls-next-line-in-path",
@@ -8499,11 +8487,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://alpha.example/ab/RNs/rn1' of the roaming network 'rn1' must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://alpha.example/ab/RNs/rn1' of the roaming network 'rn1' must not contain white space, control characters or a backslash!"
     },
     {
       "id": "urls-port-0",
@@ -8523,11 +8507,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://alpha.example:0/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://alpha.example:0/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "urls-port-leading-zero",
@@ -8547,11 +8527,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://alpha.example:08443/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://alpha.example:08443/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "urls-port-empty",
@@ -8571,11 +8547,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://alpha.example:/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://alpha.example:/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "urls-ipv6-zone",
@@ -8595,11 +8567,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://[fe80::1%25eth0]/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d85-network-urls-as-written"
+      "reason": "Change 0: The URL 'https://[fe80::1%25eth0]/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "urls-identification-broken-escape",
@@ -8619,10 +8587,7 @@
         }
       ],
       "control": "urls-named",
-      "reasons": {
-        "wwcp-poi3": "Change 0: The URL 'https://alpha.example/RNs/rn1%' of the roaming network 'rn1' is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!",
-        "wwcp-poi.ts": "Change 0: The URL 'https://alpha.example/RNs/rn1%' of the roaming network 'rn1' is one of the roaming network 'rn1%'!"
-      }
+      "reason": "Change 0: The URL 'https://alpha.example/RNs/rn1%' of the roaming network 'rn1' is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!"
     },
     {
       "id": "urls-in-another-order",

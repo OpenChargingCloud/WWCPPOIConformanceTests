@@ -2979,10 +2979,7 @@
         ]
       },
       "expected": "refused",
-      "reasons": {
-        "wwcp-poi3": "The 'timestamp' of contract terms is a time after the year 9999!",
-        "wwcp-poi.ts": "The step names the price statement '16eb4f1f43e3822974101bba9480da6bc3031050f97470a692aa716aa76c036f', which is not one current at the start of the session pricing its tariff!"
-      }
+      "reason": "The 'timestamp' of contract terms is a time after the year 9999!"
     },
     {
       "id": "evtaler-terms-pay-deadline-after-9999",
@@ -3010,11 +3007,7 @@
         ]
       },
       "expected": "refused",
-      "reason": "The 'pay_deadline' of contract terms is a time after the year 9999!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d86-evtaler-time-after-9999"
+      "reason": "The 'pay_deadline' of contract terms is a time after the year 9999!"
     },
     {
       "id": "evtaler-terms-refund-deadline-after-9999",
@@ -3037,11 +3030,7 @@
         ]
       },
       "expected": "refused",
-      "reason": "The 'refund_deadline' of contract terms is a time after the year 9999!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d86-evtaler-time-after-9999"
+      "reason": "The 'refund_deadline' of contract terms is a time after the year 9999!"
     },
     {
       "id": "evtaler-terms-refund-deadline-2-53",
@@ -3064,11 +3053,7 @@
         ]
       },
       "expected": "refused",
-      "reason": "The 'refund_deadline' of contract terms is a time after the year 9999!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d86-evtaler-time-after-9999"
+      "reason": "The 'refund_deadline' of contract terms is a time after the year 9999!"
     },
     {
       "id": "evtaler-terms-auto-refund-number",

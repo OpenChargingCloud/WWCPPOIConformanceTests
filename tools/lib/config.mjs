@@ -66,12 +66,9 @@ export const DEVIATIONS = {
     'archive-checkpoint-twice':              { implementations: [ TYPESCRIPT ],     anchor: 'd81-archive-checkpoint-twice' },
     'archive-erased-statements':             { implementations: [ TYPESCRIPT ], anchor: 'd88-archive-erased-statements' },
     'archive-erased-last-changes':           { implementations: [ TYPESCRIPT ], anchor: 'd88-archive-erased-statements' },
-    'archive-redaction-again':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd83-archive-redaction-again' },
+    'archive-redaction-again':               { implementations: [ CSHARP ],             anchor: 'd83-archive-redaction-again' },
     'publication-id-control':                { implementations: [ TYPESCRIPT ], anchor: 'd89-publication-id-control' },
-    'trust-anchor-url-as-written':           { implementations: [ TYPESCRIPT ], anchor: 'd84-trust-anchor-url-as-written' },
     'trust-anchor-url-user':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd87-trust-anchor-url-user' },
-    'network-urls-as-written':               { implementations: [ TYPESCRIPT ], anchor: 'd85-network-urls-as-written' },
-    'evtaler-time-after-9999':               { implementations: [ TYPESCRIPT ], anchor: 'd86-evtaler-time-after-9999' },
 };
 
 export function fail(message) {

@@ -3535,10 +3535,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
-      "reasons": {
-        "wwcp-poi3": "A trust anchor names the absolute URLs of its roaming network!",
-        "wwcp-poi.ts": "The URL '' of a trust anchor is no http or https URL of a roaming network, ~/RNs/{RN_Id}, without a query!"
-      }
+      "reason": "A trust anchor names the absolute URLs of its roaming network!"
     },
     {
       "id": "trust-anchor-json-url-relative",
@@ -3548,10 +3545,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
-      "reasons": {
-        "wwcp-poi3": "A trust anchor names the absolute URLs of its roaming network!",
-        "wwcp-poi.ts": "The URL '/poi/RNs/rn1' of a trust anchor is no http or https URL of a roaming network, ~/RNs/{RN_Id}, without a query!"
-      }
+      "reason": "A trust anchor names the absolute URLs of its roaming network!"
     },
     {
       "id": "trust-anchor-json-url-ftp",
@@ -4457,10 +4451,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\" https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",[\"6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e\",\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\"]],\"minConsensus\":2,\"name\":{\"en\":\"Example\"},\"description\":{\"en\":\"An example\"}}",
-      "reasons": {
-        "wwcp-poi3": "The URL ' https://mirror.example/poi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-        "wwcp-poi.ts": "The URL ' https://mirror.example/poi/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL ' https://mirror.example/poi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-json-url-broken-escape",
@@ -4683,10 +4674,7 @@
       "form": "text",
       "trustAnchor": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&alsoAt=%2Fpoi%2FRNs%2Frn1",
       "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
-      "reasons": {
-        "wwcp-poi3": "A further URL of a trust anchor, '/poi/RNs/rn1', is no URL!",
-        "wwcp-poi.ts": "The URL '/poi/RNs/rn1' of a trust anchor is no http or https URL of a roaming network, ~/RNs/{RN_Id}, without a query!"
-      }
+      "reason": "A further URL of a trust anchor, '/poi/RNs/rn1', is no URL!"
     },
     {
       "id": "trust-anchor-url-also-at-ftp",
@@ -4876,11 +4864,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror..example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror..example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror..example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-label-empty-first",
@@ -4890,11 +4874,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://.mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://.mirror.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://.mirror.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-label-empty-last",
@@ -4904,11 +4884,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example../poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example../poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example../poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-underscore",
@@ -4918,11 +4894,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror_1.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror_1.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror_1.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-hyphen-first",
@@ -4932,11 +4904,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://-mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://-mirror.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://-mirror.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-hyphen-last",
@@ -4946,11 +4914,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror-.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror-.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror-.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-label-64",
@@ -4960,11 +4924,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.example/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-port-alone",
@@ -4974,11 +4934,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://:8443/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://:8443/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://:8443/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-ipv6-zone",
@@ -4988,11 +4944,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://[fe80::1%25eth0]/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://[fe80::1%25eth0]/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://[fe80::1%25eth0]/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-ipv6-no-brackets",
@@ -5002,11 +4954,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://2001:db8::1/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://2001:db8::1/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://2001:db8::1/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-ipv6-more",
@@ -5016,11 +4964,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://[2001:db8::1]x/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://[2001:db8::1]x/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://[2001:db8::1]x/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-port-0",
@@ -5030,11 +4974,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example:0/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example:0/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:0/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-port-empty",
@@ -5044,11 +4984,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example:/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example:/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-port-leading-zero",
@@ -5058,11 +4994,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example:08443/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example:08443/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:08443/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-port-sign",
@@ -5072,11 +5004,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example:+80/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example:+80/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:+80/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-port-65536",
@@ -5086,11 +5014,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example:65536/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example:65536/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:65536/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-port-letter",
@@ -5100,11 +5024,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example:8a/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example:8a/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:8a/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-host-none",
@@ -5114,10 +5034,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https:///poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reasons": {
-        "wwcp-poi3": "The URL 'https:///poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-        "wwcp-poi.ts": "The URL 'https:///poi/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL 'https:///poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-space",
@@ -5127,10 +5044,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p i/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reasons": {
-        "wwcp-poi3": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-        "wwcp-poi.ts": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-tab",
@@ -5140,10 +5054,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p\\ti/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reasons": {
-        "wwcp-poi3": "The URL 'https://mirror.example/p\ti/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-        "wwcp-poi.ts": "The URL 'https://mirror.example/p\ti/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL 'https://mirror.example/p\ti/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-no-break-space",
@@ -5153,10 +5064,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p i/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reasons": {
-        "wwcp-poi3": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-        "wwcp-poi.ts": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-line-separator",
@@ -5166,10 +5074,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p i/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reasons": {
-        "wwcp-poi3": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-        "wwcp-poi.ts": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL 'https://mirror.example/p i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-ideographic-space",
@@ -5179,10 +5084,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p　i/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reasons": {
-        "wwcp-poi3": "The URL 'https://mirror.example/p　i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-        "wwcp-poi.ts": "The URL 'https://mirror.example/p　i/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL 'https://mirror.example/p　i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-byte-order-mark",
@@ -5192,10 +5094,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p﻿i/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reasons": {
-        "wwcp-poi3": "The URL 'https://mirror.example/p﻿i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-        "wwcp-poi.ts": "The URL 'https://mirror.example/p﻿i/RNs/rn1' of a trust anchor is no http or https URL"
-      }
+      "reason": "The URL 'https://mirror.example/p﻿i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-null-character",
@@ -5205,11 +5104,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p\\u0000i/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example/p\u0000i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/p\u0000i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-control-1f",
@@ -5219,11 +5114,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p\\u001fi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example/p\u001fi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/p\u001fi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-control-7f",
@@ -5233,11 +5124,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/pi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example/pi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/pi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-next-line",
@@ -5247,11 +5134,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/pi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example/pi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/pi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-control-9f",
@@ -5261,11 +5144,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/pi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example/pi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/pi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-backslash",
@@ -5275,11 +5154,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/p\\\\i/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example/p\\i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/p\\i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-backslash-after-host",
@@ -5289,11 +5164,7 @@
       "form": "json",
       "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example\\\\@hub.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
-      "reason": "The URL 'https://mirror.example\\@hub.example/poi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example\\@hub.example/poi/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-path-escaped",
@@ -5333,11 +5204,7 @@
       "form": "text",
       "trustAnchor": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DL8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD1G7*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
       "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
-      "reason": "The URL 'https://mirror.example:0/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:0/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-qr-code-url-backslash",
@@ -5347,11 +5214,7 @@
       "form": "text",
       "trustAnchor": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5WUB9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
       "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
-      "reason": "The URL 'https://mirror.example/p\\i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/p\\i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-scanned-port-0",
@@ -5361,11 +5224,7 @@
       "form": "text",
       "trustAnchor": "https://hub.example:0/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f",
       "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
-      "reason": "must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-scanned-backslash",
@@ -5375,11 +5234,7 @@
       "form": "text",
       "trustAnchor": "https://hub.example/p\\i/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f",
       "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
-      "reason": "must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-also-at-port-0",
@@ -5389,11 +5244,7 @@
       "form": "text",
       "trustAnchor": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&alsoAt=https%3A%2F%2Fmirror.example%3A0%2Fpoi%2FRNs%2Frn1",
       "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
-      "reason": "The URL 'https://mirror.example:0/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example:0/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "trust-anchor-url-also-at-backslash",
@@ -5403,11 +5254,7 @@
       "form": "text",
       "trustAnchor": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&alsoAt=https%3A%2F%2Fmirror.example%2Fp%5Ci%2FRNs%2Frn1",
       "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
-      "reason": "The URL 'https://mirror.example/p\\i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d84-trust-anchor-url-as-written"
+      "reason": "The URL 'https://mirror.example/p\\i/RNs/rn1' of a trust anchor must not contain white space, control characters or a backslash!"
     },
     {
       "id": "trust-anchor-url-also-at-broken-escape",
