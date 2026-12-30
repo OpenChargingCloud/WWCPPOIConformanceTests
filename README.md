@@ -22,15 +22,15 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `94d02a9`, WWCP_POI.TS `cb08784`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 86 deviations found, 13 are open: D73 to D75 and D77 to D81 in WWCP_POI3,
-D84 to D86 in WWCP_POI.TS, D82 and D83 in both
+`82cc7c1`). Of the 87 deviations found, 14 are open: D73 to D75 and D77 to D81 in WWCP_POI3,
+D84 to D86 in WWCP_POI.TS, D82, D83 and D87 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 2932 | 2975 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 2932 | 2931 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 2939 | 2982 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 2939 | 2938 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -146,6 +146,7 @@ Their vectors hold both implementations to it - see
 | D84 | A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken (WWCP_POI.TS) |
 | D85 | A roaming network naming URLs its trust anchor would not take is taken (WWCP_POI.TS) |
 | D86 | EV Taler contract terms naming a time after the year 9999 are taken (WWCP_POI.TS) |
+| D87 | A trust anchor whose URL names a user is taken (both) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

@@ -109,6 +109,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D84](#d84-trust-anchor-url-as-written) | A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken | WWCP_POI.TS | `trust-anchor-url-host-…` (17), `-url-null-character`, `-control-1f`, `-control-7f`, `-next-line`, `-control-9f`, `-backslash`, `-backslash-after-host`, `-scanned-…`, `-also-at-port-0`, `-also-at-backslash`, `trust-anchor-qr-code-url-port-0`, `-url-backslash` | medium | new |
 | [D85](#d85-network-urls-as-written) | A roaming network naming URLs its trust anchor would not take is taken | WWCP_POI.TS | `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty`, `-ipv6-zone` | medium (interop) | new |
 | [D86](#d86-evtaler-time-after-9999) | EV Taler contract terms naming a time after the year 9999 are taken | WWCP_POI.TS | `evtaler-terms-pay-deadline-after-9999`, `-refund-deadline-after-9999`, `-refund-deadline-2-53` | low | new |
+| [D87](#d87-trust-anchor-url-user) | A trust anchor whose URL names a user is taken | both | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -154,10 +155,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2932 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2939 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but these 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 25 of D73 to D75 and D77 to D83, the 30 of D84, the 8 of D85 and the 3 of D86 (see
+- and both agree on every one of them but the 25 of D73 to D75 and D77 to D83, the 30 of D84, the 8 of D85, the 3 of D86 and the 7 of D87 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -177,7 +178,7 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999, decided since (D86), and
 [O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases, decided since (D82), and
 [O16](#o16-redacting-again), redacting a segment that is redacted already, decided since (D83), and
-[O17](#o17-user-information-in-a-trust-anchor), a trust anchor whose URL names a user.
+[O17](#o17-user-information-in-a-trust-anchor), a trust anchor whose URL names a user, decided since (D87).
 
 
 <a id="d1-lenient-json"></a>
@@ -2050,6 +2051,20 @@ contract terms is a time after the year 9999!". Contract terms made after the ye
 **Why it matters:** low: no merchant makes such contract terms.
 
 
+<a id="d87-trust-anchor-url-user"></a>
+## D87. A trust anchor whose URL names a user is taken
+
+**Vectors:** `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` of `poi-trust.json`:
+a user, a user with a password, an `@` alone and the host of the first URL before the host of the second one, and the user in the other forms of a trust anchor. Decided (Achim, 2026-12-30,
+[O17](#o17-user-information-in-a-trust-anchor)): refused. The `reason` is the one both give of the `urls` of a roaming network (section 2), said of a trust anchor: "The URL '…' of a trust
+anchor must not name user information!".
+
+**Where:** `POINetworkURLs.IsWellWritten` of WWCP_POI3 and `checkPlainHost` of WWCP_POI.TS look at the host behind the last `@` and pass over what is before it.
+
+**Why it matters:** medium: `https://hub.example@evil.example/…` asks `evil.example`, and whoever reads it takes `hub.example` for the one asked. The proofs are signed, so no server is
+believed for its name.
+
+
 ## What both do alike
 
 Both implementations calculate, byte for byte, and take or refuse alike:
@@ -2079,7 +2094,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
-- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 204 vectors but the 30 of D84; 8.6), as JSON, as the text of
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 211 vectors but the 37 of D84 and D87; 8.6), as JSON, as the text of
   a QR code and as a URL: 35 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
@@ -2610,8 +2625,12 @@ nothing says so. SPECIFICATION.md 10.6 speaks of an entity in `base.roamingNetwo
 
 Probed with the vectors of D84 (2026-12-30), in both alike: `https://user@mirror.example/poi/RNs/rn1` is taken as a URL of a trust anchor. SPECIFICATION.md 8.6 says that a URL is written with
 `http://` or `https://`, a host and, if any, a port, which leaves no room for a user, but does not name it as refused; section 2 refuses user information in the `urls` of a roaming network. In
-`https://hub.example@evil.example/…` a reader takes the first host for the one asked. Both take as well `256.1.1.1` and `192.0.2.01` for host names, which are no IPv4 addresses, and which a
-browser refuses or reads as `192.0.2.1`. No vector holds either until it is decided.
+`https://hub.example@evil.example/…` a reader takes the first host for the one asked.
+
+**Decided** (Achim, 2026-12-30): refused ([D87](#d87-trust-anchor-url-user)). 8.6 does not name it yet.
+
+Still open: both take `256.1.1.1` and `192.0.2.01` for host names, which are no IPv4 addresses, and which a
+browser refuses or reads as `192.0.2.1`. No vector holds them until it is decided.
 
 ## The findings of csharp-review and their vectors
 

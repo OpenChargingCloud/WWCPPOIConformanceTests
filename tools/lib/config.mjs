@@ -76,6 +76,7 @@ export const DEVIATIONS = {
     'archive-redaction-below':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd82-archive-redaction-below' },
     'archive-redaction-again':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd83-archive-redaction-again' },
     'trust-anchor-url-as-written':           { implementations: [ TYPESCRIPT ], anchor: 'd84-trust-anchor-url-as-written' },
+    'trust-anchor-url-user':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd87-trust-anchor-url-user' },
     'network-urls-as-written':               { implementations: [ TYPESCRIPT ], anchor: 'd85-network-urls-as-written' },
     'evtaler-time-after-9999':               { implementations: [ TYPESCRIPT ], anchor: 'd86-evtaler-time-after-9999' },
 };

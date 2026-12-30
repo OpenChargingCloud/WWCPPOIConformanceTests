@@ -392,6 +392,21 @@ function trustAnchorVectors(identities) {
              [ 'escape-no-utf-8', 'A further URL ending with an escaped byte that is no valid UTF-8, %FF.', '%FF' ] ])
         inText(`url-also-at-${id}`, description, `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(MIRROR)}${escape}`, `A further URL of a trust anchor, '${encodeURIComponent(MIRROR)}${escape}', is no URL!`);
 
+    // ---- A URL of it names no user (O17, decided by Achim on 2026-12-30), as the `urls` of a roaming network name none (2)
+    S('without user information, a query, a fragment or a trailing slash, the preferred one first; left out when it names', 'that the URLs of a roaming network name no user information');
+    const NO_USER  = (text) => `The URL '${text}' of a trust anchor must not name user information!`;
+    const USER     = 'trust-anchor-url-user';
+    const withUser = (user, url = MIRROR) => url.replace('https://', `https://${user}@`);
+    for (const [ id, description, user ] of [
+             [ 'user',              'The second URL names a user.',                                                             'user'          ],
+             [ 'user-password',     'The second URL names a user and a password.',                                              'user:password' ],
+             [ 'user-empty',        'The second URL has an @ before its host and no user.',                                      ''             ],
+             [ 'user-like-a-host',  'The user of the second URL is written as the host of the first: a reader takes it for the one asked.', 'hub.example' ] ])
+        second(id, description, withUser(user), NO_USER(withUser(user)), USER);
+    inQR('url-user',              'The second URL names a user, in a QR code.', { urls: [ HUB, withUser('user') ] }, NO_USER(withUser('user')), USER);
+    inText('url-scanned-user',    'A URL that is scanned names a user.',        `${withUser('user', HUB)}?${keysOf}`, 'of a trust anchor must not name user information!', url(full), USER);
+    inText('url-also-at-user',    'A further URL names a user.',                `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(withUser('user'))}`, NO_USER(withUser('user')), url(full), USER);
+
     return vectors;
 
 }
