@@ -112,7 +112,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D87](#d87-trust-anchor-url-user) | A trust anchor whose URL names a user is taken | WWCP_POI3, WWCP_POI.TS before | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
 | [D88](#d88-archive-erased-statements) | ✅ The archived statements of what is erased are left as they are, and an erased one is not read; the `effectiveLastChanges` of the base go on naming it: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`, `lifecycle-archive-erased-statements`, `lifecycle-archive-redacted-effective-last-changes`; and 26 refusals | **high** (GDPR) | new |
 | [D89](#d89-publication-id-control) | ✅ A publication identifier holding a control character from U+007F to U+009F is taken: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `trustlist-refuse-curator-issuer-delete`, `-c1-control`, `-last-c1-control`, `-next-line-before`, `trustlist-refuse-witness-id-c1-control` | low | new |
-| [D90](#d90-trust-anchor-host-ipv4) | A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network | both | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
+| [D90](#d90-trust-anchor-host-ipv4) | A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network | WWCP_POI3, WWCP_POI.TS before | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
 | [D91](#d91-epoch-recovery-abandoned-epoch) | An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1 | WWCP_POI3 | `lifecycle-recovery-refused-abandoned-epoch-2-32-plus-1` | medium | new |
 | [D92](#d92-epoch-recovery-json-types) | An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`, `-witness-signature-witness-number`, `-abandoned-epoch-beyond-64-bit`, `-anchor-sequence-beyond-64-bit` | low | new |
 | [D93](#d93-evidence-record-epochs) | An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch | WWCP_POI3 | `lifecycle-evidence-refused-source-epoch-2-32-plus-1`, `-target-epoch-2-32-plus-2` | medium | new |
@@ -2147,6 +2147,8 @@ Taken by both, and to be taken: `0.0.0.0`, `255.255.255.255`, and the names `1.e
 the labels of which may be digits alone.
 
 **Why it matters:** medium: 8.6 has every verifier ask the same host. Of `192.0.2.010` a browser asks `192.0.2.8`, others `192.0.2.10`, and others look up a name.
+
+**Fixed** in WWCP_POI.TS `49d0e40`, open in WWCP_POI3.
 
 <a id="d91-epoch-recovery-abandoned-epoch"></a>
 ## D91. An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1

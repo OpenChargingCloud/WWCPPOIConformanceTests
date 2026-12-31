@@ -8591,8 +8591,7 @@
       "control": "urls-named",
       "reason": "Change 0: The URL 'https://256.1.1.1/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -8616,8 +8615,7 @@
       "control": "urls-named",
       "reason": "Change 0: The URL 'https://192.0.2.01/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },

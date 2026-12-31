@@ -5384,8 +5384,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://256.1.1.1/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5399,8 +5398,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://192.0.2.256/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5414,8 +5412,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://192.0.2.01/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5429,8 +5426,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://192.0.2.010/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5444,8 +5440,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://192.0.2/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5459,8 +5454,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://192.0.2.1.5/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5474,8 +5468,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://3221225985/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5489,8 +5482,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://0xc0000201/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5504,8 +5496,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://192.0.2.0x1/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5519,8 +5510,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://mirror.1/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5534,8 +5524,7 @@
       "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
       "reason": "The URL 'https://256.1.1.1./poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5549,8 +5538,7 @@
       "control": "WWCP/TA-2:B7LJ684VC:KE:A6/PD-FFNLGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMCE0F6BIQDGR5771PWEG33E*BQIQEAVT5J4UIPA1+:52YT:RPQT7AEEF6BROK46Q KRRRG DELQC*GL8DL0PCN DGF2  U/K8JT6JFGBHVFVCBEC7%CYJC3/D9Z8BECP9E  C6%E/VDAMGU/3MWEW9E0G7V:5Z$E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-DJ8FA9DIWENPEJ/5J$D3LE04E.%5$9FQ$DTVD*:5 3E9:5D-9-:5*-D38DUPCG/DB$CQWEA19MWEW9E0G7%:5I9E -DNPCGECD3D3/D+%5*VD$$EQ:5-3E7WEBAFCPES4FVPC-:5S3EJ$D3/D:+9PWE04EYODKWE7%EGVE:.D59DQJEI.E.PD6$CXPC$EDBWE-3E4IK1$CLJDM-DB$CBECP9E: CJ$DC.D-3ELQEF/D7%E20",
       "reason": "The URL 'https://256.1.1.1/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5564,8 +5552,7 @@
       "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
       "reason": "must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
@@ -5579,8 +5566,7 @@
       "control": "https://hub.example/poi/RNs/rn1?keys=1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802,6b792c5c092b747718525decd0eef707974993ac09c42f71eb61caac3c92713e;a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f&minConsensus=2&alsoAt=https%3A%2F%2Fmirror.example%2Fpoi%2FRNs%2Frn1",
       "reason": "The URL 'https://256.1.1.1/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d90-trust-anchor-host-ipv4"
     },
