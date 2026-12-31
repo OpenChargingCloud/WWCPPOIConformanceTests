@@ -35,6 +35,7 @@ import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { epochRecoveryControl, evidenceChainControl, evidenceRecordControl, trustedArchiveSegmentControl } from '../lib/lifecycle-control.mjs';
 import { absenceRefusals } from './absence-refusals.mjs';
 import { archiveRefusals } from './archive-refusals.mjs';
+import { evidenceRefusals } from './evidence-refusals.mjs';
 import { recoveryRefusals } from './recovery-refusals.mjs';
 import { changeSetIdOf, checkAgainstControl, commitIdOf, commitSignatureInput, keyOf, policyIdOf, seedOf } from '../lib/poi.mjs';
 
@@ -1012,7 +1013,7 @@ export function lifecycleVectors() {
     ];
 
 
-    // ---- 3. evidenceRecords (28 vectors) ----------------------------------------------------------------------------
+    // ---- 3. evidenceRecords (172 vectors) ---------------------------------------------------------------------------
 
     const buildEvidenceRecord = ({
         sourceEpoch  = 1,
@@ -1028,19 +1029,21 @@ export function lifecycleVectors() {
             { role: 'roamingNetworkOperator', signer: 'DE*RNO',    key: betaPq },
             { role: 'witness',                signer: 'WITNESS-1', key: witPq1 },
         ],
+        changeEntries = (list) => list,
+        change        = (one)  => one,
     }) => {
         const digestHexFn = hashAlgorithm === 'sha384' ? sha384 : sha512;
         const treeFn      = hashOf(hashAlgorithm);
         const orderedCps  = [ ...checkpoints ].sort((a, b) => a.sequence - b.sequence);
-        const entries     = orderedCps.map(cp => ({
+        const entries     = changeEntries(orderedCps.map(cp => ({
             checkpointId:         cp['@id'],
             sequence:             cp.sequence,
             commitId:             cp.commitId,
             eTags:                cp.eTags,
             fullCheckpointDigest: digestHexFn(utf8(canonical(cp))),
-        }));
+        })));
         const archiveRoot = mth(treeFn, entries.map(e => utf8(canonical(e)))).toString('hex');
-        const unsigned = {
+        const unsigned = change({
             '@context':          EVIDENCE_RECORD_CONTEXT,
             roamingNetworkId:    'rn-life',
             sourceEpoch,
@@ -1055,7 +1058,7 @@ export function lifecycleVectors() {
                 '@size':       entries.length,
             },
             createdAt,
-        };
+        });
         // A signer may sign at another time than createdAt (signedAt), or give the value its key gave another record
         // (forged): well formed, and not a signature of this one.
         const signatures = signers.map(s => {
@@ -1559,7 +1562,16 @@ export function lifecycleVectors() {
     ];
 
 
-    // ---- 4. epochRecoveries (28 vectors) ----------------------------------------------------------------------------
+    // What an evidence record is refused for, a table of its own.
+    evidenceRecords.push(...evidenceRefusals({
+        basis: BASIS_EVIDENCE,
+        base:  classicalCase,
+        build: buildEvidenceRecord,
+        parts: { alphaSig, betaSig, alphaPq, wit1, wit2, wit3, cp0: cp0Json, cp1: cp1Json },
+    }));
+
+
+    // ---- 4. epochRecoveries (155 vectors) ---------------------------------------------------------------------------
     // Scenario: Beta loses its HSM identity key; surviving holder Alpha + new holder Gamma + 2 independent witnesses
     // (PTB Metrology & ADAC Consumer) recover from witnessed checkpoint cp0 (at net1) into epoch 2 (sha512).
 

@@ -115,6 +115,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D90](#d90-trust-anchor-host-ipv4) | A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network | both | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
 | [D91](#d91-epoch-recovery-abandoned-epoch) | An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1 | WWCP_POI3 | `lifecycle-recovery-refused-abandoned-epoch-2-32-plus-1` | medium | new |
 | [D92](#d92-epoch-recovery-json-types) | An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`, `-witness-signature-witness-number`, `-abandoned-epoch-beyond-64-bit`, `-anchor-sequence-beyond-64-bit` | low | new |
+| [D93](#d93-evidence-record-epochs) | An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch | WWCP_POI3 | `lifecycle-evidence-refused-source-epoch-2-32-plus-1`, `-target-epoch-2-32-plus-2` | medium | new |
+| [D94](#d94-evidence-record-json-types) | An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-evidence-refused-signature-algorithm-number`, `-signature-role-boolean`, `-signature-value-number`, `-signature-signer-number` and 8 more | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -160,10 +162,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3134 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3278 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 3 of D83, the 7 of D87, the 16 of D90, the one of D91 and the 6 of D92 (see
+- and both agree on every one of them but the 3 of D83, the 7 of D87, the 16 of D90, the one of D91, the 6 of D92, the 2 of D93 and the 12 of D94 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2170,6 +2172,30 @@ hexadecimal text or no roaming network of the trust anchor, and refused.
 
 **Why it matters:** low: the signatures are over the document as given. A server reading the JSON it received must be ready for the exception.
 
+<a id="d93-evidence-record-epochs"></a>
+## D93. An evidence record of the source epoch 4294967297 is taken as one of the epoch 1
+
+**Vectors:** of `poi-lifecycle.json`, `lifecycle-evidence-refused-source-epoch-2-32-plus-1`: an evidence record of the source epoch 4294967297 and the target epoch 4294967298, signed as such, of
+checkpoints of the epoch 1; and `-target-epoch-2-32-plus-2`, of the epoch 1 targeting 4294967298. SPECIFICATION.md 14.13: a checkpoint is of the `sourceEpoch` of the record.
+
+**Where:** `CheckpointEvidenceRecord.TryParse` of WWCP_POI3 compares the two numbers with 64 bits and then casts both to an `UInt32`, as [D91](#d91-epoch-recovery-abandoned-epoch): 1 and 2.
+WWCP_POI.TS refuses what is above 2^32 - 1: "Invalid sourceEpoch / targetEpoch in checkpoint evidence record!".
+
+**Why it matters:** medium: the epoch the holders signed is not the one of the checkpoints, and is said to be. A renewal compares the target epochs after the cast as well.
+
+<a id="d94-evidence-record-json-types"></a>
+## D94. An evidence record naming a number or a boolean for a text of a signature is taken, and an object throws
+
+**Vectors:** of `poi-lifecycle.json`, `lifecycle-evidence-refused-*`. Taken: a record with, besides the signatures that count, one of a key nobody knows, whose `algorithm` is -19, `role` is `true`,
+or `value` or `signer` is 5 (`signature-algorithm-number`, `signature-role-boolean`, `signature-value-number`, `signature-signer-number`). Thrown for: an object as `roamingNetworkId`,
+`hashAlgorithm`, `checkpointId` of an entry or `value` of a signature (`network-object`, `hash-algorithm-object`, `entry-checkpoint-id-object`, `signature-value-object`), and 10^20 as `targetEpoch`,
+`sequence`, `sequence` of an entry or `@size` (`target-epoch-beyond-64-bit`, `sequence-beyond-64-bit`, `entry-sequence-beyond-64-bit`, `archive-tree-size-beyond-64-bit`).
+
+**Where:** `Value<String>()` and `Value<Int64>()` in `CheckpointEvidenceRecord.TryParse`, as [D92](#d92-epoch-recovery-json-types) for epoch recoveries and [D80](#d80-archive-texts-of-another-type)
+for archive segments. `TryParse(String, …)` catches what is thrown, `TryParse(JToken, …)` does not.
+
+**Why it matters:** low: such a signature counts for nothing, and the others are over the record as given. But a server reading the JSON it received must be ready for the exception.
+
 
 ## What both do alike
 
@@ -2211,6 +2237,10 @@ Both implementations calculate, byte for byte, and take or refuse alike:
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors; 14.12) and archive segments, redacted or not
   (`archiveSegments`, 151 vectors but the 3 of D83; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
+- checkpoint evidence records (`evidenceRecords` of `poi-lifecycle.json`, 172 vectors but the 2 of D93 and the 12 of D94; 14.13): what a record, its entries, `archiveTree` and signatures are
+  refused for, each changed one signed anew; the signature algorithms it may name, all of section 4; the renewal and the record before; what of a checkpoint its entry has to match; which signatures
+  count, of holders and of witnesses, at both ends of their times; in the same words but for what an ETag is refused for by itself ([O6](#o6-reasons)). The most entries there may be, 1,024, no
+  vector reaches: it would be of half a megabyte;
 - emergency epoch recoveries (`epochRecoveries` of `poi-lifecycle.json`, 155 vectors but the one of D91 and the 6 of D92; 14.14): what a recovery, its anchor checkpoint, new anchor, genesis, new
   operator, reason, window and signatures are refused for, each changed one signed anew; what the verifier asks for, at both ends of the window; the versions, the holders and the witnesses, one
   vote each; in the same words but for what a trust anchor, a commit and an ETag are refused for by themselves ([O6](#o6-reasons));
@@ -2739,6 +2769,21 @@ Both took `256.1.1.1` and `192.0.2.01` for host names as well, which are no IPv4
 
 Still open, and held by no vector: an IPv4 address with a dot at its end, `192.0.2.1.`, which a browser reads as `192.0.2.1`; `mirror.0x`, a last label of `0x` without a digit, which a browser
 refuses; and a leading zero in the IPv4 address ending an IPv6 one, `[::ffff:192.0.2.01]`, which a browser refuses. WWCP_POI.TS takes all three; WWCP_POI3 was not asked.
+
+<a id="o18-evidence-record-checkpoint-twice"></a>
+### O18. An evidence record naming a checkpoint twice
+
+Probed beside the vectors of D93 (2026-12-31): the `checkpoints` of an evidence record are in order of their `sequence`, but two entries name the same `checkpointId`, one of them with a `sequence`
+the checkpoint does not have. SPECIFICATION.md 14.13 has them "strictly ordered by checkpoint `sequence` without duplicates", which may mean the sequences alone. An `@id` is the one of a content,
+so one of two such entries is always wrong.
+
+- WWCP_POI3 throws, once it is verified: `Checkpoints.ToDictionary` of `CheckpointEvidenceRecord.TryVerify`, "An item with the same key has already been added", from a record anybody may send.
+- WWCP_POI.TS takes the last of the two: the record is taken where the last one is right, and refused for its `fullCheckpointDigest` where the first one is.
+
+**Not decided.** Neither is right as it is; refusing the record when it is read would be the simplest rule. No vector holds it yet.
+
+Held by no vector either, as 14.13 says nothing of it: the `sequence` of an entry beyond 2^53 - 1, which WWCP_POI3 takes and WWCP_POI.TS refuses; and a `role` of U+0085 or U+FEFF alone, a space for
+.NET or for JavaScript, but not for both.
 
 ## The findings of csharp-review and their vectors
 

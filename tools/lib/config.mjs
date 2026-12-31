@@ -69,6 +69,9 @@ export const DEVIATIONS = {
     'epoch-recovery-abandoned-epoch-32-bit': { implementations: [ CSHARP ],             anchor: 'd91-epoch-recovery-abandoned-epoch' },
     'epoch-recovery-number-beyond-64-bit':   { implementations: [ CSHARP ],             anchor: 'd92-epoch-recovery-json-types' },
     'epoch-recovery-no-text':                { implementations: [ CSHARP ],             anchor: 'd92-epoch-recovery-json-types' },
+    'evidence-record-epochs-32-bit':         { implementations: [ CSHARP ],             anchor: 'd93-evidence-record-epochs' },
+    'evidence-record-number-beyond-64-bit':  { implementations: [ CSHARP ],             anchor: 'd94-evidence-record-json-types' },
+    'evidence-record-no-text':               { implementations: [ CSHARP ],             anchor: 'd94-evidence-record-json-types' },
 };
 
 export function fail(message) {

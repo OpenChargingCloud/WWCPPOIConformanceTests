@@ -158,35 +158,123 @@ export function evidenceRecordControl(vector) {
 /** An Error of a quorum missed, which the policy of an evidence chain may be blamed for (P9 of WWCP_POI.TS). */
 const quorumMissed = (message) => Object.assign(new Error(message), { quorum: true });
 
+/** The signature algorithms of section 4 of SPECIFICATION.md. */
+const COSE_SIGNING_ALGORITHMS = [ 'Ed25519', 'Ed448', 'EdDSA', 'ES256', 'ES384', 'ES512', 'ES256K', 'ESP256', 'ESP384', 'ESP512', 'ESB256', 'ESB320', 'ESB384', 'ESB512',
+                                  'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87', 'ML-DSA-44-Ed25519', 'PS256', 'PS384', 'PS512', 'RS256', 'RS384', 'RS512' ];
+
+/** What a reader asks of the values of a document, each refusal in the words of WWCP_POI3. */
+const refuse   = (message) => { throw new Error(message); };
+const only     = (object, what, ...names) => {
+    const other = Object.keys(object).find(name => !names.includes(name));
+    if (other !== undefined)
+        refuse(`${what} must not name the property '${other}'!`);
+};
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isNumber = (value, least) => Number.isSafeInteger(value) && value >= least;
+const isHex    = (value, ...lengths) => typeof value === 'string' && lengths.includes(value.length) && /^[0-9a-f]+$/.test(value);
+const isText   = (value) => typeof value === 'string' && value.trim() !== '';
+const isTime   = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && !Number.isNaN(time(value)) && new Date(value).toISOString() === value;
+
+/** A checkpoint evidence record of 14.13 read, in the order of WWCP_POI3, or an Error in its words. */
+function evidenceRecordRead(text) {
+
+    const record = JSON.parse(text);
+
+    if (!isObject(record))
+        refuse('A checkpoint evidence record must be a JSON object!');
+    only(record, 'A checkpoint evidence record', '@context', 'roamingNetworkId', 'sourceEpoch', 'targetEpoch', 'sequence', 'previousRecordDigest', 'hashAlgorithm',
+         'signatureAlgorithms', 'checkpoints', 'archiveTree', 'createdAt', 'signatures');
+    if (record['@context'] !== EVIDENCE_RECORD_CONTEXT)
+        refuse(`The JSON-LD context of a checkpoint evidence record must be '${EVIDENCE_RECORD_CONTEXT}'!`);
+    if (!isPublicationId(record.roamingNetworkId, 128))
+        refuse('Invalid roamingNetworkId in checkpoint evidence record!');
+    if (!isNumber(record.sourceEpoch, 1) || !isNumber(record.targetEpoch, record.sourceEpoch) || record.targetEpoch > 0xffffffff)
+        refuse('Invalid sourceEpoch / targetEpoch in checkpoint evidence record!');
+    if (!isNumber(record.sequence, 0))
+        refuse('Invalid sequence in checkpoint evidence record!');
+    if (![ 'sha384', 'sha512' ].includes(record.hashAlgorithm))
+        refuse('Checkpoint evidence record hashAlgorithm must be sha384 or sha512!');
+
+    const digits = record.hashAlgorithm === 'sha384' ? 96 : 128;
+    if (record.previousRecordDigest !== undefined && !isHex(record.previousRecordDigest, digits))
+        refuse('Invalid previousRecordDigest in checkpoint evidence record!');
+    if ((record.sequence === 0) !== (record.previousRecordDigest === undefined))
+        refuse('Initial evidence record (sequence 0) omits previousRecordDigest; renewals (sequence >= 1) require it!');
+
+    const algorithms = record.signatureAlgorithms;
+    if (!Array.isArray(algorithms) || algorithms.length < 1 || algorithms.length > 8)
+        refuse('Checkpoint evidence record signatureAlgorithms must hold 1 to 8 algorithms!');
+    if (algorithms.some((algorithm, index) => !COSE_SIGNING_ALGORITHMS.includes(algorithm) || (index > 0 && ordinal(algorithms[index - 1], algorithm) >= 0)))
+        refuse('Checkpoint evidence record signatureAlgorithms must be strictly ordered canonical COSE signing algorithms!');
+    if (!algorithms.some(algorithm => POST_QUANTUM_ALGORITHMS.includes(algorithm)))
+        refuse(`Checkpoint evidence record signatureAlgorithms must name a post-quantum algorithm (${POST_QUANTUM_ALGORITHMS.join(', ')})!`);
+
+    const entries = record.checkpoints;
+    if (!Array.isArray(entries) || entries.length < 1 || entries.length > 1024)
+        refuse('Checkpoint evidence record checkpoints must hold 1 to 1024 entries!');
+    for (const [ index, entry ] of entries.entries()) {
+        if (!isObject(entry))
+            refuse(`Checkpoint evidence entry ${index} must be a JSON object!`);
+        only(entry, 'A checkpoint evidence entry', 'checkpointId', 'sequence', 'commitId', 'eTags', 'fullCheckpointDigest');
+        if (!isHex(entry.checkpointId, 64, 96, 128) || !isHex(entry.commitId, 64, 96, 128) || !isHex(entry.fullCheckpointDigest, digits) ||
+            !isNumber(entry.sequence, 0) || !Array.isArray(entry.eTags) || entry.eTags.length === 0)
+            refuse(`Invalid fields on checkpoint evidence entry ${index}!`);
+        if (index > 0 && entry.sequence <= entries[index - 1].sequence)
+            refuse('Checkpoint evidence entries must be strictly ordered by checkpoint sequence!');
+        for (const eTag of entry.eTags) {
+            if (!Array.isArray(eTag) || eTag.length !== 4 || eTag.some(part => typeof part !== 'string'))
+                refuse('A JSON ETag must be [format, algorithm, encoding, encodedDigest].');
+            if (eTag[2] !== 'hex')
+                refuse(`An ETag of a change set or a commit must be written in hex, not in '${eTag[2]}': they are signed as they are written.`);
+        }
+    }
+
+    const tree = record.archiveTree;
+    if (!isObject(tree))
+        refuse('Invalid archiveTree in checkpoint evidence record!');
+    only(tree, 'An archiveTree', '@merkleRoot', '@size');
+    if (!isHex(tree['@merkleRoot'], digits) || tree['@size'] !== entries.length)
+        refuse('Invalid archiveTree in checkpoint evidence record!');
+    if (mth(hashOf(record.hashAlgorithm), entries.map(entry => utf8(canonical(entry)))).toString('hex') !== tree['@merkleRoot'])
+        refuse('Checkpoint evidence record archiveTree @merkleRoot does not match its checkpoints!');
+
+    if (!isTime(record.createdAt))
+        refuse('Invalid createdAt timestamp in checkpoint evidence record!');
+
+    if (!Array.isArray(record.signatures) || record.signatures.length < 1 || record.signatures.length > 32)
+        refuse('Checkpoint evidence record signatures must hold 1 to 32 entries!');
+    const seen = new Set();
+    for (const signature of record.signatures) {
+        if (!isObject(signature))
+            refuse('Each signature must be a JSON object!');
+        only(signature, 'A checkpoint evidence record signature', 'algorithm', 'keyId', 'role', 'signer', 'signedAt', 'value');
+        if (!isText(signature.algorithm) || !isHex(signature.keyId, 64) || !isText(signature.role) || !isText(signature.value) || !isTime(signature.signedAt) ||
+            (signature.signer !== undefined && !isPublicationId(signature.signer, 128)))
+            refuse('Invalid signature fields on checkpoint evidence record!');
+        const signs = `${signature.keyId} ${signature.role}`;
+        if (seen.has(signs))
+            refuse('Duplicate (keyId, role) signature on checkpoint evidence record!');
+        seen.add(signs);
+    }
+
+    return record;
+
+}
+
 /**
  * A checkpoint evidence record of 14.13 verified: what counted, or an Error in the words of WWCP_POI3. A constraint,
  * where given, is asked of every signature that verified, before it counts (the algorithm policy of an evidence chain).
  */
 function evidenceRecordCheck(vector, constraint = () => true) {
 
-    const record    = JSON.parse(vector.record);
+    const record    = evidenceRecordRead(vector.record);
+    const previous  = vector.previousRecord === undefined ? undefined : evidenceRecordRead(vector.previousRecord);
     const anchor    = JSON.parse(vector.trustAnchor);
     const operator  = vector.targetOperator === false ? undefined : JSON.parse(vector.operator);
     const at        = time(vector.at);
     const witnesses = (vector.witnesses ?? []).map(w => ({ witness: w.witness, key: JSON.parse(w.key) }));
     const revoked   = (keyId, t) => (vector.revocations ?? []).some(r => r.keyId === keyId && time(r.invalidFrom) <= t);
     const refuse    = (message) => { throw new Error(message); };
-
-    // What its parser refuses
-    if (record['@context'] !== EVIDENCE_RECORD_CONTEXT)
-        refuse(`The JSON-LD context of a checkpoint evidence record must be '${EVIDENCE_RECORD_CONTEXT}'!`);
-    if (![ 'sha384', 'sha512' ].includes(record.hashAlgorithm))
-        refuse('Checkpoint evidence record hashAlgorithm must be sha384 or sha512!');
-    if ((record.sequence === 0) !== (record.previousRecordDigest === undefined))
-        refuse('Initial evidence record (sequence 0) omits previousRecordDigest; renewals (sequence >= 1) require it!');
-    if (!record.signatureAlgorithms.some(algorithm => POST_QUANTUM_ALGORITHMS.includes(algorithm)))
-        refuse(`Checkpoint evidence record signatureAlgorithms must name a post-quantum algorithm (${POST_QUANTUM_ALGORITHMS.join(', ')})!`);
-    if (record.archiveTree['@size'] !== record.checkpoints.length)
-        refuse('Invalid archiveTree in checkpoint evidence record!');
-    if (mth(hashOf(record.hashAlgorithm), record.checkpoints.map(entry => utf8(canonical(entry)))).toString('hex') !== record.archiveTree['@merkleRoot'])
-        refuse('Checkpoint evidence record archiveTree @merkleRoot does not match its checkpoints!');
-    if (new Set(record.signatures.map(s => `${s.keyId} ${s.role}`)).size !== record.signatures.length)
-        refuse('Duplicate (keyId, role) signature on checkpoint evidence record!');
 
     // What it verifies
     if (record.roamingNetworkId !== anchor['@id'])
@@ -202,9 +290,8 @@ function evidenceRecordCheck(vector, constraint = () => true) {
     const content = without(record, 'signatures');
 
     if (record.sequence > 0) {
-        if (vector.previousRecord === undefined)
+        if (previous === undefined)
             refuse('Renewal evidence record (sequence >= 1) requires the previous evidence record!');
-        const previous = JSON.parse(vector.previousRecord);
         if (previous.roamingNetworkId !== record.roamingNetworkId || record.sequence !== previous.sequence + 1 ||
             record.previousRecordDigest !== digestOf(record.hashAlgorithm, canonical(without(previous, 'signatures'))) ||
             time(record.createdAt) < time(previous.createdAt) || record.targetEpoch < previous.targetEpoch)
@@ -309,17 +396,6 @@ export function epochRecoveryControl(vector) {
 
     // What its parser refuses, but what the trust anchor, the commit, the operator and the ETags of it are refused for
     // themselves: those vectors are not checked here (`read` of recoveryRefusals).
-    const only = (object, what, ...names) => {
-        const other = Object.keys(object).find(name => !names.includes(name));
-        if (other !== undefined)
-            refuse(`${what} must not name the property '${other}'!`);
-    };
-    const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-    const isNumber = (value, least) => Number.isSafeInteger(value) && value >= least;
-    const isHex    = (value, ...lengths) => typeof value === 'string' && lengths.includes(value.length) && /^[0-9a-f]+$/.test(value);
-    const isText   = (value) => typeof value === 'string' && value.trim() !== '';
-    const isTime   = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && !Number.isNaN(time(value));
-
     only(recovery, 'An epoch recovery document', '@context', 'roamingNetworkId', 'abandonedEpoch', 'newEpoch', 'anchorCheckpoint', 'newAnchor', 'recoveryGenesis',
          'newOperator', 'reason', 'signedAt', 'validUntil', 'survivingHolderSignatures', 'witnessSignatures');
     if (recovery['@context'] !== EPOCH_RECOVERY_CONTEXT)
