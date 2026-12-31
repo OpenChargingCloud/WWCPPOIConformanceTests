@@ -22,15 +22,15 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `6eb8473`, WWCP_POI.TS `49d0e40`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 100 deviations found, 4 are open: D99 in WWCP_POI3, D97, D98 and D100 in
+`82cc7c1`). Of the 101 deviations found, 5 are open: D99 and D101 in WWCP_POI3, D97, D98 and D100 in
 WWCP_POI.TS
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 3630 | 3673 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 3630 | 3629 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 3780 | 3823 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 3780 | 3779 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -160,6 +160,7 @@ Their vectors hold both implementations to it - see
 | D98 | An evidence record naming a checkpoint twice is taken by WWCP_POI.TS where the last entry is right; it threw in WWCP_POI3, **fixed** there in WWCP_POI `6eb8473` (WWCP_POI.TS) |
 | D99 | A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published (WWCP_POI3) |
 | D100 | A host like `mirror.0x` or `[::ffff:192.0.2.01]` is taken in a trust anchor and in the `urls` of a roaming network (WWCP_POI.TS) |
+| D101 | A trust transition whose `checkpoints` are an object or null instead of an array is taken, as one without checkpoints (WWCP_POI3) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

@@ -58,6 +58,7 @@ The fixed evaluation clock is **2026-11-01T00:16:21Z**; charging starts at 2026-
 | `tampered-publication.chargy` | Inclusion's embedded price signature is invalid |
 | `trust-transition-excessive.json` | policy-transition.json of POITrustTransitions, its next operator given customData of nested arrays of zeros, both quorums signing it again: within 2 MiB canonically, beyond 2,097,152 bytes indented by two spaces (written compactly) |
 | `trust-transition-padded.json` | The same of fewer zeros: within 2,097,152 bytes indented by two spaces (written compactly) |
+| `trust-transitions.json` | The transitions of `POITrustTransitions/vectors.json` changed and signed again, `transitions` by name, with the `operators` and `anchors` they continue: what a transition is refused for as it is read and as it is verified, and what is taken beside it (section 13.3) |
 | `unauthorized-key.chargy` | RNO-authenticated CPO key without `priceStatements` usage |
 | `variable-binding.chargy` | Variable binding requires an additional profile |
 | `witness-publications.json` | Witness publication policies, price publication receipts and the evidence of `POIPublication` with receipts signed again: what a policy and a receipt are refused for, and which receipts count (section 14.6) |

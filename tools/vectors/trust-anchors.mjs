@@ -55,6 +55,9 @@ const map    = (entries, ordered = true) => {
 };
 const qrCode = (data) => PREFIX + toBase45(data);
 
+/** The text of the QR code of a trust anchor given as JSON, one entry of keys per holder. */
+const anchorQRCodeOf = (json) => qrCode(map(Object.entries(json).map(([ key, value ]) => [ key, key === 'keys' ? array(value.map(holder => Array.isArray(holder) ? array(holder.map(bytes)) : bytes(holder))) : value ])));
+
 
 /** @param identities the `@id`s of four identity keys */
 function trustAnchorVectors(identities) {
@@ -461,4 +464,4 @@ function trustAnchorVectors(identities) {
 }
 
 
-export { trustAnchorVectors };
+export { anchorQRCodeOf, trustAnchorVectors };

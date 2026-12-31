@@ -88,6 +88,8 @@ export interface VerifierCase {
     readonly transition?:      ChargyRef;
     readonly acceptedAt?:      string;
     readonly sequence?:        number;
+    /** Of a trust transition from sequence 1 on: the digest of the one before it. */
+    readonly previous?:        string;
     readonly trustAnchor?:     ChargyRef;
     readonly keyStatement?:    ChargyRef;
     readonly priceStatement?:  ChargyRef;
@@ -263,7 +265,7 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
             if (!(basis instanceof TrustContext))
                 throw new Error('A trust transition continues a current trust context');
             const verified = VerifiedTrustTransition.verify(basis, chargyDocument(given(check.operator, 'operator')), TrustTransition.parse(chargyDocument(given(check.transition, 'transition'))),
-                                                            { acceptedAt: time(check.acceptedAt), epoch: initialTrustEpoch(), sequence: given(check.sequence, 'sequence') });
+                                                            { acceptedAt: time(check.acceptedAt), epoch: initialTrustEpoch(), sequence: given(check.sequence, 'sequence'), previous: check.previous });
             return { requiredConsensus: verified.context.requiredConsensus, signedByOld: verified.signedBy.old.length, signedByNext: verified.signedBy.next.length,
                      policyId: trustPolicyId(verified.context.anchor), epoch: verified.epoch.number };
         }

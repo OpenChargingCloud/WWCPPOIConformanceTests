@@ -271,7 +271,8 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                 {
                     var transition = Ok(TrustTransition.TryParse(ChargyDocument(Check["transition"]), out var t, out var error), t, error);
                     var verified   = Ok(VerifiedTrustTransition.TryVerify(CurrentTrustOf(Check["trust"]), (JObject) ChargyDocument(Check["operator"]), transition, Time(Check["acceptedAt"]),
-                                                                          RoamingNetworkEpoch.First, Check["sequence"]!.Value<Int32>(), out var v, out error), v, error);
+                                                                          RoamingNetworkEpoch.First, Check["sequence"]!.Value<Int32>(), out var v, out error,
+                                                                          Check["previous"]?.Value<String>()), v, error);
                     return new JObject(new JProperty("requiredConsensus",  verified.Context.RequiredConsensus),
                                        new JProperty("signedByOld",        verified.SignedByOld.Length),
                                        new JProperty("signedByNext",       verified.SignedByNew.Length),

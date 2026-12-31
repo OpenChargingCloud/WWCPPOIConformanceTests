@@ -25,6 +25,7 @@ import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs'
 import { buildCertificateChains } from './certificate-chains.mjs';
 import { REFUSED_METER_KEYS_FILE, refusedMeterKeyDocument, refusedMeterKeyVectors } from './meter-keys.mjs';
 import { PRICE_PUBLICATION_FILE, pricePublicationDocument, pricePublicationVectors } from './price-publications.mjs';
+import { TRUST_TRANSITION_FILE, trustTransitionDocument, trustTransitionVectors } from './trust-transitions.mjs';
 import { SESSION_PRICE_FILE, furtherKeys, sessionPriceDocument, sessionPriceVectors } from './session-prices.mjs';
 import { HISTORICAL_EVIDENCE_FILE, historicalEvidenceDocuments, historicalEvidenceVectors } from './historical-evidence.mjs';
 import {
@@ -838,12 +839,15 @@ function ownPriceSessions() {
         documents['POIPrices/trust-transition-padded.json']    = within;
     }
 
+    // Trust transitions (13.3): those of POITrustTransitions changed and signed again.
+    documents[TRUST_TRANSITION_FILE] = trustTransitionDocument(chargyAt('POITrustTransitions/vectors.json', ''));
+
     return documents;
 
 }
 
 /** The documents made here written compactly, as their canonical JSON and a final newline: indented, they would be large. */
-const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, PRICE_PUBLICATION_FILE, SESSION_PRICE_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
+const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, PRICE_PUBLICATION_FILE, SESSION_PRICE_FILE, TRUST_TRANSITION_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
 
 function buildMeterKeyVectors(archivedOriginal) {
 
@@ -1360,6 +1364,7 @@ const OWN_SAYS = {
     'historical-meter-evidence.json': 'The evidence of `POIHistory` changed, checkpoints signed again: what a reader and a verifier refuse of historical meter evidence, and what they take beside it (section 14.2)',
     'witness-publications.json':     'Witness publication policies, price publication receipts and the evidence of `POIPublication` with receipts signed again: what a policy and a receipt are refused for, and which receipts count (section 14.6)',
     'session-price-evidences.json':  'The price evidence of `session-with-price.chargy`, its station giving further keys of the operator, one change each: what evidence is refused for as it is read, and what its price statements, its agreement, its price and its publication fail for (sections 14.4 and 14.5)',
+    'trust-transitions.json':        'The transitions of `POITrustTransitions/vectors.json` changed and signed again, `transitions` by name, with the `operators` and `anchors` they continue: what a transition is refused for as it is read and as it is verified, and what is taken beside it (section 13.3)',
     'refused-meter-keys.json':       'The station proof of the session, its meter given many keys at once, one named by a request: malformed, unsupported or wrongly identified ones, their certificate chains, and those a verifier takes beside them (section 14.1)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
@@ -2357,6 +2362,9 @@ function verifierVectors() {
                          ttCase(POLICY, '', { sequence: 1 }), ttCase(POLICY), INTERVAL, [ '/sequence' ]);
         refuseTransition('trustTransition-accepted-before-signed', 'policy-transition.json, accepted a second before it was signed.',
                          ttCase(POLICY, '', { acceptedAt: new Date(Date.parse(at(POLICY, '/signedAt')) - 1000).toISOString() }), ttCase(POLICY), INTERVAL, [ '/acceptedAt' ]);
+
+        // What a transition is refused for as it is read and as it is verified, each of a transition signed again.
+        trustTransitionVectors({ accept, refuse, ref, basis: B, deviation, acceptedAt: NOW });
     }
 
     // ---- The keys a CPO signs its documents with: of the live documents of POITrustTransitions, each of the time it was
