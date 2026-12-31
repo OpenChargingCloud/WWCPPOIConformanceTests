@@ -430,17 +430,16 @@ function trustAnchorVectors(identities) {
             fail(`trust-anchor-url-host-${id}: a browser reads '${name}' as ${browserOf(name)}, not as ${asked}`);
         second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)));
     }
-    const LENIENT = 'host-0x-or-ipv4-in-ipv6';
     // `0x` alone, which the WHATWG URL standard reads as 0, and an IPv4 address ending an IPv6 one: 8.6 since WWCP_POI 464e0a1.
-    for (const [ id, description, name, deviates ] of [
-             [ 'last-label-0x',          'A name whose last label is 0x alone, which a browser reads as the number 0.',                 'mirror.0x', LENIENT ],
-             [ 'last-label-0x-dot',      'A name whose last label is 0x alone, and a dot is at its end.',                               'mirror.0x.', LENIENT ],
-             [ 'ipv6-ipv4-leading-zero', 'A leading zero in the IPv4 address at the end of an IPv6 address.',                           '[::ffff:192.0.2.01]', LENIENT ],
+    for (const [ id, description, name ] of [
+             [ 'last-label-0x',          'A name whose last label is 0x alone, which a browser reads as the number 0.',                 'mirror.0x' ],
+             [ 'last-label-0x-dot',      'A name whose last label is 0x alone, and a dot is at its end.',                               'mirror.0x.' ],
+             [ 'ipv6-ipv4-leading-zero', 'A leading zero in the IPv4 address at the end of an IPv6 address.',                           '[::ffff:192.0.2.01]' ],
              [ 'ipv6-ipv4-256',          'The last number of the IPv4 address at the end of an IPv6 address is 256, one too many.',     '[::ffff:192.0.2.256]'        ],
              [ 'ipv6-ipv4-twice',        'An IPv6 address with an IPv4 address at its end and another one before it.',                  '[::192.0.2.1:192.0.2.1]'     ] ]) {
         if (browserOf(name) !== undefined)
             fail(`trust-anchor-url-host-${id}: a browser reads '${name}' as ${browserOf(name)}, but should refuse it`);
-        second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)), deviates);
+        second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)));
     }
     host('ipv6-ipv4',            'An IPv6 address with an IPv4 address at its end.',                                        '[::ffff:192.0.2.1]');
     const no256 = onHost('256.1.1.1');

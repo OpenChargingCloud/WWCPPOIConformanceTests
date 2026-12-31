@@ -8631,11 +8631,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://mirror.0x/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d100-host-0x-or-ipv4-in-ipv6"
+      "reason": "Change 0: The URL 'https://mirror.0x/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "urls-host-ipv6-ipv4-leading-zero",
@@ -8655,11 +8651,7 @@
         }
       ],
       "control": "urls-named",
-      "reason": "Change 0: The URL 'https://[::ffff:192.0.2.01]/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d100-host-0x-or-ipv4-in-ipv6"
+      "reason": "Change 0: The URL 'https://[::ffff:192.0.2.01]/RNs/rn1' of the roaming network 'rn1' must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
       "id": "urls-identification-broken-escape",

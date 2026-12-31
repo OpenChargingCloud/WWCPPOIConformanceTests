@@ -273,7 +273,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     quoted(SPEC, 'root of every version, and without it nothing of `base` could be verified. Whoever is asked for it MUST refuse, rather', 'that the network and its operator can not be erased, 10.6');
     const network = segment.base.roamingNetwork;
     for (const [ id, what, entityType, entityId ] of [ [ 'network', 'the roaming network itself', 'RoamingNetwork', network['@id'] ], [ 'network-operator', 'the operator of the roaming network', 'RoamingNetworkOperator', network.operator['@id'] ] ])
-        ofRedact(`redact-${id}`, `Refuses to redact ${what}.`, redact(segment, [ { entityType, entityId } ]), `The ${entityType} '${entityId}' can not be erased from an archive segment, as its base is verified with it!`, 'archive-redaction-of-the-network');
+        ofRedact(`redact-${id}`, `Refuses to redact ${what}.`, redact(segment, [ { entityType, entityId } ]), `The ${entityType} '${entityId}' can not be erased from an archive segment, as its base is verified with it!`);
 
     // What is erased is erased with all below it (Achim, 2026-12-30, O15): a commit touches it where it touches an entity below
     // it, at any depth, in the version before or the one after the commit, whether the change names the parent or not.

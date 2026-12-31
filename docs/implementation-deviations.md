@@ -119,10 +119,10 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D94](#d94-evidence-record-json-types) | ✅ An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` | WWCP_POI3 | `lifecycle-evidence-refused-signature-algorithm-number`, `-signature-role-boolean`, `-signature-value-number`, `-signature-signer-number` and 8 more | low | new |
 | [D95](#d95-publication-policy-numbers) | ✅ A witness publication policy of a number beyond 64 bits throws instead of being refused: **fixed** in WWCP_POI `464e0a1` | WWCP_POI3 | `publicationPolicy-refused-organizations-beyond-64-bit`, `-clock-error-beyond-64-bit` | low | new |
 | [D96](#d96-publication-times) | ✅ A time of a witness publication policy, a price publication receipt or a session price agreement is taken without milliseconds or with an offset: **fixed** in WWCP_POI `464e0a1` | WWCP_POI3 | `publicationPolicy-refused-notbefore-without-ms`, `-with-offset`, `-notafter-…`, `publicationReceipt-refused-observedat-…`, `-signedat-…`, `sessionPrice-agreement-chargingstarted-…`, `-signedat-…` (12) | medium (interop) | new |
-| [D97](#d97-archive-redaction-of-the-network) | Redacting the roaming network itself, or its operator, gives the segment back with it, without a word | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-redact-network`, `-redact-network-operator` | medium (GDPR) | new |
-| [D98](#d98-evidence-record-checkpoint-twice) | An evidence record naming a checkpoint twice, with two sequences, throws or is taken: **fixed** in WWCP_POI `6eb8473`, open in WWCP_POI.TS | both | `lifecycle-evidence-refused-checkpoint-twice`, `-checkpoint-twice-apart` | medium | new, decided: [O18](#o18-evidence-record-checkpoint-twice) |
+| [D97](#d97-archive-redaction-of-the-network) | ✅ Redacting the roaming network itself, or its operator, gives the segment back with it, without a word: **fixed** in WWCP_POI.TS `b0bfe25` | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-redact-network`, `-redact-network-operator` | medium (GDPR) | new |
+| [D98](#d98-evidence-record-checkpoint-twice) | ✅ An evidence record naming a checkpoint twice, with two sequences, throws or is taken: **fixed** in WWCP_POI `6eb8473` and WWCP_POI.TS `b0bfe25` | both | `lifecycle-evidence-refused-checkpoint-twice`, `-checkpoint-twice-apart` | medium | new, decided: [O18](#o18-evidence-record-checkpoint-twice) |
 | [D99](#d99-price-proof-signed-after-checkpoint) | A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published | WWCP_POI3 | `sessionPrice-publication-checkpoint-before-the-statement` | low | new |
-| [D100](#d100-host-0x-or-ipv4-in-ipv6) | A host whose last label is `0x` alone, or an IPv6 address ending in an IPv4 address with a leading zero, is taken, in a trust anchor and in the `urls` of a roaming network | WWCP_POI.TS | `trust-anchor-url-host-last-label-0x`, `-last-label-0x-dot`, `-ipv6-ipv4-leading-zero`; `urls-host-last-label-0x`, `-host-ipv6-ipv4-leading-zero` | low | new |
+| [D100](#d100-host-0x-or-ipv4-in-ipv6) | ✅ A host whose last label is `0x` alone, or an IPv6 address ending in an IPv4 address with a leading zero, is taken, in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI.TS `b0bfe25` | WWCP_POI.TS | `trust-anchor-url-host-last-label-0x`, `-last-label-0x-dot`, `-ipv6-ipv4-leading-zero`; `urls-host-last-label-0x`, `-host-ipv6-ipv4-leading-zero` | low | new |
 | [D101](#d101-trust-transition-checkpoints) | A trust transition whose `checkpoints` are no array is taken, as one without checkpoints | WWCP_POI3 | `trustTransition-refused-checkpoints-object`, `-checkpoints-null` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
@@ -172,7 +172,7 @@ the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWC
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3780 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 2 of D97, the 2 of D98, the one of D99, the 5 of D100 and the 2 of D101 (see
+- and both agree on every one of them but the one of D99 and the 2 of D101 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2253,6 +2253,8 @@ segment, as its base is verified with it!".
 
 **Why it matters:** medium (GDPR): a request that can not be met is reported as met.
 
+**Fixed** in WWCP_POI.TS `b0bfe25`, in the words of WWCP_POI3.
+
 <a id="d98-evidence-record-checkpoint-twice"></a>
 ## D98. An evidence record naming a checkpoint twice is not refused
 
@@ -2266,7 +2268,7 @@ checkpoint once!", were a proposal, which WWCP_POI3 took.
 
 **Why it matters:** medium: a record anybody may send ends one verifier in an exception, and the other says nothing of an entry that must be wrong.
 
-**Fixed** in WWCP_POI `6eb8473`, as the record is read; 14.13 says it since. WWCP_POI.TS still takes such a record.
+**Fixed** in WWCP_POI `6eb8473`, as the record is read; 14.13 says it since; and in WWCP_POI.TS `b0bfe25`.
 
 <a id="d99-price-proof-signed-after-checkpoint"></a>
 ## D99. A price statement signed after the checkpoint naming it is proven by it
@@ -2291,6 +2293,8 @@ address is written without leading zeros "also at the end of an IPv6 address", a
 "must name a valid host and, if any, a port from 1 to 65535!". Both refuse `[::ffff:192.0.2.256]` and `[::192.0.2.1:192.0.2.1]`, and take `[::ffff:192.0.2.1]`.
 
 **Why it matters:** low: no such host answers in a browser; a verifier taking its trust anchor asks one the other never does.
+
+**Fixed** in WWCP_POI.TS `b0bfe25`.
 
 
 <a id="d101-trust-transition-checkpoints"></a>
@@ -2334,7 +2338,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
-- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 237 vectors but the 3 of D100; 8.6), as JSON, as the text of
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 237 vectors; 8.6), as JSON, as the text of
   a QR code and as a URL: 41 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
@@ -2343,9 +2347,9 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   and the refusal of what is asked for, of parties, groups and offers that are none, out of order, given twice or of another owner, of a station not given completely
   or twice, of time zones and tariffs, of offers overlapping, naming what they must not or a group not given, and of an absence not proven, in the same words;
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors; 14.12) and archive segments, redacted or not
-  (`archiveSegments`, 157 vectors but the 2 of D97; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
+  (`archiveSegments`, 157 vectors; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
-- checkpoint evidence records (`evidenceRecords` of `poi-lifecycle.json`, 174 vectors but the 2 of D98; 14.13): what a record, its entries, `archiveTree` and signatures are
+- checkpoint evidence records (`evidenceRecords` of `poi-lifecycle.json`, 174 vectors; 14.13): what a record, its entries, `archiveTree` and signatures are
   refused for, each changed one signed anew; the signature algorithms it may name, all of section 4; the renewal and the record before; what of a checkpoint its entry has to match; which signatures
   count, of holders and of witnesses, at both ends of their times; in the same words but for what an ETag is refused for by itself ([O6](#o6-reasons)). The most entries there may be, 1,024, no
   vector reaches: it would be of half a megabyte;
@@ -2900,7 +2904,7 @@ so one of two such entries is always wrong.
 - WWCP_POI3 throws, once it is verified: `Checkpoints.ToDictionary` of `CheckpointEvidenceRecord.TryVerify`, "An item with the same key has already been added", from a record anybody may send.
 - WWCP_POI.TS takes the last of the two: the record is taken where the last one is right, and refused for its `fullCheckpointDigest` where the first one is.
 
-**Decided** (Achim, 2026-12-31): refused when it is read ([D98](#d98-evidence-record-checkpoint-twice)). 14.13 says it since WWCP_POI `6eb8473`, and WWCP_POI3 refuses it.
+**Decided** (Achim, 2026-12-31): refused when it is read ([D98](#d98-evidence-record-checkpoint-twice)). 14.13 says it since WWCP_POI `6eb8473`, and WWCP_POI3 refuses it, WWCP_POI.TS since `b0bfe25`.
 
 Held by no vector either, as 14.13 says nothing of it: the `sequence` of an entry beyond 2^53 - 1, which WWCP_POI3 takes and WWCP_POI.TS refuses; and a `role` of U+0085 or U+FEFF alone, a space for
 .NET or for JavaScript, but not for both.
