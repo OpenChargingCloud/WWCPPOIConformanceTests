@@ -103,15 +103,15 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D78](#d78-archive-redacted-commit-context) | ✅ A redacted commit of another `@context` is taken: **fixed** in WWCP_POI `f8325c9` | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-another-context` | low | new |
 | [D79](#d79-archive-other-elements) | ✅ What is no object, or names no checkpoint, is passed over in an archive segment: **fixed** in WWCP_POI `f8325c9` | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-parent-number`, `-price-batch-text`, `-price-batch-without-checkpoint`, `-price-statement-text`, `-status-batch-text`, `-status-batch-without-checkpoint`, `-status-statement-text` | medium | new |
 | [D80](#d80-archive-texts-of-another-type) | ✅ What was redacted is named by a number, or by an object, which throws: **fixed** in WWCP_POI `f8325c9` | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-marker-entity-id-number`, `-marker-entity-type-object` | low | new |
-| [D81](#d81-archive-checkpoint-twice) | A checkpoint given twice beside an archive segment is taken; it threw in WWCP_POI3 before `f8325c9` | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-checkpoint-elsewhere-twice` | low | new |
+| [D81](#d81-archive-checkpoint-twice) | ✅ A checkpoint given twice beside an archive segment is taken; it threw in WWCP_POI3 before `f8325c9`: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-checkpoint-elsewhere-twice` | low | new |
 | [D82](#d82-archive-redaction-below) | ✅ Redacting an entity leaves the commits that touch what is below it: **fixed** in WWCP_POI `f8325c9` and WWCP_POI.TS `120d067` | both | `lifecycle-archive-redacted-station-below-the-pool`, `-station-below-the-operator`, `-evse-below-the-station`, `-station-added-below-the-pool` | **high** (GDPR) | new |
 | [D83](#d83-archive-redaction-again) | A segment redacted already is not redacted further in its base, without a word | WWCP_POI3, WWCP_POI.TS before | `lifecycle-archive-redacted-again-station`, `-again-evse`, `-again-pool` | **high** (GDPR) | new |
 | [D84](#d84-trust-anchor-url-as-written) | ✅ A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `trust-anchor-url-host-…` (17), `-url-null-character`, `-control-1f`, `-control-7f`, `-next-line`, `-control-9f`, `-backslash`, `-backslash-after-host`, `-scanned-…`, `-also-at-port-0`, `-also-at-backslash`, `trust-anchor-qr-code-url-port-0`, `-url-backslash` | medium | new |
 | [D85](#d85-network-urls-as-written) | ✅ A roaming network naming URLs its trust anchor would not take is taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty`, `-ipv6-zone` | medium (interop) | new |
 | [D86](#d86-evtaler-time-after-9999) | ✅ EV Taler contract terms naming a time after the year 9999 are taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `evtaler-terms-pay-deadline-after-9999`, `-refund-deadline-after-9999`, `-refund-deadline-2-53` | low | new |
-| [D87](#d87-trust-anchor-url-user) | A trust anchor whose URL names a user is taken | both | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
-| [D88](#d88-archive-erased-statements) | The archived statements of what is erased are left as they are, and an erased one is not read; the `effectiveLastChanges` of the base go on naming it | WWCP_POI.TS | `lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`, `lifecycle-archive-erased-statements`, `lifecycle-archive-redacted-effective-last-changes`; 26 refusals `require` `erasedStatements` | **high** (GDPR) | new |
-| [D89](#d89-publication-id-control) | A publication identifier holding a control character from U+007F to U+009F is taken | WWCP_POI.TS | `trustlist-refuse-curator-issuer-delete`, `-c1-control`, `-last-c1-control`, `-next-line-before`, `trustlist-refuse-witness-id-c1-control` | low | new |
+| [D87](#d87-trust-anchor-url-user) | A trust anchor whose URL names a user is taken | WWCP_POI3, WWCP_POI.TS before | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
+| [D88](#d88-archive-erased-statements) | ✅ The archived statements of what is erased are left as they are, and an erased one is not read; the `effectiveLastChanges` of the base go on naming it: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`, `lifecycle-archive-erased-statements`, `lifecycle-archive-redacted-effective-last-changes`; and 26 refusals | **high** (GDPR) | new |
+| [D89](#d89-publication-id-control) | ✅ A publication identifier holding a control character from U+007F to U+009F is taken: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `trustlist-refuse-curator-issuer-delete`, `-c1-control`, `-last-c1-control`, `-next-line-before`, `trustlist-refuse-witness-id-c1-control` | low | new |
 | [D90](#d90-trust-anchor-host-ipv4) | A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network | both | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
@@ -159,9 +159,9 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3008 vectors, WWCP_POI3 runs all,
-WWCP_POI.TS all but the 26 requiring `erasedStatements` ([D88](#d88-archive-erased-statements)) and 11 others - WWCP_POI3 alone signs the 8 signatures of section 6 again from
+WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D81, the 3 of D83, the 7 of D87, the 6 of D88, the 5 of D89 and the 16 of D90 (see
+- and both agree on every one of them but the 3 of D83, the 7 of D87 and the 16 of D90 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -1983,7 +1983,7 @@ Newtonsoft.Json.Linq.JObject to Newtonsoft.Json.Linq.JToken.", from a `TryVerify
 **Fixed** in WWCP_POI `f8325c9`: in the words of WWCP_POI.TS.
 
 <a id="d81-archive-checkpoint-twice"></a>
-## D81. A checkpoint given twice beside an archive segment is taken
+## D81. ✅ A checkpoint given twice beside an archive segment is taken
 
 **Vector:** `lifecycle-archive-refused-checkpoint-elsewhere-twice` of `poi-lifecycle.json`: beside its own, the segment is given twice a checkpoint of a commit it
 does not hold, which given once is passed over (`lifecycle-archive-checkpoint-elsewhere`). SPECIFICATION.md 10.6, since WWCP_POI `f8325c9`: a checkpoint given twice MUST be refused.
@@ -1993,6 +1993,8 @@ Until then 10.6 left it open, and the vector, `lifecycle-archive-checkpoint-else
 A checkpoint of the segment given twice both refuse, WWCP_POI.TS for the commits it finds missing (`lifecycle-archive-refused-checkpoint-twice`).
 
 **Why it matters:** low: what is proven is proven; whoever collected the checkpoints made a mistake.
+
+**Fixed** in WWCP_POI.TS `30aa5e6`.
 
 <a id="d82-archive-redaction-below"></a>
 ## D82. ✅ Redacting an entity leaves the commits that touch what is below it
@@ -2090,15 +2092,16 @@ anchor must not name user information!".
 **Why it matters:** medium: `https://hub.example@evil.example/…` asks `evil.example`, and whoever reads it takes `hub.example` for the one asked. The proofs are signed, so no server is
 believed for its name.
 
+**Fixed** in WWCP_POI.TS `30aa5e6`, open in WWCP_POI3.
 
 <a id="d88-archive-erased-statements"></a>
-## D88. The archived statements of what is erased are left as they are, and an erased one is not read
+## D88. ✅ The archived statements of what is erased are left as they are, and an erased one is not read
 
 **Vectors:** of `poi-lifecycle.json`, a segment whose checkpoint names the price and the status statements of three EVSEs, redacted for one of them, for the charging station of two, for their
 pool, and with its statements given in another order (`lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`); a vector tells what the
 batches hold then (`redactedStatements`), as no count of the result does. `lifecycle-archive-erased-statements` verifies such a segment, and 26 refusals
-(`lifecycle-archive-refused-erased-price-*` and `-erased-status-*`) hold what is wrong of one: its digest, its marker, its place, its checkpoint. They `require` the capability
-`erasedStatements`: who reads no erased statement refuses them for that. `lifecycle-archive-redacted-effective-last-changes` is a segment whose base names the `effectiveLastChanges` of what is erased.
+(`lifecycle-archive-refused-erased-price-*` and `-erased-status-*`) hold what is wrong of one: its digest, its marker, its place, its checkpoint. They
+required a capability, `erasedStatements`, until WWCP_POI.TS read them: who reads no erased statement refuses them for that. `lifecycle-archive-redacted-effective-last-changes` is a segment whose base names the `effectiveLastChanges` of what is erased.
 
 SPECIFICATION.md 10.6, since WWCP_POI `f8325c9` (Achim, 2026-12-30, [O15](#o15-erasing-with-children)): a statement of what is erased, or of what was below it, is replaced at its place in the batch by
 `{ "digest": …, "redacted": { … } }`, and the `effectiveLastChanges` of it are left out.
@@ -2107,10 +2110,10 @@ SPECIFICATION.md 10.6, since WWCP_POI `f8325c9` (Achim, 2026-12-30, [O15](#o15-e
 
 **Why it matters:** high: when a private charging station was in use stays in the archive after it was erased. And a segment WWCP_POI3 redacted is refused by WWCP_POI.TS.
 
-Once WWCP_POI.TS reads them, the capability goes from the vectors as well: 10.6 is no option.
+**Fixed** in WWCP_POI.TS `30aa5e6`.
 
 <a id="d89-publication-id-control"></a>
-## D89. A publication identifier holding a control character from U+007F to U+009F is taken
+## D89. ✅ A publication identifier holding a control character from U+007F to U+009F is taken
 
 **Vectors:** of `poi-discovery.json`, a curator anchor and its list whose `issuerId` holds U+007F, U+0080 or U+009F or begins with U+0085 (`trustlist-refuse-curator-issuer-delete`, `-c1-control`,
 `-last-c1-control`, `-next-line-before`), and a witness whose `id` holds U+0080 (`trustlist-refuse-witness-id-c1-control`). SPECIFICATION.md 14.6 and 13.4, since WWCP_POI `f8325c9`: 1 to 512
@@ -2121,6 +2124,8 @@ White space and U+FEFF at the edges both refuse now, and both count as UTF-16 do
 The identifiers of price publications (14.6) are read the same way; their documents are signed fixtures, and no vector holds this of them.
 
 **Why it matters:** low: two identifiers that look alike.
+
+**Fixed** in WWCP_POI.TS `30aa5e6`.
 
 <a id="d90-trust-anchor-host-ipv4"></a>
 ## D90. A host whose last label is a number and which is no IPv4 address is taken
@@ -2178,7 +2183,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   and the refusal of what is asked for, of parties, groups and offers that are none, out of order, given twice or of another owner, of a station not given completely
   or twice, of time zones and tariffs, of offers overlapping, naming what they must not or a group not given, and of an absence not proven, in the same words;
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors; 14.12) and archive segments, redacted or not
-  (`archiveSegments`, 151 vectors but the 10 of D81, D83 and D88 and the 26 requiring `erasedStatements`; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
+  (`archiveSegments`, 151 vectors but the 3 of D83; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
   Succession, WWCP_POI `bec7f08` and `5219653`): Alpha alone, Beta and Gamma joining, Gamma leaving, against the keys

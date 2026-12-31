@@ -48,7 +48,6 @@ export const KNOWN_CAPABILITIES: ReadonlySet<string> = new Set([
     'evidenceChain',
     'trustedArchive',
     'ptbCalibrationCertificate',
-    'erasedStatements',
 ]);
 
 

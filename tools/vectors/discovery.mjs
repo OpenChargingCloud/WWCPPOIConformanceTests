@@ -875,7 +875,7 @@ export function discoveryVectors() {
     witnessRefused('no-object',              'whose witness is a text, not an entry.',                                    () => 'WITNESS-DE-1',                                                        { csharp: 'Each witness entry in a trust list must be a JSON object!', typescript: 'A trust list witness entry must be a JSON object!' });
     witnessRefused('property-unknown',       "whose witness names a property 'comment', which no witness has.",           witness => ({ ...witness, comment: 'more' }),                                mustNotName('A trust list witness entry'));
     witnessRefused('id-513',                 'whose witness has an id of 513 characters: it has at most 512.',            witness => ({ ...witness, id: TOO_LONG(512) }),                              'Invalid witness identifier or organization!');
-    witnessRefused('id-c1-control',          'whose witness has an id holding a control character, U+0080.',               witness => ({ ...witness, id: 'WITNESS\u0080DE-1' }),                        'Invalid witness identifier or organization!', { deviates: 'publication-id-control' });
+    witnessRefused('id-c1-control',          'whose witness has an id holding a control character, U+0080.',               witness => ({ ...witness, id: 'WITNESS\u0080DE-1' }),                        'Invalid witness identifier or organization!');
     witnessRefused('organization-byte-order-mark', 'whose witness names an organization beginning with a byte order mark, U+FEFF.', witness => ({ ...witness, organization: `\ufeff${witness.organization}` }), 'Invalid witness identifier or organization!');
     witnessRefused('organization-missing',   'whose witness names no organization, so that nobody could tell independent ones.', witness => without(witness, 'organization'),                           'Invalid witness identifier or organization!');
     witnessRefused('name-untrimmed-language', "whose witness has a name of the language 'en ', with a space.",            witness => ({ ...witness, name: { 'en ': 'Witness' } }),                     NAME);
@@ -972,10 +972,10 @@ export function discoveryVectors() {
     S('- **Publication identifier:** a string of `1` to `512` characters, counted in UTF-16 code units. It MUST NOT contain', 'how a publication identifier is counted');
     S('control characters, `U+0000` to `U+001F` and `U+007F` to `U+009F`, and MUST NOT begin or end with white space: a', 'what a publication identifier must not hold');
     S('- `issuerId` is a publication identifier (14.6);', 'that an issuerId is a publication identifier');
-    const ISSUERS = [ [ 'delete',                 'holds a control character, U+007F',                             'EU\u007fMETROLOGY',        'publication-id-control' ],
-                      [ 'c1-control',             'holds a control character, U+0080',                             'EU\u0080METROLOGY',        'publication-id-control' ],
-                      [ 'last-c1-control',        'holds a control character, U+009F',                             'EU\u009fMETROLOGY',        'publication-id-control' ],
-                      [ 'next-line-before',       'begins with U+0085, a control character and white space',       '\u0085EU-METROLOGY',       'publication-id-control' ],
+    const ISSUERS = [ [ 'delete',                 'holds a control character, U+007F',                             'EU\u007fMETROLOGY' ],
+                      [ 'c1-control',             'holds a control character, U+0080',                             'EU\u0080METROLOGY' ],
+                      [ 'last-c1-control',        'holds a control character, U+009F',                             'EU\u009fMETROLOGY' ],
+                      [ 'next-line-before',       'begins with U+0085, a control character and white space',       '\u0085EU-METROLOGY' ],
                       [ 'no-break-space-after',   'ends with a no-break space',                                    'EU-METROLOGY\u00a0' ],
                       [ 'ideographic-space-before', 'begins with an ideographic space',                            '\u3000EU-METROLOGY' ],
                       [ 'line-separator-after',   'ends with a line separator, U+2028',                            'EU-METROLOGY\u2028' ],

@@ -212,9 +212,9 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
 
     ofRedacted('second-checkpoint-alone', 'Refuses the redacted segment given its second checkpoint alone: it proves the second commit, not both.', given(redacted, { checkpoints: [ canonical(cp1) ] }), `Checkpoint '${cp1['@id']}' commits size 1 does not match segment slice size 2!`);
     ofRedacted('checkpoint-twice',        'Refuses the redacted segment given its first checkpoint twice.', given(redacted, { checkpoints: [ cp0, cp0, cp1 ].map(checkpoint => canonical(checkpoint)) }),
-               [ TWICE(cp0), `Checkpoint '${cp0['@id']}' commits size 2 does not match segment slice size 1!` ]);
+               TWICE(cp0));
     ofRedacted('checkpoint-elsewhere-twice', 'Refuses the redacted segment given a checkpoint of a commit it does not hold twice beside its own.', given(redacted, { checkpoints: [ cp0, cp1, elsewhere, elsewhere ].map(checkpoint => canonical(checkpoint)) }),
-               TWICE(elsewhere), 'archive-checkpoint-twice');
+               TWICE(elsewhere));
 
 
     // ---- The statements archived of a checkpoint, of prices and of status alike
@@ -362,13 +362,13 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     const NONE = { redactedCommitIds: [] };
 
     erases('of-an-evse',      'Redacts the EVSE DE*GEF*E1*1, and with it its price and its status statement, of each of which the digest stays at its place.', E1,
-           ([ one, two, three ]) => [ erasedOf(one, E1), two, three ], NONE, 'archive-erased-statements');
+           ([ one, two, three ]) => [ erasedOf(one, E1), two, three ], NONE);
     erases('below-a-station', 'Redacts the charging station DE*GEF*S1, and with it the statements of its two EVSEs, each naming the station as what was to be erased.', S1,
-           ([ one, two, three ]) => [ erasedOf(one, S1), erasedOf(two, S1), three ], NONE, 'archive-erased-statements');
+           ([ one, two, three ]) => [ erasedOf(one, S1), erasedOf(two, S1), three ], NONE);
     erases('below-the-pool',  'Redacts the charging pool DE*GEF*P1, and with it every statement of the checkpoint: its root proves their digests.', POOL,
-           (list) => list.map(one => erasedOf(one, POOL)), {}, 'archive-erased-statements');
+           (list) => list.map(one => erasedOf(one, POOL)), {});
     erases('given-in-another-order', 'Redacts the charging station DE*GEF*S2 of a segment giving its statements the last one first: once one is erased, they are in the order of the tree.', S2,
-           ([ one, two, three ]) => [ one, two, erasedOf(three, S2) ], {}, 'archive-erased-statements', ofThree(list => [ ...list ].reverse()));
+           ([ one, two, three ]) => [ one, two, erasedOf(three, S2) ], {}, undefined, ofThree(list => [ ...list ].reverse()));
     erases('of-nothing-erased', 'Redacts a charging station the segment does not hold: its statements stay as they were.', { entityType: 'ChargingStation', entityId: 'DE*GEF*S7' },
            (list) => list, { ...NONE, baseRedacted: false });
 
@@ -381,13 +381,13 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     const erasedGiven = (kind, change, more = besides) => ({ segment: canonical(withErased(kind, change)), ...more });
 
     taken('erased-statements', 'Verifies a segment giving the statements of an EVSE erased: the root of its checkpoint is of their digests and of the other statements.',
-          erasedGiven(), resultOf({ ...UNREDACTED, ...THREE }), 'archive-erased-statements');
+          erasedGiven(), resultOf({ ...UNREDACTED, ...THREE }));
 
     for (const [ kind, , field, name ] of KINDS) {
 
         const words   = `${kind} statement`;
         const refuses = (id, description, change, reason, more) => vectors.push({
-            id: `lifecycle-archive-refused-erased-${kind}-${id}`, description, basis, expected: 'refused', reason, requires: [ 'erasedStatements' ], ...erasedGiven(kind, change, more), control: erasedGiven() });
+            id: `lifecycle-archive-refused-erased-${kind}-${id}`, description, basis, expected: 'refused', reason, ...erasedGiven(kind, change, more), control: erasedGiven() });
         const first   = (change) => (list) => { list[0] = change(list[0]) ?? list[0]; };
         const mark    = (change) => first(one => { one.redacted = change(one.redacted) ?? one.redacted; });
         const DIGEST  = `The digest of an erased ${words} must be 64 lowercase hexadecimal digits!`;
@@ -414,7 +414,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     quoted(SPEC, '`effectiveLastChanges` of what is erased are left out.', 'the floors of what is erased, 10.6');
     const floorOf = (target) => ({ ...target, lastChange: '2026-10-01T00:00:00.000Z' });
     taken('redacted-effective-last-changes', 'Redacts DE*GEF*S2 of a segment whose base names its effectiveLastChange, and that of DE*GEF*S1: it is left out.',
-          redact(changed(segment, one => { one.base.effectiveLastChanges = [ floorOf(S1), floorOf(S2) ]; }), [ S2 ]), resultOf(), 'archive-erased-last-changes');
+          redact(changed(segment, one => { one.base.effectiveLastChanges = [ floorOf(S1), floorOf(S2) ]; }), [ S2 ]), resultOf());
 
     // A base of the tree hash algorithm sha384 alone, its hashAlgorithm not given: the default is the one its commit names.
     const network384 = { ...segment.base.roamingNetwork, treeHashAlgorithms: [ 'sha384' ] };

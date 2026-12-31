@@ -192,7 +192,7 @@ The TS harness imports WWCP_POI.TS from source, so the implementation's own depe
 Expected: C# 3051 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 2981 passed / 37 skipped (26 `erasedStatements`, which it does not read yet, D88; 8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+TS 3007 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET

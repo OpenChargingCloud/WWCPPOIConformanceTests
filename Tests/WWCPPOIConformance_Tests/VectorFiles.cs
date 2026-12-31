@@ -54,8 +54,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             "signing",
             "evidenceChain",    // long-term checkpoint evidence chains (P9 of WWCP_POI.TS 0.8.0), since WWCP_POI aa474ac
             "trustedArchive",   // trusted archive segments (P10 of WWCP_POI.TS 0.8.0), since WWCP_POI aa474ac
-            "ptbCalibrationCertificate", // the calibration certificate of the PTB as XML (concepts/QIDigital.md 3.4), since WWCP_POI 9634070
-            "erasedStatements"  // archived statements of what is erased, given by their digest (10.6), since WWCP_POI f8325c9
+            "ptbCalibrationCertificate"  // the calibration certificate of the PTB as XML (concepts/QIDigital.md 3.4), since WWCP_POI 9634070
         };
 
         /// <summary>
@@ -66,8 +65,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
             "signing",
             "evidenceChain",
             "trustedArchive",
-            "ptbCalibrationCertificate",
-            "erasedStatements"
+            "ptbCalibrationCertificate"
         };
 
 

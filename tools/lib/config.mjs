@@ -63,12 +63,8 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'archive-checkpoint-twice':              { implementations: [ TYPESCRIPT ],     anchor: 'd81-archive-checkpoint-twice' },
-    'archive-erased-statements':             { implementations: [ TYPESCRIPT ], anchor: 'd88-archive-erased-statements' },
-    'archive-erased-last-changes':           { implementations: [ TYPESCRIPT ], anchor: 'd88-archive-erased-statements' },
     'archive-redaction-again':               { implementations: [ CSHARP ],             anchor: 'd83-archive-redaction-again' },
-    'publication-id-control':                { implementations: [ TYPESCRIPT ], anchor: 'd89-publication-id-control' },
-    'trust-anchor-url-user':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd87-trust-anchor-url-user' },
+    'trust-anchor-url-user':                 { implementations: [ CSHARP ],             anchor: 'd87-trust-anchor-url-user' },
     'trust-anchor-host-ipv4':                { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd90-trust-anchor-host-ipv4' },
 };
 
