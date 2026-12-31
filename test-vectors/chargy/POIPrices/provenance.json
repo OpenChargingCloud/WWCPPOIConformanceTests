@@ -50,6 +50,7 @@
     "trust-transition-padded.json": "8bf76e737b53328d9b93f68ee0eb45a2396b8cff8424b4d551413f2a35265187",
     "unauthorized-key.chargy": "66154f999398d9924b5c56ab2fad1d9e5d1fa98dc1cfa396a710f21209891e2b",
     "variable-binding.chargy": "8ccfeca67890d61fc2823508173db1b9f74df479f335274256eac56362faf05e",
+    "witness-publications.json": "cbd7a338ef1022bb37579a72bad6c9fd6dafa09bb5acac4c13984452a4c3e744",
     "wrong-evse.chargy": "5038afaca3297b7dfc47bae9414685d2384d234d7265a91bb7a46c2c4c2792b8",
     "wrong-session.chargy": "64fa41d0baa8eb5f0e2dc7478038290990482966b6bf8d821c668cafebfc973f"
   }

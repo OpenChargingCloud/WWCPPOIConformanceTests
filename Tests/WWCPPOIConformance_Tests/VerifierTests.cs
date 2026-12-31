@@ -431,8 +431,22 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             if (VectorFiles.Deviates(Vector))
             {
-                // Pinned: the known deviation still holds. Once it is refused, remove the marker in the generator.
-                Assert.DoesNotThrow(() => Results(kind, Vector), "The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
+                // Pinned: the known deviation still holds, taken or ended by an exception. Once it is refused, remove the
+                // marker in the generator.
+                String? refused = null;
+                try
+                {
+                    Results(kind, Vector);
+                }
+                catch (VerifierRefusal known)
+                {
+                    refused = known.Message;
+                }
+                catch (Exception exception)
+                {
+                    TestContext.Out.WriteLine($"known deviation: throws {exception.GetType().Name}: {exception.Message}");
+                }
+                Assert.That(refused, Is.Null, "The known deviation is gone: remove the knownDeviations marker of the vector in tools/generate-test-vectors.mjs!");
                 return;
             }
 

@@ -22,15 +22,15 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `f8325c9`, WWCP_POI.TS `49d0e40`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 94 deviations found, 7 are open: D83, D87 and D90 to D94 in
+`82cc7c1`). Of the 96 deviations found, 9 are open: D83, D87 and D90 to D96 in
 WWCP_POI3
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 3278 | 3321 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 3278 | 3277 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 3472 | 3515 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 3472 | 3471 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -154,6 +154,8 @@ Their vectors hold both implementations to it - see
 | D92 | An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws (WWCP_POI3) |
 | D93 | An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch (WWCP_POI3) |
 | D94 | An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws (WWCP_POI3) |
+| D95 | A witness publication policy requiring 10^20 organizations, or giving a clock error of 10^20 ms, throws instead of being refused (WWCP_POI3) |
+| D96 | A witness publication policy or a price publication receipt writing a time without milliseconds or with an offset is taken (WWCP_POI3) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

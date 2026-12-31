@@ -117,6 +117,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D92](#d92-epoch-recovery-json-types) | An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`, `-witness-signature-witness-number`, `-abandoned-epoch-beyond-64-bit`, `-anchor-sequence-beyond-64-bit` | low | new |
 | [D93](#d93-evidence-record-epochs) | An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch | WWCP_POI3 | `lifecycle-evidence-refused-source-epoch-2-32-plus-1`, `-target-epoch-2-32-plus-2` | medium | new |
 | [D94](#d94-evidence-record-json-types) | An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-evidence-refused-signature-algorithm-number`, `-signature-role-boolean`, `-signature-value-number`, `-signature-signer-number` and 8 more | low | new |
+| [D95](#d95-publication-policy-numbers) | A witness publication policy of a number beyond 64 bits throws instead of being refused | WWCP_POI3 | `publicationPolicy-refused-organizations-beyond-64-bit`, `-clock-error-beyond-64-bit` | low | new |
+| [D96](#d96-publication-times) | A time of a witness publication policy or a price publication receipt is taken without milliseconds or with an offset | WWCP_POI3 | `publicationPolicy-refused-notbefore-without-ms`, `-with-offset`, `-notafter-…`, `publicationReceipt-refused-observedat-…`, `-signedat-…` (8) | medium (interop) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -162,10 +164,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3278 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3472 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 3 of D83, the 7 of D87, the 16 of D90, the one of D91, the 6 of D92, the 2 of D93 and the 12 of D94 (see
+- and both agree on every one of them but the 3 of D83, the 7 of D87, the 16 of D90, the one of D91, the 6 of D92, the 2 of D93, the 12 of D94, the 2 of D95 and the 8 of D96 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2125,7 +2127,7 @@ UTF-16 code units, no control character of either block, no white space nor U+FE
 
 **Where:** WWCP_POI.TS looks for characters below U+0020 alone. WWCP_POI3 did so before `f8325c9`, but for U+0085 at an edge, which `Trim()` takes for white space and `trim()` does not.
 White space and U+FEFF at the edges both refuse now, and both count as UTF-16 does (`trustlist-accept-issuer-512-in-utf-16`, `-spaces-within`, `-zero-width-space`).
-The identifiers of price publications (14.6) are read the same way; their documents are signed fixtures, and no vector holds this of them.
+The identifiers of price publications (14.6) are read the same way, which `publicationPolicy-refused-id-*` and `publicationReceipt-refused-witnessid-*` hold.
 
 **Why it matters:** low: two identifiers that look alike.
 
@@ -2197,6 +2199,30 @@ or `value` or `signer` is 5 (`signature-algorithm-number`, `signature-role-boole
 for archive segments. `TryParse(String, …)` catches what is thrown, `TryParse(JToken, …)` does not.
 
 **Why it matters:** low: such a signature counts for nothing, and the others are over the record as given. But a server reading the JSON it received must be ready for the exception.
+
+<a id="d95-publication-policy-numbers"></a>
+## D95. A witness publication policy of a number beyond 64 bits throws
+
+**Vectors:** `publicationPolicy-refused-organizations-beyond-64-bit` and `-clock-error-beyond-64-bit` of `poi-verifier.json`: a policy whose `requiredOrganizations`, or whose `clockErrorMs` of a
+witness, is 10^20. SPECIFICATION.md 14.6: an integer from 1 to 16, and one from 0 to 300000.
+
+**Where:** `required.Value<Int64>()` and `clockError.Value<Int64>()` in `WitnessPublicationPolicy.TryParse` of WWCP_POI3 end in an `InvalidCastException`, as in [D92](#d92-epoch-recovery-json-types)
+and [D94](#d94-evidence-record-json-types). WWCP_POI.TS refuses both: "The property 'requiredOrganizations' must be a whole number from 1 to 16!".
+
+**Why it matters:** low: a policy is the local configuration of a verifier, not what somebody sends it.
+
+<a id="d96-publication-times"></a>
+## D96. A time of a witness publication policy or a price publication receipt is taken however it is written
+
+**Vectors:** of `poi-verifier.json`, `publicationPolicy-refused-notbefore-without-ms`, `-notbefore-with-offset`, `-notafter-without-ms`, `-notafter-with-offset`, and
+`publicationReceipt-refused-observedat-without-ms`, `-observedat-with-offset`, `-signedat-without-ms`, `-signedat-with-offset`: `2026-06-01T09:59:20Z` and `2026-06-01T09:59:20.000+00:00`, the
+receipts signed as they are written. SPECIFICATION.md 2, Written forms: "UTC to the millisecond, `yyyy-MM-ddTHH:mm:ss.fffZ`"; 14.6 shows its times so, but does not say again that no other form is taken.
+
+**Where:** `SessionPriceAgreement.TryTimestamp` of WWCP_POI3 asks `DateTimeOffset.TryParse` alone, which takes many forms. WWCP_POI.TS reads every time with one function: "The timestamp
+'observedAt' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-06-01T09:59:20Z'!". The same function of WWCP_POI3 reads the times of session price agreements (14.5), trust transitions (13.3)
+and EV Taler settlement statements; read in the code, and held by no vector yet.
+
+**Why it matters:** medium (interop): a receipt that counts for one verifier is invalid for the other, so that the publication of a price is witnessed for one of them alone.
 
 
 ## What both do alike
@@ -2442,6 +2468,11 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   the verification or before the key statement, a trust transition without a quorum, tampered, out of order or accepted
   before it was signed, keys of a CPO for prices only, of another CPO or after the verification, a receipt of a private
   source;
+- witness publication policies and price publication receipts (`poi-verifier.json`, 194 vectors but the 2 of D95 and the 8 of D96; 14.6): what a policy and a receipt are
+  refused for as they are read - names, identifiers, networks, keys, times, numbers, digests, and 26 URLs that are no public source -, 13 receipts taken at their limits,
+  and which receipts count for the price of a session, 35 cases: the organizations and not the keys, no witness that is a party of the price, the validity of a witness
+  to its end excluded and of its key included, its clock error on both sides, the checkpoint, the network and the EVSE of the receipt; and price evidence of 65 receipts refused.
+  An empty label in the host of a source, `prices..example`, both refuse, where 14.6 does not name it;
 - all 260 vectors of EV Taler (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
   no part of SPECIFICATION.md): 64 vectors of the amounts, calculated by the generator with fractions of integers and
   anchored on the EV Taler session of the frozen run - the gross rates of the simple profile, with VAT, not rounded, and

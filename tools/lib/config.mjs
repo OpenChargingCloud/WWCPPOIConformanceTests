@@ -72,6 +72,8 @@ export const DEVIATIONS = {
     'evidence-record-epochs-32-bit':         { implementations: [ CSHARP ],             anchor: 'd93-evidence-record-epochs' },
     'evidence-record-number-beyond-64-bit':  { implementations: [ CSHARP ],             anchor: 'd94-evidence-record-json-types' },
     'evidence-record-no-text':               { implementations: [ CSHARP ],             anchor: 'd94-evidence-record-json-types' },
+    'publication-policy-number-beyond-64-bit': { implementations: [ CSHARP ],           anchor: 'd95-publication-policy-numbers' },
+    'publication-time-as-written':           { implementations: [ CSHARP ],             anchor: 'd96-publication-times' },
 };
 
 export function fail(message) {

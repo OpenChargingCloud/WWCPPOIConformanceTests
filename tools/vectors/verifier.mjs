@@ -24,6 +24,7 @@ import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, ef
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
 import { buildCertificateChains } from './certificate-chains.mjs';
 import { REFUSED_METER_KEYS_FILE, refusedMeterKeyDocument, refusedMeterKeyVectors } from './meter-keys.mjs';
+import { PRICE_PUBLICATION_FILE, pricePublicationDocument, pricePublicationVectors } from './price-publications.mjs';
 import { HISTORICAL_EVIDENCE_FILE, historicalEvidenceDocuments, historicalEvidenceVectors } from './historical-evidence.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, checkpointAsSigned, checkpointIdOf,
@@ -803,6 +804,10 @@ function ownPriceSessions() {
     const historyOf = (name) => parseRaw(readChargy(`POIHistory/${name}.chargy`)).poiEvidence.historicalEvidence;
     documents[HISTORICAL_EVIDENCE_FILE] = historicalEvidenceDocuments({ archived: historyOf('archived-session'), plain: historyOf('missing-checkpoint'), rotation: historyOf('key-rotation') });
 
+    // Witness publication policies and receipts (14.6): what they are refused for, and which receipts count.
+    const published = parseRaw(readChargy('POIPublication/session-before-start.chargy')).poiEvidence.priceEvidence;
+    documents[PRICE_PUBLICATION_FILE] = pricePublicationDocument({ evidence: published, policy: JSON.parse(readChargy('POIPublication/witness-policy.json')), start: JSON.parse(readChargy('POIPublication/provenance.json')).chargingStarted });
+
     // Made here alone, of no fixture (P2): policy-transition.json of POITrustTransitions, its next operator given customData
     // of nested arrays of zeros, both quorums signing it again (Ed25519 of the seeds 41/43 and 51/53, as the run signed it,
     // anchored first: signing the transition again gives its signatures). Within 2 MiB canonically, it exceeds 2,097,152
@@ -834,7 +839,7 @@ function ownPriceSessions() {
 }
 
 /** The documents made here written compactly, as their canonical JSON and a final newline: indented, they would be large. */
-const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
+const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, PRICE_PUBLICATION_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
 
 function buildMeterKeyVectors(archivedOriginal) {
 
@@ -1349,6 +1354,7 @@ const OWN_SAYS = {
     'consent-vectors.json':          'Customer consent policies, EMSP-countersigned roaming offer receipt, and malformed consent receipt counterexamples (section 14.9)',
     'meter-certificate-chains.json': 'X.509 certificate chains of the P-256 key of the meter of the session by the rules of section 14.1: at most 4 certificates, each once, v3, one signature algorithm, no extension twice or critical unevaluated, pathLenConstraint, no end-entity CA, anyExtendedKeyUsage, SHA-2/EdDSA/ML-DSA signatures by accepted keys (Ed25519, P-256, P-384, RSA-2048, RSA-1024, ML-DSA-65)',
     'historical-meter-evidence.json': 'The evidence of `POIHistory` changed, checkpoints signed again: what a reader and a verifier refuse of historical meter evidence, and what they take beside it (section 14.2)',
+    'witness-publications.json':     'Witness publication policies, price publication receipts and the evidence of `POIPublication` with receipts signed again: what a policy and a receipt are refused for, and which receipts count (section 14.6)',
     'refused-meter-keys.json':       'The station proof of the session, its meter given many keys at once, one named by a request: malformed, unsupported or wrongly identified ones, their certificate chains, and those a verifier takes beside them (section 14.1)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
@@ -2376,6 +2382,13 @@ function verifierVectors() {
         refuse({ id: 'publicationReceipt-private-source', kind: 'publicationReceipt', basis: B,
                  description: `private-source.chargy: the receipt of organization B names ${at(PRIVATE, '/poiEvidence/priceEvidence/publicationReceipts/1/publicSourceURL')} as its source, no public DNS host name - refused as read, before its signature is looked at.`,
                  ...receipt(PRIVATE, 1), control: receipt(BEFORE, 1), reason: 'Publication sources require a public DNS hostname', changes: [ '/receipt/file' ], documentChanges: [ '/publicSourceURL' ] });
+
+        // Policies and receipts changed one way each, and which receipts count for the price of a session.
+        const published = provenance('POIPublication');
+        pricePublicationVectors({ accept, refuse, at, ref, basis, evidence: at(BEFORE, '/poiEvidence/priceEvidence'), policy: at('POIPublication/witness-policy.json', ''), start: published.chargingStarted, now: published.now,
+                                  sessionCase: (evidence) => ({ ...priceCase('POIPublication', 'session-before-start.chargy'), evidence }),
+                                  result:      (publicationBeforeStart, organizations) => ({ signatures: 'valid', agreement: 'valid', applicability: 'bound', publication: 'valid', publicationBeforeStart, customerConsent: 'not-proven',
+                                                                                             witnessedBy: [], selected: ED(), organizations, requiredPublicationIncomplete: false }) });
     }
 
     // ---- Customer consent receipts read and verified standalone (14.9, CustomerConsentReceipt): CPO and EMSP receipts,

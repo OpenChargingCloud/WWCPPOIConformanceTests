@@ -59,5 +59,6 @@ The fixed evaluation clock is **2026-11-01T00:16:21Z**; charging starts at 2026-
 | `trust-transition-padded.json` | The same of fewer zeros: within 2,097,152 bytes indented by two spaces (written compactly) |
 | `unauthorized-key.chargy` | RNO-authenticated CPO key without `priceStatements` usage |
 | `variable-binding.chargy` | Variable binding requires an additional profile |
+| `witness-publications.json` | Witness publication policies, price publication receipts and the evidence of `POIPublication` with receipts signed again: what a policy and a receipt are refused for, and which receipts count (section 14.6) |
 | `wrong-evse.chargy` | Genuine price signature for another EVSE |
 | `wrong-session.chargy` | Genuine CPO assignment to a different original-start digest |
