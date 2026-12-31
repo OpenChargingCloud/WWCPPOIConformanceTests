@@ -113,6 +113,8 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D88](#d88-archive-erased-statements) | ✅ The archived statements of what is erased are left as they are, and an erased one is not read; the `effectiveLastChanges` of the base go on naming it: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`, `lifecycle-archive-erased-statements`, `lifecycle-archive-redacted-effective-last-changes`; and 26 refusals | **high** (GDPR) | new |
 | [D89](#d89-publication-id-control) | ✅ A publication identifier holding a control character from U+007F to U+009F is taken: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `trustlist-refuse-curator-issuer-delete`, `-c1-control`, `-last-c1-control`, `-next-line-before`, `trustlist-refuse-witness-id-c1-control` | low | new |
 | [D90](#d90-trust-anchor-host-ipv4) | A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network | both | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
+| [D91](#d91-epoch-recovery-abandoned-epoch) | An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1 | WWCP_POI3 | `lifecycle-recovery-refused-abandoned-epoch-2-32-plus-1` | medium | new |
+| [D92](#d92-epoch-recovery-json-types) | An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`, `-witness-signature-witness-number`, `-abandoned-epoch-beyond-64-bit`, `-anchor-sequence-beyond-64-bit` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -158,10 +160,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3008 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3134 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 3 of D83, the 7 of D87 and the 16 of D90 (see
+- and both agree on every one of them but the 3 of D83, the 7 of D87, the 16 of D90, the one of D91 and the 6 of D92 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2144,6 +2146,30 @@ the labels of which may be digits alone.
 
 **Why it matters:** medium: 8.6 has every verifier ask the same host. Of `192.0.2.010` a browser asks `192.0.2.8`, others `192.0.2.10`, and others look up a name.
 
+<a id="d91-epoch-recovery-abandoned-epoch"></a>
+## D91. An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1
+
+**Vector:** `lifecycle-recovery-refused-abandoned-epoch-2-32-plus-1` of `poi-lifecycle.json`: an epoch recovery whose `abandonedEpoch` is 4294967297, 2^32 + 1, and whose new epoch is 2, signed
+as such by its surviving holder and its witnesses. SPECIFICATION.md 14.14, invariant 1: `newEpoch.epoch` MUST equal `abandonedEpoch + 1`.
+
+**Where:** `EpochRecovery.TryParse` of WWCP_POI3 reads the number with 64 bits and casts it to an `UInt32` without asking for its size: `(UInt32) abVal.Value<Int64>()` is 1. WWCP_POI.TS refuses
+what is above 2^32 - 2: "Invalid abandonedEpoch in epoch recovery document!".
+
+**Why it matters:** medium: what is verified is not what was signed. Nobody gains by it here, as holders and witnesses signed the document; but the two verifiers disagree on a recovery.
+
+<a id="d92-epoch-recovery-json-types"></a>
+## D92. An epoch recovery naming a number or a boolean for a text is taken, and an object throws
+
+**Vectors:** of `poi-lifecycle.json`, a recovery whose `reason` is the number 5, `true` or an object of languages (`lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`),
+one with a signature of a witness nobody knows whose `witness` is the number 5 (`-witness-signature-witness-number`), and `abandonedEpoch` and `sequence` of 10^20
+(`-abandoned-epoch-beyond-64-bit`, `-anchor-sequence-beyond-64-bit`). As [D80](#d80-archive-texts-of-another-type) for archive segments.
+
+**Where:** `Value<String>()` of Newtonsoft in `EpochRecovery.TryParse` makes the text "5" of the number 5 and "True" of `true`, and throws an `InvalidCastException` for an object; `Value<Int64>()`
+throws for an integer beyond 64 bits. `TryParse(String, …)` catches what is thrown, `TryParse(JToken, …)` does not. The other texts and numbers of it are read alike: there the number is no
+hexadecimal text or no roaming network of the trust anchor, and refused.
+
+**Why it matters:** low: the signatures are over the document as given. A server reading the JSON it received must be ready for the exception.
+
 
 ## What both do alike
 
@@ -2185,6 +2211,9 @@ Both implementations calculate, byte for byte, and take or refuse alike:
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors; 14.12) and archive segments, redacted or not
   (`archiveSegments`, 151 vectors but the 3 of D83; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
+- emergency epoch recoveries (`epochRecoveries` of `poi-lifecycle.json`, 155 vectors but the one of D91 and the 6 of D92; 14.14): what a recovery, its anchor checkpoint, new anchor, genesis, new
+  operator, reason, window and signatures are refused for, each changed one signed anew; what the verifier asks for, at both ends of the window; the versions, the holders and the witnesses, one
+  vote each; in the same words but for what a trust anchor, a commit and an ETag are refused for by themselves ([O6](#o6-reasons));
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
   Succession, WWCP_POI `bec7f08` and `5219653`): Alpha alone, Beta and Gamma joining, Gamma leaving, against the keys
   of the first, the second and the last statement, a statement left out, one signed by the holder leaving and one

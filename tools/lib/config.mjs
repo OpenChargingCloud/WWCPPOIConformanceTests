@@ -66,6 +66,9 @@ export const DEVIATIONS = {
     'archive-redaction-again':               { implementations: [ CSHARP ],             anchor: 'd83-archive-redaction-again' },
     'trust-anchor-url-user':                 { implementations: [ CSHARP ],             anchor: 'd87-trust-anchor-url-user' },
     'trust-anchor-host-ipv4':                { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd90-trust-anchor-host-ipv4' },
+    'epoch-recovery-abandoned-epoch-32-bit': { implementations: [ CSHARP ],             anchor: 'd91-epoch-recovery-abandoned-epoch' },
+    'epoch-recovery-number-beyond-64-bit':   { implementations: [ CSHARP ],             anchor: 'd92-epoch-recovery-json-types' },
+    'epoch-recovery-no-text':                { implementations: [ CSHARP ],             anchor: 'd92-epoch-recovery-json-types' },
 };
 
 export function fail(message) {

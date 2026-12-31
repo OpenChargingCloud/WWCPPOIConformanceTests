@@ -44,7 +44,7 @@ const refuse  = (message) => { throw new Error(message); };
  * host not percent-encoded; and the host once normalized, without a dot at its end, a name with a dot, neither local nor an
  * address, nor ending with a number.
  */
-function isPublicHTTPS(text) {
+export function isPublicHTTPS(text) {
     if (typeof text !== 'string' || text.length > 2048 || !/^https:\/\/[^/?#%@]+(?:[/?]|$)/iu.test(text) || /[\\#\x00-\x20\x7f]/u.test(text))
         return false;
     let url;
@@ -61,7 +61,7 @@ const isDigest   = (value) => typeof value === 'string' && /^[0-9a-f]{64}$/u.tes
 const only       = (value, what, properties) => Object.keys(value).forEach(name => properties.includes(name) || refuse(`${what} must not name the property '${name}'!`));
 
 /** A publication identifier: a trimmed text of 1 to max characters, none of them a control character. */
-const isPublicationId = (value, max) => typeof value === 'string' && value.length >= 1 && value.length <= max && value.trim() === value && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
+export const isPublicationId = (value, max) => typeof value === 'string' && value.length >= 1 && value.length <= max && value.trim() === value && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 
 /** A localized name: at least one text, none of them blank, each under a language. */
 const checkName = (name) => {

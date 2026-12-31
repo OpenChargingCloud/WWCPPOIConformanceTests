@@ -18,6 +18,7 @@
 import { createHash } from 'node:crypto';
 import { CONTEXT, CONTEXTS, fail, without } from './config.mjs';
 import { decodeCbor, sha256, utf8, verifiesWith } from './crypto.mjs';
+import { isPublicHTTPS, isPublicationId } from './discovery-control.mjs';
 import { CHILD_PARENTS, canonical, childArrays, eTagsOf, hashOf, mth, numberOf, parseRaw } from './encoding.mjs';
 import { certificateSignatureInput, chainControlOf, checkpointAsSigned, checkpointIdOf, commitIdOf, commitSignatureInput, digestHex, policyIdOf, roleSignatureInput } from './poi.mjs';
 
@@ -306,11 +307,46 @@ export function epochRecoveryControl(vector) {
     const requiredAnchorWitnesses   = vector.requiredAnchorWitnesses   ?? 2;
     const requiredRecoveryWitnesses = vector.requiredRecoveryWitnesses ?? 2;
 
-    // What its parser refuses
+    // What its parser refuses, but what the trust anchor, the commit, the operator and the ETags of it are refused for
+    // themselves: those vectors are not checked here (`read` of recoveryRefusals).
+    const only = (object, what, ...names) => {
+        const other = Object.keys(object).find(name => !names.includes(name));
+        if (other !== undefined)
+            refuse(`${what} must not name the property '${other}'!`);
+    };
+    const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const isNumber = (value, least) => Number.isSafeInteger(value) && value >= least;
+    const isHex    = (value, ...lengths) => typeof value === 'string' && lengths.includes(value.length) && /^[0-9a-f]+$/.test(value);
+    const isText   = (value) => typeof value === 'string' && value.trim() !== '';
+    const isTime   = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && !Number.isNaN(time(value));
+
+    only(recovery, 'An epoch recovery document', '@context', 'roamingNetworkId', 'abandonedEpoch', 'newEpoch', 'anchorCheckpoint', 'newAnchor', 'recoveryGenesis',
+         'newOperator', 'reason', 'signedAt', 'validUntil', 'survivingHolderSignatures', 'witnessSignatures');
     if (recovery['@context'] !== EPOCH_RECOVERY_CONTEXT)
         refuse(`The JSON-LD context of an epoch recovery document must be '${EPOCH_RECOVERY_CONTEXT}'!`);
+    if (!isPublicationId(recovery.roamingNetworkId, 128))
+        refuse('Invalid roamingNetworkId in epoch recovery document!');
+    if (!isNumber(recovery.abandonedEpoch, 1) || recovery.abandonedEpoch > 0xfffffffe)
+        refuse('Invalid abandonedEpoch in epoch recovery document!');
     if (recovery.newEpoch?.epoch !== recovery.abandonedEpoch + 1)
         refuse('Epoch recovery newEpoch must equal abandonedEpoch + 1!');
+
+    const reference = recovery.anchorCheckpoint;
+    if (!isObject(reference))
+        refuse('Invalid anchorCheckpoint in epoch recovery document!');
+    only(reference, 'An anchorCheckpoint reference', 'checkpointId', 'sequence', 'commitId', 'revision', 'eTags');
+    if (!isHex(reference.checkpointId, 64, 96, 128) || !isHex(reference.commitId, 64, 96, 128) || !isNumber(reference.sequence, 0) || !isNumber(reference.revision, 0) ||
+        !Array.isArray(reference.eTags) || reference.eTags.length === 0)
+        refuse('Invalid anchorCheckpoint fields in epoch recovery document!');
+
+    // A trust anchor is written with an array for a holder of several keys alone, and its minConsensus unless 1 (8.6).
+    const newAnchor = recovery.newAnchor;
+    if (!isObject(newAnchor) || newAnchor['@context'] !== undefined)
+        refuse("Epoch recovery newAnchor must be an embedded trust anchor without '@context'!");
+    if (newAnchor['@id'] !== recovery.roamingNetworkId || !newAnchor.urls.every(isPublicHTTPS))
+        refuse('Epoch recovery newAnchor must match roamingNetworkId and declare public HTTPS URLs!');
+    if (newAnchor.keys.some(keys => Array.isArray(keys) && keys.length === 1) || newAnchor.minConsensus === 1)
+        refuse('Epoch recovery newAnchor is not in canonical written form!');
 
     // Its genesis identified as WWCP_POI3 writes it: its profiles with their list of signature algorithms, an absent one
     // as [] (Achim's decision; WWCP_POI.TS 92eb108).
@@ -319,6 +355,10 @@ export function epochRecoveryControl(vector) {
     const genesisId = digestHex(genesis.profiles?.identificationHash ?? 'sha256', canonical(written));
     if (genesisId !== genesis['@id'])
         refuse(`The commit identification '${genesis['@id']}' is not the one of its content, '${genesisId}'!`);
+    if (genesis.roamingNetworkId !== recovery.roamingNetworkId || genesis.revision !== 0 || genesis.parentIds !== undefined || genesis.changeSet !== undefined ||
+        genesis.profiles === undefined || genesis.epoch !== recovery.newEpoch.epoch ||
+        canonical(written.profiles) !== canonical({ ...recovery.newEpoch.profiles, signatureAlgorithms: recovery.newEpoch.profiles.signatureAlgorithms ?? [] }))
+        refuse('Epoch recovery recoveryGenesis must be a valid genesis commit of newEpoch!');
 
     // A signature that counts uses an algorithm of the new epoch, any it verifies where it names none (14.14, invariant 4).
     const newEpochAlgorithms = recovery.newEpoch.profiles?.signatureAlgorithms ?? [];
@@ -333,8 +373,36 @@ export function epochRecoveryControl(vector) {
         if (!permitted(certificate.algorithm))
             refuse(`Epoch recovery newOperator certificate of the signing key '${certificate.signingKey['@id']}' algorithm '${certificate.algorithm}' is not permitted by newEpoch!`);
 
-    if (time(recovery.signedAt) > time(recovery.validUntil))
+    if (!isPublicationId(recovery.reason, 1024))
+        refuse('Epoch recovery reason must be a non-empty trimmed string!');
+    if (!isTime(recovery.signedAt) || !isTime(recovery.validUntil) || time(recovery.validUntil) <= time(recovery.signedAt))
         refuse('Invalid signedAt / validUntil window on epoch recovery document!');
+
+    const holderSignatures = recovery.survivingHolderSignatures ?? [];
+    if (!Array.isArray(holderSignatures) || holderSignatures.length > 32)
+        refuse('Invalid survivingHolderSignatures array!');
+    const holderKeyIds = new Set();
+    for (const signature of holderSignatures) {
+        if (!isObject(signature))
+            refuse('Invalid surviving holder signature!');
+        only(signature, 'A surviving holder signature', 'algorithm', 'keyId', 'value');
+        if (!isText(signature.algorithm) || !isHex(signature.keyId, 64) || !isText(signature.value) || holderKeyIds.has(signature.keyId))
+            refuse('Invalid or duplicate surviving holder signature!');
+        holderKeyIds.add(signature.keyId);
+    }
+
+    if (!Array.isArray(recovery.witnessSignatures) || recovery.witnessSignatures.length < 1 || recovery.witnessSignatures.length > 32)
+        refuse('Epoch recovery witnessSignatures must hold 1 to 32 entries!');
+    const witnessKeyIds = new Set();
+    for (const signature of recovery.witnessSignatures) {
+        if (!isObject(signature))
+            refuse('Invalid recovery witness signature!');
+        only(signature, 'A recovery witness signature', 'witness', 'algorithm', 'keyId', 'signedAt', 'value');
+        if (!isPublicationId(signature.witness, 512) || !isText(signature.algorithm) || !isHex(signature.keyId, 64) || !isText(signature.value) ||
+            !isTime(signature.signedAt) || witnessKeyIds.has(signature.keyId))
+            refuse('Invalid or duplicate recovery witness signature!');
+        witnessKeyIds.add(signature.keyId);
+    }
 
     // What it verifies
     if (oldAnchor['@id'] !== recovery.roamingNetworkId)

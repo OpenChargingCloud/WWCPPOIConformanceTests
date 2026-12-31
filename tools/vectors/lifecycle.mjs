@@ -35,6 +35,7 @@ import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { epochRecoveryControl, evidenceChainControl, evidenceRecordControl, trustedArchiveSegmentControl } from '../lib/lifecycle-control.mjs';
 import { absenceRefusals } from './absence-refusals.mjs';
 import { archiveRefusals } from './archive-refusals.mjs';
+import { recoveryRefusals } from './recovery-refusals.mjs';
 import { changeSetIdOf, checkAgainstControl, commitIdOf, commitSignatureInput, keyOf, policyIdOf, seedOf } from '../lib/poi.mjs';
 
 
@@ -1633,13 +1634,14 @@ export function lifecycleVectors() {
             { witness: 'WITNESS-1', key: wit1 },
             { witness: 'WITNESS-2', key: wit2 },
         ],
+        change = (content) => content,
     }) => {
         const asWritten = { ...recoveryGenesis, profiles: writtenAs };
         const genesisSignatures = genesisSigners.map(({ key, forged = false }) => {
             const signature = { role: 'roamingNetworkOperator', signer: 'DE*RNO', signedAt: recSignedAt, algorithm: key.algorithm, keyId: key.id };
             return { ...signature, value: key.sign(commitSignatureInput(signature, forged ? { ...asWritten, revision: 1 } : asWritten)) };
         });
-        const unsigned = {
+        const unsigned = change({
             '@context':       EPOCH_RECOVERY_CONTEXT,
             roamingNetworkId: 'rn-life',
             abandonedEpoch:   1,
@@ -1657,7 +1659,7 @@ export function lifecycleVectors() {
             reason:          'Emergency recovery after catastrophic loss of Beta HSM identity key',
             signedAt:        recSignedAt,
             validUntil:      recValidUntil,
-        };
+        });
         const survivingHolderSignatures = survivingSigners.map(sk => ({
             algorithm: sk.algorithm,
             keyId:     sk.id,
@@ -2146,6 +2148,47 @@ export function lifecycleVectors() {
         },
     ];
 
+    // What a recovery is refused for, a table of its own; what its readers of trust anchors, commits, operators and ETags
+    // refuse, the control leaves to them.
+    const recoveryTable = recoveryRefusals({
+        basis:      BASIS_RECOVERY,
+        base:       baseRecoveryCase,
+        build:      buildRecoveryDoc,
+        identified: (more) => {
+            const unsigned = { ...without(makeEpoch2Genesis(recPreservedETags), '@id'), ...more };
+            return { '@id': sha512(utf8(canonical(unsigned))), ...unsigned };
+        },
+        newOperatorOf,
+        resultOf:   (recovery = recValid, more = {}) => ({
+            recoveryDigest:             recovery.digest,
+            oldPolicyId:                policyIdOf(trustAnchorJson),
+            newPolicyId:                policyIdOf(newAnchorEmbedded),
+            newEpoch:                   2,
+            anchorWitnesses:            [ 'WITNESS-1', 'WITNESS-2' ],
+            signedBySurvivingHolderIds: [ oldHolder0Index ],
+            signedByWitnesses:          [ 'WITNESS-1', 'WITNESS-2' ],
+            ...more,
+        }),
+        parts: {
+            alphaId, betaId, gammaId, alphaSig, gammaSig, wit1, wit2, wit3,
+            alphaSig2:   keyOf('Ed25519', seedOf('lifecycle-alpha-sig-2'),     { holder: 'Alpha', usages: [ 'party' ], notAfter: KEY_END }),
+            gammaValues: keyOf('Ed25519', seedOf('lifecycle-gamma-prices'),    { holder: 'Gamma', usages: [ 'priceStatements' ], notAfter: KEY_END }),
+            gammaLate:   keyOf('Ed25519', seedOf('lifecycle-gamma-sig-late'),  { holder: 'Gamma', usages: [ 'party' ], notBefore: '2026-10-20T13:15:00.000Z', notAfter: KEY_END }),
+            epsilonId:   keyOf('Ed25519', seedOf('lifecycle-epsilon-id'),      { holder: 'Epsilon', notAfter: KEY_END }),
+            epsilonSig:  keyOf('Ed25519', seedOf('lifecycle-epsilon-sig'),     { holder: 'Epsilon', usages: [ 'party' ], notAfter: KEY_END }),
+            network:          recNetPreserved,
+            networkBefore:    net0,
+            operatorOfAnchor: operatorJson,
+            checkpoint:       cp0Json,
+            otherCheckpoint:  cp1Json,
+            genesisBefore:    genJson,
+            profiles:         ep2Profiles,
+            signedAt:         recSignedAt,
+            validUntil:       recValidUntil,
+        },
+    });
+    epochRecoveries.push(...recoveryTable.vectors);
+
     // ---- 5. evidenceChains (16 vectors) -----------------------------------------------------------------------------
     // Long-term checkpoint evidence (P9 of WWCP_POI.TS 0.8.0, verifyCheckpointEvidenceChain; no part of
     // SPECIFICATION.md yet, WWCP_POI3 to follow): the evidence records of section 3 replayed as a chain, each verified
@@ -2622,6 +2665,7 @@ export function lifecycleVectors() {
     // texts of its vector alone.
     checkAgainstControl('the evidence record', evidenceRecords, evidenceRecordControl);
     checkAgainstControl('the epoch recovery',  epochRecoveries, epochRecoveryControl);
+    epochRecoveries.push(...recoveryTable.read);
     checkAgainstControl('the evidence chain',  evidenceChains,  evidenceChainControl);
     checkAgainstControl('the trusted archive segment', trustedArchiveSegments, trustedArchiveSegmentControl);
 

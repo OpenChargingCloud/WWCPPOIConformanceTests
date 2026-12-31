@@ -159,6 +159,7 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
 - **Evidence records and epoch recoveries** (`poi-lifecycle.json`, sections 3 and 4 of `tools/vectors/lifecycle.mjs`,
   14.13 and 14.14, checked by `tools/lib/lifecycle-control.mjs`): evidence records are signed in ML-DSA-65 and
   ML-DSA-87, which a verifier accepts by default; a case naming other ones gives them as `acceptedAlgorithms`. A
+  recovery is refused for what `tools/vectors/recovery-refusals.mjs` lists, each one signed anew once changed. A
   recovery's anchor checkpoint carries the quorum of the old operator, its genesis that of `newAnchor`, and both
   versions are required. node:crypto signs ML-DSA hedged, so `keyOf` takes a signature of the same input the vector
   files already hold, if one verifies, and makes a new one only for a new input: the files stay what the generator
@@ -189,10 +190,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 3051 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 3177 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 3007 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+TS 3133 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET
