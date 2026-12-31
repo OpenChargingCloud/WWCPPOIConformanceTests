@@ -194,6 +194,15 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     entries('entries-out-of-order',    'Refuses an evidence record whose entries are out of order.', list => { list.reverse(); }, ORDER);
     entries('entry-twice',             'Refuses an evidence record giving an entry twice.', list => { list.push(copyOf(list[1])); }, ORDER);
 
+    // A checkpoint is named once, whatever sequences its entries give it: its @id is the one of a content, so that one of them is
+    // wrong (O18, decided by Achim, 2026-12-31). The verifier is given the second checkpoint alone, of which the last entry is right.
+    quoted(SPEC, 'ordered by checkpoint `sequence` without duplicates. For each actual `Checkpoint` verified against the record, its', 'that an evidence record names no checkpoint twice, 14.13');
+    const alone = { checkpoints: [ canonical(cp1) ] };
+    const twice = (id, description, change) => refused(id, description, { ...alone, record: canonical(make({ changeEntries: list => changed(list, change) }).full) },
+                                                       'Checkpoint evidence entries must name every checkpoint once!', { control: { ...base, ...alone }, name: 'evidence-record-checkpoint-twice' });
+    twice('checkpoint-twice',          'Refuses an evidence record naming its second checkpoint twice, first with the sequence 0, which is not its own.', list => { list[0] = { ...copyOf(list[1]), sequence: 0 }; });
+    twice('checkpoint-twice-apart',    'Refuses an evidence record naming its first checkpoint once more behind the second one, with the sequence 2, though the verifier does not ask for it.', list => { list.push({ ...copyOf(list[0]), sequence: 2 }); });
+
 
     // ---- Its archive tree and when it was created
 

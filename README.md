@@ -22,15 +22,15 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `95731e9`, WWCP_POI.TS `49d0e40`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 97 deviations found, 3 are open: D95 and D96 in WWCP_POI3, D97 in
-WWCP_POI.TS
+`82cc7c1`). Of the 98 deviations found, 4 are open: D95 and D96 in WWCP_POI3, D97 in
+WWCP_POI.TS, D98 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 3478 | 3521 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 3478 | 3477 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 3480 | 3523 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 3480 | 3479 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -157,6 +157,7 @@ Their vectors hold both implementations to it - see
 | D95 | A witness publication policy requiring 10^20 organizations, or giving a clock error of 10^20 ms, throws instead of being refused (WWCP_POI3) |
 | D96 | A witness publication policy or a price publication receipt writing a time without milliseconds or with an offset is taken (WWCP_POI3) |
 | D97 | Redacting the roaming network itself, or its operator, gives an archive segment back that still names it, without a word (WWCP_POI.TS) |
+| D98 | An evidence record naming a checkpoint twice throws in WWCP_POI3, and is taken by WWCP_POI.TS where the last entry is right (both) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

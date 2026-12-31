@@ -221,6 +221,8 @@ function evidenceRecordRead(text) {
             refuse(`Invalid fields on checkpoint evidence entry ${index}!`);
         if (index > 0 && entry.sequence <= entries[index - 1].sequence)
             refuse('Checkpoint evidence entries must be strictly ordered by checkpoint sequence!');
+        if (entries.slice(0, index).some(other => other.checkpointId === entry.checkpointId))
+            refuse('Checkpoint evidence entries must name every checkpoint once!');
         for (const eTag of entry.eTags) {
             if (!Array.isArray(eTag) || eTag.length !== 4 || eTag.some(part => typeof part !== 'string'))
                 refuse('A JSON ETag must be [format, algorithm, encoding, encodedDigest].');

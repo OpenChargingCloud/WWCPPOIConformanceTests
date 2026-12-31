@@ -120,6 +120,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D95](#d95-publication-policy-numbers) | A witness publication policy of a number beyond 64 bits throws instead of being refused | WWCP_POI3 | `publicationPolicy-refused-organizations-beyond-64-bit`, `-clock-error-beyond-64-bit` | low | new |
 | [D96](#d96-publication-times) | A time of a witness publication policy or a price publication receipt is taken without milliseconds or with an offset | WWCP_POI3 | `publicationPolicy-refused-notbefore-without-ms`, `-with-offset`, `-notafter-…`, `publicationReceipt-refused-observedat-…`, `-signedat-…` (8) | medium (interop) | new |
 | [D97](#d97-archive-redaction-of-the-network) | Redacting the roaming network itself, or its operator, gives the segment back with it, without a word | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-redact-network`, `-redact-network-operator` | medium (GDPR) | new |
+| [D98](#d98-evidence-record-checkpoint-twice) | An evidence record naming a checkpoint twice, with two sequences, throws or is taken | both | `lifecycle-evidence-refused-checkpoint-twice`, `-checkpoint-twice-apart` | medium | new, decided: [O18](#o18-evidence-record-checkpoint-twice) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -165,10 +166,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3478 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3480 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 2 of D95, the 8 of D96 and the 2 of D97 (see
+- and both agree on every one of them but the 2 of D95, the 8 of D96, the 2 of D97 and the 2 of D98 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2244,6 +2245,19 @@ segment, as its base is verified with it!".
 
 **Why it matters:** medium (GDPR): a request that can not be met is reported as met.
 
+<a id="d98-evidence-record-checkpoint-twice"></a>
+## D98. An evidence record naming a checkpoint twice is not refused
+
+**Vectors:** `lifecycle-evidence-refused-checkpoint-twice` and `-checkpoint-twice-apart` of `poi-lifecycle.json`: two `checkpoints` entries of one `checkpointId`, each with a `sequence` of its own, so
+that the entries are in order; the one with the wrong sequence is the first, or the last and of a checkpoint the verifier does not ask for. The record is signed as it is written.
+**Decided** (Achim, 2026-12-31, [O18](#o18-evidence-record-checkpoint-twice)): refused when it is read. SPECIFICATION.md 14.13 has the entries "without duplicates", but does not say of what.
+
+**Where:** neither `TryParse` of `CheckpointEvidenceRecord` in WWCP_POI3 nor its counterpart in WWCP_POI.TS compares the identifications. Once verified, `Checkpoints.ToDictionary` of WWCP_POI3 throws,
+"An item with the same key has already been added"; the `Map` of WWCP_POI.TS keeps the last entry, and the record is taken. The words of the vectors, "Checkpoint evidence entries must name every
+checkpoint once!", are a proposal: neither has any yet.
+
+**Why it matters:** medium: a record anybody may send ends one verifier in an exception, and the other says nothing of an entry that must be wrong.
+
 
 ## What both do alike
 
@@ -2285,7 +2299,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors; 14.12) and archive segments, redacted or not
   (`archiveSegments`, 157 vectors but the 2 of D97; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
-- checkpoint evidence records (`evidenceRecords` of `poi-lifecycle.json`, 172 vectors; 14.13): what a record, its entries, `archiveTree` and signatures are
+- checkpoint evidence records (`evidenceRecords` of `poi-lifecycle.json`, 174 vectors but the 2 of D98; 14.13): what a record, its entries, `archiveTree` and signatures are
   refused for, each changed one signed anew; the signature algorithms it may name, all of section 4; the renewal and the record before; what of a checkpoint its entry has to match; which signatures
   count, of holders and of witnesses, at both ends of their times; in the same words but for what an ETag is refused for by itself ([O6](#o6-reasons)). The most entries there may be, 1,024, no
   vector reaches: it would be of half a megabyte;
@@ -2833,7 +2847,7 @@ so one of two such entries is always wrong.
 - WWCP_POI3 throws, once it is verified: `Checkpoints.ToDictionary` of `CheckpointEvidenceRecord.TryVerify`, "An item with the same key has already been added", from a record anybody may send.
 - WWCP_POI.TS takes the last of the two: the record is taken where the last one is right, and refused for its `fullCheckpointDigest` where the first one is.
 
-**Not decided.** Neither is right as it is; refusing the record when it is read would be the simplest rule. No vector holds it yet.
+**Decided** (Achim, 2026-12-31): refused when it is read ([D98](#d98-evidence-record-checkpoint-twice)). 14.13 does not say it yet, nor does either implementation refuse it.
 
 Held by no vector either, as 14.13 says nothing of it: the `sequence` of an entry beyond 2^53 - 1, which WWCP_POI3 takes and WWCP_POI.TS refuses; and a `role` of U+0085 or U+FEFF alone, a space for
 .NET or for JavaScript, but not for both.
