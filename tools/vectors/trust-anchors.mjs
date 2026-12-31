@@ -295,7 +295,7 @@ function trustAnchorVectors(identities) {
     inText('url-ftp',              'A URL of ftp, where a trust anchor is scanned.',     `ftp://hub.example/poi/RNs/rn1?${keysOf}`, NONE);
 
     // ---- The hosts of its URLs
-    S('ASCII and not percent-encoded, an internationalized one in Punycode, e.g. `xn--bcher-kva.example` for', 'how the host of a trust anchor is written');
+    S('and others look up a name. The host MUST be written in ASCII and not percent-encoded, an internationalized one in', 'how the host of a trust anchor is written');
     const anchorOf = (...hosts) => ({ ...ofOne, urls: hosts.map(host => `https://${host}/poi/RNs/rn1`) });
     const host = (id, description, ...hosts) =>
         taken(`host-${id}`, description, 'json', json(anchorOf(...hosts)), anchorOf(...hosts));
@@ -318,8 +318,8 @@ function trustAnchorVectors(identities) {
     // ---- What a URL of it is written with (8.6 since WWCP_POI 94d02a9): a host, a port from 1 to 65535, no white space, no
     //      control characters and no backslash
     S('without a dot at its end, an IPv4 address, or an IPv6 address in brackets without a zone', 'what the host of a trust anchor is');
-    S('`bücher.example`. A URL MUST NOT contain white space, control characters or a `\\`; in a path they are', 'what a URL of a trust anchor must not contain');
-    S('U+0000 to U+001F and U+007F to U+009F. A trust anchor naming another URL MUST be refused, so that every verifier', 'which characters are control characters');
+    S('It MUST NOT contain white space, control characters or a `\\`; in a path they are percent-encoded.', 'what a URL of a trust anchor must not contain');
+    S('and U+007F to U+009F. A trust anchor naming another URL MUST be refused, so that every verifier asks the same host.', 'which characters are control characters');
     const HOST_PORT  = (text) => `The URL '${text}' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!`;
     const second     = (id, description, further, reason, deviates) => refused(`url-${id}`, description, 'json', json({ ...ofOne, urls: [ HUB, further ] }), json({ ...ofOne, urls: [ HUB, MIRROR ] }), reason, deviates);
 
@@ -391,23 +391,23 @@ function trustAnchorVectors(identities) {
 
     // ---- A URL of it names no user (O17, decided by Achim on 2026-12-30), as the `urls` of a roaming network name none (2)
     S('without user information, a query, a fragment or a trailing slash, the preferred one first; left out when it names', 'that the URLs of a roaming network name no user information');
+    S('`bücher.example`. A URL MUST NOT name user information, also not an empty', 'that a URL of a trust anchor names no user information');
     const NO_USER  = (text) => `The URL '${text}' of a trust anchor must not name user information!`;
-    const USER     = 'trust-anchor-url-user';
     const withUser = (user, url = MIRROR) => url.replace('https://', `https://${user}@`);
     for (const [ id, description, user ] of [
              [ 'user',              'The second URL names a user.',                                                             'user'          ],
              [ 'user-password',     'The second URL names a user and a password.',                                              'user:password' ],
              [ 'user-empty',        'The second URL has an @ before its host and no user.',                                      ''             ],
              [ 'user-like-a-host',  'The user of the second URL is written as the host of the first: a reader takes it for the one asked.', 'hub.example' ] ])
-        second(id, description, withUser(user), NO_USER(withUser(user)), USER);
-    inQR('url-user',              'The second URL names a user, in a QR code.', { urls: [ HUB, withUser('user') ] }, NO_USER(withUser('user')), USER);
-    inText('url-scanned-user',    'A URL that is scanned names a user.',        `${withUser('user', HUB)}?${keysOf}`, 'of a trust anchor must not name user information!', url(full), USER);
-    inText('url-also-at-user',    'A further URL names a user.',                `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(withUser('user'))}`, NO_USER(withUser('user')), url(full), USER);
+        second(id, description, withUser(user), NO_USER(withUser(user)));
+    inQR('url-user',              'The second URL names a user, in a QR code.', { urls: [ HUB, withUser('user') ] }, NO_USER(withUser('user')));
+    inText('url-scanned-user',    'A URL that is scanned names a user.',        `${withUser('user', HUB)}?${keysOf}`, 'of a trust anchor must not name user information!', url(full));
+    inText('url-also-at-user',    'A further URL names a user.',                `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(withUser('user'))}`, NO_USER(withUser('user')), url(full));
 
     // ---- A host whose last label is a number is an IPv4 address of four decimal numbers without leading zeros, or refused (O17,
-    //      decided by Achim on 2026-12-31), as 14.6 has it of a public source URL. A browser refuses each of them or asks another host.
-    S('address in any spelling. A host whose last label is a number, decimal or hexadecimal after `0x`, is an IPv4', 'when a host is an IPv4 address or none');
-    const IPV4      = 'trust-anchor-host-ipv4';
+    //      decided by Achim on 2026-12-31), as 14.6 has it of a public source URL, and 8.6 since WWCP_POI 95731e9. A browser refuses each of them or asks another host.
+    S('as four decimal numbers from 0 to 255 without leading zeros, and a host whose last label, a dot at its end left out,', 'how an IPv4 address is written');
+    S('is a number, decimal or hexadecimal after `0x`, is an IPv4 address or none', 'when a host is an IPv4 address or none');
     const onHost    = (name) => `https://${name}/poi/RNs/rn1`;
     const browserOf = (name) => { try { return new URL(onHost(name)).hostname; } catch { return undefined; } };
     for (const [ id, description, name, asked ] of [
@@ -424,12 +424,12 @@ function trustAnchorVectors(identities) {
              [ 'ipv4-256-dot',        'The first number of an IPv4 address is 256, and a dot is at its end.',                      '256.1.1.1.',   undefined   ] ]) {
         if (browserOf(name) !== asked || asked === name)
             fail(`trust-anchor-url-host-${id}: a browser reads '${name}' as ${browserOf(name)}, not as ${asked}`);
-        second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)), IPV4);
+        second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)));
     }
     const no256 = onHost('256.1.1.1');
-    inQR('url-host-ipv4-256',           'The second URL has the host 256.1.1.1, in a QR code.', { urls: [ HUB, no256 ] }, HOST_PORT(no256), IPV4);
-    inText('url-scanned-host-ipv4-256', 'The host 256.1.1.1 in a URL that is scanned.',         `${HUB.replace('hub.example', '256.1.1.1')}?${keysOf}`, 'must name a valid host and, if any, a port from 1 to 65535!', url(full), IPV4);
-    inText('url-also-at-host-ipv4-256', 'A further URL with the host 256.1.1.1.',               `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(no256)}`, HOST_PORT(no256), url(full), IPV4);
+    inQR('url-host-ipv4-256',           'The second URL has the host 256.1.1.1, in a QR code.', { urls: [ HUB, no256 ] }, HOST_PORT(no256));
+    inText('url-scanned-host-ipv4-256', 'The host 256.1.1.1 in a URL that is scanned.',         `${HUB.replace('hub.example', '256.1.1.1')}?${keysOf}`, 'must name a valid host and, if any, a port from 1 to 65535!', url(full));
+    inText('url-also-at-host-ipv4-256', 'A further URL with the host 256.1.1.1.',               `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(no256)}`, HOST_PORT(no256), url(full));
     for (const [ id, description, name ] of [
              [ 'ipv4-lowest',         'The IPv4 address 0.0.0.0, the lowest there is: four zeros, none of them leading.',          '0.0.0.0'           ],
              [ 'ipv4-highest',        'The IPv4 address 255.255.255.255, the highest there is.',                                   '255.255.255.255'   ],

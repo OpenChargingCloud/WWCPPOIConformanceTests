@@ -63,15 +63,7 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'archive-redaction-again':               { implementations: [ CSHARP ],             anchor: 'd83-archive-redaction-again' },
-    'trust-anchor-url-user':                 { implementations: [ CSHARP ],             anchor: 'd87-trust-anchor-url-user' },
-    'trust-anchor-host-ipv4':                { implementations: [ CSHARP ],             anchor: 'd90-trust-anchor-host-ipv4' },
-    'epoch-recovery-abandoned-epoch-32-bit': { implementations: [ CSHARP ],             anchor: 'd91-epoch-recovery-abandoned-epoch' },
-    'epoch-recovery-number-beyond-64-bit':   { implementations: [ CSHARP ],             anchor: 'd92-epoch-recovery-json-types' },
-    'epoch-recovery-no-text':                { implementations: [ CSHARP ],             anchor: 'd92-epoch-recovery-json-types' },
-    'evidence-record-epochs-32-bit':         { implementations: [ CSHARP ],             anchor: 'd93-evidence-record-epochs' },
-    'evidence-record-number-beyond-64-bit':  { implementations: [ CSHARP ],             anchor: 'd94-evidence-record-json-types' },
-    'evidence-record-no-text':               { implementations: [ CSHARP ],             anchor: 'd94-evidence-record-json-types' },
+    'archive-redaction-of-the-network':      { implementations: [ TYPESCRIPT ],         anchor: 'd97-archive-redaction-of-the-network' },
     'publication-policy-number-beyond-64-bit': { implementations: [ CSHARP ],           anchor: 'd95-publication-policy-numbers' },
     'publication-time-as-written':           { implementations: [ CSHARP ],             anchor: 'd96-publication-times' },
 };

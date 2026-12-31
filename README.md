@@ -20,17 +20,17 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `f8325c9`, WWCP_POI.TS `49d0e40`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `95731e9`, WWCP_POI.TS `49d0e40`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 96 deviations found, 9 are open: D83, D87 and D90 to D96 in
-WWCP_POI3
+`82cc7c1`). Of the 97 deviations found, 3 are open: D95 and D96 in WWCP_POI3, D97 in
+WWCP_POI.TS
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 3472 | 3515 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 3472 | 3471 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 3478 | 3521 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 3478 | 3477 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -142,20 +142,21 @@ Their vectors hold both implementations to it - see
 | D80 | ✅ What was redacted is named by a number, or by an object, which throws: **fixed** in WWCP_POI `f8325c9` (WWCP_POI3) |
 | D81 | ✅ A checkpoint given twice beside an archive segment is taken; it threw in WWCP_POI3 before `f8325c9`: **fixed** in WWCP_POI.TS `30aa5e6` (WWCP_POI.TS) |
 | D82 | ✅ Redacting an entity leaves the commits that touch what is below it: **fixed** in WWCP_POI `f8325c9` and WWCP_POI.TS `120d067` (both) |
-| D83 | A segment redacted already is not redacted further in its base, without a word (WWCP_POI3, WWCP_POI.TS before) |
+| D83 | ✅ A segment redacted already is not redacted further in its base, without a word: **fixed** in WWCP_POI `95731e9` and WWCP_POI.TS `da07eb6` (both) |
 | D84 | ✅ A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken: **fixed** in WWCP_POI.TS `da07eb6` (WWCP_POI.TS) |
 | D85 | ✅ A roaming network naming URLs its trust anchor would not take is taken: **fixed** in WWCP_POI.TS `da07eb6` (WWCP_POI.TS) |
 | D86 | ✅ EV Taler contract terms naming a time after the year 9999 are taken: **fixed** in WWCP_POI.TS `da07eb6` (WWCP_POI.TS) |
-| D87 | A trust anchor whose URL names a user is taken (WWCP_POI3, WWCP_POI.TS before `30aa5e6`) |
+| D87 | ✅ A trust anchor whose URL names a user is taken: **fixed** in WWCP_POI `95731e9` and WWCP_POI.TS `30aa5e6` (both) |
 | D88 | ✅ The archived statements of what is erased are left as they are, and an erased one is not read: **fixed** in WWCP_POI.TS `30aa5e6` (WWCP_POI.TS) |
 | D89 | ✅ A publication identifier holding a control character from U+007F to U+009F is taken: **fixed** in WWCP_POI.TS `30aa5e6` (WWCP_POI.TS) |
-| D90 | A host like `256.1.1.1` or `192.0.2.01`, whose last label is a number and which is no IPv4 address, is taken in a trust anchor and in the `urls` of a roaming network (WWCP_POI3, WWCP_POI.TS before `49d0e40`) |
-| D91 | An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1 (WWCP_POI3) |
-| D92 | An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws (WWCP_POI3) |
-| D93 | An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch (WWCP_POI3) |
-| D94 | An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws (WWCP_POI3) |
+| D90 | ✅ A host like `256.1.1.1` or `192.0.2.01`, whose last label is a number and which is no IPv4 address, is taken in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI `95731e9` and WWCP_POI.TS `49d0e40` (both) |
+| D91 | ✅ An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1: **fixed** in WWCP_POI `95731e9` (WWCP_POI3) |
+| D92 | ✅ An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` (WWCP_POI3) |
+| D93 | ✅ An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch: **fixed** in WWCP_POI `95731e9` (WWCP_POI3) |
+| D94 | ✅ An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` (WWCP_POI3) |
 | D95 | A witness publication policy requiring 10^20 organizations, or giving a clock error of 10^20 ms, throws instead of being refused (WWCP_POI3) |
 | D96 | A witness publication policy or a price publication receipt writing a time without milliseconds or with an offset is taken (WWCP_POI3) |
+| D97 | Redacting the roaming network itself, or its operator, gives an archive segment back that still names it, without a word (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

@@ -33,7 +33,7 @@ export function recoveryRefusals({ basis, base, build, identified, newOperatorOf
     const { alphaId, betaId, gammaId, alphaSig, gammaSig, wit1, wit2, wit3, alphaSig2, gammaValues, gammaLate, epsilonId, epsilonSig,
             network, networkBefore, operatorOfAnchor, checkpoint, otherCheckpoint, genesisBefore, profiles, signedAt, validUntil } = parts;
 
-    quoted(SPEC, '1. `newEpoch.epoch` MUST equal `abandonedEpoch + 1` (`abandonedEpoch ≥ 1`), `validUntil > signedAt`, `signedAt` ≤', 'the epochs and the window of a recovery, 14.14');
+    quoted(SPEC, '1. `newEpoch.epoch` MUST equal `abandonedEpoch + 1` (`1 ≤ abandonedEpoch ≤ 2^32 − 2`), `validUntil > signedAt`, `signedAt` ≤', 'the epochs and the window of a recovery, 14.14');
     quoted(SPEC, '`policy.at` ≤ `validUntil` for the time `policy.at` a verifier MUST give, `newAnchor` MUST', 'that a recovery is verified within its window, both ends included, 14.14');
     quoted(SPEC, 'be a canonical embedded `TrustAnchor` without `@context` for `roamingNetworkId` with public `https://` URLs, and', 'what newAnchor is, 14.14');
     quoted(SPEC, '`newOperator` MUST carry a valid `keyStatement` signed by at least `newAnchor.minConsensus` holders of `newAnchor`.', 'the key statement of newOperator, 14.14');
@@ -64,7 +64,6 @@ export function recoveryRefusals({ basis, base, build, identified, newOperatorOf
 
     // ---- What it is and names
 
-    const TEXT = 'epoch-recovery-no-text';
 
     content('unknown-property',        'Refuses an epoch recovery naming a property it does not have.', one => { one.note = 'x'; }, "An epoch recovery document must not name the property 'note'!");
     const CONTEXT = "The JSON-LD context of an epoch recovery document must be 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/epochRecovery/v1'!";
@@ -82,8 +81,8 @@ export function recoveryRefusals({ basis, base, build, identified, newOperatorOf
     content('without-abandoned-epoch', 'Refuses an epoch recovery naming no abandoned epoch.', one => without(one, 'abandonedEpoch'), ABANDONED);
     content('abandoned-epoch-text',    'Refuses an epoch recovery whose abandoned epoch is the text "1".', one => { one.abandonedEpoch = '1'; }, ABANDONED);
     content('abandoned-epoch-1.5',     'Refuses an epoch recovery whose abandoned epoch is 1.5.', one => { one.abandonedEpoch = parseRaw('1.5'); }, ABANDONED);
-    content('abandoned-epoch-2-32-plus-1', 'Refuses an epoch recovery abandoning the epoch 4294967297, which its last 32 bits make 1, for the new epoch 2: not one after it.', one => { one.abandonedEpoch = 4294967297; }, ABANDONED, 'epoch-recovery-abandoned-epoch-32-bit');
-    content('abandoned-epoch-beyond-64-bit', 'Refuses an epoch recovery whose abandoned epoch is 10^20, more than 64 bits hold.', one => { one.abandonedEpoch = parseRaw('100000000000000000000'); }, ABANDONED, 'epoch-recovery-number-beyond-64-bit');
+    content('abandoned-epoch-2-32-plus-1', 'Refuses an epoch recovery abandoning the epoch 4294967297, which its last 32 bits make 1, for the new epoch 2: not one after it.', one => { one.abandonedEpoch = 4294967297; }, ABANDONED);
+    content('abandoned-epoch-beyond-64-bit', 'Refuses an epoch recovery whose abandoned epoch is 10^20, more than 64 bits hold.', one => { one.abandonedEpoch = parseRaw('100000000000000000000'); }, ABANDONED);
 
     part('without-new-epoch',          'Refuses an epoch recovery naming no new epoch.', one => without(one, 'newEpoch'), 'An epoch must be { epoch, profiles }, its number from 1 on!');
     part('new-epoch-unknown-property', 'Refuses an epoch recovery whose new epoch names a property epochs do not have.', one => { one.newEpoch.note = 'x'; }, "must not name the property 'note'!");
@@ -104,7 +103,7 @@ export function recoveryRefusals({ basis, base, build, identified, newOperatorOf
     ref('without-sequence',            'Refuses an anchor checkpoint without its sequence.', one => without(one, 'sequence'));
     ref('sequence-negative',           'Refuses an anchor checkpoint of the sequence -1.', one => { one.sequence = -1; });
     ref('sequence-text',               'Refuses an anchor checkpoint whose sequence is the text "0".', one => { one.sequence = '0'; });
-    ref('sequence-beyond-64-bit',      'Refuses an anchor checkpoint whose sequence is 10^20, more than 64 bits hold.', one => { one.sequence = parseRaw('100000000000000000000'); }, FIELDS, 'epoch-recovery-number-beyond-64-bit');
+    ref('sequence-beyond-64-bit',      'Refuses an anchor checkpoint whose sequence is 10^20, more than 64 bits hold.', one => { one.sequence = parseRaw('100000000000000000000'); }, FIELDS);
     ref('revision-negative',           'Refuses an anchor checkpoint of the revision -1.', one => { one.revision = -1; });
     ref('without-etags',               'Refuses an anchor checkpoint without its eTags.', one => without(one, 'eTags'));
     ref('empty-etags',                 'Refuses an anchor checkpoint whose eTags are empty.', one => { one.eTags = []; });
@@ -182,9 +181,9 @@ export function recoveryRefusals({ basis, base, build, identified, newOperatorOf
     content('reason-with-a-space',     'Refuses an epoch recovery whose reason begins with a space.', one => { one.reason = ` ${one.reason}`; }, REASON);
     content('reason-with-a-line-feed', 'Refuses an epoch recovery whose reason holds a line feed.', one => { one.reason = 'Loss of\nBeta'; }, REASON);
     content('reason-1025-characters',  'Refuses an epoch recovery whose reason has 1025 characters, one more than the 1024 there may be.', one => { one.reason = 'r'.repeat(1025); }, REASON);
-    content('reason-number',           'Refuses an epoch recovery whose reason is the number 5.', one => { one.reason = 5; }, REASON, TEXT);
-    content('reason-boolean',          'Refuses an epoch recovery whose reason is true.', one => { one.reason = true; }, REASON, TEXT);
-    content('reason-object',           'Refuses an epoch recovery whose reason is an object of languages.', one => { one.reason = { en: one.reason }; }, REASON, TEXT);
+    content('reason-number',           'Refuses an epoch recovery whose reason is the number 5.', one => { one.reason = 5; }, REASON);
+    content('reason-boolean',          'Refuses an epoch recovery whose reason is true.', one => { one.reason = true; }, REASON);
+    content('reason-object',           'Refuses an epoch recovery whose reason is an object of languages.', one => { one.reason = { en: one.reason }; }, REASON);
     taken('reason-1024-characters',    'Verifies an epoch recovery whose reason has 1024 characters, the most there may be.', {}, build({ change: one => ({ ...one, reason: 'r'.repeat(1024) }) }));
 
     content('without-valid-until',     'Refuses an epoch recovery naming no validUntil.', one => without(one, 'validUntil'), WINDOW);
@@ -230,7 +229,7 @@ export function recoveryRefusals({ basis, base, build, identified, newOperatorOf
     witness('signed-at-without-milliseconds', 'Refuses a signature of a witness whose signedAt has no milliseconds.', one => { one.signedAt = one.signedAt.replace('.000Z', 'Z'); });
     signatures('witness-signature-twice', 'Refuses an epoch recovery naming a signature of a witness twice.', one => { one.witnessSignatures.push(one.witnessSignatures[0]); }, WITNESS);
     signatures('witness-signature-witness-number', 'Refuses an epoch recovery whose third signature, of a key the verifier does not know, names its witness as the number 5.',
-               one => { one.witnessSignatures.push({ ...one.witnessSignatures[0], witness: 5, keyId: someKeyId(1) }); }, WITNESS, TEXT);
+               one => { one.witnessSignatures.push({ ...one.witnessSignatures[0], witness: 5, keyId: someKeyId(1) }); }, WITNESS);
 
 
     // ---- What the verifier asks for

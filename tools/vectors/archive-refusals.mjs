@@ -112,6 +112,11 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     whole('base-without-commit',   'Refuses a base without its commit.', one => { delete one.base.commit; }, [ BASE, 'must be a JSON object!' ]);
     whole('base-without-network',  'Refuses a base of its commit alone.', one => { delete one.base.roamingNetwork; }, EITHER);
     whole('base-another-network',  'Refuses a base whose roaming network is not the one of its commit.', one => { one.base.roamingNetwork.name.en = 'Another Name'; }, 'Archive segment base roamingNetwork does not match base commit ETags!');
+    // Nobody would read it, nor erase what it says (10.6 since WWCP_POI 95731e9).
+    quoted(SPEC, '`checkpointId` and its statements alone: any other property is refused, as nobody would read it, nor erase what it', 'that a base and a batch name nothing else, 10.6');
+    const BASE_NOTE = "An archive segment base must not name the property 'note'!";
+    whole('base-unknown-property',  'Refuses a base naming a property bases do not have.', one => { one.base.note = 'x'; }, BASE_NOTE);
+    erased('pruned-base-unknown-property', 'Refuses a pruned base naming a property bases do not have.', one => { one.base.note = 'x'; }, BASE_NOTE);
     erased('base-unknown-hash-algorithm',  'Refuses a pruned base of the hash algorithm md5.', one => { one.base.hashAlgorithm = 'md5'; }, "Redacted archive segment base requires a valid 'hashAlgorithm'!");
     erased('base-another-hash-algorithm',  'Refuses a pruned base of the hash algorithm sha512, which its commit names no effectiveTree ETag of.', one => { one.base.hashAlgorithm = 'sha512'; },
            [ 'its audit path must be an array of lowercase hexadecimal digests of sha512!', 'must be 128 lowercase hexadecimal digits!' ]);
@@ -234,6 +239,7 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
         whole(`${kind}-batches-empty`,          `Refuses a segment giving ${list} as an empty array: they are omitted when empty.`, one => { one[list] = []; }, `${list} must be a non-empty array when present!`);
         whole(`${kind}-batches-object`,         `Refuses a segment giving ${list} as an object.`, one => { one[list] = one[list][0]; }, [ `${list} must be a non-empty array when present!`, `${list} must be a JSON array!` ]);
         whole(`${kind}-batch-text`,             `Refuses a segment giving a text beside a batch of ${field}.`, one => { one[list].push('x'); }, `An archived ${field} entry must be a JSON object!`);
+        whole(`${kind}-batch-unknown-property`, `Refuses a batch of ${field} naming a property batches do not have.`, batch(one => { one.note = 'x'; }), `An archived ${field} entry must not name the property 'note'!`);
         whole(`${kind}-batch-without-checkpoint`, `Refuses a batch of ${field} not telling its checkpoint.`, batch(one => without(one, 'checkpointId')), TEXT('checkpointId'));
         whole(`${kind}-batch-without-statements`, `Refuses a batch without its ${field}.`, batch(one => without(one, field)), [ ENTRY(cp0['@id']), `Archived ${field} must be a JSON array!` ]);
         whole(`${kind}-batch-of-no-statements`, `Refuses a batch of no ${field}.`, batch(one => { one[field] = []; }), [ ENTRY(cp0['@id']), `Archived ${field} for checkpoint '${cp0['@id']}' must be non-empty!` ]);
@@ -262,6 +268,12 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
     ofRedact('redact-without-base',     'Refuses to redact a segment without its base.', redact(without(segment, 'base'), [ S2 ]), [ BASE, 'The base of an archive segment must be a JSON object!' ]);
     ofRedact('redact-without-commits',  'Refuses to redact a segment without its commits.', redact(without(segment, 'commits'), [ S2 ]), 'Archive segment commits must be a JSON array!');
     ofRedact('redact-commit-text',      'Refuses to redact a segment giving the identification of a commit in its place.', redact(changed(segment, one => { one.commits[1] = c2['@id']; }), [ S2 ]), 'Commit 1 in archive segment must be a JSON object!');
+
+    // The network and its operator: what they say is part of the root of every version (10.6 since WWCP_POI 95731e9).
+    quoted(SPEC, 'root of every version, and without it nothing of `base` could be verified. Whoever is asked for it MUST refuse, rather', 'that the network and its operator can not be erased, 10.6');
+    const network = segment.base.roamingNetwork;
+    for (const [ id, what, entityType, entityId ] of [ [ 'network', 'the roaming network itself', 'RoamingNetwork', network['@id'] ], [ 'network-operator', 'the operator of the roaming network', 'RoamingNetworkOperator', network.operator['@id'] ] ])
+        ofRedact(`redact-${id}`, `Refuses to redact ${what}.`, redact(segment, [ { entityType, entityId } ]), `The ${entityType} '${entityId}' can not be erased from an archive segment, as its base is verified with it!`, 'archive-redaction-of-the-network');
 
     // What is erased is erased with all below it (Achim, 2026-12-30, O15): a commit touches it where it touches an entity below
     // it, at any depth, in the version before or the one after the commit, whether the change names the parent or not.
@@ -323,12 +335,13 @@ export function archiveRefusals({ basis, segment, redacted, checkpoints, makeChe
 
     // Redacting once more: the base is pruned already, without DE*GEF*S2, and is pruned further (Achim, 2026-12-30, O16). The
     // harnesses look that the base no longer names what is erased.
+    quoted(SPEC, 'Redacting a segment again redacts `base.prunedRoamingNetwork` further in the same way', 'that a segment redacted already is redacted further, 10.6');
 
     const again = (id, description, target, name) => taken(`redacted-again-${id}`, description, redact(redacted, [ target ]), resultOf(), name);
 
-    again('station',          'Redacts DE*GEF*S1 of a segment DE*GEF*S2 is erased from already: no station is left, their array is given by its root and size.', S1, 'archive-redaction-again');
-    again('evse',             'Redacts the EVSE DE*GEF*E1*3 of a segment DE*GEF*S2 is erased from already: its station stays, with its other EVSEs.', { entityType: 'EVSE', entityId: 'DE*GEF*E1*3' }, 'archive-redaction-again');
-    again('pool',             'Redacts the charging pool DE*GEF*P1 of a segment one of its stations is erased from already.', POOL, 'archive-redaction-again');
+    again('station',          'Redacts DE*GEF*S1 of a segment DE*GEF*S2 is erased from already: no station is left, their array is given by its root and size.', S1);
+    again('evse',             'Redacts the EVSE DE*GEF*E1*3 of a segment DE*GEF*S2 is erased from already: its station stays, with its other EVSEs.', { entityType: 'EVSE', entityId: 'DE*GEF*E1*3' });
+    again('pool',             'Redacts the charging pool DE*GEF*P1 of a segment one of its stations is erased from already.', POOL);
     again('the-same',         'Redacts DE*GEF*S2 of a segment it is erased from already: the segment stays valid.', S2);
     again('nothing',          'Redacts a charging station a redacted segment does not hold: the segment stays valid.', { entityType: 'ChargingStation', entityId: 'DE*GEF*S7' });
 

@@ -181,13 +181,15 @@ function runAbsenceCase(c: LifecycleAbsenceCase): JSONObject {
     return result;
 }
 
-function runArchiveCase(c: LifecycleArchiveCase): JSONObject {
+function runArchiveCase(c: LifecycleArchiveCase & { readonly expected?: string }): JSONObject {
+    const { expected } = c;
     let segment = parseJSON(c.segment);
     if (c.redactTargets !== undefined) {
         const redacted = redactArchiveSegment(segment, c.redactTargets, c.erasedAt ?? '', c.reasonText);
         const baseText = canonicalJSON(redacted['base'] ?? null);
         for (const t of c.redactTargets) {
-            if (baseText.includes(t.entityId))
+            // Of a vector to be refused, a segment given back is no refusal, whatever it still says.
+            if (expected !== 'refused' && baseText.includes(t.entityId))
                 throw new Error(`Redacted base still contains erased entity '${t.entityId}'!`);
         }
         if (c.redactedStatements !== undefined) {

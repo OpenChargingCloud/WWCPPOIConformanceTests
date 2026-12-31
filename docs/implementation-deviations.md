@@ -105,20 +105,21 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D80](#d80-archive-texts-of-another-type) | ✅ What was redacted is named by a number, or by an object, which throws: **fixed** in WWCP_POI `f8325c9` | WWCP_POI3 | `lifecycle-archive-refused-redacted-commit-marker-entity-id-number`, `-marker-entity-type-object` | low | new |
 | [D81](#d81-archive-checkpoint-twice) | ✅ A checkpoint given twice beside an archive segment is taken; it threw in WWCP_POI3 before `f8325c9`: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-checkpoint-elsewhere-twice` | low | new |
 | [D82](#d82-archive-redaction-below) | ✅ Redacting an entity leaves the commits that touch what is below it: **fixed** in WWCP_POI `f8325c9` and WWCP_POI.TS `120d067` | both | `lifecycle-archive-redacted-station-below-the-pool`, `-station-below-the-operator`, `-evse-below-the-station`, `-station-added-below-the-pool` | **high** (GDPR) | new |
-| [D83](#d83-archive-redaction-again) | A segment redacted already is not redacted further in its base, without a word | WWCP_POI3, WWCP_POI.TS before | `lifecycle-archive-redacted-again-station`, `-again-evse`, `-again-pool` | **high** (GDPR) | new |
+| [D83](#d83-archive-redaction-again) | ✅ A segment redacted already is not redacted further in its base, without a word: **fixed** in WWCP_POI `95731e9` and WWCP_POI.TS `da07eb6` | both | `lifecycle-archive-redacted-again-station`, `-again-evse`, `-again-pool` | **high** (GDPR) | new |
 | [D84](#d84-trust-anchor-url-as-written) | ✅ A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `trust-anchor-url-host-…` (17), `-url-null-character`, `-control-1f`, `-control-7f`, `-next-line`, `-control-9f`, `-backslash`, `-backslash-after-host`, `-scanned-…`, `-also-at-port-0`, `-also-at-backslash`, `trust-anchor-qr-code-url-port-0`, `-url-backslash` | medium | new |
 | [D85](#d85-network-urls-as-written) | ✅ A roaming network naming URLs its trust anchor would not take is taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `urls-identification-in-another-case`, `-space-in-path`, `-backslash-in-path`, `-next-line-in-path`, `-port-0`, `-port-leading-zero`, `-port-empty`, `-ipv6-zone` | medium (interop) | new |
 | [D86](#d86-evtaler-time-after-9999) | ✅ EV Taler contract terms naming a time after the year 9999 are taken: **fixed** in WWCP_POI.TS `da07eb6` | WWCP_POI.TS | `evtaler-terms-pay-deadline-after-9999`, `-refund-deadline-after-9999`, `-refund-deadline-2-53` | low | new |
-| [D87](#d87-trust-anchor-url-user) | A trust anchor whose URL names a user is taken | WWCP_POI3, WWCP_POI.TS before | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
+| [D87](#d87-trust-anchor-url-user) | ✅ A trust anchor whose URL names a user is taken: **fixed** in WWCP_POI `95731e9` and WWCP_POI.TS `30aa5e6` | both | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
 | [D88](#d88-archive-erased-statements) | ✅ The archived statements of what is erased are left as they are, and an erased one is not read; the `effectiveLastChanges` of the base go on naming it: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`, `lifecycle-archive-erased-statements`, `lifecycle-archive-redacted-effective-last-changes`; and 26 refusals | **high** (GDPR) | new |
 | [D89](#d89-publication-id-control) | ✅ A publication identifier holding a control character from U+007F to U+009F is taken: **fixed** in WWCP_POI.TS `30aa5e6` | WWCP_POI.TS | `trustlist-refuse-curator-issuer-delete`, `-c1-control`, `-last-c1-control`, `-next-line-before`, `trustlist-refuse-witness-id-c1-control` | low | new |
-| [D90](#d90-trust-anchor-host-ipv4) | A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network | WWCP_POI3, WWCP_POI.TS before | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
-| [D91](#d91-epoch-recovery-abandoned-epoch) | An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1 | WWCP_POI3 | `lifecycle-recovery-refused-abandoned-epoch-2-32-plus-1` | medium | new |
-| [D92](#d92-epoch-recovery-json-types) | An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`, `-witness-signature-witness-number`, `-abandoned-epoch-beyond-64-bit`, `-anchor-sequence-beyond-64-bit` | low | new |
-| [D93](#d93-evidence-record-epochs) | An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch | WWCP_POI3 | `lifecycle-evidence-refused-source-epoch-2-32-plus-1`, `-target-epoch-2-32-plus-2` | medium | new |
-| [D94](#d94-evidence-record-json-types) | An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws | WWCP_POI3 | `lifecycle-evidence-refused-signature-algorithm-number`, `-signature-role-boolean`, `-signature-value-number`, `-signature-signer-number` and 8 more | low | new |
+| [D90](#d90-trust-anchor-host-ipv4) | ✅ A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI `95731e9` and WWCP_POI.TS `49d0e40` | both | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
+| [D91](#d91-epoch-recovery-abandoned-epoch) | ✅ An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1: **fixed** in WWCP_POI `95731e9` | WWCP_POI3 | `lifecycle-recovery-refused-abandoned-epoch-2-32-plus-1` | medium | new |
+| [D92](#d92-epoch-recovery-json-types) | ✅ An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` | WWCP_POI3 | `lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`, `-witness-signature-witness-number`, `-abandoned-epoch-beyond-64-bit`, `-anchor-sequence-beyond-64-bit` | low | new |
+| [D93](#d93-evidence-record-epochs) | ✅ An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch: **fixed** in WWCP_POI `95731e9` | WWCP_POI3 | `lifecycle-evidence-refused-source-epoch-2-32-plus-1`, `-target-epoch-2-32-plus-2` | medium | new |
+| [D94](#d94-evidence-record-json-types) | ✅ An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` | WWCP_POI3 | `lifecycle-evidence-refused-signature-algorithm-number`, `-signature-role-boolean`, `-signature-value-number`, `-signature-signer-number` and 8 more | low | new |
 | [D95](#d95-publication-policy-numbers) | A witness publication policy of a number beyond 64 bits throws instead of being refused | WWCP_POI3 | `publicationPolicy-refused-organizations-beyond-64-bit`, `-clock-error-beyond-64-bit` | low | new |
 | [D96](#d96-publication-times) | A time of a witness publication policy or a price publication receipt is taken without milliseconds or with an offset | WWCP_POI3 | `publicationPolicy-refused-notbefore-without-ms`, `-with-offset`, `-notafter-…`, `publicationReceipt-refused-observedat-…`, `-signedat-…` (8) | medium (interop) | new |
+| [D97](#d97-archive-redaction-of-the-network) | Redacting the roaming network itself, or its operator, gives the segment back with it, without a word | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-redact-network`, `-redact-network-operator` | medium (GDPR) | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -164,10 +165,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3472 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3478 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 3 of D83, the 7 of D87, the 16 of D90, the one of D91, the 6 of D92, the 2 of D93, the 12 of D94, the 2 of D95 and the 8 of D96 (see
+- and both agree on every one of them but the 2 of D95, the 8 of D96 and the 2 of D97 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2020,7 +2021,7 @@ Decided (Achim, 2026-12-30, [O15](#o15-erasing-with-children)): what is erased i
 tells it, 10.6 counts the entity as below every erased one that can embed it, of the operator its identification names; no vector holds that yet.
 
 <a id="d83-archive-redaction-again"></a>
-## D83. A segment redacted already is not redacted further in its base, without a word
+## D83. ✅ A segment redacted already is not redacted further in its base, without a word
 
 **Vectors:** `lifecycle-archive-redacted-again-station`, `-again-evse` and `-again-pool` of `poi-lifecycle.json`: a segment from which the charging station DE*GEF*S2 is erased,
 redacted once more, for the other station of its pool, for an EVSE of that station, and for the pool. Decided (Achim, 2026-12-30, [O16](#o16-redacting-again)):
@@ -2031,7 +2032,7 @@ is given in its place they go on to the commits, and return the segment as redac
 
 **Why it matters:** high: requests to erase come one after the other, and every one after the first is reported as done while the archive still gives the data.
 
-**Fixed in part:** WWCP_POI.TS `da07eb6` prunes `base.prunedRoamingNetwork` further. WWCP_POI3 is open, and 10.6 does not say it yet.
+**Fixed:** WWCP_POI.TS `da07eb6` prunes `base.prunedRoamingNetwork` further. WWCP_POI3 does since WWCP_POI `95731e9`, and 10.6 says it.
 
 <a id="d84-trust-anchor-url-as-written"></a>
 ## D84. ✅ A trust anchor whose URL has a host or a port that is none, a control character or a backslash is taken
@@ -2086,7 +2087,7 @@ contract terms is a time after the year 9999!". Contract terms made after the ye
 **Fixed** in WWCP_POI.TS `da07eb6`: in the words of WWCP_POI3, a `timestamp` after the year 9999 as well.
 
 <a id="d87-trust-anchor-url-user"></a>
-## D87. A trust anchor whose URL names a user is taken
+## D87. ✅ A trust anchor whose URL names a user is taken
 
 **Vectors:** `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` of `poi-trust.json`:
 a user, a user with a password, an `@` alone and the host of the first URL before the host of the second one, and the user in the other forms of a trust anchor. Decided (Achim, 2026-12-30,
@@ -2098,7 +2099,7 @@ anchor must not name user information!".
 **Why it matters:** medium: `https://hub.example@evil.example/…` asks `evil.example`, and whoever reads it takes `hub.example` for the one asked. The proofs are signed, so no server is
 believed for its name.
 
-**Fixed** in WWCP_POI.TS `30aa5e6`, open in WWCP_POI3.
+**Fixed** in WWCP_POI.TS `30aa5e6` and WWCP_POI `95731e9`; 8.6 says it since.
 
 <a id="d88-archive-erased-statements"></a>
 ## D88. ✅ The archived statements of what is erased are left as they are, and an erased one is not read
@@ -2134,7 +2135,7 @@ The identifiers of price publications (14.6) are read the same way, which `publi
 **Fixed** in WWCP_POI.TS `30aa5e6`.
 
 <a id="d90-trust-anchor-host-ipv4"></a>
-## D90. A host whose last label is a number and which is no IPv4 address is taken
+## D90. ✅ A host whose last label is a number and which is no IPv4 address is taken
 
 **Vectors:** of `poi-trust.json`, `trust-anchor-url-host-ipv4-256`, `-256-last`, `-leading-zero`, `-octal`, `-three-numbers`, `-five-numbers`, `-one-number`, `-hexadecimal`, `-hexadecimal-last`,
 `-name` and `-256-dot`, and `256.1.1.1` in the other forms of a trust anchor (`trust-anchor-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`);
@@ -2150,10 +2151,10 @@ the labels of which may be digits alone.
 
 **Why it matters:** medium: 8.6 has every verifier ask the same host. Of `192.0.2.010` a browser asks `192.0.2.8`, others `192.0.2.10`, and others look up a name.
 
-**Fixed** in WWCP_POI.TS `49d0e40`, open in WWCP_POI3.
+**Fixed** in WWCP_POI.TS `49d0e40` and WWCP_POI `95731e9`; 8.6 and section 2 say it since.
 
 <a id="d91-epoch-recovery-abandoned-epoch"></a>
-## D91. An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1
+## D91. ✅ An epoch recovery abandoning the epoch 4294967297 is taken as one abandoning the epoch 1
 
 **Vector:** `lifecycle-recovery-refused-abandoned-epoch-2-32-plus-1` of `poi-lifecycle.json`: an epoch recovery whose `abandonedEpoch` is 4294967297, 2^32 + 1, and whose new epoch is 2, signed
 as such by its surviving holder and its witnesses. SPECIFICATION.md 14.14, invariant 1: `newEpoch.epoch` MUST equal `abandonedEpoch + 1`.
@@ -2163,8 +2164,10 @@ what is above 2^32 - 2: "Invalid abandonedEpoch in epoch recovery document!".
 
 **Why it matters:** medium: what is verified is not what was signed. Nobody gains by it here, as holders and witnesses signed the document; but the two verifiers disagree on a recovery.
 
+**Fixed** in WWCP_POI `95731e9`, in the words of WWCP_POI.TS; 14.14 names the limit, `1 ≤ abandonedEpoch ≤ 2^32 − 2`.
+
 <a id="d92-epoch-recovery-json-types"></a>
-## D92. An epoch recovery naming a number or a boolean for a text is taken, and an object throws
+## D92. ✅ An epoch recovery naming a number or a boolean for a text is taken, and an object throws
 
 **Vectors:** of `poi-lifecycle.json`, a recovery whose `reason` is the number 5, `true` or an object of languages (`lifecycle-recovery-refused-reason-number`, `-reason-boolean`, `-reason-object`),
 one with a signature of a witness nobody knows whose `witness` is the number 5 (`-witness-signature-witness-number`), and `abandonedEpoch` and `sequence` of 10^20
@@ -2176,8 +2179,10 @@ hexadecimal text or no roaming network of the trust anchor, and refused.
 
 **Why it matters:** low: the signatures are over the document as given. A server reading the JSON it received must be ready for the exception.
 
+**Fixed** in WWCP_POI `95731e9`: refused.
+
 <a id="d93-evidence-record-epochs"></a>
-## D93. An evidence record of the source epoch 4294967297 is taken as one of the epoch 1
+## D93. ✅ An evidence record of the source epoch 4294967297 is taken as one of the epoch 1
 
 **Vectors:** of `poi-lifecycle.json`, `lifecycle-evidence-refused-source-epoch-2-32-plus-1`: an evidence record of the source epoch 4294967297 and the target epoch 4294967298, signed as such, of
 checkpoints of the epoch 1; and `-target-epoch-2-32-plus-2`, of the epoch 1 targeting 4294967298. SPECIFICATION.md 14.13: a checkpoint is of the `sourceEpoch` of the record.
@@ -2187,8 +2192,10 @@ WWCP_POI.TS refuses what is above 2^32 - 1: "Invalid sourceEpoch / targetEpoch i
 
 **Why it matters:** medium: the epoch the holders signed is not the one of the checkpoints, and is said to be. A renewal compares the target epochs after the cast as well.
 
+**Fixed** in WWCP_POI `95731e9`, in the words of WWCP_POI.TS; 14.13 names the limit, `targetEpoch ≤ 2^32 − 1`.
+
 <a id="d94-evidence-record-json-types"></a>
-## D94. An evidence record naming a number or a boolean for a text of a signature is taken, and an object throws
+## D94. ✅ An evidence record naming a number or a boolean for a text of a signature is taken, and an object throws
 
 **Vectors:** of `poi-lifecycle.json`, `lifecycle-evidence-refused-*`. Taken: a record with, besides the signatures that count, one of a key nobody knows, whose `algorithm` is -19, `role` is `true`,
 or `value` or `signer` is 5 (`signature-algorithm-number`, `signature-role-boolean`, `signature-value-number`, `signature-signer-number`). Thrown for: an object as `roamingNetworkId`,
@@ -2199,6 +2206,8 @@ or `value` or `signer` is 5 (`signature-algorithm-number`, `signature-role-boole
 for archive segments. `TryParse(String, …)` catches what is thrown, `TryParse(JToken, …)` does not.
 
 **Why it matters:** low: such a signature counts for nothing, and the others are over the record as given. But a server reading the JSON it received must be ready for the exception.
+
+**Fixed** in WWCP_POI `95731e9`: refused.
 
 <a id="d95-publication-policy-numbers"></a>
 ## D95. A witness publication policy of a number beyond 64 bits throws
@@ -2223,6 +2232,17 @@ receipts signed as they are written. SPECIFICATION.md 2, Written forms: "UTC to 
 and EV Taler settlement statements; read in the code, and held by no vector yet.
 
 **Why it matters:** medium (interop): a receipt that counts for one verifier is invalid for the other, so that the publication of a price is witnessed for one of them alone.
+
+<a id="d97-archive-redaction-of-the-network"></a>
+## D97. Redacting the roaming network itself, or its operator, is reported as done
+
+**Vectors:** `lifecycle-archive-refused-redact-network` and `-redact-network-operator` of `poi-lifecycle.json`: an archive segment is to be redacted of its own roaming network, or of the
+operator of it. SPECIFICATION.md 10.6, since WWCP_POI `95731e9`: what they say is part of the root of every version, and "Whoever is asked for it MUST refuse, rather than give the segment back as redacted".
+
+**Where:** `redactArchiveSegment` of WWCP_POI.TS gives a segment back whose base still names both. WWCP_POI3 refuses since `95731e9`: "The RoamingNetwork '…' can not be erased from an archive
+segment, as its base is verified with it!".
+
+**Why it matters:** medium (GDPR): a request that can not be met is reported as met.
 
 
 ## What both do alike
@@ -2254,7 +2274,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
-- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 231 vectors but the 7 of D87 and the 14 of D90; 8.6), as JSON, as the text of
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 231 vectors; 8.6), as JSON, as the text of
   a QR code and as a URL: 41 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
@@ -2263,13 +2283,13 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   and the refusal of what is asked for, of parties, groups and offers that are none, out of order, given twice or of another owner, of a station not given completely
   or twice, of time zones and tariffs, of offers overlapping, naming what they must not or a group not given, and of an absence not proven, in the same words;
 - general proofs of absence (`absenceProofs` of `poi-lifecycle.json`, 51 vectors; 14.12) and archive segments, redacted or not
-  (`archiveSegments`, 151 vectors but the 3 of D83; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
+  (`archiveSegments`, 157 vectors but the 2 of D97; 10.6): what is asked for, every form a child array is given in, its order and its leaves; the
   information, base, commits, redaction markers, checkpoints and archived statements of a segment, and what is redacted of it, each in its own words ([O6](#o6-reasons));
-- checkpoint evidence records (`evidenceRecords` of `poi-lifecycle.json`, 172 vectors but the 2 of D93 and the 12 of D94; 14.13): what a record, its entries, `archiveTree` and signatures are
+- checkpoint evidence records (`evidenceRecords` of `poi-lifecycle.json`, 172 vectors; 14.13): what a record, its entries, `archiveTree` and signatures are
   refused for, each changed one signed anew; the signature algorithms it may name, all of section 4; the renewal and the record before; what of a checkpoint its entry has to match; which signatures
   count, of holders and of witnesses, at both ends of their times; in the same words but for what an ETag is refused for by itself ([O6](#o6-reasons)). The most entries there may be, 1,024, no
   vector reaches: it would be of half a megabyte;
-- emergency epoch recoveries (`epochRecoveries` of `poi-lifecycle.json`, 155 vectors but the one of D91 and the 6 of D92; 14.14): what a recovery, its anchor checkpoint, new anchor, genesis, new
+- emergency epoch recoveries (`epochRecoveries` of `poi-lifecycle.json`, 155 vectors; 14.14): what a recovery, its anchor checkpoint, new anchor, genesis, new
   operator, reason, window and signatures are refused for, each changed one signed anew; what the verifier asks for, at both ends of the window; the versions, the holders and the witnesses, one
   vote each; in the same words but for what a trust anchor, a commit and an ETag are refused for by themselves ([O6](#o6-reasons));
 - the key statements of an operator one after the other (`keyStatementChains` of `poi-trust.json`, 29 vectors; 8.6,
@@ -2776,8 +2796,8 @@ parent or not. 10.6 says so since WWCP_POI `f8325c9`. A redacted commit goes on 
 - It is no anonymous rest, which 10.6 says: a status statement holds an entity, a few possible states, times to the millisecond, a sequence and the digest before, so whoever knows the rest can try
   the times. Leaving out the digests as well would take the check against the checkpoint from every other statement of the batch. That the digest stays was decided in WWCP_POI (2026-12-30).
 
-Also read in the code, without a vector as 10.6 does not say: a `base` or a batch of archived statements naming a property POI does not know is refused by WWCP_POI.TS and
-taken by WWCP_POI3; both refuse one of the segment, of a redacted commit and of its marker.
+A `base` or a batch of archived statements naming a property POI does not know was refused by WWCP_POI.TS and taken by WWCP_POI3, as 10.6 did not say. It says so since WWCP_POI `95731e9`, and both
+refuse it (`lifecycle-archive-refused-base-unknown-property`, `-pruned-base-unknown-property`, `-price-batch-unknown-property`, `-status-batch-unknown-property`).
 
 <a id="o16-redacting-again"></a>
 ### O16. Redacting a segment that is redacted already
@@ -2786,7 +2806,7 @@ Found by WWCP_POI.TS while fixing D82 (2026-12-30), in both alike: a segment who
 nothing says so. SPECIFICATION.md 10.6 speaks of an entity in `base.roamingNetwork` alone.
 
 **Decided** (Achim, 2026-12-30): the pruned base is pruned further ([D83](#d83-archive-redaction-again)). It has all that takes: the hash of what is erased goes into the
-`@auditPath`s of what stays, so its root stays the `effectiveTree` ETag of the commit. 10.6 does not say so yet, nor does WWCP_POI3 (`f8325c9`) do so.
+`@auditPath`s of what stays, so its root stays the `effectiveTree` ETag of the commit. 10.6 says so, and WWCP_POI3 does so, since WWCP_POI `95731e9`.
 
 <a id="o17-user-information-in-a-trust-anchor"></a>
 ### O17. A trust anchor whose URL names a user
@@ -2795,13 +2815,13 @@ Probed with the vectors of D84 (2026-12-30), in both alike: `https://user@mirror
 `http://` or `https://`, a host and, if any, a port, which leaves no room for a user, but does not name it as refused; section 2 refuses user information in the `urls` of a roaming network. In
 `https://hub.example@evil.example/…` a reader takes the first host for the one asked.
 
-**Decided** (Achim, 2026-12-30): refused ([D87](#d87-trust-anchor-url-user)). 8.6 does not name it yet.
+**Decided** (Achim, 2026-12-30): refused ([D87](#d87-trust-anchor-url-user)). 8.6 names it since WWCP_POI `95731e9`.
 
 Both took `256.1.1.1` and `192.0.2.01` for host names as well, which are no IPv4 addresses, and which a browser refuses or reads as `192.0.2.1`. **Decided** (Achim, 2026-12-31): refused
-([D90](#d90-trust-anchor-host-ipv4)). 8.6 does not name it yet.
+([D90](#d90-trust-anchor-host-ipv4)). 8.6 names it since WWCP_POI `95731e9`.
 
 Still open, and held by no vector: an IPv4 address with a dot at its end, `192.0.2.1.`, which a browser reads as `192.0.2.1`; `mirror.0x`, a last label of `0x` without a digit, which a browser
-refuses; and a leading zero in the IPv4 address ending an IPv6 one, `[::ffff:192.0.2.01]`, which a browser refuses. WWCP_POI.TS takes all three; WWCP_POI3 was not asked.
+refuses; and a leading zero in the IPv4 address ending an IPv6 one, `[::ffff:192.0.2.01]`, which a browser refuses. WWCP_POI.TS takes all three, WWCP_POI3 the last two (read by WWCP_POI in `95731e9`).
 
 <a id="o18-evidence-record-checkpoint-twice"></a>
 ### O18. An evidence record naming a checkpoint twice

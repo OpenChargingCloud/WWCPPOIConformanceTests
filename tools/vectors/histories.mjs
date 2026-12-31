@@ -1389,7 +1389,7 @@ function signedHistories() {
 
     // Written as the trust anchor of the roaming network takes them (8.6), since WWCP_POI 94d02a9: it names them. Each
     // commit has the ETags of its result, so nothing but the URL is wrong of it.
-    S('none. Each is written as the trust anchor of the roaming network takes it (8.6): its host in ASCII, its port one from', 'how the URLs of a roaming network are written');
+    S('none. Each is written as the trust anchor of the roaming network takes it (8.6): its host in ASCII, and an IPv4 address', 'how the URLs of a roaming network are written');
     for (const [ id, description, url, reason ] of [
              [ 'identification-in-another-case', 'with its identification in another case, RN1',      'https://alpha.example/RNs/RN1',         `is one of the roaming network 'RN1'!` ],
              [ 'space-in-path',                  'with a space in its path',                          'https://alpha.example/a b/RNs/rn1',     'must not contain white space, control characters or a backslash!' ],
@@ -1405,7 +1405,7 @@ function signedHistories() {
              [ 'host-ipv4-256',          'at the host 256.1.1.1, which is no IPv4 address',                            '256.1.1.1'  ],
              [ 'host-ipv4-leading-zero', 'at the host 192.0.2.01, an IPv4 address with a leading zero',                '192.0.2.01' ] ])
         urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}: its trust anchor would not take it.`, [ `https://${host}/RNs/rn1` ],
-                    `The URL 'https://${host}/RNs/rn1' of ${OWN} must name a valid host and, if any, a port from 1 to 65535!`, { written: true, ...deviation('trust-anchor-host-ipv4') });
+                    `The URL 'https://${host}/RNs/rn1' of ${OWN} must name a valid host and, if any, a port from 1 to 65535!`, { written: true });
     urlsRefused('urls-identification-broken-escape', 'urls-identification-broken-escape', 'A roaming network names a URL with a percent sign behind its identification.', [ `${A_URL}%` ],
                 `The URL '${A_URL}%' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`, { written: true });
 

@@ -33,7 +33,7 @@ export function evidenceRefusals({ basis, base, build, parts }) {
 
     quoted(SPEC, '- `hashAlgorithm` MUST be `"sha384"` or `"sha512"` (never `"sha256"`, so every evidence record upgrades hash strength', 'the hash algorithms of an evidence record, 14.13');
     quoted(SPEC, 'to at least 384 bits). `signatureAlgorithms` (1 to 8 distinct canonical COSE algorithm names in ordinal order)', 'the signature algorithms of an evidence record, 14.13');
-    quoted(SPEC, '- `checkpoints` holds 1 to 1,024 entries of `sourceEpoch` (`1 ≤ sourceEpoch ≤ targetEpoch`), strictly ordered by', 'the checkpoints and epochs of an evidence record, 14.13');
+    quoted(SPEC, '- `checkpoints` holds 1 to 1,024 entries of `sourceEpoch` (`1 ≤ sourceEpoch ≤ targetEpoch ≤ 2^32 − 1`), strictly', 'the checkpoints and epochs of an evidence record, 14.13');
     quoted(SPEC, '`roamingNetworkId`, `epoch == sourceEpoch`, `@id == checkpointId`, `sequence`, `commitId`, `eTags`, and', 'what of a checkpoint its entry matches, 14.13');
     quoted(SPEC, '`{ "@merkleRoot": MTH_{hashAlgorithm}(leaves), "@size": checkpoints.length }`.', 'the archiveTree of an evidence record, 14.13');
     quoted(SPEC, '- `sequence` is `0` for an initial evidence record (`previousRecordDigest` MUST be absent) and `prev.sequence + 1`', 'the sequence of an evidence record, 14.13');
@@ -68,7 +68,6 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     /** The record with its signatures changed, which sign nothing of themselves. */
     const signed  = (id, description, change, reason, name) => refused(id, description, { record: canonical(changed(make().full, change)) }, reason, { name });
 
-    const RANGE = 'evidence-record-epochs-32-bit', WIDE = 'evidence-record-number-beyond-64-bit', TEXT = 'evidence-record-no-text';
     const HUGE  = '100000000000000000000';
 
 
@@ -84,7 +83,7 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     content('empty-network',           'Refuses an evidence record naming its roaming network with an empty text.', one => { one.roamingNetworkId = ''; }, NETWORK);
     content('network-with-a-space',    'Refuses an evidence record naming its roaming network with a space at its end.', one => { one.roamingNetworkId = 'rn-life '; }, NETWORK);
     content('network-129-characters',  'Refuses an evidence record naming its roaming network with 129 characters, one more than the 128 there may be.', one => { one.roamingNetworkId = 'r'.repeat(129); }, NETWORK);
-    content('network-object',          'Refuses an evidence record naming its roaming network with an object.', one => { one.roamingNetworkId = { '@id': 'rn-life' }; }, NETWORK, TEXT);
+    content('network-object',          'Refuses an evidence record naming its roaming network with an object.', one => { one.roamingNetworkId = { '@id': 'rn-life' }; }, NETWORK);
 
     const EPOCHS = 'Invalid sourceEpoch / targetEpoch in checkpoint evidence record!';
     content('without-source-epoch',    'Refuses an evidence record naming no source epoch.', one => without(one, 'sourceEpoch'), EPOCHS);
@@ -93,9 +92,9 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     content('source-epoch-text',       'Refuses an evidence record whose source epoch is the text "1".', one => { one.sourceEpoch = '1'; }, EPOCHS);
     content('source-epoch-1.5',        'Refuses an evidence record whose source epoch is 1.5.', one => { one.sourceEpoch = parseRaw('1.5'); }, EPOCHS);
     content('target-epoch-before-source-epoch', 'Refuses an evidence record of the source epoch 2 targeting the epoch 1.', one => { one.sourceEpoch = 2; one.targetEpoch = 1; }, EPOCHS);
-    content('source-epoch-2-32-plus-1', 'Refuses an evidence record of the source epoch 4294967297, which its last 32 bits make 1, the epoch of its checkpoints.', one => { one.sourceEpoch = 4294967297; one.targetEpoch = 4294967298; }, EPOCHS, RANGE);
-    content('target-epoch-2-32-plus-2', 'Refuses an evidence record targeting the epoch 4294967298, which its last 32 bits make 2.', one => { one.targetEpoch = 4294967298; }, EPOCHS, RANGE);
-    content('target-epoch-beyond-64-bit', 'Refuses an evidence record targeting the epoch 10^20, more than 64 bits hold.', one => { one.targetEpoch = parseRaw(HUGE); }, EPOCHS, WIDE);
+    content('source-epoch-2-32-plus-1', 'Refuses an evidence record of the source epoch 4294967297, which its last 32 bits make 1, the epoch of its checkpoints.', one => { one.sourceEpoch = 4294967297; one.targetEpoch = 4294967298; }, EPOCHS);
+    content('target-epoch-2-32-plus-2', 'Refuses an evidence record targeting the epoch 4294967298, which its last 32 bits make 2.', one => { one.targetEpoch = 4294967298; }, EPOCHS);
+    content('target-epoch-beyond-64-bit', 'Refuses an evidence record targeting the epoch 10^20, more than 64 bits hold.', one => { one.targetEpoch = parseRaw(HUGE); }, EPOCHS);
     const sameEpoch = make({ targetEpoch: 1 });
     taken('target-epoch-is-source-epoch', 'Verifies an evidence record targeting its source epoch.', {}, sameEpoch);
 
@@ -103,12 +102,12 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     content('without-sequence',        'Refuses an evidence record without its sequence.', one => without(one, 'sequence'), SEQUENCE);
     content('sequence-negative',       'Refuses an evidence record of the sequence -1.', one => { one.sequence = -1; }, SEQUENCE);
     content('sequence-text',           'Refuses an evidence record whose sequence is the text "0".', one => { one.sequence = '0'; }, SEQUENCE);
-    content('sequence-beyond-64-bit',  'Refuses an evidence record of the sequence 10^20, more than 64 bits hold.', one => { one.sequence = parseRaw(HUGE); }, SEQUENCE, WIDE);
+    content('sequence-beyond-64-bit',  'Refuses an evidence record of the sequence 10^20, more than 64 bits hold.', one => { one.sequence = parseRaw(HUGE); }, SEQUENCE);
 
     const HASH = 'Checkpoint evidence record hashAlgorithm must be sha384 or sha512!';
     content('without-hash-algorithm',  'Refuses an evidence record naming no hash algorithm.', one => without(one, 'hashAlgorithm'), HASH);
     content('hash-algorithm-uppercase', 'Refuses an evidence record whose hash algorithm is written SHA512.', one => { one.hashAlgorithm = 'SHA512'; }, HASH);
-    content('hash-algorithm-object',   'Refuses an evidence record whose hash algorithm is an object.', one => { one.hashAlgorithm = { name: 'sha512' }; }, HASH, TEXT);
+    content('hash-algorithm-object',   'Refuses an evidence record whose hash algorithm is an object.', one => { one.hashAlgorithm = { name: 'sha512' }; }, HASH);
 
     const PREVIOUS = 'Invalid previousRecordDigest in checkpoint evidence record!';
     const INITIAL  = 'Initial evidence record (sequence 0) omits previousRecordDigest; renewals (sequence >= 1) require it!';
@@ -176,7 +175,7 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     second('without-checkpoint-id',    'Refuses an entry without its checkpointId.', one => without(one, 'checkpointId'));
     second('checkpoint-id-uppercase',  'Refuses an entry whose checkpointId is in uppercase.', one => { one.checkpointId = one.checkpointId.toUpperCase(); });
     second('checkpoint-id-62-digits',  'Refuses an entry whose checkpointId has 62 digits.', one => { one.checkpointId = one.checkpointId.slice(2); });
-    second('checkpoint-id-object',     'Refuses an entry whose checkpointId is an object.', one => { one.checkpointId = { '@id': one.checkpointId }; }, undefined, TEXT);
+    second('checkpoint-id-object',     'Refuses an entry whose checkpointId is an object.', one => { one.checkpointId = { '@id': one.checkpointId }; });
     second('without-commit-id',        'Refuses an entry without its commitId.', one => without(one, 'commitId'));
     second('commit-id-uppercase',      'Refuses an entry whose commitId is in uppercase.', one => { one.commitId = one.commitId.toUpperCase(); });
     second('without-digest',           'Refuses an entry without its fullCheckpointDigest.', one => without(one, 'fullCheckpointDigest'));
@@ -184,7 +183,7 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     second('without-sequence',         'Refuses an entry without its sequence.', one => without(one, 'sequence'));
     second('sequence-text',            'Refuses an entry whose sequence is the text "1".', one => { one.sequence = '1'; });
     entries('entry-sequence-negative', 'Refuses an entry of the sequence -1, the first of the record.', list => { list[0].sequence = -1; }, 'Invalid fields on checkpoint evidence entry 0!');
-    second('sequence-beyond-64-bit',   'Refuses an entry of the sequence 10^20, more than 64 bits hold.', one => { one.sequence = parseRaw(HUGE); }, undefined, WIDE);
+    second('sequence-beyond-64-bit',   'Refuses an entry of the sequence 10^20, more than 64 bits hold.', one => { one.sequence = parseRaw(HUGE); });
     second('without-etags',            'Refuses an entry without its eTags.', one => without(one, 'eTags'));
     second('empty-etags',              'Refuses an entry whose eTags are empty.', one => { one.eTags = []; });
     second('etag-no-etag',             'Refuses an entry whose first ETag is a text.', one => { one.eTags[0] = 'x'; },
@@ -207,7 +206,7 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     tree('without-size',               'Refuses an archiveTree without its @size.', one => without(one, '@size'));
     tree('size-text',                  'Refuses an archiveTree whose @size is the text "2".', one => { one['@size'] = '2'; });
     tree('another-size',               'Refuses an archiveTree whose @size is 3, of two checkpoints.', one => { one['@size'] = 3; });
-    tree('size-beyond-64-bit',         'Refuses an archiveTree whose @size is 10^20, more than 64 bits hold.', one => { one['@size'] = parseRaw(HUGE); }, TREE, WIDE);
+    tree('size-beyond-64-bit',         'Refuses an archiveTree whose @size is 10^20, more than 64 bits hold.', one => { one['@size'] = parseRaw(HUGE); }, TREE);
 
     const TIMES = [ [ 'without-ms',      'without milliseconds',            '2026-10-20T12:12:00Z'          ],
                     [ 'with-offset',     'with an offset instead of Z',     '2026-10-20T12:12:00.000+00:00' ],
@@ -234,19 +233,19 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     const besides = (id, description, change, reason = FIELDS, name = undefined) => signed(`signature-${id}`, description, one => { one.signatures.push(changed({ ...one.signatures[2], keyId: someKeyId(0) }, change)); }, reason, name);
     besides('unknown-property',        'Refuses an evidence record of a signature naming a property signatures do not have.', one => { one.note = 'x'; }, "A checkpoint evidence record signature must not name the property 'note'!");
     besides('without-algorithm',       'Refuses an evidence record of a signature naming no algorithm.', one => without(one, 'algorithm'));
-    besides('algorithm-number',        'Refuses an evidence record of a signature naming its algorithm by its COSE number.', one => { one.algorithm = -19; }, FIELDS, TEXT);
+    besides('algorithm-number',        'Refuses an evidence record of a signature naming its algorithm by its COSE number.', one => { one.algorithm = -19; }, FIELDS);
     besides('without-key-id',          'Refuses an evidence record of a signature naming no key.', one => without(one, 'keyId'));
     besides('key-id-uppercase',        'Refuses an evidence record of a signature whose keyId is in uppercase.', one => { one.keyId = 'A'.repeat(64); });
     besides('key-id-96-digits',        'Refuses an evidence record of a signature whose keyId has 96 digits.', one => { one.keyId = 'a'.repeat(96); });
     besides('without-role',            'Refuses an evidence record of a signature naming no role.', one => without(one, 'role'));
     besides('role-of-spaces',          'Refuses an evidence record of a signature whose role is a space.', one => { one.role = ' '; });
-    besides('role-boolean',            'Refuses an evidence record of a signature whose role is true.', one => { one.role = true; }, FIELDS, TEXT);
+    besides('role-boolean',            'Refuses an evidence record of a signature whose role is true.', one => { one.role = true; }, FIELDS);
     besides('without-value',           'Refuses an evidence record of a signature without its value.', one => without(one, 'value'));
-    besides('value-number',            'Refuses an evidence record of a signature whose value is the number 5.', one => { one.value = 5; }, FIELDS, TEXT);
-    besides('value-object',            'Refuses an evidence record of a signature whose value is an object.', one => { one.value = { base64: one.value }; }, FIELDS, TEXT);
+    besides('value-number',            'Refuses an evidence record of a signature whose value is the number 5.', one => { one.value = 5; }, FIELDS);
+    besides('value-object',            'Refuses an evidence record of a signature whose value is an object.', one => { one.value = { base64: one.value }; }, FIELDS);
     besides('signer-empty',            'Refuses an evidence record of a signature whose signer is an empty text.', one => { one.signer = ''; });
     besides('signer-with-a-space',     'Refuses an evidence record of a signature whose signer has a space at its end.', one => { one.signer = 'WITNESS-1 '; });
-    besides('signer-number',           'Refuses an evidence record of a signature whose signer is the number 5.', one => { one.signer = 5; }, FIELDS, TEXT);
+    besides('signer-number',           'Refuses an evidence record of a signature whose signer is the number 5.', one => { one.signer = 5; }, FIELDS);
     besides('without-signed-at',       'Refuses an evidence record of a signature without its signedAt.', one => without(one, 'signedAt'));
     for (const [ id, what, value ] of TIMES)
         besides(`signed-at-${id}`,     `Refuses an evidence record of a signature whose signedAt is written ${what}.`, one => { one.signedAt = value; });
