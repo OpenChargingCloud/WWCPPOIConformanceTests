@@ -5457,6 +5457,78 @@
       "reason": "The URL 'https://256.1.1.1./poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
     },
     {
+      "id": "trust-anchor-url-host-last-label-0x",
+      "description": "A name whose last label is 0x alone, which a browser reads as the number 0.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.0x/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "reason": "The URL 'https://mirror.0x/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d100-host-0x-or-ipv4-in-ipv6"
+    },
+    {
+      "id": "trust-anchor-url-host-last-label-0x-dot",
+      "description": "A name whose last label is 0x alone, and a dot is at its end.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.0x./poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "reason": "The URL 'https://mirror.0x./poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d100-host-0x-or-ipv4-in-ipv6"
+    },
+    {
+      "id": "trust-anchor-url-host-ipv6-ipv4-leading-zero",
+      "description": "A leading zero in the IPv4 address at the end of an IPv6 address.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://[::ffff:192.0.2.01]/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "reason": "The URL 'https://[::ffff:192.0.2.01]/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!",
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d100-host-0x-or-ipv4-in-ipv6"
+    },
+    {
+      "id": "trust-anchor-url-host-ipv6-ipv4-256",
+      "description": "The last number of the IPv4 address at the end of an IPv6 address is 256, one too many.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://[::ffff:192.0.2.256]/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "reason": "The URL 'https://[::ffff:192.0.2.256]/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
+    },
+    {
+      "id": "trust-anchor-url-host-ipv6-ipv4-twice",
+      "description": "An IPv6 address with an IPv4 address at its end and another one before it.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "refused",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://[::192.0.2.1:192.0.2.1]/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "control": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://hub.example/poi/RNs/rn1\",\"https://mirror.example/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "reason": "The URL 'https://[::192.0.2.1:192.0.2.1]/poi/RNs/rn1' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!"
+    },
+    {
+      "id": "trust-anchor-host-ipv6-ipv4",
+      "description": "An IPv6 address with an IPv4 address at its end.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",
+      "expected": "accepted",
+      "form": "json",
+      "trustAnchor": "{\"@id\":\"rn1\",\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"urls\":[\"https://[::ffff:192.0.2.1]/poi/RNs/rn1\"],\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"]}",
+      "json": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2\",\"@id\":\"rn1\",\"keys\":[\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\"],\"urls\":[\"https://[::ffff:192.0.2.1]/poi/RNs/rn1\"]}",
+      "qrCode": "WWCP/TA-2:8ZKJ684VC:KE:A6/PD-FF$FGW24.+U3M0-$O1JV%LLP-T2OR-7U%J0WP7ZXAW7RI33:PKFFMRD06%E/VDOGGM%4MWEW9E0G7I:5BG7O.CO.C2G7HA7Y$5 $5Z$55ZBS9EHDDAIACPE:KE3B6D68-3E7WEBAFB9FA9DIWENPEJ/5/3E1$C+%5 8D$KEZED:1DRPC34E.TCUPCG/DB$CLWE10684F98E0LEBECZEDV2D7$CK4F-KE/:56LE QEAC8NPC04E00651"
+    },
+    {
       "id": "trust-anchor-qr-code-url-host-ipv4-256",
       "description": "The second URL has the host 256.1.1.1, in a QR code.",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Trust anchor; WWCP_POI3 RoamingNetworkTrustAnchor.TryParse; WWCP_POI.TS TrustAnchor",

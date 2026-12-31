@@ -34,7 +34,7 @@ export function evidenceRefusals({ basis, base, build, parts }) {
     quoted(SPEC, '- `hashAlgorithm` MUST be `"sha384"` or `"sha512"` (never `"sha256"`, so every evidence record upgrades hash strength', 'the hash algorithms of an evidence record, 14.13');
     quoted(SPEC, 'to at least 384 bits). `signatureAlgorithms` (1 to 8 distinct canonical COSE algorithm names in ordinal order)', 'the signature algorithms of an evidence record, 14.13');
     quoted(SPEC, '- `checkpoints` holds 1 to 1,024 entries of `sourceEpoch` (`1 ≤ sourceEpoch ≤ targetEpoch ≤ 2^32 − 1`), strictly', 'the checkpoints and epochs of an evidence record, 14.13');
-    quoted(SPEC, '`roamingNetworkId`, `epoch == sourceEpoch`, `@id == checkpointId`, `sequence`, `commitId`, `eTags`, and', 'what of a checkpoint its entry matches, 14.13');
+    quoted(SPEC, '`@id == checkpointId`, `sequence`, `commitId`, `eTags`, and', 'what of a checkpoint its entry matches, 14.13');
     quoted(SPEC, '`{ "@merkleRoot": MTH_{hashAlgorithm}(leaves), "@size": checkpoints.length }`.', 'the archiveTree of an evidence record, 14.13');
     quoted(SPEC, '- `sequence` is `0` for an initial evidence record (`previousRecordDigest` MUST be absent) and `prev.sequence + 1`', 'the sequence of an evidence record, 14.13');
     quoted(SPEC, '`H_{hashAlgorithm}(canonicalJSON(without(previousRecord, "signatures")))`, `createdAt ≥ prev.createdAt`, and', 'what a renewal is bound to, 14.13');
@@ -196,7 +196,7 @@ export function evidenceRefusals({ basis, base, build, parts }) {
 
     // A checkpoint is named once, whatever sequences its entries give it: its @id is the one of a content, so that one of them is
     // wrong (O18, decided by Achim, 2026-12-31). The verifier is given the second checkpoint alone, of which the last entry is right.
-    quoted(SPEC, 'ordered by checkpoint `sequence` without duplicates. For each actual `Checkpoint` verified against the record, its', 'that an evidence record names no checkpoint twice, 14.13');
+    quoted(SPEC, 'ordered by checkpoint `sequence`, and each of another checkpoint: a record naming a `checkpointId` twice, with', 'that an evidence record names no checkpoint twice, 14.13');
     const alone = { checkpoints: [ canonical(cp1) ] };
     const twice = (id, description, change) => refused(id, description, { ...alone, record: canonical(make({ changeEntries: list => changed(list, change) }).full) },
                                                        'Checkpoint evidence entries must name every checkpoint once!', { control: { ...base, ...alone }, name: 'evidence-record-checkpoint-twice' });

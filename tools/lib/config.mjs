@@ -63,11 +63,10 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'evidence-record-checkpoint-twice':      { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd98-evidence-record-checkpoint-twice' },
+    'evidence-record-checkpoint-twice':      { implementations: [ TYPESCRIPT ],         anchor: 'd98-evidence-record-checkpoint-twice' },
     'archive-redaction-of-the-network':      { implementations: [ TYPESCRIPT ],         anchor: 'd97-archive-redaction-of-the-network' },
+    'host-0x-or-ipv4-in-ipv6':              { implementations: [ TYPESCRIPT ],         anchor: 'd100-host-0x-or-ipv4-in-ipv6' },
     'price-proof-signed-after-checkpoint':   { implementations: [ CSHARP ],             anchor: 'd99-price-proof-signed-after-checkpoint' },
-    'publication-policy-number-beyond-64-bit': { implementations: [ CSHARP ],           anchor: 'd95-publication-policy-numbers' },
-    'publication-time-as-written':           { implementations: [ CSHARP ],             anchor: 'd96-publication-times' },
 };
 
 export function fail(message) {

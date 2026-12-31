@@ -16,7 +16,6 @@ const BASE              = CONTEXT.replace('roamingNetwork/', '');
 const EVIDENCE_CONTEXT  = `${BASE}sessionPriceEvidence/v1`;
 const AGREEMENT_CONTEXT = `${BASE}sessionPriceAgreement/v1`;
 const PROOF_CONTEXT     = `${CONTEXT}priceStatementProof/v1`;
-const WRITTEN_TIME      = 'publication-time-as-written';
 
 const time     = (text) => Date.parse(text);
 const later    = (text, ms) => new Date(time(text) + ms).toISOString();
@@ -187,8 +186,8 @@ function verdictRows(parts, evaluatedAt) {
         const noTime = `The '${name}' must be an ISO 8601 timestamp!`, id = name.toLowerCase(), text = agreement[name];
         const written = (value) => by(noTime, `The timestamp '${name}' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '${value}'!`);
         for (const [ which, what, value, reason, name_ ] of [
-            [ 'without-ms',  'without milliseconds',              text.replace('.000Z', 'Z'),   written(text.replace('.000Z', 'Z')),                                                WRITTEN_TIME ],
-            [ 'with-offset', 'with an offset for its Z',          text.replace('Z', '+00:00'),  written(text.replace('Z', '+00:00')),                                               WRITTEN_TIME ],
+            [ 'without-ms',  'without milliseconds',              text.replace('.000Z', 'Z'),   written(text.replace('.000Z', 'Z')) ],
+            [ 'with-offset', 'with an offset for its Z',          text.replace('Z', '+00:00'),  written(text.replace('Z', '+00:00')) ],
             [ 'of-no-day',   'of 30 February',                    '2026-02-30T10:00:00.000Z',   by(noTime, `The timestamp '${name}' '2026-02-30T10:00:00.000Z' is no point in time!`)            ],
             [ 'number',      'as a number of milliseconds',       time(text),                   by(noTime, `The property '${name}' must be a text!`)                                             ] ])
             agreed(`${id}-${which}`, `writes its ${name} ${what}`, agree({ [name]: value }), reason, { name: name_ });

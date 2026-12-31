@@ -31,7 +31,6 @@ import { quoted } from '../lib/io.mjs';
 const FILE            = 'POIPrices/witness-publications.json';
 const POLICY_CONTEXT  = `${CONTEXT.replace('roamingNetwork/', '')}witnessPublicationPolicy/v1`;
 const RECEIPT_CONTEXT = `${CONTEXT.replace('roamingNetwork/', '')}pricePublicationReceipt/v1`;
-const WIDE            = 'publication-policy-number-beyond-64-bit', WRITTEN_TIME = 'publication-time-as-written';
 
 const NETWORK_OTHER = 'CHARGY-OTHER';
 const time          = (text) => Date.parse(text);
@@ -97,8 +96,8 @@ const SOURCES    = [ [ 'uppercase',        'whose scheme and host are in upperca
                      [ 'number-label',     'of a host with a number for its first label',    'https://1.prices.example/T1'                           ],
                      [ '2048-characters',  'of 2,048 characters, the most there may be',     `https://prices.poi.example/${'a'.repeat(2021)}`        ] ];
 
-const TIMES      = [ [ 'without-ms',  'without milliseconds',        (text) => text.replace('.000Z', 'Z'),      (what, text) => `The timestamp '${what}' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '${text}'!`, WRITTEN_TIME ],
-                     [ 'with-offset', 'with an offset for its Z',    (text) => text.replace('Z', '+00:00'),     (what, text) => `The timestamp '${what}' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '${text}'!`, WRITTEN_TIME ],
+const TIMES      = [ [ 'without-ms',  'without milliseconds',        (text) => text.replace('.000Z', 'Z'),      (what, text) => `The timestamp '${what}' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '${text}'!` ],
+                     [ 'with-offset', 'with an offset for its Z',    (text) => text.replace('Z', '+00:00'),     (what, text) => `The timestamp '${what}' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '${text}'!` ],
                      [ 'of-no-day',   'of 30 February',              () => '2026-02-30T09:59:20.000Z',          (what, text) => `The timestamp '${what}' '${text}' is no point in time!` ] ];
 
 
@@ -153,7 +152,7 @@ function policyRows({ B, witness }) {
         [ 'organizations-17',            'requires 17 organizations, one more than it may',                   one => { one.requiredOrganizations = 17; },                                   '/requiredOrganizations', ORGANIZATIONS ],
         [ 'organizations-text',          'requires "2" organizations, a text',                                one => { one.requiredOrganizations = '2'; },                                  '/requiredOrganizations', ORGANIZATIONS ],
         [ 'organizations-1.5',           'requires 1.5 organizations',                                        one => { one.requiredOrganizations = parseRaw('1.5'); },                      '/requiredOrganizations', ORGANIZATIONS ],
-        [ 'organizations-beyond-64-bit', 'requires 10^20 organizations, more than 64 bits hold',              one => { one.requiredOrganizations = HUGE; },                                 '/requiredOrganizations', ORGANIZATIONS, WIDE ],
+        [ 'organizations-beyond-64-bit', 'requires 10^20 organizations, more than 64 bits hold',              one => { one.requiredOrganizations = HUGE; },                                 '/requiredOrganizations', ORGANIZATIONS ],
         [ 'without-witnesses',           'has no witnesses',                                                  one => without(one, 'witnesses'),                                             '/witnesses',             noList('Witness policy exceeds its capacity!', 'Publication witnesses') ],
         [ '33-witnesses',                'names 33 witnesses, one more than it may',                          one => { for (let n = 2; n < 33; n++) one.witnesses.push({ ...witness('B', B), id: `WITNESS-${n}` }); }, '/witnesses', CAPACITY ],
         [ 'witness-text',                'names a witness that is a text',                                    one => { one.witnesses.push('WITNESS-C'); },                                  '/witnesses',             'A publication witness must be a JSON object!' ],
@@ -189,7 +188,7 @@ function policyRows({ B, witness }) {
         [ 'clock-error-negative',        'names a witness of the clock error -1',                             first(one => { one.clockErrorMs = -1; }),                                     W('clockErrorMs'),        CLOCK ],
         [ 'clock-error-300001',          'names a witness of a clock error a millisecond above five minutes', first(one => { one.clockErrorMs = 300001; }),                                 W('clockErrorMs'),        CLOCK ],
         [ 'clock-error-text',            'names a witness whose clock error is the text "2000"',              first(one => { one.clockErrorMs = '2000'; }),                                 W('clockErrorMs'),        CLOCK ],
-        [ 'clock-error-beyond-64-bit',   'names a witness of a clock error of 10^20, more than 64 bits hold', first(one => { one.clockErrorMs = HUGE; }),                                   W('clockErrorMs'),        CLOCK, WIDE ],
+        [ 'clock-error-beyond-64-bit',   'names a witness of a clock error of 10^20, more than 64 bits hold', first(one => { one.clockErrorMs = HUGE; }),                                   W('clockErrorMs'),        CLOCK ],
         [ 'without-endpoints',           'names a witness without its endpoints',                             first(one => without(one, 'endpoints')),                                      W('endpoints'),           noList('Invalid witness receipt endpoints!', 'Witness receipt endpoints') ],
         [ 'five-endpoints',              'names a witness of five endpoints, one more than there may be',     first(one => { for (let n = 1; n < 5; n++) one.endpoints.push(`https://witness-a.example/${n}`); }), W('endpoints'), ENDPOINTS ],
         [ 'endpoint-number',             'names a witness of an endpoint that is a number',                   first(one => { one.endpoints = [ 1 ]; }),                                     W('endpoints'),           ENDPOINTS ],
@@ -469,7 +468,7 @@ function pricePublicationVectors({ accept, refuse: refused, ref, at, basis, sess
     quoted(SPEC, 'address in any spelling. A host whose last label is a number, decimal or hexadecimal after `0x`, is an IPv4', 'the numeric hosts of a public source, 14.6');
     quoted(SPEC, '- Exact top-level properties `@context`, `requiredOrganizations` (integer `1..16`) and `witnesses` (`0..32`', 'what a policy names, 14.6');
     quoted(SPEC, 'strings, never `"*"`), `keys` (`1..8` distinct `POIPublicKey`s that may sign `witnessPublications`, 4.1;', 'the networks and keys of a witness, 14.6');
-    quoted(SPEC, 'and `observedAt` ≤ `signedAt` ≤ `observedAt + 60 s` (signed within one minute of observation).', 'when a receipt is signed, 14.6');
+    quoted(SPEC, 'and `observedAt` ≤ `signedAt` ≤ `observedAt + 60 s` (signed within one minute of observation), both timestamps as', 'when a receipt is signed, 14.6');
     quoted(SPEC, '`upper` < `witness.notAfter`, and `key` is valid at both `lower` and `upper`; `signedAt` ≤ `now`;', 'the validity of a witness and its key, 14.6');
     quoted(SPEC, '- A valid receipt with `upper` ≥ `chargingStarted` is recorded as `"after-start"` (`signedAt + clockErrorMs`', 'that a receipt is of before the start, 14.6');
 

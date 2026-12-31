@@ -25384,11 +25384,7 @@
         "selected": null,
         "organizations": null,
         "requiredPublicationIncomplete": false
-      },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times"
+      }
     },
     {
       "expected": "accepted",
@@ -25436,11 +25432,7 @@
         "selected": null,
         "organizations": null,
         "requiredPublicationIncomplete": false
-      },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times"
+      }
     },
     {
       "expected": "accepted",
@@ -25632,11 +25624,7 @@
         "selected": null,
         "organizations": null,
         "requiredPublicationIncomplete": false
-      },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times"
+      }
     },
     {
       "expected": "accepted",
@@ -25684,11 +25672,7 @@
         "selected": null,
         "organizations": null,
         "requiredPublicationIncomplete": false
-      },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times"
+      }
     },
     {
       "expected": "accepted",
@@ -30390,10 +30374,6 @@
         "wwcp-poi3": "The required organizations of a witness publication policy are an integer from 1 to 16!",
         "wwcp-poi.ts": "The property 'requiredOrganizations' must be a whole number from 1 to 16!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d95-publication-policy-numbers",
       "control": {
         "trust": {
           "anchor": {
@@ -33312,10 +33292,6 @@
         "wwcp-poi3": "The 'notBefore' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'notBefore' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-01-01T00:00:00Z'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "trust": {
           "anchor": {
@@ -33395,10 +33371,6 @@
         "wwcp-poi3": "The 'notBefore' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'notBefore' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-01-01T00:00:00.000+00:00'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "trust": {
           "anchor": {
@@ -33636,10 +33608,6 @@
         "wwcp-poi3": "The 'notAfter' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'notAfter' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2030-01-01T00:00:00Z'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "trust": {
           "anchor": {
@@ -33719,10 +33687,6 @@
         "wwcp-poi3": "The 'notAfter' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'notAfter' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2030-01-01T00:00:00.000+00:00'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "trust": {
           "anchor": {
@@ -34273,10 +34237,6 @@
         "wwcp-poi3": "The accepted clock error of a witness is an integer of milliseconds from 0 to 300000!",
         "wwcp-poi.ts": "The property 'clockErrorMs' must be a whole number from 0 to 300000!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d95-publication-policy-numbers",
       "control": {
         "trust": {
           "anchor": {
@@ -36652,10 +36612,6 @@
         "wwcp-poi3": "The 'observedAt' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'observedAt' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-06-01T09:59:20Z'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "receipt": {
           "documents": "chargy",
@@ -36686,10 +36642,6 @@
         "wwcp-poi3": "The 'observedAt' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'observedAt' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-06-01T09:59:20.000+00:00'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "receipt": {
           "documents": "chargy",
@@ -36780,10 +36732,6 @@
         "wwcp-poi3": "The 'signedAt' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'signedAt' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-06-01T09:59:21Z'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "receipt": {
           "documents": "chargy",
@@ -36814,10 +36762,6 @@
         "wwcp-poi3": "The 'signedAt' must be an ISO 8601 timestamp!",
         "wwcp-poi.ts": "The timestamp 'signedAt' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-06-01T09:59:21.000+00:00'!"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d96-publication-times",
       "control": {
         "receipt": {
           "documents": "chargy",

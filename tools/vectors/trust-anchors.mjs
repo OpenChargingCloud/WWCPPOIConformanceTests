@@ -295,7 +295,7 @@ function trustAnchorVectors(identities) {
     inText('url-ftp',              'A URL of ftp, where a trust anchor is scanned.',     `ftp://hub.example/poi/RNs/rn1?${keysOf}`, NONE);
 
     // ---- The hosts of its URLs
-    S('and others look up a name. The host MUST be written in ASCII and not percent-encoded, an internationalized one in', 'how the host of a trust anchor is written');
+    S('name. The host MUST be written in ASCII and not percent-encoded, an internationalized one in', 'how the host of a trust anchor is written');
     const anchorOf = (...hosts) => ({ ...ofOne, urls: hosts.map(host => `https://${host}/poi/RNs/rn1`) });
     const host = (id, description, ...hosts) =>
         taken(`host-${id}`, description, 'json', json(anchorOf(...hosts)), anchorOf(...hosts));
@@ -406,8 +406,9 @@ function trustAnchorVectors(identities) {
 
     // ---- A host whose last label is a number is an IPv4 address of four decimal numbers without leading zeros, or refused (O17,
     //      decided by Achim on 2026-12-31), as 14.6 has it of a public source URL, and 8.6 since WWCP_POI 95731e9. A browser refuses each of them or asks another host.
-    S('as four decimal numbers from 0 to 255 without leading zeros, and a host whose last label, a dot at its end left out,', 'how an IPv4 address is written');
-    S('is a number, decimal or hexadecimal after `0x`, is an IPv4 address or none', 'when a host is an IPv4 address or none');
+    S('as four decimal numbers from 0 to 255 without leading zeros, also at the end of an IPv6 address, e.g.', 'how an IPv4 address is written');
+    S('and a host whose last label, a dot at its end left out, is a number, decimal or hexadecimal', 'which host is an IPv4 address or none');
+    S('after `0x`, or `0x` alone, is an IPv4 address or none', 'that a last label 0x is a number');
     const onHost    = (name) => `https://${name}/poi/RNs/rn1`;
     const browserOf = (name) => { try { return new URL(onHost(name)).hostname; } catch { return undefined; } };
     for (const [ id, description, name, asked ] of [
@@ -426,6 +427,19 @@ function trustAnchorVectors(identities) {
             fail(`trust-anchor-url-host-${id}: a browser reads '${name}' as ${browserOf(name)}, not as ${asked}`);
         second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)));
     }
+    const LENIENT = 'host-0x-or-ipv4-in-ipv6';
+    // `0x` alone, which the WHATWG URL standard reads as 0, and an IPv4 address ending an IPv6 one: 8.6 since WWCP_POI 464e0a1.
+    for (const [ id, description, name, deviates ] of [
+             [ 'last-label-0x',          'A name whose last label is 0x alone, which a browser reads as the number 0.',                 'mirror.0x', LENIENT ],
+             [ 'last-label-0x-dot',      'A name whose last label is 0x alone, and a dot is at its end.',                               'mirror.0x.', LENIENT ],
+             [ 'ipv6-ipv4-leading-zero', 'A leading zero in the IPv4 address at the end of an IPv6 address.',                           '[::ffff:192.0.2.01]', LENIENT ],
+             [ 'ipv6-ipv4-256',          'The last number of the IPv4 address at the end of an IPv6 address is 256, one too many.',     '[::ffff:192.0.2.256]'        ],
+             [ 'ipv6-ipv4-twice',        'An IPv6 address with an IPv4 address at its end and another one before it.',                  '[::192.0.2.1:192.0.2.1]'     ] ]) {
+        if (browserOf(name) !== undefined)
+            fail(`trust-anchor-url-host-${id}: a browser reads '${name}' as ${browserOf(name)}, but should refuse it`);
+        second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)), deviates);
+    }
+    host('ipv6-ipv4',            'An IPv6 address with an IPv4 address at its end.',                                        '[::ffff:192.0.2.1]');
     const no256 = onHost('256.1.1.1');
     inQR('url-host-ipv4-256',           'The second URL has the host 256.1.1.1, in a QR code.', { urls: [ HUB, no256 ] }, HOST_PORT(no256));
     inText('url-scanned-host-ipv4-256', 'The host 256.1.1.1 in a URL that is scanned.',         `${HUB.replace('hub.example', '256.1.1.1')}?${keysOf}`, 'must name a valid host and, if any, a port from 1 to 65535!', url(full));

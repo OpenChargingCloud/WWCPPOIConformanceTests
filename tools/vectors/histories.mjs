@@ -1406,6 +1406,11 @@ function signedHistories() {
              [ 'host-ipv4-leading-zero', 'at the host 192.0.2.01, an IPv4 address with a leading zero',                '192.0.2.01' ] ])
         urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}: its trust anchor would not take it.`, [ `https://${host}/RNs/rn1` ],
                     `The URL 'https://${host}/RNs/rn1' of ${OWN} must name a valid host and, if any, a port from 1 to 65535!`, { written: true });
+    for (const [ id, description, host ] of [
+             [ 'host-last-label-0x',          'at the host mirror.0x, whose last label a browser reads as the number 0',                              'mirror.0x'           ],
+             [ 'host-ipv6-ipv4-leading-zero', 'at the host [::ffff:192.0.2.01], a leading zero in the IPv4 address at the end of an IPv6 address',    '[::ffff:192.0.2.01]' ] ])
+        urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}: its trust anchor would not take it.`, [ `https://${host}/RNs/rn1` ],
+                    `The URL 'https://${host}/RNs/rn1' of ${OWN} must name a valid host and, if any, a port from 1 to 65535!`, { written: true, ...deviation('host-0x-or-ipv4-in-ipv6') });
     urlsRefused('urls-identification-broken-escape', 'urls-identification-broken-escape', 'A roaming network names a URL with a percent sign behind its identification.', [ `${A_URL}%` ],
                 `The URL '${A_URL}%' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`, { written: true });
 

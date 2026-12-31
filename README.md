@@ -20,17 +20,17 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `95731e9`, WWCP_POI.TS `49d0e40`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `6eb8473`, WWCP_POI.TS `49d0e40`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 99 deviations found, 5 are open: D95, D96 and D99 in WWCP_POI3, D97 in
-WWCP_POI.TS, D98 in both
+`82cc7c1`). Of the 100 deviations found, 4 are open: D99 in WWCP_POI3, D97, D98 and D100 in
+WWCP_POI.TS
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 3622 | 3665 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 3622 | 3621 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 3630 | 3673 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 3630 | 3629 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -154,11 +154,12 @@ Their vectors hold both implementations to it - see
 | D92 | ✅ An epoch recovery naming a number or a boolean for a text is taken; an object there, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` (WWCP_POI3) |
 | D93 | ✅ An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch: **fixed** in WWCP_POI `95731e9` (WWCP_POI3) |
 | D94 | ✅ An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` (WWCP_POI3) |
-| D95 | A witness publication policy requiring 10^20 organizations, or giving a clock error of 10^20 ms, throws instead of being refused (WWCP_POI3) |
-| D96 | A witness publication policy, a price publication receipt or a session price agreement writing a time without milliseconds or with an offset is taken (WWCP_POI3) |
+| D95 | ✅ A witness publication policy requiring 10^20 organizations, or giving a clock error of 10^20 ms, throws instead of being refused: **fixed** in WWCP_POI `464e0a1` (WWCP_POI3) |
+| D96 | ✅ A witness publication policy, a price publication receipt or a session price agreement writing a time without milliseconds or with an offset is taken: **fixed** in WWCP_POI `464e0a1` (WWCP_POI3) |
 | D97 | Redacting the roaming network itself, or its operator, gives an archive segment back that still names it, without a word (WWCP_POI.TS) |
-| D98 | An evidence record naming a checkpoint twice throws in WWCP_POI3, and is taken by WWCP_POI.TS where the last entry is right (both) |
+| D98 | An evidence record naming a checkpoint twice is taken by WWCP_POI.TS where the last entry is right; it threw in WWCP_POI3, **fixed** there in WWCP_POI `6eb8473` (WWCP_POI.TS) |
 | D99 | A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published (WWCP_POI3) |
+| D100 | A host like `mirror.0x` or `[::ffff:192.0.2.01]` is taken in a trust anchor and in the `urls` of a roaming network (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,
