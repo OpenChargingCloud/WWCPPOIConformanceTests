@@ -404,6 +404,44 @@ function trustAnchorVectors(identities) {
     inText('url-scanned-user',    'A URL that is scanned names a user.',        `${withUser('user', HUB)}?${keysOf}`, 'of a trust anchor must not name user information!', url(full), USER);
     inText('url-also-at-user',    'A further URL names a user.',                `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(withUser('user'))}`, NO_USER(withUser('user')), url(full), USER);
 
+    // ---- A host whose last label is a number is an IPv4 address of four decimal numbers without leading zeros, or refused (O17,
+    //      decided by Achim on 2026-12-31), as 14.6 has it of a public source URL. A browser refuses each of them or asks another host.
+    S('address in any spelling. A host whose last label is a number, decimal or hexadecimal after `0x`, is an IPv4', 'when a host is an IPv4 address or none');
+    const IPV4      = 'trust-anchor-host-ipv4';
+    const onHost    = (name) => `https://${name}/poi/RNs/rn1`;
+    const browserOf = (name) => { try { return new URL(onHost(name)).hostname; } catch { return undefined; } };
+    for (const [ id, description, name, asked ] of [
+             [ 'ipv4-256',            'The first number of an IPv4 address is 256, one too many.',                                 '256.1.1.1',    undefined   ],
+             [ 'ipv4-256-last',       'The last number of an IPv4 address is 256, one too many.',                                  '192.0.2.256',  undefined   ],
+             [ 'ipv4-leading-zero',   'A leading zero in an IPv4 address, which a browser leaves out.',                            '192.0.2.01',   '192.0.2.1' ],
+             [ 'ipv4-octal',          'A leading zero in an IPv4 address, which a browser reads as an octal number: 010 as 8.',    '192.0.2.010',  '192.0.2.8' ],
+             [ 'ipv4-three-numbers',  'Three numbers, of which a browser makes the IPv4 address 192.0.0.2.',                       '192.0.2',      '192.0.0.2' ],
+             [ 'ipv4-five-numbers',   'Five numbers, one more than an IPv4 address has.',                                          '192.0.2.1.5',  undefined   ],
+             [ 'ipv4-one-number',     'An IPv4 address as one number, which a browser reads as 192.0.2.1.',                        '3221225985',   '192.0.2.1' ],
+             [ 'ipv4-hexadecimal',    'An IPv4 address as one hexadecimal number, which a browser reads as 192.0.2.1.',            '0xc0000201',   '192.0.2.1' ],
+             [ 'ipv4-hexadecimal-last', 'The last number of an IPv4 address is hexadecimal.',                                      '192.0.2.0x1',  '192.0.2.1' ],
+             [ 'ipv4-name',           'A name whose last label is a number, which is no IPv4 address.',                            'mirror.1',     undefined   ],
+             [ 'ipv4-256-dot',        'The first number of an IPv4 address is 256, and a dot is at its end.',                      '256.1.1.1.',   undefined   ] ]) {
+        if (browserOf(name) !== asked || asked === name)
+            fail(`trust-anchor-url-host-${id}: a browser reads '${name}' as ${browserOf(name)}, not as ${asked}`);
+        second(`host-${id}`, description, onHost(name), HOST_PORT(onHost(name)), IPV4);
+    }
+    const no256 = onHost('256.1.1.1');
+    inQR('url-host-ipv4-256',           'The second URL has the host 256.1.1.1, in a QR code.', { urls: [ HUB, no256 ] }, HOST_PORT(no256), IPV4);
+    inText('url-scanned-host-ipv4-256', 'The host 256.1.1.1 in a URL that is scanned.',         `${HUB.replace('hub.example', '256.1.1.1')}?${keysOf}`, 'must name a valid host and, if any, a port from 1 to 65535!', url(full), IPV4);
+    inText('url-also-at-host-ipv4-256', 'A further URL with the host 256.1.1.1.',               `${HUB}?${keysOf}&alsoAt=${encodeURIComponent(no256)}`, HOST_PORT(no256), url(full), IPV4);
+    for (const [ id, description, name ] of [
+             [ 'ipv4-lowest',         'The IPv4 address 0.0.0.0, the lowest there is: four zeros, none of them leading.',          '0.0.0.0'           ],
+             [ 'ipv4-highest',        'The IPv4 address 255.255.255.255, the highest there is.',                                   '255.255.255.255'   ],
+             [ 'number-first',        'A name whose first label is a number.',                                                     '1.example'         ],
+             [ 'ipv4-in-a-name',      'A name beginning like an IPv4 address: its last label is no number.',                       '192.0.2.01.example' ],
+             [ 'last-label-digits-and-letter', 'A name whose last label begins with digits and is no number.',                     'mirror.1a'         ],
+             [ 'last-label-0xg',      'A name whose last label begins like a hexadecimal number and is none.',                     'mirror.0xg'        ] ]) {
+        if (browserOf(name) !== name)
+            fail(`trust-anchor-host-${id}: a browser reads '${name}' as ${browserOf(name)}`);
+        host(id, description, name);
+    }
+
     return vectors;
 
 }

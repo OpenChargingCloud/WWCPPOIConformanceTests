@@ -112,6 +112,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D87](#d87-trust-anchor-url-user) | A trust anchor whose URL names a user is taken | both | `trust-anchor-url-user`, `-user-password`, `-user-empty`, `-user-like-a-host`, `-scanned-user`, `-also-at-user`, `trust-anchor-qr-code-url-user` | medium | new |
 | [D88](#d88-archive-erased-statements) | The archived statements of what is erased are left as they are, and an erased one is not read; the `effectiveLastChanges` of the base go on naming it | WWCP_POI.TS | `lifecycle-archive-redacted-statements-of-an-evse`, `-below-a-station`, `-below-the-pool`, `-given-in-another-order`, `lifecycle-archive-erased-statements`, `lifecycle-archive-redacted-effective-last-changes`; 26 refusals `require` `erasedStatements` | **high** (GDPR) | new |
 | [D89](#d89-publication-id-control) | A publication identifier holding a control character from U+007F to U+009F is taken | WWCP_POI.TS | `trustlist-refuse-curator-issuer-delete`, `-c1-control`, `-last-c1-control`, `-next-line-before`, `trustlist-refuse-witness-id-c1-control` | low | new |
+| [D90](#d90-trust-anchor-host-ipv4) | A host whose last label is a number and which is no IPv4 address is taken, in a trust anchor and in the `urls` of a roaming network | both | `trust-anchor-url-host-ipv4-…` (11), `-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`; `urls-host-ipv4-256`, `-host-ipv4-leading-zero` | medium | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -157,10 +158,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 2986 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3008 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but the 26 requiring `erasedStatements` ([D88](#d88-archive-erased-statements)) and 11 others - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D81, the 3 of D83, the 7 of D87, the 6 of D88 and the 5 of D89 (see
+- and both agree on every one of them but the one of D81, the 3 of D83, the 7 of D87, the 6 of D88, the 5 of D89 and the 16 of D90 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -180,7 +181,7 @@ Observations that are no deviation between the two, but worth knowing, follow at
 [O14](#o14-taler-time-after-9999), a time of GNU Taler after the year 9999, decided since (D86), and
 [O15](#o15-erasing-with-children), what the redaction of an archive segment leaves of the children of what it erases, decided since (D82), and
 [O16](#o16-redacting-again), redacting a segment that is redacted already, decided since (D83), and
-[O17](#o17-user-information-in-a-trust-anchor), a trust anchor whose URL names a user, decided since (D87).
+[O17](#o17-user-information-in-a-trust-anchor), a trust anchor whose URL names a user, or a host that is a number and no IPv4 address, decided since (D87, D90).
 
 
 <a id="d1-lenient-json"></a>
@@ -2121,6 +2122,23 @@ The identifiers of price publications (14.6) are read the same way; their docume
 
 **Why it matters:** low: two identifiers that look alike.
 
+<a id="d90-trust-anchor-host-ipv4"></a>
+## D90. A host whose last label is a number and which is no IPv4 address is taken
+
+**Vectors:** of `poi-trust.json`, `trust-anchor-url-host-ipv4-256`, `-256-last`, `-leading-zero`, `-octal`, `-three-numbers`, `-five-numbers`, `-one-number`, `-hexadecimal`, `-hexadecimal-last`,
+`-name` and `-256-dot`, and `256.1.1.1` in the other forms of a trust anchor (`trust-anchor-url-scanned-host-ipv4-256`, `-url-also-at-host-ipv4-256`, `trust-anchor-qr-code-url-host-ipv4-256`);
+of `poi-histories.json`, `urls-host-ipv4-256` and `-host-ipv4-leading-zero`, as section 2 has the `urls` of a roaming network written as its trust anchor takes them. Decided (Achim,
+2026-12-31, [O17](#o17-user-information-in-a-trust-anchor)): refused. The rule is the one of 14.6 for a public source URL: a host whose last label is a number, decimal or hexadecimal after `0x`,
+a dot at its end left out, is an IPv4 address or none. An IPv4 address is written as four decimal numbers from 0 to 255 without leading zeros. The `reason` is the one of any other host that is
+none: "The URL '…' of a trust anchor must name a valid host and, if any, a port from 1 to 65535!". The generator holds each of them to `new URL()` of Node.js: refused, or another host.
+
+Taken by both, and to be taken: `0.0.0.0`, `255.255.255.255`, and the names `1.example`, `192.0.2.01.example`, `mirror.1a` and `mirror.0xg` (`trust-anchor-host-…`).
+
+**Where:** `URLHost.TryParse` of Hermod, which `POINetworkURLs.IsWellWritten` of WWCP_POI3 asks, and `isURLHost` of WWCP_POI.TS, made after it: what is no IPv4 address is read as a host name,
+the labels of which may be digits alone.
+
+**Why it matters:** medium: 8.6 has every verifier ask the same host. Of `192.0.2.010` a browser asks `192.0.2.8`, others `192.0.2.10`, and others look up a name.
+
 
 ## What both do alike
 
@@ -2151,8 +2169,8 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   keys, to nothing, in the same words (8.6, Succession) -, and the **replay of the whole
   history of QA commit by commit**: every change set of both epochs applied with its owners' signatures checked, the
   checkpoints 0 to 6 of epoch 1, the genesis of epoch 2, epoch 2 up to the head;
-- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 211 vectors but the 7 of D87; 8.6), as JSON, as the text of
-  a QR code and as a URL: 35 taken, with the same canonical JSON and the same QR code, and the refusal of a
+- trust anchors by themselves (`trustAnchors` of `poi-trust.json`, 231 vectors but the 7 of D87 and the 14 of D90; 8.6), as JSON, as the text of
+  a QR code and as a URL: 41 taken, with the same canonical JSON and the same QR code, and the refusal of a
   context, roaming network, URLs, keys, holders, `minConsensus` and texts that are none, of Base45 and CBOR that are none, of another version
   and of parameters given twice, in the same words but where [O6](#o6-reasons) applies;
 - charging tariff offer proofs (`offerProofs` of `poi-trust.json`, 132 vectors; 14.7), without a deviation: 23 taken, at the edges of time, with offers of ad hoc
@@ -2682,8 +2700,11 @@ Probed with the vectors of D84 (2026-12-30), in both alike: `https://user@mirror
 
 **Decided** (Achim, 2026-12-30): refused ([D87](#d87-trust-anchor-url-user)). 8.6 does not name it yet.
 
-Still open: both take `256.1.1.1` and `192.0.2.01` for host names, which are no IPv4 addresses, and which a
-browser refuses or reads as `192.0.2.1`. No vector holds them until it is decided.
+Both took `256.1.1.1` and `192.0.2.01` for host names as well, which are no IPv4 addresses, and which a browser refuses or reads as `192.0.2.1`. **Decided** (Achim, 2026-12-31): refused
+([D90](#d90-trust-anchor-host-ipv4)). 8.6 does not name it yet.
+
+Still open, and held by no vector: an IPv4 address with a dot at its end, `192.0.2.1.`, which a browser reads as `192.0.2.1`; `mirror.0x`, a last label of `0x` without a digit, which a browser
+refuses; and a leading zero in the IPv4 address ending an IPv6 one, `[::ffff:192.0.2.01]`, which a browser refuses. WWCP_POI.TS takes all three; WWCP_POI3 was not asked.
 
 ## The findings of csharp-review and their vectors
 

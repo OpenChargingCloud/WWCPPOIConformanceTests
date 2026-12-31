@@ -1400,6 +1400,12 @@ function signedHistories() {
              [ 'port-empty',                     'with a colon and no port',                          'https://alpha.example:/RNs/rn1',        'must name a valid host and, if any, a port from 1 to 65535!' ],
              [ 'ipv6-zone',                      'at an IPv6 address with a zone',                    'https://[fe80::1%25eth0]/RNs/rn1',      'must name a valid host and, if any, a port from 1 to 65535!' ] ])
         urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}, which its trust anchor would not take.`, [ url ], `The URL '${url}' of ${OWN} ${reason}`, { written: true });
+    // A host whose last label is a number, but no IPv4 address as one is written (O17, decided by Achim on 2026-12-31).
+    for (const [ id, description, host ] of [
+             [ 'host-ipv4-256',          'at the host 256.1.1.1, which is no IPv4 address',                            '256.1.1.1'  ],
+             [ 'host-ipv4-leading-zero', 'at the host 192.0.2.01, an IPv4 address with a leading zero',                '192.0.2.01' ] ])
+        urlsRefused(`urls-${id}`, `urls-${id}`, `A roaming network names a URL ${description}: its trust anchor would not take it.`, [ `https://${host}/RNs/rn1` ],
+                    `The URL 'https://${host}/RNs/rn1' of ${OWN} must name a valid host and, if any, a port from 1 to 65535!`, { written: true, ...deviation('trust-anchor-host-ipv4') });
     urlsRefused('urls-identification-broken-escape', 'urls-identification-broken-escape', 'A roaming network names a URL with a percent sign behind its identification.', [ `${A_URL}%` ],
                 `The URL '${A_URL}%' of ${OWN} is not the one of a roaming network, ~/RNs/{RN_Id}, without a query, a fragment or a trailing slash!`, { written: true });
 

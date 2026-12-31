@@ -69,6 +69,7 @@ export const DEVIATIONS = {
     'archive-redaction-again':               { implementations: [ CSHARP ],             anchor: 'd83-archive-redaction-again' },
     'publication-id-control':                { implementations: [ TYPESCRIPT ], anchor: 'd89-publication-id-control' },
     'trust-anchor-url-user':                 { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd87-trust-anchor-url-user' },
+    'trust-anchor-host-ipv4':                { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd90-trust-anchor-host-ipv4' },
 };
 
 export function fail(message) {
