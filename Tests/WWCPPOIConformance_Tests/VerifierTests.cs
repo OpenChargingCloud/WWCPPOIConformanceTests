@@ -247,6 +247,7 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                                          Time(request["chargingStarted"]), Given(request["startDocumentSHA256"], "start document"), out var r, out error,
                                                          PolicyOf(Check["policy"]), PublicationPolicy: PublicationPolicyOf(Check["policy"]),
                                                          ConsentPolicy: ConsentPolicyOf(Check["policy"])), r, error);
+                    VectorFiles.AssertDiagnosis(Check, result.Diagnostics);
                     return new JObject(new JProperty("signatures",              result.Signatures),
                                        new JProperty("agreement",               result.Agreement),
                                        new JProperty("applicability",           result.Applicability),

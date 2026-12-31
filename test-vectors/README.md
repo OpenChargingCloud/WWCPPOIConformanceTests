@@ -167,6 +167,9 @@ calculates both and stops where a vector claims otherwise, so a refusal cannot b
   text of each implementation by its name, `wwcp-poi3` and `wwcp-poi.ts`. A harness takes the text of its own
   implementation from `reasons`, else `reason`, and expects it in the message of the refusal as written: ordinal, case
   and all. The differences are listed in `docs/implementation-deviations.md`, O6.
+- `diagnosis` / `diagnoses`: of an accepted `sessionPrice` vector whose price does not hold, or only in part, what the diagnostics beside its
+  verdicts say, as `reason` / `reasons` of a refusal: a price is judged, not refused, and many causes give one verdict. Optional; a harness may
+  pass over it, and does of a vector it deviates in (`knownDeviations`).
 - `notApplicable`: implementations the vector does not apply to; their harness skips it.
 - `requires`: capabilities an implementation needs to run the vector: `signing` (the C# implementation signs,
   the TypeScript port only verifies), `evidenceChain` and `trustedArchive` (long-term checkpoint evidence chains and

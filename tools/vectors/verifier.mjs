@@ -25,6 +25,7 @@ import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs'
 import { buildCertificateChains } from './certificate-chains.mjs';
 import { REFUSED_METER_KEYS_FILE, refusedMeterKeyDocument, refusedMeterKeyVectors } from './meter-keys.mjs';
 import { PRICE_PUBLICATION_FILE, pricePublicationDocument, pricePublicationVectors } from './price-publications.mjs';
+import { SESSION_PRICE_FILE, furtherKeys, sessionPriceDocument, sessionPriceVectors } from './session-prices.mjs';
 import { HISTORICAL_EVIDENCE_FILE, historicalEvidenceDocuments, historicalEvidenceVectors } from './historical-evidence.mjs';
 import {
     attestationSignatureInput, certificateSignatureInput, checkpointAsSigned, checkpointIdOf,
@@ -490,10 +491,10 @@ function ownPriceSessions() {
     };
 
     /** The proof of the station with the key of the CPO, its commit, attestations and checkpoint, naming the statements. */
-    const publication = (key, statements, meterKey) => {
+    const publication = (key, statements, meterKey, further = []) => {
 
         const proof    = copyOf(baseProof);
-        proof.roamingNetwork.chargingStationOperators[0].signingKeys = [ key.json ];
+        proof.roamingNetwork.chargingStationOperators[0].signingKeys = [ key.json, ...further.map(item => item.json) ];
         if (meterKey !== undefined)
             for (const energyMeter of all(proof.roamingNetwork, value => value.serialNumber === SERIAL))
                 energyMeter.publicKeys = [ meterKey ];
@@ -529,7 +530,7 @@ function ownPriceSessions() {
     };
 
     /** A session with the price evidence of a case, its readings given (the anchor) or signed anew with the rate given. */
-    const made = ({ usages, statements: editStatements, agreement: editAgreement, missingAgreement = false, rate = '35', missingProof = false, tamperedProof = false, fork = false, consentReceipt } = {},
+    const made = ({ usages, statements: editStatements, agreement: editAgreement, missingAgreement = false, rate = '35', missingProof = false, tamperedProof = false, fork = false, consentReceipt, further } = {},
                   readings) => {
 
         const key        = cpoKey(usages);
@@ -537,7 +538,7 @@ function ownPriceSessions() {
         const end        = readings?.end   ?? reading(original.ocmfEnd,   rate);
         const meterKey   = readings === undefined ? { '@id': sha256(Buffer.from(meterSPKI, 'base64')), key: meterSPKI } : undefined;
         const statements = editStatements === undefined ? [ price(key) ] : editStatements([ price(key) ], key);
-        const published  = publication(key, statements, meterKey);
+        const published  = publication(key, statements, meterKey, further);
         const selected   = statements[0];
         const checkpoint = published.checkpoints[0].checkpoint;
 
@@ -808,6 +809,9 @@ function ownPriceSessions() {
     const published = parseRaw(readChargy('POIPublication/session-before-start.chargy')).poiEvidence.priceEvidence;
     documents[PRICE_PUBLICATION_FILE] = pricePublicationDocument({ evidence: published, policy: JSON.parse(readChargy('POIPublication/witness-policy.json')), start: JSON.parse(readChargy('POIPublication/provenance.json')).chargingStarted });
 
+    // Session price evidence and agreements (14.4, 14.5): session-with-price.chargy, its station proof giving further keys of the CPO.
+    documents[SESSION_PRICE_FILE] = sessionPriceDocument({ evidence: made({ further: furtherKeys(iso(START)) }).poiEvidence.priceEvidence, start: iso(START), evaluatedAt: provenance.evaluatedAt });
+
     // Made here alone, of no fixture (P2): policy-transition.json of POITrustTransitions, its next operator given customData
     // of nested arrays of zeros, both quorums signing it again (Ed25519 of the seeds 41/43 and 51/53, as the run signed it,
     // anchored first: signing the transition again gives its signatures). Within 2 MiB canonically, it exceeds 2,097,152
@@ -839,7 +843,7 @@ function ownPriceSessions() {
 }
 
 /** The documents made here written compactly, as their canonical JSON and a final newline: indented, they would be large. */
-const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, PRICE_PUBLICATION_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
+const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, PRICE_PUBLICATION_FILE, SESSION_PRICE_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
 
 function buildMeterKeyVectors(archivedOriginal) {
 
@@ -1355,6 +1359,7 @@ const OWN_SAYS = {
     'meter-certificate-chains.json': 'X.509 certificate chains of the P-256 key of the meter of the session by the rules of section 14.1: at most 4 certificates, each once, v3, one signature algorithm, no extension twice or critical unevaluated, pathLenConstraint, no end-entity CA, anyExtendedKeyUsage, SHA-2/EdDSA/ML-DSA signatures by accepted keys (Ed25519, P-256, P-384, RSA-2048, RSA-1024, ML-DSA-65)',
     'historical-meter-evidence.json': 'The evidence of `POIHistory` changed, checkpoints signed again: what a reader and a verifier refuse of historical meter evidence, and what they take beside it (section 14.2)',
     'witness-publications.json':     'Witness publication policies, price publication receipts and the evidence of `POIPublication` with receipts signed again: what a policy and a receipt are refused for, and which receipts count (section 14.6)',
+    'session-price-evidences.json':  'The price evidence of `session-with-price.chargy`, its station giving further keys of the operator, one change each: what evidence is refused for as it is read, and what its price statements, its agreement, its price and its publication fail for (sections 14.4 and 14.5)',
     'refused-meter-keys.json':       'The station proof of the session, its meter given many keys at once, one named by a request: malformed, unsupported or wrongly identified ones, their certificate chains, and those a verifier takes beside them (section 14.1)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
@@ -2307,6 +2312,15 @@ function verifierVectors() {
                     'valid invalid invalid missing not-proven', null, { request: { meterSerialNumber: 'CHARGY-POI-METER-002' } });
         priceVector('sessionPrice-other-start-document', 'POIPrices', PRICE, 'The price of session-with-price.chargy, with the SHA-256 of its end reading as the start document: the agreement binds the start, so neither it nor the price holds.',
                     'valid invalid invalid missing not-proven', null, { request: { startDocumentSHA256: sha256(utf8(at(`POIPrices/${PRICE}`, '/ocmfEnd'))) } });
+
+        // What evidence is refused for as it is read, and what each of its verdicts fails for.
+        sessionPriceVectors({ accept, refuse, ref, at, basis, evidence: at(SESSION_PRICE_FILE, '/evidences/valid'), start: provenance('POIPrices').chargingStarted, evaluatedAt: provenance('POIPrices').evaluatedAt,
+                              sessionCase: (evidence) => ({ ...control, evidence }),
+                              result:      (verdicts, selected) => {
+                                  const [ signatures, agreement, applicability, publication ] = verdicts.split(' ');
+                                  return { signatures, agreement, applicability, publication, publicationBeforeStart: 'not-proven', customerConsent: 'not-proven', witnessedBy: [], selected,
+                                           organizations: selected === null ? null : [], requiredPublicationIncomplete: false };
+                              } });
     }
 
     // ---- Trust transitions: the counterexamples of POITrustTransitions against the transitions they change, a transition

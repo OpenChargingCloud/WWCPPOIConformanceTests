@@ -23,7 +23,7 @@ import { ChargingStationProof, CustomerConsentReceipt, historicalOperatorContext
          verifyCustomerConsentReceipt, verifyHistoricalMeterEvidence, verifyMeterKey, assessSessionPriceEvidence, VerifiedTrustTransition,
          type CustomerConsentPolicy, type HistoricalMeterPolicy, type JSONObject, type JSONValue, type MeasurementKeySource, type WitnessPublicationPolicy } from '../../../libs/WWCP_POI.TS/src/index.ts';
 
-import { assertLoaded, type Applicability } from './vectors.ts';
+import { assertDiagnosis, assertLoaded, type Applicability } from './vectors.ts';
 
 
 // ---- poi-verifier.json: the verifier extensions of WWCP_POI.TS 0.2.0, of the fixtures of ChargyWebApp ---------------
@@ -95,6 +95,9 @@ export interface VerifierCase {
     readonly offer?:           ChargyRef;
     readonly provider?:        ChargyRef;
     readonly receipt?:         ChargyRef;
+    /** What the diagnostics of a price judged name, as both implementations word it, or each. */
+    readonly diagnosis?:       string;
+    readonly diagnoses?:       Readonly<Record<string, string>>;
 }
 
 export interface VerifierVector extends Applicability, VerifierCase {
@@ -246,6 +249,7 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
                                evseId: given(request.evseId, 'EVSE'), meterSerialNumber: given(request.meterSerialNumber, 'serial number'),
                                chargingStarted: time(request.chargingStarted), startDocumentSHA256: given(request.startDocumentSHA256, 'start document') },
                                policyOf(check.policy));
+            assertDiagnosis(check, result.diagnostics);
             return { signatures: result.signatures, agreement: result.agreement, applicability: result.applicability, publication: result.publication,
                      publicationBeforeStart: result.publicationBeforeStart, customerConsent: result.customerConsent, witnessedBy: [ ...result.witnessedBy ],
                      selected: result.selected === undefined ? null : { digest: result.selected.digest, algorithm: String(result.selected.statement['algorithm']),

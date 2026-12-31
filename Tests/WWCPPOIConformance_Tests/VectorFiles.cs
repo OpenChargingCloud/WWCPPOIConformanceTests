@@ -206,6 +206,23 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
         }
 
+        /// <summary>
+        /// What fails is not always refused: a price is judged, and the diagnostics say why. Where a vector names what they
+        /// say, its `diagnosis` or that of its `diagnoses` of this implementation, one of them says it, as written - so that
+        /// a verdict is the one of what the vector is about. Of a known deviation nothing is asked: it is pinned by its verdict.
+        /// </summary>
+        public static void AssertDiagnosis(JObject Vector, IEnumerable<String> Diagnostics)
+        {
+
+            if (!Deviates(Vector) &&
+                (Vector["diagnoses"]?[ImplementationName] ?? Vector["diagnosis"])?.Value<String>() is String diagnosis &&
+                !Diagnostics.Any(diagnostic => diagnostic.Contains(diagnosis, StringComparison.Ordinal)))
+            {
+                throw new VerifierTests.VerifierRefusal($"{Vector["id"]}: judged, but not for what it is about, '{diagnosis}': '{String.Join("', '", Diagnostics)}'");
+            }
+
+        }
+
         public static String[] Strings(JObject Vector, String Name)
 
             => Vector[Name] is JArray array

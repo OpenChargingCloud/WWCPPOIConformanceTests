@@ -142,6 +142,10 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   `chargy/POIPrices/witness-publications.json`, policies, receipts and evidences by name, the receipts signed with seeds 181 (the
   witness of the run) and 185. A policy is refused as the `publicationPolicy` of a `sessionPrice`; what a policy, a receipt and a verdict
   give is calculated by the module itself (`policyControl`, `receiptControl`, `verdictControl`).
+- **Session price evidence and agreements** (`tools/vectors/session-prices.mjs`, 14.4 and 14.5, vectors `sessionPrice-refused-*`, `-statement-*`,
+  `-agreement-*`, `-key-*`, `-rates-*` and `-publication-*` of `poi-verifier.json`): their documents are `chargy/POIPrices/session-price-evidences.json`,
+  one evidence each. A price that does not hold is judged, not refused: such a vector is `accepted`, its verdict the `result`, and names what the
+  diagnostics say as `diagnosis` / `diagnoses`, which both harnesses here compare (that of WWCP_POI.TS passes over them), but not of a known deviation.
 - **Refusals of historical meter evidence** (`tools/vectors/historical-evidence.mjs`, 14.2, vectors `historical-*` of
   `poi-verifier.json`): their documents are `chargy/POIPrices/historical-meter-evidence.json`, one document of named
   evidences, the evidence of `POIHistory` changed and its checkpoints signed again. A `policy` may give `revocations`
@@ -197,10 +201,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 3523 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 3665 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 3479 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+TS 3621 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET

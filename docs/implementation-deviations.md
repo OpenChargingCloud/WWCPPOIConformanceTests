@@ -118,9 +118,10 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D93](#d93-evidence-record-epochs) | ✅ An evidence record of the source epoch 4294967297 is taken as one of the epoch 1, and so its target epoch: **fixed** in WWCP_POI `95731e9` | WWCP_POI3 | `lifecycle-evidence-refused-source-epoch-2-32-plus-1`, `-target-epoch-2-32-plus-2` | medium | new |
 | [D94](#d94-evidence-record-json-types) | ✅ An evidence record naming a number or a boolean for a text of a signature is taken; an object for a text, or an integer beyond 64 bits, throws: **fixed** in WWCP_POI `95731e9` | WWCP_POI3 | `lifecycle-evidence-refused-signature-algorithm-number`, `-signature-role-boolean`, `-signature-value-number`, `-signature-signer-number` and 8 more | low | new |
 | [D95](#d95-publication-policy-numbers) | A witness publication policy of a number beyond 64 bits throws instead of being refused | WWCP_POI3 | `publicationPolicy-refused-organizations-beyond-64-bit`, `-clock-error-beyond-64-bit` | low | new |
-| [D96](#d96-publication-times) | A time of a witness publication policy or a price publication receipt is taken without milliseconds or with an offset | WWCP_POI3 | `publicationPolicy-refused-notbefore-without-ms`, `-with-offset`, `-notafter-…`, `publicationReceipt-refused-observedat-…`, `-signedat-…` (8) | medium (interop) | new |
+| [D96](#d96-publication-times) | A time of a witness publication policy, a price publication receipt or a session price agreement is taken without milliseconds or with an offset | WWCP_POI3 | `publicationPolicy-refused-notbefore-without-ms`, `-with-offset`, `-notafter-…`, `publicationReceipt-refused-observedat-…`, `-signedat-…`, `sessionPrice-agreement-chargingstarted-…`, `-signedat-…` (12) | medium (interop) | new |
 | [D97](#d97-archive-redaction-of-the-network) | Redacting the roaming network itself, or its operator, gives the segment back with it, without a word | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-redact-network`, `-redact-network-operator` | medium (GDPR) | new |
 | [D98](#d98-evidence-record-checkpoint-twice) | An evidence record naming a checkpoint twice, with two sequences, throws or is taken | both | `lifecycle-evidence-refused-checkpoint-twice`, `-checkpoint-twice-apart` | medium | new, decided: [O18](#o18-evidence-record-checkpoint-twice) |
+| [D99](#d99-price-proof-signed-after-checkpoint) | A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published | WWCP_POI3 | `sessionPrice-publication-checkpoint-before-the-statement` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -166,10 +167,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3480 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3622 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 2 of D95, the 8 of D96, the 2 of D97 and the 2 of D98 (see
+- and both agree on every one of them but the 2 of D95, the 12 of D96, the 2 of D97, the 2 of D98 and the one of D99 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2226,11 +2227,12 @@ and [D94](#d94-evidence-record-json-types). WWCP_POI.TS refuses both: "The prope
 
 **Vectors:** of `poi-verifier.json`, `publicationPolicy-refused-notbefore-without-ms`, `-notbefore-with-offset`, `-notafter-without-ms`, `-notafter-with-offset`, and
 `publicationReceipt-refused-observedat-without-ms`, `-observedat-with-offset`, `-signedat-without-ms`, `-signedat-with-offset`: `2026-06-01T09:59:20Z` and `2026-06-01T09:59:20.000+00:00`, the
-receipts signed as they are written. SPECIFICATION.md 2, Written forms: "UTC to the millisecond, `yyyy-MM-ddTHH:mm:ss.fffZ`"; 14.6 shows its times so, but does not say again that no other form is taken.
+receipts signed as they are written; and `sessionPrice-agreement-chargingstarted-without-ms`, `-with-offset`, `-signedat-without-ms`, `-signedat-with-offset`: agreements whose
+price WWCP_POI3 binds and WWCP_POI.TS does not, though 14.4 refuses "timestamps not written as in 5.4". SPECIFICATION.md 2, Written forms: "UTC to the millisecond, `yyyy-MM-ddTHH:mm:ss.fffZ`"; 14.6 shows its times so, but does not say again that no other form is taken.
 
 **Where:** `SessionPriceAgreement.TryTimestamp` of WWCP_POI3 asks `DateTimeOffset.TryParse` alone, which takes many forms. WWCP_POI.TS reads every time with one function: "The timestamp
-'observedAt' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-06-01T09:59:20Z'!". The same function of WWCP_POI3 reads the times of session price agreements (14.5), trust transitions (13.3)
-and EV Taler settlement statements; read in the code, and held by no vector yet.
+'observedAt' must be written as yyyy-MM-ddTHH:mm:ss.fffZ, not '2026-06-01T09:59:20Z'!". The same function of WWCP_POI3 reads the times of trust transitions (13.3) and EV
+Taler settlement statements; read in the code, and held by no vector yet.
 
 **Why it matters:** medium (interop): a receipt that counts for one verifier is invalid for the other, so that the publication of a price is witnessed for one of them alone.
 
@@ -2257,6 +2259,18 @@ that the entries are in order; the one with the wrong sequence is the first, or 
 checkpoint once!", are a proposal: neither has any yet.
 
 **Why it matters:** medium: a record anybody may send ends one verifier in an exception, and the other says nothing of an entry that must be wrong.
+
+<a id="d99-price-proof-signed-after-checkpoint"></a>
+## D99. A price statement signed after the checkpoint naming it is proven by it
+
+**Vector:** `sessionPrice-publication-checkpoint-before-the-statement` of `poi-verifier.json`: the price evidence of a session, its checkpoint created 1 ms before its price statement was signed, both
+signatures and the Merkle inclusion right. SPECIFICATION.md 12.3: the tree of a checkpoint is the one of the price statements "signed before it (`signedAt` not after `createdAt`)", which a server
+checks; and of a proof, "then the statement was made before the checkpoint". That a verifier of a proof checks the times as well, 12.3 does not say in so many words.
+
+**Where:** `RoamingNetworkPriceStatementProof.Verify` of WWCP_POI3 compares the root alone, and `SessionPriceEvidence` adds nothing: `publication` is `valid`. WWCP_POI.TS: "The price statement was signed
+after the checkpoint naming it!", `invalid`. Of the proof of a status statement WWCP_POI3 checks it as well (`VerifiedStatusAvailability`, `status-avail-refuse-statement-signed-after-checkpoint`).
+
+**Why it matters:** low: such a checkpoint is one its own server should not have made. But it is evidence that contradicts itself, taken as proof of when a price was public.
 
 
 ## What both do alike
@@ -2507,6 +2521,9 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   and which receipts count for the price of a session, 35 cases: the organizations and not the keys, no witness that is a party of the price, the validity of a witness
   to its end excluded and of its key included, its clock error on both sides, the checkpoint, the network and the EVSE of the receipt; and price evidence of 65 receipts refused.
   An empty label in the host of a source, `prices..example`, both refuse, where 14.6 does not name it;
+- session price evidence and agreements (`poi-verifier.json`, 142 vectors but 4 of D96 and the one of D99; 14.4, 14.5): what evidence is refused for as it is
+  read, and the verdicts of price statements, agreements, their keys and what was compromised when, of the price selected, the
+  gross-rate profiles, and the publication, up to the line of checkpoints of an after-link - each for the cause its diagnostics name;
 - all 260 vectors of EV Taler (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
   no part of SPECIFICATION.md): 64 vectors of the amounts, calculated by the generator with fractions of integers and
   anchored on the EV Taler session of the frozen run - the gross rates of the simple profile, with VAT, not rounded, and
@@ -2851,6 +2868,15 @@ so one of two such entries is always wrong.
 
 Held by no vector either, as 14.13 says nothing of it: the `sequence` of an entry beyond 2^53 - 1, which WWCP_POI3 takes and WWCP_POI.TS refuses; and a `role` of U+0085 or U+FEFF alone, a space for
 .NET or for JavaScript, but not for both.
+
+<a id="o19-step-size-beyond-2-53"></a>
+### O19. A price in steps beyond 2^53 - 1
+
+Probed beside the vectors of 14.4 (2026-12-31): a price statement of energy in steps of 9007199254740993 (2^53 + 1) Wh. SPECIFICATION.md 14.4 asks of the gross-rate profiles "an integer `stepSize` ≥ `1`"
+and names no highest one. WWCP_POI3 reads it as an `Int64` and binds the price; WWCP_POI.TS asks for a safe integer, so the price is `unsupported`. Up to 2^53 - 1 both bind it
+(`sessionPrice-rates-step-size-2-53-1`), of 10^20 WWCP_POI3 takes no price statement at all.
+
+**Not decided**, and held by no vector. No tariff has such a step; a limit of 2^53 - 1, as 12.1 names one for a `sequence`, would settle it.
 
 ## The findings of csharp-review and their vectors
 

@@ -109,6 +109,17 @@ export function expectRefusal(run: () => unknown, vector: { readonly id: string,
 
 }
 
+/**
+ * What fails is not always refused: a price is judged, and the diagnostics say why. Where a vector names what they say,
+ * its `diagnosis` or that of its `diagnoses` of this implementation, one of them says it, as written - so that a verdict
+ * is the one of what the vector is about. Of a known deviation nothing is asked: it is pinned by its verdict.
+ */
+export function assertDiagnosis(vector: Applicability & { readonly diagnosis?: string | undefined, readonly diagnoses?: Readonly<Record<string, string>> | undefined }, diagnostics: readonly string[]): void {
+    const diagnosis = vector.diagnoses?.[IMPLEMENTATION_NAME] ?? vector.diagnosis;
+    if (diagnosis !== undefined && !deviates(vector) && !diagnostics.some(diagnostic => diagnostic.includes(diagnosis)))
+        throw new Error(`judged, but not for what it is about, '${diagnosis}': '${diagnostics.join("', '")}'`);
+}
+
 /** Why this harness skips a vector, or undefined when it runs it. */
 export function skipReason(vector: Applicability): string | undefined {
 
