@@ -520,7 +520,7 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
     unread('context-null',         'of the JSON-LD context null',                certificateOf({ '@context': null }));
     unread('operator-missing',     'names no roaming network operator',          certificateOf({ roamingNetworkOperatorId: undefined }));
     unread('operator-null',        'names the roaming network operator null',    certificateOf({ roamingNetworkOperatorId: null }));
-    unread('operator-empty',       'names a roaming network operator of an empty identification', certificateOf({ roamingNetworkOperatorId: '' }), { reason: by("Invalid 'roaming network operator identification'!", 'Valid attestations of trusted keys of 1 holder') });
+    unread('operator-empty',       'names a roaming network operator of an empty identification', certificateOf({ roamingNetworkOperatorId: '' }));
     unread('signing-key-missing',  'certifies no signing key',                   certificateOf({ signingKey: undefined }));
     unread('signing-key-null',     'certifies null',                             certificateOf({ signingKey: null }));
     unread('signing-key-id',       'names the signing key by its @id alone',     certificateOf({ signingKey: control.signingKey['@id'] }));
@@ -540,16 +540,15 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
     unread('property-unknown-not-signed', 'names a property POI does not know, signed without it: what is given is not what is signed', { ...control, colour: 'blue' });
 
     // Read as strictly as a key statement, decided on 2027-01-01: the whole proof is refused, also where enough others attest.
-    const STRICT = 'certificate-strict', COLOURED = { ...control.signingKey, colour: 'blue' };
-    unread('signing-key-property-unknown', 'certifies a key naming a property POI does not know, signed with it', certificateOf({ signingKey: COLOURED }), { deviates: STRICT });
-    unread('signing-key-property-unknown-not-signed', 'certifies a key naming a property POI does not know, signed without it', { ...control, signingKey: COLOURED },
-           { reason: by('A signing key certificate requires the signingKey it certifies!', 'Valid attestations of trusted keys of 1 holder') });
-    unread('operator-spaces',      'names the roaming network operator with a space at both ends, signed without them', { ...control, roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'certificate-strict' });
+    const COLOURED = { ...control.signingKey, colour: 'blue' };
+    unread('signing-key-property-unknown', 'certifies a key naming a property POI does not know, signed with it', certificateOf({ signingKey: COLOURED }));
+    unread('signing-key-property-unknown-not-signed', 'certifies a key naming a property POI does not know, signed without it', { ...control, signingKey: COLOURED });
+    unread('operator-spaces',      'names the roaming network operator with a space at both ends, signed without them', { ...control, roamingNetworkOperatorId: ' DE*RNO ' });
 
     const besides = (certificate) => withCertificates(all => [ ...all, certificate ]), third = certificateOf({ signingKey: another.json });
     vector('certificate-besides', 'accepted', 'The operator of the proof gives a third certificate, of another signing key of Beta, which attested nothing: the control of the one below.', basis, { proof: proofOf(besides(third)) });
     refused('certificate-besides-signing-key-property-unknown', 'The third certificate certifies a key naming a property POI does not know, signed without it: the proof is refused for it, though Alpha and Beta attest it with the two others.',
-            besides({ ...third, signingKey: { ...third.signingKey, colour: 'blue' } }), 'A signing key certificate requires the signingKey it certifies!', { deviates: STRICT });
+            besides({ ...third, signingKey: { ...third.signingKey, colour: 'blue' } }), 'A signing key certificate requires the signingKey it certifies!');
 
     /** A certificate that is read but does not hold counts for nothing: Alpha alone attests. */
     const counted = (name, how, certificate, more) => {

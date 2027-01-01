@@ -63,9 +63,7 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'key-statement-chain-case':              { implementations: [ TYPESCRIPT ],         anchor: 'd110-key-statement-chain-case' },
     'transition-operator-as-held':           { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd112-transition-operator-as-held' },
-    'certificate-strict':                    { implementations: [ TYPESCRIPT ],         anchor: 'd111-certificate-strict' },
 };
 
 export function fail(message) {
