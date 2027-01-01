@@ -37978,6 +37978,80 @@
     },
     {
       "expected": "refused",
+      "id": "trustTransition-refused-epoch-first-of-another-network",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition opening epoch 2, its first checkpoint one of another roaming network.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/epoch-first-of-another-network"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d102-first-checkpoint-of-another-network",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/transitions/epoch"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The next epoch must start from the exact deterministic genesis and final checkpoint",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/epochChange/firstCheckpoint",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
       "id": "trustTransition-refused-epoch-first-of-another-commit",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",

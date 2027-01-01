@@ -124,6 +124,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D99](#d99-price-proof-signed-after-checkpoint) | A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published | WWCP_POI3 | `sessionPrice-publication-checkpoint-before-the-statement` | low | new |
 | [D100](#d100-host-0x-or-ipv4-in-ipv6) | ✅ A host whose last label is `0x` alone, or an IPv6 address ending in an IPv4 address with a leading zero, is taken, in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI.TS `b0bfe25` | WWCP_POI.TS | `trust-anchor-url-host-last-label-0x`, `-last-label-0x-dot`, `-ipv6-ipv4-leading-zero`; `urls-host-last-label-0x`, `-host-ipv6-ipv4-leading-zero` | low | new |
 | [D101](#d101-trust-transition-checkpoints) | A trust transition whose `checkpoints` are no array is taken, as one without checkpoints | WWCP_POI3 | `trustTransition-refused-checkpoints-object`, `-checkpoints-null` | low | new |
+| [D102](#d102-first-checkpoint-of-another-network) | A trust transition opening an epoch whose first checkpoint names another roaming network is taken | both | `trustTransition-refused-epoch-first-of-another-network` | low | new, decided: [O20](#o20-first-checkpoint-of-another-network) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -169,10 +170,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3780 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3781 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D99 and the 2 of D101 (see
+- and both agree on every one of them but the one of D99 and the 2 of D101, and on that of D102 both are wrong (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2308,6 +2309,20 @@ be a JSON array!". An entry that is no object both refuse, and so an `epochChang
 
 **Why it matters:** low: both quorums signed it so, and no checkpoint is taken for verified. But a checkpoint that is given is not checked, without a word, and what one verifier takes the other refuses.
 
+<a id="d102-first-checkpoint-of-another-network"></a>
+## D102. The first checkpoint of an epoch change may name another roaming network
+
+**Vector:** `trustTransition-refused-epoch-first-of-another-network` of `poi-verifier.json`, against `trustTransition-taken-epoch`: the `firstCheckpoint` of its `epochChange` gives the
+`roamingNetworkId` `CHARGY-OTHER`, everything else as it must be, signed by both holders. Achim decided on 2027-01-01 that it is refused ([O20](#o20-first-checkpoint-of-another-network)); SPECIFICATION.md 13.3
+does not say it yet: `roamingNetworkId` is not among what it asks of the first checkpoint.
+
+**Where:** `VerifiedTrustTransition.TryVerify` of WWCP_POI3 compares the commit, revision, ETags, sequence, epoch and `previous` of the first checkpoint with what the final one gives, WWCP_POI.TS the same in
+`verifier/trustTransitions.ts` (`first.isOf(expected)` and the lines after it): neither its `roamingNetworkId`. The vector expects the sentence both say of the others, "The next epoch must start from the
+exact deterministic genesis and final checkpoint".
+
+**Why it matters:** low: its `commitId` is the genesis commit, which names the right network, and the quorum of the next operator signed it. But the checkpoint contradicts itself, and one of
+`checkpoints` naming another network is refused.
+
 
 ## What both do alike
 
@@ -2535,8 +2550,8 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   refused as the JSON text is read, in the words of WWCP_POI.TS, which WWCP_POI3 took in `07691c7`. And a calibration certificate of a charging station the generator signs, taken
   against QA giving EM-LAB its key, refused against QA without it, and against QA giving the station another serial
   number, or none ([D11](#d11-station-serial-number));
-- trust transitions as they are read and as they are verified (13.3, `trustTransition-refused-*` and `-taken-*` of `poi-verifier.json`, 150 vectors but the 2 of
-  [D101](#d101-trust-transition-checkpoints)): their properties, place in a chain, times and interval; what they continue; the operator before and the next one;
+- trust transitions as they are read and as they are verified (13.3, `trustTransition-refused-*` and `-taken-*` of `poi-verifier.json`, 151 vectors but the 2 of
+  [D101](#d101-trust-transition-checkpoints) and the one of [D102](#d102-first-checkpoint-of-another-network)): their properties, place in a chain, times and interval; what they continue; the operator before and the next one;
   no lower quorum and no holder split; their signatures one by one, those of keys the trust anchor does not name counted for nothing; the checkpoints they carry; and
   the next epoch they open, its final checkpoint, genesis commit and first checkpoint, also together with another policy;
 - all 112 vectors of the verifier extensions of WWCP_POI.TS 0.2.0 (`poi-verifier.json`, experimental), of the
@@ -2926,7 +2941,7 @@ next operator. **Both take it.** SPECIFICATION.md 13.3 lists what the first chec
 them, while a checkpoint of `checkpoints` of another network is refused by both ("Foreign or future checkpoint", `trustTransition-refused-checkpoints-of-another-network`). Its `commitId` is the genesis
 commit, which names the right network, so nothing of another one can be brought in this way; but the checkpoint contradicts itself.
 
-**Not decided**, and held by no vector. To name `roamingNetworkId` among what 13.3 asks of the first checkpoint would settle it.
+**Decided** (Achim, 2027-01-01): refused, `roamingNetworkId` being among what 13.3 asks of the first checkpoint ([D102](#d102-first-checkpoint-of-another-network)).
 
 Nor does 13.3 limit the `signatures` of a transition but by its 2 MiB: WWCP_POI.TS takes a configured number at most (`maxSignatures`), WWCP_POI3 as many as fit; held by no vector.
 

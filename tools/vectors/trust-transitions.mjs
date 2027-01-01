@@ -359,6 +359,7 @@ function scenario(vectors) {
     epoch('genesis-changed',           'its genesis commit naming another revision than it is identified by', one => { one.epochChange.genesis.revision = 1; }, [ '/epochChange/genesis/revision' ], 'is not the one of its content', { read: true });
 
     const link      = { epoch: 1, checkpointId: final['@id'], eTags: final.eTags };
+    begins('of-another-network',       'one of another roaming network',                            { roamingNetworkId: 'CHARGY-OTHER' },      BOTH,                  EXACT, { name: 'first-checkpoint-of-another-network' });
     begins('of-another-commit',        'one of another commit',                                     { commitId: sha256(utf8('trust-transitions, another commit')) }, BOTH, EXACT);
     begins('of-revision-1',            'of the revision 1',                                         { revision: 1 },                           BOTH,                  EXACT);
     begins('of-other-etags',           'of the ETags of another version',                           { eTags: otherTags },                      BOTH,                  EXACT);
