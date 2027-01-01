@@ -291,4 +291,4 @@ node tools/generate-test-vectors.mjs --mirror libs/WWCP_POI.TS/tests/vectors
 
 [GNU Affero General Public License v3.0](LICENSE), as WWCP_POI and WWCP_POI.TS.
 
-Copyright 2014-2026 GraphDefined GmbH
+Copyright 2014-2027 GraphDefined GmbH

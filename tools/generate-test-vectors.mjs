@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Copyright (c) 2014-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * Copyright (c) 2014-2027 GraphDefined GmbH <achim.friedland@graphdefined.com>
  * This file is part of WWCPPOIConformanceTests <https://github.com/OpenChargingCloud/WWCPPOIConformanceTests>
  *
  * Licensed under the Affero GPL license, Version 3.0 (the "License");
