@@ -287,7 +287,7 @@ function verdictRows(parts, evaluatedAt) {
     const alone = checkpoint(0, [ statement ], {}, [ 42 ]);
     publishedAs('checkpoint-without-quorum', 'its checkpoint signed by one of the two holders of the roaming network operator', [ proof(alone, [ statement ]) ], [ alone ], UNPUBLISHED, 'Historical checkpoint lacks the locally required RNO/witness quorum');
     const early = checkpoint(0, [ statement ], { createdAt: later(statement.signedAt, -1) });
-    publishedAs('checkpoint-before-the-statement', 'its checkpoint created 1 ms before its price statement was signed', [ proof(early, [ statement ]) ], [ early ], UNPUBLISHED, 'The price statement was signed after the checkpoint naming it!', { name: 'price-proof-signed-after-checkpoint' });
+    publishedAs('checkpoint-before-the-statement', 'its checkpoint created 1 ms before its price statement was signed', [ proof(early, [ statement ]) ], [ early ], UNPUBLISHED, 'The price statement was signed after the checkpoint naming it!');
     const fork = checkpoint(0, [ statement ], { createdAt: later(published.createdAt, 1000) });
     publishedAs('checkpoints-in-conflict', 'two checkpoints of one sequence given',                       [ ofOne ], [ published, fork ], UNPUBLISHED, 'Conflicting station/price checkpoint heads');
 

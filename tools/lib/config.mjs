@@ -64,9 +64,7 @@ export const CONTEXTS = {
  */
 export const DEVIATIONS = {
     'consent-receipt-null':                  { implementations: [ TYPESCRIPT ],         anchor: 'd103-consent-receipt-null' },
-    'first-checkpoint-of-another-network':   { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd102-first-checkpoint-of-another-network' },
-    'trust-transition-checkpoints-no-array': { implementations: [ CSHARP ],            anchor: 'd101-trust-transition-checkpoints' },
-    'price-proof-signed-after-checkpoint':   { implementations: [ CSHARP ],             anchor: 'd99-price-proof-signed-after-checkpoint' },
+    'first-checkpoint-of-another-network':   { implementations: [ TYPESCRIPT ],         anchor: 'd102-first-checkpoint-of-another-network' },
 };
 
 export function fail(message) {

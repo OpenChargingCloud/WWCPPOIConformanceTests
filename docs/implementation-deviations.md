@@ -121,10 +121,10 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D96](#d96-publication-times) | ✅ A time of a witness publication policy, a price publication receipt or a session price agreement is taken without milliseconds or with an offset: **fixed** in WWCP_POI `464e0a1` | WWCP_POI3 | `publicationPolicy-refused-notbefore-without-ms`, `-with-offset`, `-notafter-…`, `publicationReceipt-refused-observedat-…`, `-signedat-…`, `sessionPrice-agreement-chargingstarted-…`, `-signedat-…` (12) | medium (interop) | new |
 | [D97](#d97-archive-redaction-of-the-network) | ✅ Redacting the roaming network itself, or its operator, gives the segment back with it, without a word: **fixed** in WWCP_POI.TS `b0bfe25` | WWCP_POI.TS, WWCP_POI3 before | `lifecycle-archive-refused-redact-network`, `-redact-network-operator` | medium (GDPR) | new |
 | [D98](#d98-evidence-record-checkpoint-twice) | ✅ An evidence record naming a checkpoint twice, with two sequences, throws or is taken: **fixed** in WWCP_POI `6eb8473` and WWCP_POI.TS `b0bfe25` | both | `lifecycle-evidence-refused-checkpoint-twice`, `-checkpoint-twice-apart` | medium | new, decided: [O18](#o18-evidence-record-checkpoint-twice) |
-| [D99](#d99-price-proof-signed-after-checkpoint) | A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published | WWCP_POI3 | `sessionPrice-publication-checkpoint-before-the-statement` | low | new |
+| [D99](#d99-price-proof-signed-after-checkpoint) | ✅ A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published: **fixed** in WWCP_POI `a5da46b` | WWCP_POI3 | `sessionPrice-publication-checkpoint-before-the-statement` | low | new |
 | [D100](#d100-host-0x-or-ipv4-in-ipv6) | ✅ A host whose last label is `0x` alone, or an IPv6 address ending in an IPv4 address with a leading zero, is taken, in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI.TS `b0bfe25` | WWCP_POI.TS | `trust-anchor-url-host-last-label-0x`, `-last-label-0x-dot`, `-ipv6-ipv4-leading-zero`; `urls-host-last-label-0x`, `-host-ipv6-ipv4-leading-zero` | low | new |
-| [D101](#d101-trust-transition-checkpoints) | A trust transition whose `checkpoints` are no array is taken, as one without checkpoints | WWCP_POI3 | `trustTransition-refused-checkpoints-object`, `-checkpoints-null` | low | new |
-| [D102](#d102-first-checkpoint-of-another-network) | A trust transition opening an epoch whose first checkpoint names another roaming network is taken | both | `trustTransition-refused-epoch-first-of-another-network` | low | new, decided: [O20](#o20-first-checkpoint-of-another-network) |
+| [D101](#d101-trust-transition-checkpoints) | ✅ A trust transition whose `checkpoints` are no array is taken, as one without checkpoints: **fixed** in WWCP_POI `a5da46b` | WWCP_POI3 | `trustTransition-refused-checkpoints-object`, `-checkpoints-null` | low | new |
+| [D102](#d102-first-checkpoint-of-another-network) | A trust transition opening an epoch whose first checkpoint names another roaming network is taken: fixed in WWCP_POI `a5da46b` | WWCP_POI.TS, WWCP_POI3 before | `trustTransition-refused-epoch-first-of-another-network` | low | new, decided: [O20](#o20-first-checkpoint-of-another-network) |
 | [D103](#d103-consent-receipt-null) | A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid` | WWCP_POI.TS | `customerConsentVerification-fails-null`, `consent-session-receipt-null` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
@@ -174,7 +174,7 @@ the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWC
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4015 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D99, the 2 of D101 and the 2 of D103, and on that of D102 both are wrong (see
+- and both agree on every one of them but the one of D102 and the 2 of D103 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2284,6 +2284,8 @@ after the checkpoint naming it!", `invalid`. Of the proof of a status statement 
 
 **Why it matters:** low: such a checkpoint is one its own server should not have made. But it is evidence that contradicts itself, taken as proof of when a price was public.
 
+**Fixed** in WWCP_POI `a5da46b`, in the words of WWCP_POI.TS, and of the proof of a status statement as well; 12.3 and 12.6 say it since.
+
 <a id="d100-host-0x-or-ipv4-in-ipv6"></a>
 ## D100. A host ending in `0x` alone, or in an IPv4 address with a leading zero inside an IPv6 one, is taken
 
@@ -2310,19 +2312,23 @@ be a JSON array!". An entry that is no object both refuse, and so an `epochChang
 
 **Why it matters:** low: both quorums signed it so, and no checkpoint is taken for verified. But a checkpoint that is given is not checked, without a word, and what one verifier takes the other refuses.
 
+**Fixed** in WWCP_POI `a5da46b`, in the words of WWCP_POI.TS; 13.3 says it since.
+
 <a id="d102-first-checkpoint-of-another-network"></a>
 ## D102. The first checkpoint of an epoch change may name another roaming network
 
 **Vector:** `trustTransition-refused-epoch-first-of-another-network` of `poi-verifier.json`, against `trustTransition-taken-epoch`: the `firstCheckpoint` of its `epochChange` gives the
 `roamingNetworkId` `CHARGY-OTHER`, everything else as it must be, signed by both holders. Achim decided on 2027-01-01 that it is refused ([O20](#o20-first-checkpoint-of-another-network)); SPECIFICATION.md 13.3
-does not say it yet: `roamingNetworkId` is not among what it asks of the first checkpoint.
+says it since WWCP_POI `a5da46b`: `roamingNetworkId == basis.roamingNetworkId`.
 
 **Where:** `VerifiedTrustTransition.TryVerify` of WWCP_POI3 compares the commit, revision, ETags, sequence, epoch and `previous` of the first checkpoint with what the final one gives, WWCP_POI.TS the same in
-`verifier/trustTransitions.ts` (`first.isOf(expected)` and the lines after it): neither its `roamingNetworkId`. The vector expects the sentence both say of the others, "The next epoch must start from the
+`verifier/trustTransitions.ts` (`first.isOf(expected)` and the lines after it): neither compared its `roamingNetworkId`. The vector expects the sentence both say of the others, "The next epoch must start from the
 exact deterministic genesis and final checkpoint".
 
 **Why it matters:** low: its `commitId` is the genesis commit, which names the right network, and the quorum of the next operator signed it. But the checkpoint contradicts itself, and one of
 `checkpoints` naming another network is refused.
+
+**Fixed** in WWCP_POI `a5da46b`; open in WWCP_POI.TS.
 
 <a id="d103-consent-receipt-null"></a>
 ## D103. A `null` instead of a customer consent receipt is no receipt given
@@ -2562,8 +2568,8 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   refused as the JSON text is read, in the words of WWCP_POI.TS, which WWCP_POI3 took in `07691c7`. And a calibration certificate of a charging station the generator signs, taken
   against QA giving EM-LAB its key, refused against QA without it, and against QA giving the station another serial
   number, or none ([D11](#d11-station-serial-number));
-- trust transitions as they are read and as they are verified (13.3, `trustTransition-refused-*` and `-taken-*` of `poi-verifier.json`, 151 vectors but the 2 of
-  [D101](#d101-trust-transition-checkpoints) and the one of [D102](#d102-first-checkpoint-of-another-network)): their properties, place in a chain, times and interval; what they continue; the operator before and the next one;
+- trust transitions as they are read and as they are verified (13.3, `trustTransition-refused-*` and `-taken-*` of `poi-verifier.json`, 151 vectors but the one
+  of [D102](#d102-first-checkpoint-of-another-network)): their properties, place in a chain, times and interval; what they continue; the operator before and the next one;
   no lower quorum and no holder split; their signatures one by one, those of keys the trust anchor does not name counted for nothing; the checkpoints they carry; and
   the next epoch they open, its final checkpoint, genesis commit and first checkpoint, also together with another policy;
 - customer consent receipts (14.9, `customerConsentReceipt-*`, `customerConsentVerification-*` and `consentPolicy-refused-*` of `poi-verifier.json`, 234 vectors more but the 2 of
@@ -2592,7 +2598,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   and which receipts count for the price of a session, 35 cases: the organizations and not the keys, no witness that is a party of the price, the validity of a witness
   to its end excluded and of its key included, its clock error on both sides, the checkpoint, the network and the EVSE of the receipt; and price evidence of 65 receipts refused.
   An empty label in the host of a source, `prices..example`, both refuse, where 14.6 does not name it;
-- session price evidence and agreements (`poi-verifier.json`, 142 vectors but the one of D99; 14.4, 14.5): what evidence is refused for as it is
+- session price evidence and agreements (`poi-verifier.json`, 142 vectors; 14.4, 14.5): what evidence is refused for as it is
   read, and the verdicts of price statements, agreements, their keys and what was compromised when, of the price selected, the
   gross-rate profiles, and the publication, up to the line of checkpoints of an after-link - each for the cause its diagnostics name;
 - all 260 vectors of EV Taler (`poi-evtaler.json`; `concepts/EVTaler.md` of WWCP_POI, sections 5 to 9 and open point 3,
@@ -2957,7 +2963,7 @@ next operator. **Both take it.** SPECIFICATION.md 13.3 lists what the first chec
 them, while a checkpoint of `checkpoints` of another network is refused by both ("Foreign or future checkpoint", `trustTransition-refused-checkpoints-of-another-network`). Its `commitId` is the genesis
 commit, which names the right network, so nothing of another one can be brought in this way; but the checkpoint contradicts itself.
 
-**Decided** (Achim, 2027-01-01): refused, `roamingNetworkId` being among what 13.3 asks of the first checkpoint ([D102](#d102-first-checkpoint-of-another-network)).
+**Decided** (Achim, 2027-01-01): refused, `roamingNetworkId` being among what 13.3 asks of the first checkpoint ([D102](#d102-first-checkpoint-of-another-network)), as it says since WWCP_POI `a5da46b`.
 
 Nor does 13.3 limit the `signatures` of a transition but by its 2 MiB: WWCP_POI.TS takes a configured number at most (`maxSignatures`), WWCP_POI3 as many as fit; held by no vector.
 

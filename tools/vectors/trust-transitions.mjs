@@ -321,8 +321,8 @@ function scenario(vectors) {
     taken('without-checkpoints',       'without checkpoints',                                       signedBy(without(POLICY, 'checkpoints'), SIGNERS));
     taken('no-checkpoint',             'its array of checkpoints empty',                            signedBy({ ...POLICY, checkpoints: [] }, SIGNERS));
     taken('with-a-checkpoint',         'carrying a checkpoint of epoch 1',                          signedBy({ ...POLICY, checkpoints: [ head ] }, SIGNERS));
-    checkpoints('object',              'giving its one checkpoint without an array',                head,                                      [ '' ],                'Transition checkpoints must be a JSON array', { name: 'trust-transition-checkpoints-no-array' });
-    checkpoints('null',                'giving null for its checkpoints',                           null,                                      [ '' ],                'Transition checkpoints must be a JSON array', { name: 'trust-transition-checkpoints-no-array' });
+    checkpoints('object',              'giving its one checkpoint without an array',                head,                                      [ '' ],                'Transition checkpoints must be a JSON array');
+    checkpoints('null',                'giving null for its checkpoints',                           null,                                      [ '' ],                'Transition checkpoints must be a JSON array');
     checkpoints('text',                'giving the identification of its checkpoint alone',         [ head['@id'] ],                           [ '/0' ],              by('A transition checkpoint must be a JSON object!', 'A checkpoint must be a JSON object!'));
     checkpoints('changed',             'its checkpoint naming another revision than it is identified by', [ { ...head, revision: 1 } ],        [ '/0/revision' ],     'is not the one of its content', { read: true });
     const headOf    = (more, seeds) => checkpointOf({ ...without(head, '@id', 'signatures'), ...more }, seeds);
@@ -541,7 +541,8 @@ function trustTransitionVectors({ accept, refuse, ref, basis, deviation, accepte
     quoted(SPEC, '- `signedAt` ≤ `acceptedAt` ≤ `validUntil`, `transition.sequence == sequence`, `transition.previous == previous`;', 'when a transition is accepted, 13.3');
     quoted(SPEC, 'hexadecimal digits for `sequence` > `0`. `signedAt` and `validUntil` are written as in 5.4, anything else is', 'how the times of a transition are written, 13.3');
     quoted(SPEC, '`basis.requiredConsensus`, and keys belonging to one holder entry of `basis.authorizedAnchor.holders`', 'that no quorum is reduced and no holder split, 13.3');
-    quoted(SPEC, '- **Checkpoints and epoch handoff:** each entry of `checkpoints` MUST belong to the current `epoch` and', 'the checkpoints of a transition, 13.3');
+    quoted(SPEC, '- **Checkpoints and epoch handoff:** `checkpoints` MAY be absent, anything else than an array, `null` included, MUST be', 'the checkpoints of a transition, 13.3');
+    quoted(SPEC, '`firstCheckpoint` MUST have `roamingNetworkId == basis.roamingNetworkId`, `sequence` `0`,', 'the roaming network of the first checkpoint of an epoch, 13.3');
     quoted(SPEC, '`keyStatementDigest` changes between `basis` and `next`, `firstCheckpoint.createdAt` MUST equal', 'when a policy and an epoch change at once, 13.3');
 
     const { rows, operators, anchors, policy } = made;

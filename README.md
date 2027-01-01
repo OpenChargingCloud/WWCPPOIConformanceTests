@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `6eb8473`, WWCP_POI.TS `b0bfe25`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `a5da46b`, WWCP_POI.TS `70e9f70`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 103 deviations found, 4 are open, D99 and D101 in WWCP_POI3, D103 in WWCP_POI.TS and D102 in both
+`82cc7c1`). Of the 103 deviations found, 2 are open, D102 and D103, both in WWCP_POI.TS
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -157,10 +157,10 @@ Their vectors hold both implementations to it - see
 | D96 | ✅ A witness publication policy, a price publication receipt or a session price agreement writing a time without milliseconds or with an offset is taken: **fixed** in WWCP_POI `464e0a1` (WWCP_POI3) |
 | D97 | ✅ Redacting the roaming network itself, or its operator, gives an archive segment back that still names it, without a word: **fixed** in WWCP_POI.TS `b0bfe25` (WWCP_POI.TS) |
 | D98 | ✅ An evidence record naming a checkpoint twice was taken by WWCP_POI.TS where the last entry was right, and threw in WWCP_POI3: **fixed** in WWCP_POI `6eb8473` and WWCP_POI.TS `b0bfe25` (both) |
-| D99 | A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published (WWCP_POI3) |
+| D99 | ✅ A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published: **fixed** in WWCP_POI `a5da46b` (WWCP_POI3) |
 | D100 | ✅ A host like `mirror.0x` or `[::ffff:192.0.2.01]` is taken in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI.TS `b0bfe25` (WWCP_POI.TS) |
-| D101 | A trust transition whose `checkpoints` are an object or null instead of an array is taken, as one without checkpoints (WWCP_POI3) |
-| D102 | A trust transition opening an epoch whose first checkpoint names another roaming network is taken (both) |
+| D101 | ✅ A trust transition whose `checkpoints` are an object or null instead of an array is taken, as one without checkpoints: **fixed** in WWCP_POI `a5da46b` (WWCP_POI3) |
+| D102 | A trust transition opening an epoch whose first checkpoint names another roaming network is taken: fixed in WWCP_POI `a5da46b` (WWCP_POI.TS, WWCP_POI3 before) |
 | D103 | A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid` (WWCP_POI.TS) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation

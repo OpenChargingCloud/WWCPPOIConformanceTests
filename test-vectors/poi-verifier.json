@@ -28282,11 +28282,7 @@
         },
         "organizations": [],
         "requiredPublicationIncomplete": false
-      },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d99-price-proof-signed-after-checkpoint"
+      }
     },
     {
       "expected": "accepted",
@@ -36502,10 +36498,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d101-trust-transition-checkpoints",
       "control": {
         "trust": {
           "anchor": {
@@ -36575,10 +36567,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d101-trust-transition-checkpoints",
       "control": {
         "trust": {
           "anchor": {
@@ -38009,7 +37997,6 @@
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
       "knownDeviations": [
-        "wwcp-poi3",
         "wwcp-poi.ts"
       ],
       "deviation": "docs/implementation-deviations.md#d102-first-checkpoint-of-another-network",
