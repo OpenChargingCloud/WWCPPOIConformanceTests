@@ -67,8 +67,8 @@ export const DEVIATIONS = {
     'key-statement-strict':                  { implementations: [ CSHARP ],             anchor: 'd108-key-statement-strict' },
     'proof-operator-signing-keys-both':      { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd109-proof-operator-signing-keys' },
     'proof-operator-signing-keys-typescript': { implementations: [ TYPESCRIPT ],        anchor: 'd109-proof-operator-signing-keys' },
-    'key-statement-written-otherwise':       { implementations: [ CSHARP ],             anchor: 'd105-key-statement-written-otherwise' },
-    'proof-operator-key-twice':              { implementations: [ CSHARP ],             anchor: 'd107-proof-operator-keys' },
+    'certificate-strict-typescript':         { implementations: [ TYPESCRIPT ],         anchor: 'd111-certificate-strict' },
+    'certificate-strict-both':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd111-certificate-strict' },
 };
 
 export function fail(message) {

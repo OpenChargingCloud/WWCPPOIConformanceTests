@@ -262,6 +262,8 @@ function verdictRows(parts, evaluatedAt) {
     rates('28-places',         'of 0.35 for energy, written with 28 decimal places',           [ { priceComponents: [ component('ENERGY', '0.3500000000000000000000000000', 1) ] } ],    BOUND, '0.3500000000000000000000000000');
     rates('restrictions-empty', 'of energy, its restrictions given and empty',                 [ { priceComponents: [ ENERGY ], restrictions: {} } ],                                    BOUND, '0.35');
     rates('step-size-2-53-1',  'of energy in steps of 2^53 - 1 Wh, the highest whole number every JSON reader holds', [ { priceComponents: [ component('ENERGY', '0.35', raw('9007199254740991')) ] } ], BOUND, '0.35');
+    rates('step-size-2-53',    'of energy in steps of 2^53 Wh, one more than the highest whole number every JSON reader holds', [ { priceComponents: [ component('ENERGY', '0.35', raw('9007199254740992')) ] } ], UNSUPPORTED);
+    rates('time-step-size-2-53', 'of time in steps of 2^53 s', [ { priceComponents: [ component('TIME', '6.00', raw('9007199254740992')) ] } ], UNSUPPORTED);
     rates('step-size-1-0',     'of energy in steps of 1.0 Wh, a number with decimal places',   [ { priceComponents: [ component('ENERGY', '0.35', raw('1.0')) ] } ],                     UNSUPPORTED);
     rates('two-elements',      'of energy in one element and of time in another',              [ { priceComponents: [ ENERGY ] }, { priceComponents: [ component('TIME', '6.00', 60) ] } ], UNSUPPORTED);
     rates('parking-time',      'of energy and of the time parked, which the profile does not know', [ { priceComponents: [ ENERGY, component('PARKING_TIME', '6.00', 60) ] } ],           UNSUPPORTED);
@@ -396,7 +398,7 @@ function ratesControl(elements) {
     for (const component of element.priceComponents) {
         const written = canonical(component.price);
         if (Object.keys(component).some(name => ![ 'type', 'price', 'stepSize' ].includes(name)) || ![ 'ENERGY', 'TIME', 'FLAT' ].includes(component.type) || component.type in found || written.startsWith('-') ||
-            (component.type === 'FLAT') !== (component.stepSize === undefined) || (component.type !== 'FLAT' && !/^[1-9][0-9]*$/u.test(canonical(component.stepSize))))
+            (component.type === 'FLAT') !== (component.stepSize === undefined) || (component.type !== 'FLAT' && (!/^[1-9][0-9]*$/u.test(canonical(component.stepSize)) || BigInt(canonical(component.stepSize)) > 9007199254740991n)))
             return undefined;
         found[component.type] = written;
     }
@@ -547,7 +549,7 @@ function sessionPriceVectors({ accept, refuse: refused, ref, at, basis, sessionC
     quoted(SPEC, 'MUST leave **1** candidate (`0` → `"missing"`, more than `1` → `"ambiguous"`). Without `agreement`,', 'how many prices are left, 14.5');
     quoted(SPEC, 'signed before it (`signedAt` not after `createdAt`), in the ordinal order of their entity types and', 'which price statements a checkpoint names, 12.3');
     quoted(SPEC, 'to `checkpoint` (each `sequence` + 1, `previousId` naming the one before, `revision` strictly increasing).', 'the line of checkpoints of an after-link, 14.5');
-    quoted(SPEC, '(`flatFee`) without `stepSize` (as a `FLAT` component has none), each of the three types at most once, and', 'the gross-rate profiles, 14.4');
+    quoted(SPEC, '`2^53 − 1`, the highest integer every JSON reader holds exactly, `FLAT` (`flatFee`) without `stepSize` (as a', 'the gross-rate profiles, 14.4');
 
     const B     = basis('Session-bound prices', 'SessionPriceEvidence.cs');
     const parts = scenario(evidence, start);

@@ -127,12 +127,13 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D102](#d102-first-checkpoint-of-another-network) | ✅ A trust transition opening an epoch whose first checkpoint names another roaming network is taken: **fixed** in WWCP_POI `a5da46b` and WWCP_POI.TS `6466929` | both | `trustTransition-refused-epoch-first-of-another-network` | low | new, decided: [O20](#o20-first-checkpoint-of-another-network) |
 | [D103](#d103-consent-receipt-null) | ✅ A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid`: **fixed** in WWCP_POI.TS `6466929` | WWCP_POI.TS | `customerConsentVerification-fails-null`, `consent-session-receipt-null` | low | new |
 | [D104](#d104-provider-keys) | ✅ An e-mobility provider given as JSON is taken with keys that the content of a roaming network refuses: **fixed** in WWCP_POI.TS `6466929` and WWCP_POI `63d8132` | both, each other ones | `consentProvider-refused-*` but `-signing-keys-object` (7) | low | new, decided: [O21](#o21-provider-keys) |
-| [D105](#d105-key-statement-written-otherwise) | A key statement or a certificate of a signing key given otherwise than it was signed is taken: its keys in another order, an identification as a number, a property nobody signed | WWCP_POI3 | `chain-statement-refused-network-number-signed-as-text`, `-operator-number-signed-as-text`, `-keys-out-of-order-signed-in-order`, `-property-unknown-not-signed`, `-key-property-unknown-not-signed`; `trust-certificate-property-unknown-not-signed`, `-signing-key-property-unknown-not-signed` | low | new |
+| [D105](#d105-key-statement-written-otherwise) | ✅ A key statement or a certificate of a signing key given otherwise than it was signed is taken: its keys in another order, an identification as a number, a property nobody signed: **fixed** in WWCP_POI `293e5fc` | WWCP_POI3 | `chain-statement-refused-network-number-signed-as-text`, `-operator-number-signed-as-text`, `-keys-out-of-order-signed-in-order`, `-property-unknown-not-signed`, `-key-property-unknown-not-signed`; `trust-certificate-property-unknown-not-signed`, `-signing-key-property-unknown-not-signed` | low | new |
 | [D106](#d106-key-statement-empty-id) | ✅ A key statement of a roaming network or an operator of an empty identification is taken: **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI.TS | `chain-statement-refused-network-empty`, `-operator-empty` | low | new |
-| [D107](#d107-proof-operator-keys) | The proof of a charging station is taken whose operator gives an identity key twice, or one naming an unknown property: the second **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI3 the first, WWCP_POI.TS the second before | `trust-identity-key-twice`, `trust-identity-key-property-unknown` | low | new |
+| [D107](#d107-proof-operator-keys) | ✅ The proof of a charging station is taken whose operator gives an identity key twice, or one naming an unknown property: **fixed** in WWCP_POI `293e5fc` and WWCP_POI.TS `c85fc3b` | WWCP_POI3 the first, WWCP_POI.TS the second | `trust-identity-key-twice`, `trust-identity-key-property-unknown` | low | new |
 | [D108](#d108-key-statement-strict) | A key statement is taken with a property in a signature or an identity key POI does not know, an identity key naming `usages`, or spaces around an identification: **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI3, WWCP_POI.TS before, each other ones | `chain-statement-refused-signature-property-unknown`, `-key-property-unknown`, `-key-of-usages`, `-network-spaces`, `-operator-spaces` | low | new, decided: [O22](#o22-key-statement-not-said) |
 | [D109](#d109-proof-operator-signing-keys) | The proof of a charging station is taken whose roaming network operator names `signingKeys` | both; WWCP_POI3 refuses malformed ones | `trust-operator-signing-keys`, `-signing-keys-empty`, `-signing-keys-null`, `-signing-keys-property-unknown` | low | new, decided: [O25](#o25-proof-operator-signing-keys) |
 | [D110](#d110-key-statement-chain-case) | A key statement is not followed whose roaming network or operator is that of the one before in another case | WWCP_POI.TS | `chain-network-case`, `chain-operator-case` | low | new, decided: [O23](#o23-key-statement-case) |
+| [D111](#d111-certificate-strict) | The proof of a charging station is taken with a certificate of a signing key naming a property POI does not know in its key, or spaces around the operator | the spaces both, the property WWCP_POI.TS | `trust-certificate-signing-key-property-unknown`, `-operator-spaces`, `-besides-signing-key-property-unknown` | low | new, decided: [O24](#o24-certificate-not-said) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -178,10 +179,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4357 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4363 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 7 of D105, one of D107, 4 of D108, the 4 of D109 and the 2 of D110 (see
+- and both agree on every one of them but 4 of D108, the 4 of D109, the 2 of D110 and the 3 of D111 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2393,7 +2394,7 @@ Signed as they are given, both refuse the number, the order and the property of 
 **Why it matters:** low: nothing that is not signed is trusted, as WWCP_POI3 drops it. But two readers disagree on the same bytes, and an app showing the JSON it was given shows what nobody signed. Within a version the
 comparison of its written form refuses each (section 2); these are read from a server (`GET ~/RNs/{RN_Id}/keyStatements`) and from proofs.
 
-**Fix:** refuse a property not known, an identification that is no text and keys out of their order, in the words of WWCP_POI.TS.
+**Fixed** in WWCP_POI `293e5fc`, which refuses each as it is read, in the words of WWCP_POI.TS, and a certificate certifying a key with an unknown property with the whole proof; SPECIFICATION.md 8.6 says so since.
 
 <a id="d106-key-statement-empty-id"></a>
 ## D106. A key statement of an empty roaming network or operator is taken
@@ -2421,7 +2422,7 @@ proof, which attests a root and is no version: held by no vector.
 
 **Why it matters:** low: the root of the proof is attested with it, and a version with such an operator is refused.
 
-**Fixed** in WWCP_POI.TS `c85fc3b`, its part; open in WWCP_POI3: the identity key given twice.
+**Fixed** in WWCP_POI.TS `c85fc3b` and in WWCP_POI `293e5fc`, each its part; 8.6 says so since.
 
 <a id="d108-key-statement-strict"></a>
 ## D108. A key statement is not read as strictly as the content of a roaming network
@@ -2442,7 +2443,7 @@ identityKeys of a key statement!", "A signature of a key statement must not name
 
 **Why it matters:** low: no key is trusted that would not be otherwise. But a version embedding such a key statement is refused, and the same statement given by a server is followed.
 
-**Fixed** in WWCP_POI.TS `c85fc3b`; open in WWCP_POI3: all but `-key-property-unknown`, which it refuses for its signature.
+**Fixed** in WWCP_POI.TS `c85fc3b`; open in WWCP_POI3: all but `-key-property-unknown`, which it refuses.
 
 <a id="d109-proof-operator-signing-keys"></a>
 ## D109. The roaming network operator of a proof may name `signingKeys`
@@ -2466,14 +2467,31 @@ character is one character, section 2) and `chain-operator-dash` (`DE-RNO` after
 
 **Why it matters:** low: nothing is trusted that should not be. But a key statement a version may hold is one WWCP_POI.TS does not follow, and an app would stay with the keys before it.
 
+<a id="d111-certificate-strict"></a>
+## D111. A certificate of a signing key is not read as strictly as a key statement
+
+**Vectors:** of `poi-trust.json`, against `trust-valid`, the last against `trust-certificate-besides`. Achim decided on 2027-01-01, in the session of WWCP_POI ([O24](#o24-certificate-not-said)), that a certificate is read as strictly as a key
+statement, and that the whole proof is refused for one that is not, also where enough other certificates hold; SPECIFICATION.md 8.6 says it of a property nobody signed, not yet of the others.
+
+| `trust-certificate-…` | Taken by |
+|---|---|
+| `-signing-key-property-unknown`: the key certified names `"colour": "blue"`, signed with it | WWCP_POI.TS |
+| `-operator-spaces`: of ` DE*RNO `, signed as `DE*RNO` | both |
+| `-besides-signing-key-property-unknown`: a third certificate, its key naming it, signed without it, beside the two that are needed | WWCP_POI.TS |
+
+**Where:** `SigningKeyCertificate.parse` of WWCP_POI.TS reads the key with `POIPublicKey.parse`, which does not look at what else it names; both trim the operator. Signed without the property, as the only certificate of Beta, it counts for nothing in
+WWCP_POI.TS, and the proof is refused for its quorum (`-signing-key-property-unknown-not-signed`).
+
+**Why it matters:** low: a key certified so is the one the identity key signed. But what one reader refuses the other takes.
+
 
 ## What both do alike
 
 Both implementations calculate, byte for byte, and take or refuse alike:
 
-- what a key statement is refused for (8.6, `chain-statement-*` of `poi-trust.json`, 111 vectors but the 5 of [D105](#d105-key-statement-written-otherwise) and 4 of [D108](#d108-key-statement-strict)): each property missing,
+- what a key statement is refused for (8.6, `chain-statement-*` of `poi-trust.json`, 111 vectors but 4 of [D108](#d108-key-statement-strict)): each property missing,
   null or written otherwise, its identity keys and signatures one by one, its validity at both edges, the algorithm, the Base64 and the content of a signature, and the validity of the key it names; and what the proof of a charging station
-  is refused for of its operator (`trust-operator-*`, `trust-statement-*`, `trust-identity-key-*`, `trust-certificate-*`, 73 vectors but the 2 of D105, one of [D107](#d107-proof-operator-keys) and the 4 of [D109](#d109-proof-operator-signing-keys)): no operator or key statement, identity
+  is refused for of its operator (`trust-operator-*`, `trust-statement-*`, `trust-identity-key-*`, `trust-certificate-*`, 77 vectors but the 4 of [D109](#d109-proof-operator-signing-keys) and the 3 of [D111](#d111-certificate-strict)): no operator or key statement, identity
   keys in the words of each fault, and a certificate as it is read, where one fault refuses the proof, and as it counts, where it leaves one holder of two;
 - what operational status statements are refused for (12.6, 14.11; `status-stmt-refuse-*`, `status-pit-refuse-*`, `status-avail-refuse-*` of `poi-status.json`, 145 vectors more with the `-taken-*`
   beside them, no deviation): the fields of a statement and its reservation missing, null or written otherwise (not each in each way), its key, algorithm and Base64, the chain of an entity, and of an availability audit
@@ -3086,7 +3104,8 @@ Probed beside the vectors of 14.4 (2026-12-31): a price statement of energy in s
 and names no highest one. WWCP_POI3 reads it as an `Int64` and binds the price; WWCP_POI.TS asks for a safe integer, so the price is `unsupported`. Up to 2^53 - 1 both bind it
 (`sessionPrice-rates-step-size-2-53-1`), of 10^20 WWCP_POI3 takes no price statement at all.
 
-**Not decided**, and held by no vector. No tariff has such a step; a limit of 2^53 - 1, as 12.1 names one for a `sequence`, would settle it.
+**Decided** (Achim, 2027-01-01, in the session of WWCP_POI): a step size is at most 2^53 - 1, and a price in larger ones is `unsupported`, as in WWCP_POI.TS; SPECIFICATION.md 14.4 and WWCP_POI3 say so since WWCP_POI `293e5fc`
+(`sessionPrice-rates-step-size-2-53`, `-time-step-size-2-53`).
 
 <a id="o20-first-checkpoint-of-another-network"></a>
 ### O20. The first checkpoint of an epoch change naming another roaming network
@@ -3148,7 +3167,9 @@ held by no vector.
 ### O24. What section 8.6 does not say of a certificate of a signing key
 
 Probed in a station proof (2027-01-01), beside [O22](#o22-key-statement-not-said), which is of key statements: a certificate whose `signingKey` names an unknown property, signed with it, counts in WWCP_POI.TS and for nothing in WWCP_POI3, which
-drops the property and finds the signature invalid; one of the operator ` DE*RNO `, signed as `DE*RNO`, counts in both. **Not decided**, and held by no vector.
+drops the property and finds the signature invalid; one of the operator ` DE*RNO `, signed as `DE*RNO`, counts in both.
+
+**Decided** (Achim, 2027-01-01, in the session of WWCP_POI): both are refused, and the whole proof with them: [D111](#d111-certificate-strict).
 
 <a id="o25-proof-operator-signing-keys"></a>
 ### O25. The operator of a proof naming `signingKeys`

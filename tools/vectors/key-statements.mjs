@@ -196,7 +196,7 @@ function readCertificate(certificate) {
 
     readId(certificate, 'roamingNetworkOperatorId', 'roaming network operator identification', 'The roaming network operator of a certificate');
 
-    if (!isBare(certificate.signingKey) || found(() => readKey(certificate.signingKey)) !== undefined)
+    if (!isBare(certificate.signingKey) || found(() => readKey(certificate.signingKey)) !== undefined || Object.keys(certificate.signingKey).some(property => !KEY.includes(property)))
         refuse('A signing key certificate requires the signingKey it certifies!');
 
     if (!isTime(certificate.signedAt))
@@ -223,7 +223,6 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
 
     const NONE    = 'None of the 1 key statements is signed by the trusted identity keys: ';
     const NO_KEY  = 'Invalid key in the identityKeys of a key statement!';
-    const WRITTEN = 'key-statement-written-otherwise';
     const AT      = '2026-10-21T00:00:00.000Z';
     const SIGNED  = '2026-10-17T00:00:00.000Z';
     const inOrder = (keys) => [ ...keys ].sort((left, right) => left['@id'] < right['@id'] ? -1 : 1);
@@ -280,11 +279,11 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
         ways(name, what, [
             [ 'missing',     'missing',          undefined ],
             [ 'null',        'null',             null ],
-            [ 'number',      'a number, signed so', 1,     { reason: by(`${NONE}The signature is invalid!`, `${what} must be a text!`) } ],
+            [ 'number',      'a number, signed so', 1 ],
             [ 'empty',       'an empty text',    '' ],
             [ 'white-space', 'a space, signed so', ' ' ],
         ], value => statementOf({ [property]: value }));
-        refused(`${name}-number-signed-as-text`, `${what} the number 1, signed as the text "1".`, { ...statementOf({ [property]: '1' }), [property]: 1 }, { deviates: WRITTEN });
+        refused(`${name}-number-signed-as-text`, `${what} the number 1, signed as the text "1".`, { ...statementOf({ [property]: '1' }), [property]: 1 });
     }
 
     ways('keys', 'The identity keys of a key statement', [
@@ -318,23 +317,19 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
     ], change => statementOf(withBeta(change)));
 
     refused('key-twice',         'A key statement giving the identity key of Beta twice.',                                       statementOf({ identityKeys: inOrder([ alpha.json, beta.json, beta.json ]) }));
-    refused('keys-out-of-order', 'The identity keys of a key statement not in the order of their @ids, signed so.',             statementOf({ identityKeys: inOrder([ alpha.json, beta.json ]).reverse() }),
-            { reason: by(`${NONE}The signature is invalid!`, 'The identity keys of a key statement are written in the order of their @ids!') });
+    refused('keys-out-of-order', 'The identity keys of a key statement not in the order of their @ids, signed so.',             statementOf({ identityKeys: inOrder([ alpha.json, beta.json ]).reverse() }));
     refused('keys-out-of-order-signed-in-order', 'The identity keys of a key statement not in the order of their @ids, what is signed naming them in their order: what is given is not what is signed.',
-            { ...statementOf(), identityKeys: inOrder([ alpha.json, beta.json ]).reverse() }, { deviates: WRITTEN });
+            { ...statementOf(), identityKeys: inOrder([ alpha.json, beta.json ]).reverse() });
 
     // What the statement or a key of it names besides is part of what is signed (8.6), whoever reads it.
     const coloured = (statement) => ({ ...statement, identityKeys: withBeta(key => ({ ...key, colour: 'blue' })).identityKeys });
 
-    refused('property-unknown',            'A key statement naming a property POI does not know, signed with it.', statementOf({ colour: 'blue' }),
-            { reason: by(`${NONE}The signature is invalid!`, "A key statement must not name the property 'colour'!") });
-    refused('property-unknown-not-signed', 'A key statement naming a property POI does not know, signed without it: what is given is not what is signed.', { ...statementOf(), colour: 'blue' }, { deviates: WRITTEN });
-    refused('key-property-unknown-not-signed', 'An identity key of a key statement naming a property POI does not know, signed without it.', coloured(statementOf()),
-            { deviates: WRITTEN });
+    refused('property-unknown',            'A key statement naming a property POI does not know, signed with it.', statementOf({ colour: 'blue' }));
+    refused('property-unknown-not-signed', 'A key statement naming a property POI does not know, signed without it: what is given is not what is signed.', { ...statementOf(), colour: 'blue' });
+    refused('key-property-unknown-not-signed', 'An identity key of a key statement naming a property POI does not know, signed without it.', coloured(statementOf()));
 
     // What 8.6 did not say, decided on 2027-01-01: read as strictly as the content of a roaming network.
-    refused('key-property-unknown',        'An identity key of a key statement naming a property POI does not know, signed with it.', ofBeta({ colour: 'blue' }),
-            { reason: by(`${NONE}The signature is invalid!`, NO_KEY) });
+    refused('key-property-unknown',        'An identity key of a key statement naming a property POI does not know, signed with it.', ofBeta({ colour: 'blue' }));
     refused('key-of-usages',               'An identity key of a key statement naming what it signs, which a signing key alone does.', ofBeta({ usages: [ 'party' ] }), { deviates: 'key-statement-strict' });
     refused('signature-property-unknown',  'A signature of a key statement naming a property POI does not know, which no signature covers.', signatureOf(signature => ({ ...signature, colour: 'blue' })),
             { deviates: 'key-statement-strict' });
@@ -439,7 +434,7 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
  * `vector` takes a station proof of trust.mjs, `proofOf(operator)` makes one of an operator, attested by both holders; `operator()` is the
  * operator of the control, `certificateOf(change, signed)` the certificate of the signing key of Beta, changed, and `attested(n)` the reason of too few holders.
  */
-export function operatorRefusals({ vector, proofOf, operator, certificateOf, attested, alpha, beta, alpha2, basis }) {
+export function operatorRefusals({ vector, proofOf, operator, certificateOf, attested, alpha, beta, alpha2, another, basis }) {
 
     const refused = (name, description, changed, reason, { deviates } = {}) =>
         vector(name, 'refused', description, basis, { proof: proofOf(changed), ...(typeof reason === 'object' ? { reasons: reason } : { reason }), ...(deviates === undefined ? {} : deviation(deviates)) });
@@ -488,7 +483,7 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
     keys('ends-before-it-begins', 'ending a millisecond before it begins',     key => ({ ...key, notBefore: '2026-01-01T00:00:00.001Z', notAfter: '2026-01-01T00:00:00.000Z' }));
 
     refused('identity-key-twice',     'The operator of the proof gives the identity key of Beta twice.', withKeys(identityKeys => [ ...identityKeys, identityKeys.find(key => key['@id'] === beta.id) ]),
-            'A key of the identity keys of the roaming network operator must not be given twice!', { deviates: 'proof-operator-key-twice' });
+            'A key of the identity keys of the roaming network operator must not be given twice!');
     refused('identity-key-property-unknown', 'An identity key of the operator of the proof names a property POI does not know.', withKeys(identityKeys => identityKeys.map(key => key['@id'] === beta.id ? { ...key, colour: 'blue' } : key)),
             `The public key '${beta.id}' must not name the property 'colour'!`);
 
@@ -542,9 +537,20 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
         unread(`${name}-empty`,    `gives an empty ${property}`,                 { ...control, [property]: '' });
         unread(`${name}-null`,     `gives null for its ${property}`,             { ...control, [property]: null });
     }
-    unread('property-unknown',     'names a property POI does not know, signed with it', certificateOf({ colour: 'blue' }),
-           { reason: by('Valid attestations of trusted keys of 1 holder', "A certificate of a signing key must not name the property 'colour'!") });
-    unread('property-unknown-not-signed', 'names a property POI does not know, signed without it: what is given is not what is signed', { ...control, colour: 'blue' }, { deviates: 'key-statement-written-otherwise' });
+    unread('property-unknown',     'names a property POI does not know, signed with it', certificateOf({ colour: 'blue' }));
+    unread('property-unknown-not-signed', 'names a property POI does not know, signed without it: what is given is not what is signed', { ...control, colour: 'blue' });
+
+    // Read as strictly as a key statement, decided on 2027-01-01: the whole proof is refused, also where enough others attest.
+    const STRICT = 'certificate-strict-typescript', COLOURED = { ...control.signingKey, colour: 'blue' };
+    unread('signing-key-property-unknown', 'certifies a key naming a property POI does not know, signed with it', certificateOf({ signingKey: COLOURED }), { deviates: STRICT });
+    unread('signing-key-property-unknown-not-signed', 'certifies a key naming a property POI does not know, signed without it', { ...control, signingKey: COLOURED },
+           { reason: by('A signing key certificate requires the signingKey it certifies!', 'Valid attestations of trusted keys of 1 holder') });
+    unread('operator-spaces',      'names the roaming network operator with a space at both ends, signed without them', { ...control, roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'certificate-strict-both' });
+
+    const besides = (certificate) => withCertificates(all => [ ...all, certificate ]), third = certificateOf({ signingKey: another.json });
+    vector('certificate-besides', 'accepted', 'The operator of the proof gives a third certificate, of another signing key of Beta, which attested nothing: the control of the one below.', basis, { proof: proofOf(besides(third)) });
+    refused('certificate-besides-signing-key-property-unknown', 'The third certificate certifies a key naming a property POI does not know, signed without it: the proof is refused for it, though Alpha and Beta attest it with the two others.',
+            besides({ ...third, signingKey: { ...third.signingKey, colour: 'blue' } }), 'A signing key certificate requires the signingKey it certifies!', { deviates: STRICT });
 
     /** A certificate that is read but does not hold counts for nothing: Alpha alone attests. */
     const counted = (name, how, certificate, more) => {
@@ -559,7 +565,6 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
     counted('value-of-another',      'gives the signature of the one of Alpha',     { ...control, value: operator().signingKeyCertificates[0].value });
     counted('signed-for-another-usage', 'certifies the usage `tariffs` besides, its signature the one without it', { ...control, signingKey: { ...control.signingKey, usages: [ 'party', 'tariffs' ] } });
     counted('by-a-key-not-given',    'is signed by an identity key neither the key statement nor the operator names', certificateOf({}, alpha2));
-    counted('signing-key-property-unknown-not-signed', 'certifies a key naming a property POI does not know, signed without it', { ...control, signingKey: { ...control.signingKey, colour: 'blue' } }, { deviates: 'key-statement-written-otherwise' });
 
     // The identity key certifying it, valid when it did (4.1, 8.6).
     const endingAt = (notAfter, signedAt) => {

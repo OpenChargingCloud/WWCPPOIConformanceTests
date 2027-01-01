@@ -27498,6 +27498,104 @@
     },
     {
       "expected": "accepted",
+      "id": "sessionPrice-rates-step-size-2-53",
+      "kind": "sessionPrice",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.5; libs/WWCP_POI.TS/README.md, Session-bound prices; WWCP_POI3/Verifier/SessionPriceEvidence.cs",
+      "description": "The price of a session, its price of energy in steps of 2^53 Wh, one more than the highest whole number every JSON reader holds.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/rates-step-size-2-53"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "startDocumentSHA256": "adf1ee0f84eae46cd6233a4580ed21b177e89e151564884b0590ea71daf8ae34"
+      },
+      "diagnosis": "unknown price profile or conditional elements are not established by this profile",
+      "result": {
+        "signatures": "valid",
+        "agreement": "valid",
+        "applicability": "unsupported",
+        "publication": "missing",
+        "publicationBeforeStart": "not-proven",
+        "customerConsent": "not-proven",
+        "witnessedBy": [],
+        "selected": {
+          "digest": "5f951d42191e06b01eb76eb87a9cae6b3ec9553c0546825999e69210d9a257f3",
+          "algorithm": "Ed25519",
+          "energyPerKWh": null
+        },
+        "organizations": [],
+        "requiredPublicationIncomplete": false
+      }
+    },
+    {
+      "expected": "accepted",
+      "id": "sessionPrice-rates-time-step-size-2-53",
+      "kind": "sessionPrice",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.5; libs/WWCP_POI.TS/README.md, Session-bound prices; WWCP_POI3/Verifier/SessionPriceEvidence.cs",
+      "description": "The price of a session, its price of time in steps of 2^53 s.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "evidence": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/rates-time-step-size-2-53"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "meterSerialNumber": "CHARGY-POI-METER-001",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "startDocumentSHA256": "adf1ee0f84eae46cd6233a4580ed21b177e89e151564884b0590ea71daf8ae34"
+      },
+      "diagnosis": "unknown price profile or conditional elements are not established by this profile",
+      "result": {
+        "signatures": "valid",
+        "agreement": "valid",
+        "applicability": "unsupported",
+        "publication": "missing",
+        "publicationBeforeStart": "not-proven",
+        "customerConsent": "not-proven",
+        "witnessedBy": [],
+        "selected": {
+          "digest": "6c38ea44aea14275e2005d90f9dc6a0cefcf9ba2ed3b3288fb0a1d97fc708234",
+          "algorithm": "Ed25519",
+          "energyPerKWh": null
+        },
+        "organizations": [],
+        "requiredPublicationIncomplete": false
+      }
+    },
+    {
+      "expected": "accepted",
       "id": "sessionPrice-rates-step-size-1-0",
       "kind": "sessionPrice",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.5; libs/WWCP_POI.TS/README.md, Session-bound prices; WWCP_POI3/Verifier/SessionPriceEvidence.cs",

@@ -1021,7 +1021,7 @@ function trustVectors() {
     };
 
     operatorRefusals({
-        vector, attested, certificateOf, alpha: alphaIdentity, beta: betaIdentity, alpha2: alphaIdentity2, basis: B('8.6, Key statements, certificates and Verification; 4.1'),
+        vector, attested, certificateOf, alpha: alphaIdentity, beta: betaIdentity, alpha2: alphaIdentity2, another: forgedBeta, basis: B('8.6, Key statements, certificates and Verification; 4.1'),
         operator: ({ identity = betaIdentity, certificate: ofBeta = certificates[1], networkId } = {}) =>
                       rnoOf({ statement: keyStatement({ identityKeys: [ alphaIdentity, identity ], networkId }), certificates: [ certificates[0], ofBeta ], identityKeys: [ alphaIdentity, identity ] }),
         proofOf:  (operator) => { const network = networkOf(operator); return proofOf({ network: operator === undefined ? without(network, 'operator') : network }); },

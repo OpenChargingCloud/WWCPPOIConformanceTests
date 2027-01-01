@@ -124,7 +124,7 @@ function readAsWWCP_POI3({ qa, named, patched, refuse, notHeld, gefAt, pool1, po
     };
 
     const version = (id, basis, description, reason, patch, rich) =>
-        refuse({ id, kind: 'version', basis, description: rich === undefined ? description : `${description} (QA with an entity of every kind WWCP_POI3 reads)`, reason,
+        refuse({ id, kind: 'version', basis, description: rich === undefined ? description : `${description} (QA with an entity of every kind WWCP_POI3 reads)`, ...(typeof reason === 'object' ? { reasons: reason } : { reason }),
                  document: patched('published/QA.json', '', [ { op: 'remove', path: '/eTags' }, ...(rich ?? []), ...patch ]) });
 
     // ---- Of the roaming network and its operator.
@@ -344,7 +344,7 @@ function readAsWWCP_POI3({ qa, named, patched, refuse, notHeld, gefAt, pool1, po
     version('version-held-restriction-unknown',   HELD, 'The element of DE*GEF*T_AC from 08:00 and to a state of charge of at most 80 %, maxStateOfCharge, a restriction no charging tariff has: a reader not knowing it would price every session from 08:00 so (D18).',
             notHeld(`${tariffAt}/elements/0/restrictions/maxStateOfCharge`, LEAVES),            [ { op: 'add', path: `${tariffAt}/elements/0/restrictions`, value: { startTime: '08:00', maxStateOfCharge: 80 } } ]);
     version('version-held-key-statement-property', HELD, 'The key statement of the operator of the roaming network names the property x, which WWCP_POI3 does not write.',
-            notHeld('/operator/keyStatement/x', LEAVES),                                         [ { op: 'add', path: '/operator/keyStatement/x', value: 1 } ]);
+            { [CSHARP]: "A key statement must not name the property 'x'!", [TYPESCRIPT]: notHeld('/operator/keyStatement/x', LEAVES) },                                         [ { op: 'add', path: '/operator/keyStatement/x', value: 1 } ]);
     version('version-held-data-license-of-a-view', HELD, 'DE*GEF*P2 names the data license ODbL by its identification alone, as a view does: a version names it completely.',
             notHeld(`${pool2}/dataLicenseIds`, LEAVES),                                          [ { op: 'add', path: `${pool2}/dataLicenseIds`, value: [ 'ODbL' ] } ]);
     version('version-held-release-property',      HELD, 'The release GraphDefined:chargy-1.5.0 names the property x, which a release does not have.',
