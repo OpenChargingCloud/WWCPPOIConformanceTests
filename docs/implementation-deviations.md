@@ -134,6 +134,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D109](#d109-proof-operator-signing-keys) | The proof of a charging station is taken whose roaming network operator names `signingKeys`: **fixed** in WWCP_POI.TS `d8de3a2` | both before; WWCP_POI3 refuses malformed ones | `trust-operator-signing-keys`, `-signing-keys-empty`, `-signing-keys-null`, `-signing-keys-property-unknown` | low | new, decided: [O25](#o25-proof-operator-signing-keys) |
 | [D110](#d110-key-statement-chain-case) | A key statement is not followed whose roaming network or operator is that of the one before in another case | WWCP_POI.TS | `chain-network-case`, `chain-operator-case` | low | new, decided: [O23](#o23-key-statement-case) |
 | [D111](#d111-certificate-strict) | The proof of a charging station is taken with a certificate of a signing key naming a property POI does not know in its key, or spaces around the operator | the spaces both, the property WWCP_POI.TS | `trust-certificate-signing-key-property-unknown`, `-operator-spaces`, `-besides-signing-key-property-unknown`, the 4 of `trustTransition-refused-from-certificate-*` and `-to-certificate-*` | low | new, decided: [O24](#o24-certificate-not-said) |
+| [D112](#d112-transition-operator-as-held) | A trust transition is taken with an operator written otherwise than the content of a roaming network holds it: its identity keys out of their order, a property POI does not know | both | `trustTransition-refused-from-identity-keys-out-of-order`, `-from-property-unknown`, `-to-identity-keys-out-of-order`, `-to-property-unknown` | low | new, decided: [O26](#o26-operator-of-a-transition) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -179,10 +180,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4375 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4379 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but 4 of D108, 2 of D109, the 2 of D110 and the 7 of D111 (see
+- and both agree on every one of them but 4 of D108, 2 of D109, the 2 of D110, the 7 of D111 and the 4 of D112 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2487,6 +2488,17 @@ WWCP_POI.TS, and the proof is refused for its quorum (`-signing-key-property-unk
 The operators of a trust transition (13.3) give certificates as well, `trustTransition-refused-from-certificate-*` and `-to-certificate-*` of `poi-verifier.json`, where a transition needs none of them: the unknown property, signed without it, is taken by
 WWCP_POI.TS, the spaces by both. What else such an operator names is read by both as in the content of a roaming network, held beside them: `signingKeys`, an identity key twice, of an unknown property or of usages are refused.
 
+<a id="d112-transition-operator-as-held"></a>
+## D112. The operator of a trust transition may be written otherwise than the content holds it
+
+**Vectors:** of `poi-verifier.json`, `trustTransition-refused-from-*` of the operator before, which the verifier holds, and `-to-*` of the next one, signed so by both quorums: `-identity-keys-out-of-order`, its identity keys not in the order of
+their `@id`s, and `-property-unknown`, `"colour": "blue"` besides. Achim decided on 2027-01-01 ([O26](#o26-operator-of-a-transition)) that both are refused, as in the content of a roaming network; SPECIFICATION.md 13.3 does not say it yet.
+
+**Where:** `TrustTransition` of WWCP_POI3 and `trustTransitions.ts` of WWCP_POI.TS read the whole operator (`RoamingNetworkOperatorTrust.TryCreate`, `OperatorTrust.fromOperatorJSON`), but what is given is compared with its written form of a whole
+version only (`RoamingNetwork.WrittenForm`, `notWrittenAsHeld`). The reasons of the vectors are the sentences of that comparison, without the path before the property: a proposal, as both take it.
+
+**Why it matters:** low: who delegates signed what is given, and no key is trusted that would not be. But an operator a transition delegates to can not be the one of the version it leads to, written so.
+
 **Why it matters:** low: a key certified so is the one the identity key signed. But what one reader refuses the other takes.
 
 
@@ -3197,7 +3209,9 @@ which attests a root and is no version, is meant as well.
 ### O26. The operator of a trust transition written otherwise than the content holds it
 
 Probed beside [D111](#d111-certificate-strict) (2027-01-01), of the operator before and the next one each: its `identityKeys` not in the order of their `@id`s, or a property of the operator POI does not know, are taken by both, signed with the transition where it
-is the next one. Within a version both refuse them, as the comparison with its written form does (section 2). **Not decided**, and held by no vector.
+is the next one. Within a version both refuse them, as the comparison with its written form does (section 2).
+
+**Decided** (Achim, 2027-01-01): both are refused: [D112](#d112-transition-operator-as-held). The operator of a station proof is not part of it: keys out of their order are taken there by both as well ([D107](#d107-proof-operator-keys)), held by no vector.
 
 ## The findings of csharp-review and their vectors
 

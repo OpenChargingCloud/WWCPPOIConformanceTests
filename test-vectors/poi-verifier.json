@@ -34747,6 +34747,300 @@
       ]
     },
     {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-identity-keys-out-of-order",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before gives its identity keys not in the order of their @ids.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/identity-keys-out-of-order"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "identityKeys' is not written as the content holds it: its elements are in the order the content holds them in!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-identity-keys-out-of-order",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator gives its identity keys not in the order of their @ids.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-identity-keys-out-of-order"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "identityKeys' is not written as the content holds it: its elements are in the order the content holds them in!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/identityKeys",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-property-unknown",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before names a property POI does not know.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/property-unknown"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "colour' is not written as the content holds it: the content leaves it out!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/colour"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-property-unknown",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator names a property POI does not know.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-property-unknown"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "colour' is not written as the content holds it: the content leaves it out!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/colour",
+        "/signatures"
+      ]
+    },
+    {
       "expected": "accepted",
       "id": "trustTransition-taken-three-holders",
       "kind": "trustTransition",
