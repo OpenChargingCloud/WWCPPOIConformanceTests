@@ -28,6 +28,13 @@ import { at, rawRun, readRun, runFile, walk } from './io.mjs';
 /** What a signature that does not verify is refused with here: each implementation words that its own way. */
 const INVALID_SIGNATURE = 'a signature is invalid';
 
+/** Compared without case as OrdinalIgnoreCase does (section 2): code point by code point, one for one, and none beyond ASCII as one of ASCII (`ı`, `ſ`).
+ * What has no uppercase of one character in JavaScript (`ᾳ`) stays as it is: no vector of this control names it. */
+const withoutCase = (text) => [ ...text ].map(one => {
+    const upper = one.toUpperCase();
+    return [ ...upper ].length === 1 && (one.codePointAt(0) < 0x80 || upper.codePointAt(0) >= 0x80) ? upper : one;
+}).join('');
+
 /**
  * The key statements of an operator one after the other against the identity keys trusted per holder (8.6,
  * Succession), as TryVerifyChain of WWCP_POI3 does it and in its words: the holder of every identity key of the last
@@ -124,7 +131,9 @@ function chainControlOf(verifies) {
                 return;
             }
 
-            if (statement.roamingNetworkId !== before.roamingNetworkId || statement.roamingNetworkOperatorId !== before.roamingNetworkOperatorId)
+            // Without case, as the versions of a history compare them: decided on 2027-01-01.
+            if (withoutCase(statement.roamingNetworkId)         !== withoutCase(before.roamingNetworkId) ||
+                withoutCase(statement.roamingNetworkOperatorId) !== withoutCase(before.roamingNetworkOperatorId))
                 throw new Error(`${of} is one of the roaming network operator '${statement.roamingNetworkOperatorId}' of '${statement.roamingNetworkId}', not of '${before.roamingNetworkOperatorId}' of '${before.roamingNetworkId}'!`);
 
             // Not signed before the one it follows: that one was verified at the signedAt of this one, which covers the

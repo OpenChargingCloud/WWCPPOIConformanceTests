@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, anchor, fail, without } from '../lib/config.mjs';
+import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, ed25519Verify, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, childArrays, effectiveTreeOf, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
@@ -367,6 +367,16 @@ function trustVectors() {
           [ s1, statementOf({ keys: [ A, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, Be ], operatorId: 'DE*XYZ' }) ], [ [ A ] ]);
     chain('another-network',            'refused',  'The second statement is one of another roaming network.', C,
           [ s1, statementOf({ keys: [ A, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, Be ], networkId: 'rn2' }) ], [ [ A ] ]);
+    // The same network and operator written in another case, decided on 2027-01-01: as the versions of a history compare them.
+    const joining = (ids) => statementOf({ keys: [ A, Be ], minConsensus: 2, signedAt: '2026-10-18T00:00:00.000Z', signers: [ A, Be ], ...ids });
+    chain('network-case',               'accepted', 'The second statement names the roaming network RN1, the first rn1: the same, compared without case.', C,
+          [ s1, joining({ networkId: 'RN1' }) ], [ [ A ] ], deviation('key-statement-chain-case'));
+    chain('operator-case',              'accepted', 'The second statement names the roaming network operator de*rno, the first DE*RNO: the same, compared without case.', C,
+          [ s1, joining({ operatorId: 'de*rno' }) ], [ [ A ] ], deviation('key-statement-chain-case'));
+    chain('network-sharp-s',            'refused',  'The second statement names the roaming network RNSS, the first rnß: another one, as without case a character is one character, and ß is not SS.', C,
+          [ statementOf({ keys: [ A ], minConsensus: 1, signedAt: '2026-10-17T00:00:00.000Z', signers: [ A ], networkId: 'rnß' }), joining({ networkId: 'RNSS' }) ], [ [ A ] ]);
+    chain('operator-dash',              'refused',  'The second statement names the roaming network operator DE-RNO, the first DE*RNO: another one, as another separator is not another case.', C,
+          [ s1, joining({ operatorId: 'DE-RNO' }) ], [ [ A ] ]);
     chain('last-expired',               'refused',  'A second after the last statement ended (validUntil).', C,
           [ s1, s2, s3 ], [ [ A ] ], { at: '2027-10-17T00:00:01.000Z' });
     chain('last-of-the-future',         'refused',  'A second before the last statement was signed.', C,

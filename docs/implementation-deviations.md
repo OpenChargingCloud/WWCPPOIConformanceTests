@@ -132,6 +132,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D107](#d107-proof-operator-keys) | The proof of a charging station is taken whose operator gives an identity key twice, or one naming an unknown property: the second **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI3 the first, WWCP_POI.TS the second before | `trust-identity-key-twice`, `trust-identity-key-property-unknown` | low | new |
 | [D108](#d108-key-statement-strict) | A key statement is taken with a property in a signature or an identity key POI does not know, an identity key naming `usages`, or spaces around an identification: **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI3, WWCP_POI.TS before, each other ones | `chain-statement-refused-signature-property-unknown`, `-key-property-unknown`, `-key-of-usages`, `-network-spaces`, `-operator-spaces` | low | new, decided: [O22](#o22-key-statement-not-said) |
 | [D109](#d109-proof-operator-signing-keys) | The proof of a charging station is taken whose roaming network operator names `signingKeys` | both; WWCP_POI3 refuses malformed ones | `trust-operator-signing-keys`, `-signing-keys-empty`, `-signing-keys-null`, `-signing-keys-property-unknown` | low | new, decided: [O25](#o25-proof-operator-signing-keys) |
+| [D110](#d110-key-statement-chain-case) | A key statement is not followed whose roaming network or operator is that of the one before in another case | WWCP_POI.TS | `chain-network-case`, `chain-operator-case` | low | new, decided: [O23](#o23-key-statement-case) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -177,10 +178,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4353 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4357 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 7 of D105, one of D107, 4 of D108 and the 4 of D109 (see
+- and both agree on every one of them but the 7 of D105, one of D107, 4 of D108, the 4 of D109 and the 2 of D110 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2454,6 +2455,17 @@ WWCP_POI.TS does not look at them. Within a version both refuse them: "The signi
 
 **Why it matters:** low: neither trusts such a key, as what signs an attestation must be certified (8.6). But an app showing the operator of a proof would show keys as its own that nobody certified.
 
+<a id="d110-key-statement-chain-case"></a>
+## D110. The key statement of `RN1` does not follow the one of `rn1`
+
+**Vectors:** `chain-network-case` and `chain-operator-case` of `poi-trust.json`: Beta joins by a statement naming `RN1`, or `de*rno`, after one of `rn1` and `DE*RNO`. Achim decided on 2027-01-01 ([O23](#o23-key-statement-case)) that it is the
+same roaming network and operator; SPECIFICATION.md 8.6, "the same roaming network and operator", does not say yet that it compares without case. Beside them, refused by both: `chain-network-sharp-s` (`RNSS` after `rnß`, as without case a
+character is one character, section 2) and `chain-operator-dash` (`DE-RNO` after `DE*RNO`).
+
+**Where:** `KeyStatement.verifyChain` of `proofs/keyStatement.ts` of WWCP_POI.TS compares both texts with `!==`; `sameId` of `history/changes/entities.ts` compares as decided.
+
+**Why it matters:** low: nothing is trusted that should not be. But a key statement a version may hold is one WWCP_POI.TS does not follow, and an app would stay with the keys before it.
+
 
 ## What both do alike
 
@@ -3127,7 +3139,10 @@ In the content of a roaming network the first four are refused (section 2, 4.1).
 Probed as well (2027-01-01): a second key statement naming the roaming network `RN1`, or the operator `de*rno`, everything else as it must be, after one of `rn1` and `DE*RNO`. WWCP_POI3 compares them as their types do, without case, and
 follows it; WWCP_POI.TS compares the texts: "The key statement 2 of 2 is one of the roaming network operator 'DE*RNO' of 'RN1', not of 'DE*RNO' of 'rn1'!". SPECIFICATION.md 8.6 asks for "the same roaming network and operator". Section 2
 says that what is not said to be compared without case is compared ordinally, and the verification of a proof does so in both; but within a version both compare the two without case (`KeyStatementError`, `sameId`), as read in their code,
-so that a key statement a version may hold is one WWCP_POI.TS does not follow. **Not decided**, and held by no vector.
+so that a key statement a version may hold is one WWCP_POI.TS does not follow.
+
+**Decided** (Achim, 2027-01-01): it follows, compared without case as section 2 defines it: [D110](#d110-key-statement-chain-case). That both verify a proof with an ordinal comparison of the key statement with the proof is not part of it, and
+held by no vector.
 
 <a id="o24-certificate-not-said"></a>
 ### O24. What section 8.6 does not say of a certificate of a signing key
