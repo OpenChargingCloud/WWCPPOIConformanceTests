@@ -3117,6 +3117,21 @@ so that a key statement a version may hold is one WWCP_POI.TS does not follow. *
 Probed in a station proof (2027-01-01), beside [O22](#o22-key-statement-not-said), which is of key statements: a certificate whose `signingKey` names an unknown property, signed with it, counts in WWCP_POI.TS and for nothing in WWCP_POI3, which
 drops the property and finds the signature invalid; one of the operator ` DE*RNO `, signed as `DE*RNO`, counts in both. **Not decided**, and held by no vector.
 
+<a id="o25-proof-operator-signing-keys"></a>
+### O25. The operator of a proof naming `signingKeys`
+
+Read by WWCP_POI.TS in the code of both, then probed (2027-01-01): a station proof whose roaming network operator names `signingKeys` besides its certificates, everything else as it must be. SPECIFICATION.md 4.1: "a reader MUST refuse an RNO naming `signingKeys`", as its
+signing keys are those its `signingKeyCertificates` certify.
+
+| `signingKeys` | WWCP_POI3 | WWCP_POI.TS |
+|---|---|---|
+| `null`, a text, a key without an array around it | refused: "The signing key must be a JSON array!" | taken |
+| a key under the `@id` of another, or naming an unknown property | refused: "Invalid signing key …" | taken |
+| none in an array, one or the same key twice, an identity key of the operator | taken | taken |
+
+Neither trusts such a key: what an attestation is signed with must be certified (8.6). `TryGetKeyStatement` of WWCP_POI3 reads them along with the identity keys, `certifiedSigningKeys` of WWCP_POI.TS does not look at them. 4.1 does not say whether the reader of a proof,
+which attests a root and is no version, is meant as well. **Not decided**, and held by no vector.
+
 ## The findings of csharp-review and their vectors
 
 What of the 23 findings of *csharp-review* a verifier reaches, and which vectors hold the implementations to it. All are
