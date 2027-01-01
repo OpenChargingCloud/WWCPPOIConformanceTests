@@ -20,6 +20,7 @@ import { sha256, utf8 } from '../lib/crypto.mjs';
 import { RAW, canonical, hashOf, mth } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { keyOf, seedOf } from '../lib/poi.mjs';
+import { statusRefusals } from './status-refusals.mjs';
 
 
 // =====================================================================================================================
@@ -264,6 +265,8 @@ export function statusVectors() {
         createdAt  = '2026-10-17T19:00:00.000Z',
         rnoSigners = [ alphaSigning, betaSigning ],
         witnesses  = [],
+        content: changes = {},
+        signatures: given,
     } = {}) {
         const ordered = [ ...statements ].sort((l, r) =>
             ordinal(l.json.entityType, r.json.entityType) ||
@@ -287,32 +290,36 @@ export function statusVectors() {
             commits:          { '@merkleRoot': commitsRoot, '@size': 1 },
             statusStatements: { '@merkleRoot': statusRoot,  '@size': ordered.length },
             createdAt,
+            ...changes,
         };
+        for (const property of Object.keys(content))
+            if (content[property] === undefined)
+                delete content[property];
 
         const cpId     = sha256(utf8(canonical(content)));
         const cpWithId = { '@id': cpId, ...content };
 
-        const signCheckpoint = (role, signerName, key) => {
+        const signCheckpoint = (role, signerName, key, signedAt = createdAt, signs = key) => {
             const sigInput = {
                 '@context': CHECKPOINT_SIGNATURE_CONTEXT,
                 algorithm:  key.algorithm,
                 keyId:      key.id,
                 role,
-                signedAt:   createdAt,
+                signedAt,
                 ...(signerName === undefined ? {} : { signer: signerName }),
                 checkpoint: cpWithId,
             };
             return {
                 role,
                 ...(signerName === undefined ? {} : { signer: signerName }),
-                signedAt:  createdAt,
+                signedAt,
                 algorithm: key.algorithm,
                 keyId:     key.id,
-                value:     key.sign(canonical(sigInput)),
+                value:     signs.sign(canonical(sigInput)),
             };
         };
 
-        const signatures = [
+        const signatures = given !== undefined ? given.map(({ role, signer, key, signedAt, signs }) => signCheckpoint(role, signer, key, signedAt, signs)) : [
             ...rnoSigners.map(k => signCheckpoint('roamingNetworkOperator', 'DE*RNO', k)),
             ...witnesses.map(w  => signCheckpoint('witness', w.id, w.key)),
         ];
@@ -1130,7 +1137,7 @@ export function statusVectors() {
         });
     };
 
-    const addAvailRefused = (id, description, reason, badSpec, controlSpec) => {
+    const encodedAudit = (badSpec, controlSpec) => {
         const encode = (s) => ({
             trustAnchor:       trustAnchorText,
             stationProof:      s.stationProof      ?? defaultProof.proofText,
@@ -1145,8 +1152,11 @@ export function statusVectors() {
             ...(s.proofs      === undefined ? {} : { proofs:      canonical({ proofs:      s.proofs }) }),
             ...(s.policy      === undefined ? {} : { policy:      s.policy }),
         });
-        const control   = encode(controlSpec);
-        const candidate = encode({ ...controlSpec, ...badSpec });
+        return { control: encode(controlSpec), candidate: encode({ ...controlSpec, ...badSpec }) };
+    };
+
+    const addAvailRefused = (id, description, reason, badSpec, controlSpec) => {
+        const { control, candidate } = encodedAudit(badSpec, controlSpec);
         if (JSON.stringify(candidate) === JSON.stringify(control))
             fail(`${id}: refusal is identical to control`);
         availability.push({
@@ -1446,6 +1456,27 @@ export function statusVectors() {
         },
         baseControlSpec
     );
+
+    // What else they are refused for, and what is taken beside it (status-refusals.mjs).
+    const stationProofs = new Map();
+    statusRefusals({
+        keys:         { ed: cpoEdStatus, es: cpoEsWild, priceOnly: cpoPriceOnly, expiring: cpoExpiring, outsider: outsiderCpo, alpha: alphaSigning, beta: betaSigning, alphaId, betaId, witness1: witness1Key, witness2: witness2Key,
+                        later: keyOf('Ed25519', seedOf('status-gef-later'), { notBefore: '2026-10-17T18:01:00.000Z', usages: [ 'statusStatements' ] }) },
+        statements:   { available: stEvseAvailable, reserved: stEvseReserved, minimal: stEvseReservedMinimal, charging: stEvseCharging, first: adminDown0, second: adminDown1 },
+        bundle:       cpBundle,
+        policy:       twoWitnessPolicy,
+        audit:        baseControlSpec,
+        proofWith:    (signingKeys) => {
+            const name = signingKeys.map(key => key.id).join();
+            if (!stationProofs.has(name))
+                stationProofs.set(name, buildStationProof(signingKeys).proofText);
+            return stationProofs.get(name);
+        },
+        buildCheckpointAndProofs,
+        statement:    { accepted: addStmtAccepted,  refused: addStmtRefused },
+        pointInTime:  { accepted: addPitAccepted,   refused: addPitRefused },
+        availability: { accepted: addAvailAccepted, refused: addAvailRefused, encoded: encodedAudit },
+    });
 
     return vectorFile(
         `${SPEC}, sections 4.1, 10.1, 12.6 and 14.11`,

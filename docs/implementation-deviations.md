@@ -172,7 +172,7 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4024 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4169 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
 - and both agree on every one of them but the one of D102, the 2 of D103 and the 7 of D104 (see
@@ -2366,6 +2366,10 @@ A signing key without an array around it both refuse (`-signing-keys-object`), a
 
 Both implementations calculate, byte for byte, and take or refuse alike:
 
+- what operational status statements are refused for (12.6, 14.11; `status-stmt-refuse-*`, `status-pit-refuse-*`, `status-avail-refuse-*` of `poi-status.json`, 145 vectors more with the `-taken-*`
+  beside them, no deviation): the fields of a statement and its reservation missing, null or written otherwise (not each in each way), its key, algorithm and Base64, the chain of an entity, and of an availability audit
+  its policy, the holders and the witnesses of its checkpoints (signed before it was created, revoked, expired, one key of two witnesses) and the proofs of its statements. They word many of them
+  their own way ([O6](#o6-reasons)), and WWCP_POI.TS compares the times before it reads the role and the signer, WWCP_POI3 after: of a statement wrong in one thing, that makes no difference;
 - canonical JSON and deterministic CBOR: 57 vectors of Styx (section 4, its escaping table code point by code point,
   unpaired surrogates), and the refusal of decimals a `System.Decimal` can not hold, in the same words since WWCP_POI
   `07691c7` (more than 28 decimal places, a mantissa above 96 bits, an exponent no decimal holds), of properties named
