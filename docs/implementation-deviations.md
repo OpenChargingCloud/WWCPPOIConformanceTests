@@ -131,9 +131,9 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D106](#d106-key-statement-empty-id) | ✅ A key statement of a roaming network or an operator of an empty identification is taken: **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI.TS | `chain-statement-refused-network-empty`, `-operator-empty` | low | new |
 | [D107](#d107-proof-operator-keys) | ✅ The proof of a charging station is taken whose operator gives an identity key twice, or one naming an unknown property: **fixed** in WWCP_POI `293e5fc` and WWCP_POI.TS `c85fc3b` | WWCP_POI3 the first, WWCP_POI.TS the second | `trust-identity-key-twice`, `trust-identity-key-property-unknown` | low | new |
 | [D108](#d108-key-statement-strict) | A key statement is taken with a property in a signature or an identity key POI does not know, an identity key naming `usages`, or spaces around an identification: **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI3, WWCP_POI.TS before, each other ones | `chain-statement-refused-signature-property-unknown`, `-key-property-unknown`, `-key-of-usages`, `-network-spaces`, `-operator-spaces` | low | new, decided: [O22](#o22-key-statement-not-said) |
-| [D109](#d109-proof-operator-signing-keys) | The proof of a charging station is taken whose roaming network operator names `signingKeys` | both; WWCP_POI3 refuses malformed ones | `trust-operator-signing-keys`, `-signing-keys-empty`, `-signing-keys-null`, `-signing-keys-property-unknown` | low | new, decided: [O25](#o25-proof-operator-signing-keys) |
+| [D109](#d109-proof-operator-signing-keys) | The proof of a charging station is taken whose roaming network operator names `signingKeys`: **fixed** in WWCP_POI.TS `d8de3a2` | both before; WWCP_POI3 refuses malformed ones | `trust-operator-signing-keys`, `-signing-keys-empty`, `-signing-keys-null`, `-signing-keys-property-unknown` | low | new, decided: [O25](#o25-proof-operator-signing-keys) |
 | [D110](#d110-key-statement-chain-case) | A key statement is not followed whose roaming network or operator is that of the one before in another case | WWCP_POI.TS | `chain-network-case`, `chain-operator-case` | low | new, decided: [O23](#o23-key-statement-case) |
-| [D111](#d111-certificate-strict) | The proof of a charging station is taken with a certificate of a signing key naming a property POI does not know in its key, or spaces around the operator | the spaces both, the property WWCP_POI.TS | `trust-certificate-signing-key-property-unknown`, `-operator-spaces`, `-besides-signing-key-property-unknown` | low | new, decided: [O24](#o24-certificate-not-said) |
+| [D111](#d111-certificate-strict) | The proof of a charging station is taken with a certificate of a signing key naming a property POI does not know in its key, or spaces around the operator | the spaces both, the property WWCP_POI.TS | `trust-certificate-signing-key-property-unknown`, `-operator-spaces`, `-besides-signing-key-property-unknown`, the 4 of `trustTransition-refused-from-certificate-*` and `-to-certificate-*` | low | new, decided: [O24](#o24-certificate-not-said) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -179,10 +179,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4363 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4375 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but 4 of D108, the 4 of D109, the 2 of D110 and the 3 of D111 (see
+- and both agree on every one of them but 4 of D108, 2 of D109, the 2 of D110 and the 7 of D111 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2456,6 +2456,8 @@ WWCP_POI.TS does not look at them. Within a version both refuse them: "The signi
 
 **Why it matters:** low: neither trusts such a key, as what signs an attestation must be certified (8.6). But an app showing the operator of a proof would show keys as its own that nobody certified.
 
+**Fixed** in WWCP_POI.TS `d8de3a2`; open in WWCP_POI3: the well-formed ones, `trust-operator-signing-keys` and `-signing-keys-empty`.
+
 <a id="d110-key-statement-chain-case"></a>
 ## D110. The key statement of `RN1` does not follow the one of `rn1`
 
@@ -2482,6 +2484,9 @@ statement, and that the whole proof is refused for one that is not, also where e
 **Where:** `SigningKeyCertificate.parse` of WWCP_POI.TS reads the key with `POIPublicKey.parse`, which does not look at what else it names; both trim the operator. Signed without the property, as the only certificate of Beta, it counts for nothing in
 WWCP_POI.TS, and the proof is refused for its quorum (`-signing-key-property-unknown-not-signed`).
 
+The operators of a trust transition (13.3) give certificates as well, `trustTransition-refused-from-certificate-*` and `-to-certificate-*` of `poi-verifier.json`, where a transition needs none of them: the unknown property, signed without it, is taken by
+WWCP_POI.TS, the spaces by both. What else such an operator names is read by both as in the content of a roaming network, held beside them: `signingKeys`, an identity key twice, of an unknown property or of usages are refused.
+
 **Why it matters:** low: a key certified so is the one the identity key signed. But what one reader refuses the other takes.
 
 
@@ -2491,7 +2496,7 @@ Both implementations calculate, byte for byte, and take or refuse alike:
 
 - what a key statement is refused for (8.6, `chain-statement-*` of `poi-trust.json`, 111 vectors but 4 of [D108](#d108-key-statement-strict)): each property missing,
   null or written otherwise, its identity keys and signatures one by one, its validity at both edges, the algorithm, the Base64 and the content of a signature, and the validity of the key it names; and what the proof of a charging station
-  is refused for of its operator (`trust-operator-*`, `trust-statement-*`, `trust-identity-key-*`, `trust-certificate-*`, 77 vectors but the 4 of [D109](#d109-proof-operator-signing-keys) and the 3 of [D111](#d111-certificate-strict)): no operator or key statement, identity
+  is refused for of its operator (`trust-operator-*`, `trust-statement-*`, `trust-identity-key-*`, `trust-certificate-*`, 77 vectors but 2 of [D109](#d109-proof-operator-signing-keys) and the 3 of [D111](#d111-certificate-strict)): no operator or key statement, identity
   keys in the words of each fault, and a certificate as it is read, where one fault refuses the proof, and as it counts, where it leaves one holder of two;
 - what operational status statements are refused for (12.6, 14.11; `status-stmt-refuse-*`, `status-pit-refuse-*`, `status-avail-refuse-*` of `poi-status.json`, 145 vectors more with the `-taken-*`
   beside them, no deviation): the fields of a statement and its reservation missing, null or written otherwise (not each in each way), its key, algorithm and Base64, the chain of an entity, and of an availability audit
@@ -3187,6 +3192,12 @@ Neither trusts such a key: what an attestation is signed with must be certified 
 which attests a root and is no version, is meant as well.
 
 **Decided** (Achim, 2027-01-01): it is, and a proof with such an operator is refused, whatever its `signingKeys` are: [D109](#d109-proof-operator-signing-keys).
+
+<a id="o26-operator-of-a-transition"></a>
+### O26. The operator of a trust transition written otherwise than the content holds it
+
+Probed beside [D111](#d111-certificate-strict) (2027-01-01), of the operator before and the next one each: its `identityKeys` not in the order of their `@id`s, or a property of the operator POI does not know, are taken by both, signed with the transition where it
+is the next one. Within a version both refuse them, as the comparison with its written form does (section 2). **Not decided**, and held by no vector.
 
 ## The findings of csharp-review and their vectors
 

@@ -489,14 +489,14 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
 
     // It names no signing keys of its own (4.1), whatever it gives: its certificates do. Decided for a proof on 2027-01-01, in the words both refuse a version with.
     const CERTIFIED   = 'The signing keys of a roaming network operator are those of its signingKeyCertificates!';
-    const signingKeys = (name, how, given, deviates, reason = CERTIFIED) =>
-        refused(`operator-signing-keys${name}`, `The operator of the proof names \`signingKeys\`: ${how}.`, { ...operator(), signingKeys: given }, reason, { deviates: `proof-operator-signing-keys-${deviates}` });
+    const signingKeys = (name, how, given, more, reason = CERTIFIED) =>
+        refused(`operator-signing-keys${name}`, `The operator of the proof names \`signingKeys\`: ${how}.`, { ...operator(), signingKeys: given }, reason, more);
     const ofBetaItself = certificateOf().signingKey;
 
-    signingKeys('',                  'the signing key of Beta, which is certified as well', [ ofBetaItself ], 'both');
-    signingKeys('-empty',            'none in an array',                                    [],               'both');
-    signingKeys('-null',             'null',                                                null,             'typescript', by('The signing key must be a JSON array!', CERTIFIED));
-    signingKeys('-property-unknown', 'one naming a property POI does not know',             [ { ...ofBetaItself, colour: 'blue' } ], 'typescript', by('Invalid signing key', CERTIFIED));
+    signingKeys('',                  'the signing key of Beta, which is certified as well', [ ofBetaItself ], { deviates: 'proof-operator-signing-keys' });
+    signingKeys('-empty',            'none in an array',                                    [],               { deviates: 'proof-operator-signing-keys' });
+    signingKeys('-null',             'null',                                                null,             {}, by('The signing key must be a JSON array!', CERTIFIED));
+    signingKeys('-property-unknown', 'one naming a property POI does not know',             [ { ...ofBetaItself, colour: 'blue' } ], {}, by('Invalid signing key', CERTIFIED));
 
     // The certificate of the signing key of Beta, as it is read and as it counts (8.6).
     const withCertificates = (change) => { const one = operator(); return { ...one, signingKeyCertificates: change(one.signingKeyCertificates) }; };

@@ -33904,6 +33904,849 @@
       ]
     },
     {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-signing-keys",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before names `signingKeys`, one its certificates certify as well.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/signing-keys"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The signing keys of a roaming network operator are those of its signingKeyCertificates!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeys"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-signing-keys",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator names `signingKeys`, one its certificates certify as well.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-signing-keys"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The signing keys of a roaming network operator are those of its signingKeyCertificates!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/signingKeys",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-identity-key-twice",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before gives its first identity key twice.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/identity-key-twice"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The given JSON representation of a roaming network operator is invalid: An identity key of the roaming network operator 'CHARGY-DEMO-RNO' must not be given twice!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys/2"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-identity-key-twice",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator gives its first identity key twice.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-identity-key-twice"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "reasons": {
+        "wwcp-poi3": "The given JSON representation of a roaming network operator is invalid: An identity key of the roaming network operator 'CHARGY-DEMO-RNO' must not be given twice!",
+        "wwcp-poi.ts": "A key of the Target identity keys must not be given twice!"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/identityKeys/2",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-identity-key-property-unknown",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before gives an identity key naming a property POI does not know.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/identity-key-property-unknown"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The public key '5b8a772deb28e786977c8b56f7531a65408cc1fc03ab6d2b2baf5c733e15f8d7' must not name the property 'colour'!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys/0/colour"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-identity-key-property-unknown",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator gives an identity key naming a property POI does not know.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-identity-key-property-unknown"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The public key '59722ce26fccf0606ff65cfe05f8fb2d8e0d8378b2de4d1143d95747ece347b8' must not name the property 'colour'!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/identityKeys/0/colour",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-identity-key-of-usages",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before gives an identity key naming what it signs, which a signing key alone does.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/identity-key-of-usages"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The given JSON representation of a roaming network operator is invalid: The identity key '5b8a772deb28e786977c8b56f7531a65408cc1fc03ab6d2b2baf5c733e15f8d7' of the roaming network operator 'CHARGY-DEMO-RNO' names no usages: they are of signing keys!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys/0/usages"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-identity-key-of-usages",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator gives an identity key naming what it signs, which a signing key alone does.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-identity-key-of-usages"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "The given JSON representation of a roaming network operator is invalid: The identity key '59722ce26fccf0606ff65cfe05f8fb2d8e0d8378b2de4d1143d95747ece347b8' of the roaming network operator 'CHARGY-DEMO-RNO' names no usages: they are of signing keys!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/identityKeys/0/usages",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-certificate-signing-key-property-unknown",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before certifies a signing key naming a property POI does not know, signed without it.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/certificate-signing-key-property-unknown"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d111-certificate-strict",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "A signing key certificate requires the signingKey it certifies!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeyCertificates/0/signingKey/colour"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-certificate-signing-key-property-unknown",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator certifies a signing key naming a property POI does not know, signed without it.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-certificate-signing-key-property-unknown"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d111-certificate-strict",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "A signing key certificate requires the signingKey it certifies!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/signingKeyCertificates/0/signingKey/colour",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-certificate-operator-spaces",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before is named with a space at both ends by its first certificate, signed without them.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/certificate-operator-spaces"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d111-certificate-strict",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "Invalid 'roaming network operator identification'!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeyCertificates/0/roamingNetworkOperatorId"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-certificate-operator-spaces",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator is named with a space at both ends by its first certificate, signed without them.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-certificate-operator-spaces"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d111-certificate-strict",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "Invalid 'roaming network operator identification'!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/signingKeyCertificates/0/roamingNetworkOperatorId",
+        "/signatures"
+      ]
+    },
+    {
       "expected": "accepted",
       "id": "trustTransition-taken-three-holders",
       "kind": "trustTransition",

@@ -65,8 +65,7 @@ export const CONTEXTS = {
 export const DEVIATIONS = {
     'key-statement-chain-case':              { implementations: [ TYPESCRIPT ],         anchor: 'd110-key-statement-chain-case' },
     'key-statement-strict':                  { implementations: [ CSHARP ],             anchor: 'd108-key-statement-strict' },
-    'proof-operator-signing-keys-both':      { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd109-proof-operator-signing-keys' },
-    'proof-operator-signing-keys-typescript': { implementations: [ TYPESCRIPT ],        anchor: 'd109-proof-operator-signing-keys' },
+    'proof-operator-signing-keys':           { implementations: [ CSHARP ],             anchor: 'd109-proof-operator-signing-keys' },
     'certificate-strict-typescript':         { implementations: [ TYPESCRIPT ],         anchor: 'd111-certificate-strict' },
     'certificate-strict-both':               { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd111-certificate-strict' },
 };

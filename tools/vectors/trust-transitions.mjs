@@ -237,6 +237,24 @@ function scenario(vectors) {
     policy('anchor-of-other-keys',     'whose trust anchor names none of the keys of its next operator', one => { one.toAnchor = anchorOf(THERE, [ [ 41 ], [ 43 ] ]); }, [ '/toAnchor' ], 'The key statement is signed by trusted identity keys of 0 holders, not of 2!', { read: true });
 
 
+    // The keys of either operator, read as those of one in the content of a roaming network (4.1, 8.6), and its certificates as strictly (decided on 2027-01-01).
+    const GIVEN = "The given JSON representation of a roaming network operator is invalid: ", UNREAD = 'A signing key certificate requires the signingKey it certifies!';
+    for (const [ id, what, change, path, reason, name ] of [
+        [ 'signing-keys',               'names `signingKeys`, one its certificates certify as well',        one => { one.signingKeys = [ one.signingKeyCertificates[0].signingKey ]; }, '/signingKeys', () => 'The signing keys of a roaming network operator are those of its signingKeyCertificates!' ],
+        [ 'identity-key-twice',         'gives its first identity key twice',                               one => { one.identityKeys.push(one.identityKeys[0]); },             '/identityKeys/2',                         (_one, side) =>
+            side === 'from' ? `${GIVEN}An identity key of the roaming network operator '${OPERATOR}' must not be given twice!` : by(`${GIVEN}An identity key of the roaming network operator '${OPERATOR}' must not be given twice!`, 'A key of the Target identity keys must not be given twice!') ],
+        [ 'identity-key-property-unknown', 'gives an identity key naming a property POI does not know',     one => { one.identityKeys[0].colour = 'blue'; },                    '/identityKeys/0/colour',                  one => `The public key '${one.identityKeys[0]['@id']}' must not name the property 'colour'!` ],
+        [ 'identity-key-of-usages',     'gives an identity key naming what it signs, which a signing key alone does', one => { one.identityKeys[0].usages = [ 'party' ]; },     '/identityKeys/0/usages',                  one => `${GIVEN}The identity key '${one.identityKeys[0]['@id']}' of the roaming network operator '${OPERATOR}' names no usages: they are of signing keys!` ],
+        [ 'certificate-signing-key-property-unknown', 'certifies a signing key naming a property POI does not know, signed without it', one => { one.signingKeyCertificates[0].signingKey.colour = 'blue'; }, '/signingKeyCertificates/0/signingKey/colour', () => UNREAD, 'certificate-strict-typescript' ],
+        [ 'certificate-operator-spaces', 'is named with a space at both ends by its first certificate, signed without them', one => { one.signingKeyCertificates[0].roamingNetworkOperatorId = ` ${OPERATOR} `; }, '/signingKeyCertificates/0/roamingNetworkOperatorId', () => "Invalid 'roaming network operator identification'!", 'certificate-strict-both' ],
+    ]) {
+        const more = name === undefined ? {} : { name };
+        OPERATOR_CHANGES[id] = [ path ];
+        from(id, what, changed(old, change), reason(old, 'from'), { read: true, ...more });
+        to(id, what, changed(next, change), [ path ], reason(next, 'to'), more);
+    }
+
+
     // ---- Its holders: no lower quorum, none split
 
     const REDUCES   = 'A trust transition must not silently reduce the required holder quorum', SPLITS = 'A transition splits a previously known holder';

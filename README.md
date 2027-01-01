@@ -20,16 +20,16 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `293e5fc`, WWCP_POI.TS `c85fc3b`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `293e5fc`, WWCP_POI.TS `d8de3a2`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 111 deviations found, 4 are open, D108 in WWCP_POI3, D110 in WWCP_POI.TS, D109 and D111 in both
+`82cc7c1`). Of the 111 deviations found, 4 are open, D108 and D109 in WWCP_POI3, D110 in WWCP_POI.TS, D111 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 4363 | 4406 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 4363 | 4362 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 4375 | 4418 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 4375 | 4374 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -167,7 +167,7 @@ Their vectors hold both implementations to it - see
 | D106 | ✅ A key statement of a roaming network or an operator of an empty identification is taken: **fixed** in WWCP_POI.TS `c85fc3b` (WWCP_POI.TS) |
 | D107 | ✅ The proof of a charging station is taken whose operator gives an identity key twice (WWCP_POI3), or one naming an unknown property (WWCP_POI.TS): **fixed** in WWCP_POI `293e5fc` and WWCP_POI.TS `c85fc3b` |
 | D108 | A key statement is taken with what the content of a roaming network is refused for, e.g. an identity key naming `usages` or spaces around an identification: fixed in WWCP_POI.TS `c85fc3b` (WWCP_POI3, WWCP_POI.TS before) |
-| D109 | The proof of a charging station is taken whose roaming network operator names `signingKeys`, which 4.1 forbids (both; WWCP_POI3 refuses malformed ones) |
+| D109 | The proof of a charging station is taken whose roaming network operator names `signingKeys`, which 4.1 forbids: fixed in WWCP_POI.TS `d8de3a2` (both before; WWCP_POI3 refuses malformed ones) |
 | D110 | A key statement is not followed whose roaming network or operator is that of the one before in another case, `RN1` after `rn1` (WWCP_POI.TS) |
 | D111 | The proof of a charging station is taken with a certificate naming a property POI does not know in its key (WWCP_POI.TS), or spaces around the operator (both) |
 
