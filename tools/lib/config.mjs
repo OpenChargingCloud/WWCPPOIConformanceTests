@@ -63,7 +63,7 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
-    'transition-operator-as-held':           { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd112-transition-operator-as-held' },
+    'transition-operator-as-held':           { implementations: [ TYPESCRIPT ], anchor: 'd112-transition-operator-as-held' },
 };
 
 export function fail(message) {

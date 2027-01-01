@@ -28,7 +28,8 @@ import { quoted } from '../lib/io.mjs';
 import { certificateSignatureInput, checkpointAsSigned, checkpointIdOf, commitIdOf, commitLeafOf, keyStatementSignatureInput, roleSignatureInput } from '../lib/poi.mjs';
 import { anchorQRCodeOf } from './trust-anchors.mjs';
 
-const FILE     = 'POIPrices/trust-transitions.json';
+const FILE     = 'POIPrices/trust-transitions.json', SHARED = 'POIPrices/trust-transition-shared.json';
+const OPERATOR_CS = 'libs/WWCP_POI/WWCP_POI3/RoamingNetwork/RoamingNetworkOperator/RoamingNetworkOperator.cs';
 const NETWORK  = 'CHARGY-POI-DEMO', OPERATOR = 'CHARGY-DEMO-RNO';
 const FROM     = '2026-01-01T00:00:00.000Z', UNTIL = '2030-01-01T00:00:00.000Z';
 const A        = 'Demo holder A', B = 'Demo holder B', C = 'Demo holder C';
@@ -61,19 +62,22 @@ const anchorOf = (url, holders, minConsensus = 2, more = {}) =>
     anchorQRCodeOf({ '@id': NETWORK, '@context': 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/trustAnchor/v2', urls: [ url ],
                      keys: holders.map(seeds => seeds.map(idOf).sort(ordinal)).sort((left, right) => ordinal(left[0], right[0])).map(ids => ids.length === 1 ? ids[0] : ids), ...(minConsensus === 1 ? {} : { minConsensus }), ...more });
 
+/** An operator, its certificates in the order the content of a roaming network holds them in: of the @ids of the keys they certify (section 2). */
+const inOrder    = (operator) => ({ ...operator, signingKeyCertificates: [ ...operator.signingKeyCertificates ].sort((left, right) => ordinal(left.signingKey['@id'], right.signingKey['@id'])) });
+
 /** An operator: its identity keys [ seed, holder ], its signing keys [ seed, holder, seed of the identity key certifying it ]. */
 const operatorOf = (identities, signing, { minConsensus = 2, statement = {}, signedBy = identities.map(([ seed ]) => seed), further = [], more = {} } = {}) => {
     const keys    = identities.map(([ seed, holder, valid ]) => keyOf(seed, holder, valid)).sort((left, right) => ordinal(left['@id'], right['@id']));
     const content = { roamingNetworkId: NETWORK, roamingNetworkOperatorId: OPERATOR, minConsensus, identityKeys: keys, signedAt: FROM, validUntil: UNTIL, ...statement };
-    return {
-        '@id': OPERATOR, name: { en: 'Chargy demo roaming operator' }, minConsensus,
+    return inOrder({
+        '@id': OPERATOR, name: { en: 'Chargy demo roaming operator' }, ...(minConsensus === 1 ? {} : { minConsensus }),
         identityKeys:           [ ...keys, ...further ].sort((left, right) => ordinal(left['@id'], right['@id'])),
         keyStatement:           { ...content, signatures: signedBy.map(seed => { const signature = { algorithm: 'Ed25519', keyId: idOf(seed) };
                                                                                 return { ...signature, value: ed(seed).sign(keyStatementSignatureInput(content, signature)) }; }) },
         signingKeyCertificates: signing.map(([ seed, holder, identity ]) => { const certificate = { roamingNetworkOperatorId: OPERATOR, signingKey: keyOf(seed, holder), signedAt: FROM, algorithm: 'Ed25519', keyId: idOf(identity) };
                                                                              return { ...certificate, value: ed(identity).sign(certificateSignatureInput(certificate)) }; }),
         created: FROM, lastChange: FROM, ...more,
-    };
+    });
 };
 
 /** A transition of the given content, signed by [ side, seed ] each. */
@@ -83,6 +87,23 @@ const signedBy = (content, signers) => ({ ...without(content, 'signatures'), sig
     const signature = { side, algorithm: 'Ed25519', keyId: idOf(seed) };
     return { ...signature, value: ed(seed).sign(inputOf(content, signature)) };
 }) });
+
+/**
+ * POITrustTransitions/vectors.json, the next operator of its policy transitions giving its certificates in their order,
+ * signed again by both quorums: as the run gives them, a transition is refused (decided on 2027-01-01, D112). What
+ * WWCP_POI.TS and WWCP_POI3 share, byte for byte; the proof of the next version, which neither reads, stays as the run
+ * has it, its operator out of order as well.
+ */
+function sharedTransitions(vectors) {
+    const again = (transition) => {
+        if (canonical(signedBy(transition, SIGNERS)) !== canonical(transition))
+            fail('trust-transitions: a policy transition of POITrustTransitions/vectors.json signed here is not the one of the run');
+        if (canonical(inOrder(transition.toOperator)) === canonical(transition.toOperator))
+            fail('trust-transitions: POITrustTransitions/vectors.json gives the certificates of the next operator in their order');
+        return signedBy({ ...transition, toOperator: inOrder(transition.toOperator) }, SIGNERS);
+    };
+    return { ...vectors, targetOperator: inOrder(vectors.targetOperator), policy: again(vectors.policy), invalidCertificate: again(vectors.invalidCertificate) };
+}
 
 /** A checkpoint of the given content, signed by the signing keys of the given seeds when it was made. */
 const checkpointOf = (content, seeds = [ 42, 44 ]) => {
@@ -116,7 +137,7 @@ function scenario(vectors) {
     const at        = POLICY.signedAt;
 
     // What the run holds, made here again: the operators, their trust anchors, a transition of each kind and its checkpoints.
-    const same      = (what, made, held) => { if (canonical(made) !== canonical(held)) fail(`trust-transitions: ${what} made here is not the one of POITrustTransitions/vectors.json`); };
+    const same      = (what, made, held) => { if (canonical(made) !== canonical(held)) fail(`trust-transitions: ${what} made here is not the one of ${SHARED}`); };
     const HERE      = 'https://poi.example/RNs/CHARGY-POI-DEMO', THERE = 'https://next.poi.example/RNs/CHARGY-POI-DEMO';
     const [ head, final ] = EPOCH.checkpoints;
     same('the operator',            operatorOf([ [ 41, A ], [ 43, B ] ], [ [ 42, A, 41 ], [ 44, B, 43 ] ]), old);
@@ -239,6 +260,7 @@ function scenario(vectors) {
 
     // The keys of either operator, read as those of one in the content of a roaming network (4.1, 8.6), and its certificates as strictly (decided on 2027-01-01).
     const GIVEN = "The given JSON representation of a roaming network operator is invalid: ", UNREAD = 'A signing key certificate requires the signingKey it certifies!';
+    const OPERATOR_CONTEXT = quoted(OPERATOR_CS, 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/operator/v1', 'the JSON-LD context of a roaming network operator');
     for (const [ id, what, change, path, reason, name ] of [
         [ 'signing-keys',               'names `signingKeys`, one its certificates certify as well',        one => { one.signingKeys = [ one.signingKeyCertificates[0].signingKey ]; }, '/signingKeys', () => 'The signing keys of a roaming network operator are those of its signingKeyCertificates!' ],
         [ 'identity-key-twice',         'gives its first identity key twice',                               one => { one.identityKeys.push(one.identityKeys[0]); },             '/identityKeys/2',                         (_one, side) =>
@@ -250,6 +272,8 @@ function scenario(vectors) {
         // Written otherwise than the content of a roaming network holds it (section 2), decided on 2027-01-01: in the words both refuse a version with, whatever path they name it by.
         [ 'identity-keys-out-of-order', 'gives its identity keys not in the order of their @ids',           one => { one.identityKeys.reverse(); },                             '/identityKeys',                           () => "identityKeys' is not written as the content holds it: its elements are in the order the content holds them in!", 'transition-operator-as-held' ],
         [ 'property-unknown',           'names a property POI does not know',                               one => { one.colour = 'blue'; },                                    '/colour',                                 () => "colour' is not written as the content holds it: the content leaves it out!", 'transition-operator-as-held' ],
+        [ 'certificates-out-of-order',  'gives its certificates not in the order of the @ids of the keys they certify', one => { one.signingKeyCertificates.reverse(); },         '/signingKeyCertificates',                 () => "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!", 'transition-operator-as-held' ],
+        [ 'context',                    'names its JSON-LD context, which an embedded object does not',     one => { one['@context'] = OPERATOR_CONTEXT; },                     '/@context',                               () => "is not written as the content holds it: embedded, an object names no JSON-LD context!", 'transition-operator-as-held' ],
     ]) {
         const more = name === undefined ? {} : { name };
         OPERATOR_CHANGES[id] = [ path ];
@@ -309,6 +333,9 @@ function scenario(vectors) {
     signature('side-uppercase',        'the side of its last signature written NEW',                list => { list[3].side = 'NEW'; },         [ '/3/side' ],         'Invalid transition signature side');
     signature('of-the-other-side',     'its last signature one of the holder for the side before',  list => { list[3] = signedBy(POLICY, [ [ 'old', 53 ] ]).signatures[0]; list[3].side = 'new'; }, [ '/3/value' ], 'signature is invalid');
     signature('of-another-content',    'its last signature one of another transition',              list => { list[3].value = second.signatures[3].value; }, [ '/3/value' ], 'signature is invalid');
+    row('signed-by-the-new-alone',     'signed by the holders of the next policy alone',            signedBy(POLICY, SIGNERS.slice(2)),        [ '/signatures' ],     QUORUMS);
+    row('signed-by-the-old-alone',     'signed by the holders of the policy before alone',          signedBy(POLICY, SIGNERS.slice(0, 2)),     [ '/signatures' ],     QUORUMS);
+    row('toanchor-changed-once-signed', 'the URL of the trust anchor it delegates to changed after both quorums signed', { ...POLICY, toAnchor: anchorOf('https://other.poi.example/RNs/CHARGY-POI-DEMO', [ [ 51 ], [ 53 ] ]) }, [ '/toAnchor' ], 'signature is invalid');
     signature('none',                  'signed by nobody',                                          () => [],                                  [ '' ],                QUORUMS);
     const extra     = (id, what, signers, paths, reason, more) => row(`signature-${id}`, what, signedBy(POLICY, signers), paths, reason, more);
     extra('unknown-key',               'signed a fifth time with a key neither operator gives',     [ ...SIGNERS, [ 'new', 196 ] ],            [ '/signatures/4' ],   SIGNER);
@@ -566,6 +593,8 @@ function trustTransitionVectors({ accept, refuse, ref, basis, deviation, accepte
     quoted(SPEC, '`firstCheckpoint` MUST have `roamingNetworkId == basis.roamingNetworkId`, `sequence` `0`,', 'the roaming network of the first checkpoint of an epoch, 13.3');
     quoted(SPEC, '`keyStatementDigest` changes between `basis` and `next`, `firstCheckpoint.createdAt` MUST equal', 'when a policy and an epoch change at once, 13.3');
 
+    quoted(SPEC, 'both operators MUST be written as the content of a roaming network holds them, embedded (section 2, "Written forms"),', 'how the operators of a transition are written, 13.3');
+
     const { rows, operators, anchors, policy } = made;
     const useOf   = ({ use = {} }) => ({ operator: 'old', anchor: 'old', acceptedAt, sequence: 0, ...use });
     const caseOf  = (pointer, use) => ({ trust: { anchor: ref(FILE, `/anchors/${use.anchor}`), keyStatement: ref(FILE, `/operators/${use.anchor}/keyStatement`), at: acceptedAt, context: 'current' },
@@ -615,4 +644,4 @@ const OPERATOR_CHANGES = {
     'certificate-broken':    [ '/signingKeyCertificates/0/value' ],
 };
 
-export { FILE as TRUST_TRANSITION_FILE, trustTransitionDocument, trustTransitionVectors };
+export { FILE as TRUST_TRANSITION_FILE, SHARED as SHARED_TRANSITION_FILE, sharedTransitions, trustTransitionDocument, trustTransitionVectors };

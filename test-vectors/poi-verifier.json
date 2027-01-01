@@ -4912,7 +4912,7 @@
     },
     {
       "expected": "accepted",
-      "id": "trustTransition-policy",
+      "id": "trustTransition-policy-in-order",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
       "description": "Old and new two-holder quorums sign a new anchor URL, identity keys, statement and certificates.",
@@ -4933,8 +4933,9 @@
         "pointer": "/operator"
       },
       "transition": {
-        "file": "POITrustTransitions/policy-transition.json",
-        "pointer": ""
+        "documents": "chargy",
+        "file": "POIPrices/trust-transition-shared.json",
+        "pointer": "/policy"
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
@@ -4984,46 +4985,10 @@
     },
     {
       "expected": "accepted",
-      "id": "trustTransition-policy-of-vectors",
-      "kind": "trustTransition",
-      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "The policy transition of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.",
-      "trust": {
-        "anchor": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/anchor"
-        },
-        "keyStatement": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/operator/keyStatement"
-        },
-        "at": "2026-11-01T00:16:21.000Z",
-        "context": "current"
-      },
-      "operator": {
-        "file": "POITrustTransitions/vectors.json",
-        "pointer": "/operator"
-      },
-      "transition": {
-        "file": "POITrustTransitions/vectors.json",
-        "pointer": "/policy"
-      },
-      "acceptedAt": "2026-11-01T00:16:21.000Z",
-      "sequence": 0,
-      "result": {
-        "requiredConsensus": 2,
-        "signedByOld": 2,
-        "signedByNext": 2,
-        "policyId": "bc38a6480af8c44eb81b8b80f39cd76f87777f3da2f967df6bb6a91e0b37c700",
-        "epoch": 1
-      }
-    },
-    {
-      "expected": "accepted",
       "id": "trustTransition-epoch-of-vectors",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "The epoch transition of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.",
+      "description": "The epoch transition of trust-transition-shared.json, which WWCP_POI.TS and WWCP_POI3 share.",
       "trust": {
         "anchor": {
           "file": "POITrustTransitions/vectors.json",
@@ -5041,7 +5006,8 @@
         "pointer": "/operator"
       },
       "transition": {
-        "file": "POITrustTransitions/vectors.json",
+        "documents": "chargy",
+        "file": "POIPrices/trust-transition-shared.json",
         "pointer": "/epoch"
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
@@ -28967,10 +28933,10 @@
     },
     {
       "expected": "refused",
-      "id": "trustTransition-missing-old-quorum",
+      "id": "trustTransition-policy-out-of-order",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "policy-transition.json signed by the new holders alone.",
+      "description": "policy-transition.json: its next operator gives its certificates not in the order of the @ids of the keys they certify.",
       "trust": {
         "anchor": {
           "file": "POITrustTransitions/vectors.json",
@@ -28988,11 +28954,15 @@
         "pointer": "/operator"
       },
       "transition": {
-        "file": "POITrustTransitions/missing-old-quorum.json",
+        "file": "POITrustTransitions/policy-transition.json",
         "pointer": ""
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -29011,26 +28981,30 @@
           "pointer": "/operator"
         },
         "transition": {
-          "file": "POITrustTransitions/policy-transition.json",
-          "pointer": ""
+          "documents": "chargy",
+          "file": "POIPrices/trust-transition-shared.json",
+          "pointer": "/policy"
         },
         "acceptedAt": "2026-11-01T00:16:21.000Z",
         "sequence": 0
       },
-      "reason": "Both old and new holder quorums must sign the trust transition",
+      "reason": "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!",
       "changes": [
-        "/transition/file"
+        "/transition/documents",
+        "/transition/file",
+        "/transition/pointer"
       ],
       "documentChanges": [
+        "/toOperator/signingKeyCertificates",
         "/signatures"
       ]
     },
     {
       "expected": "refused",
-      "id": "trustTransition-missing-new-quorum",
+      "id": "trustTransition-policy-of-vectors-out-of-order",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "policy-transition.json signed by the old holders alone.",
+      "description": "The policy transition of vectors.json of the run, the certificates of its next operator out of their order as well.",
       "trust": {
         "anchor": {
           "file": "POITrustTransitions/vectors.json",
@@ -29048,11 +29022,15 @@
         "pointer": "/operator"
       },
       "transition": {
-        "file": "POITrustTransitions/missing-new-quorum.json",
-        "pointer": ""
+        "file": "POITrustTransitions/vectors.json",
+        "pointer": "/policy"
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -29071,26 +29049,29 @@
           "pointer": "/operator"
         },
         "transition": {
-          "file": "POITrustTransitions/policy-transition.json",
-          "pointer": ""
+          "documents": "chargy",
+          "file": "POIPrices/trust-transition-shared.json",
+          "pointer": "/policy"
         },
         "acceptedAt": "2026-11-01T00:16:21.000Z",
         "sequence": 0
       },
-      "reason": "Both old and new holder quorums must sign the trust transition",
+      "reason": "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!",
       "changes": [
+        "/transition/documents",
         "/transition/file"
       ],
       "documentChanges": [
+        "/toOperator/signingKeyCertificates",
         "/signatures"
       ]
     },
     {
       "expected": "refused",
-      "id": "trustTransition-tampered-target-url",
+      "id": "trustTransition-invalid-target-certificate-in-order",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "policy-transition.json, the trust anchor it delegates to changed after both quorums signed.",
+      "description": "The policy transition of trust-transition-shared.json, both quorums signing genuinely an invalid certificate of the next operator.",
       "trust": {
         "anchor": {
           "file": "POITrustTransitions/vectors.json",
@@ -29108,128 +29089,8 @@
         "pointer": "/operator"
       },
       "transition": {
-        "file": "POITrustTransitions/tampered-target-url.json",
-        "pointer": ""
-      },
-      "acceptedAt": "2026-11-01T00:16:21.000Z",
-      "sequence": 0,
-      "control": {
-        "trust": {
-          "anchor": {
-            "file": "POITrustTransitions/vectors.json",
-            "pointer": "/anchor"
-          },
-          "keyStatement": {
-            "file": "POITrustTransitions/vectors.json",
-            "pointer": "/operator/keyStatement"
-          },
-          "at": "2026-11-01T00:16:21.000Z",
-          "context": "current"
-        },
-        "operator": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/operator"
-        },
-        "transition": {
-          "file": "POITrustTransitions/policy-transition.json",
-          "pointer": ""
-        },
-        "acceptedAt": "2026-11-01T00:16:21.000Z",
-        "sequence": 0
-      },
-      "reason": "The signature is invalid!",
-      "changes": [
-        "/transition/file"
-      ],
-      "documentChanges": [
-        "/toAnchor"
-      ]
-    },
-    {
-      "expected": "refused",
-      "id": "trustTransition-invalid-target-certificate",
-      "kind": "trustTransition",
-      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "policy-transition.json, both quorums signing genuinely an invalid certificate of the next operator.",
-      "trust": {
-        "anchor": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/anchor"
-        },
-        "keyStatement": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/operator/keyStatement"
-        },
-        "at": "2026-11-01T00:16:21.000Z",
-        "context": "current"
-      },
-      "operator": {
-        "file": "POITrustTransitions/vectors.json",
-        "pointer": "/operator"
-      },
-      "transition": {
-        "file": "POITrustTransitions/invalid-target-certificate.json",
-        "pointer": ""
-      },
-      "acceptedAt": "2026-11-01T00:16:21.000Z",
-      "sequence": 0,
-      "control": {
-        "trust": {
-          "anchor": {
-            "file": "POITrustTransitions/vectors.json",
-            "pointer": "/anchor"
-          },
-          "keyStatement": {
-            "file": "POITrustTransitions/vectors.json",
-            "pointer": "/operator/keyStatement"
-          },
-          "at": "2026-11-01T00:16:21.000Z",
-          "context": "current"
-        },
-        "operator": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/operator"
-        },
-        "transition": {
-          "file": "POITrustTransitions/policy-transition.json",
-          "pointer": ""
-        },
-        "acceptedAt": "2026-11-01T00:16:21.000Z",
-        "sequence": 0
-      },
-      "reason": "The certificate of the signing key '8c9767b21a86722947077cc4617190568f07b75e9e256df0fdde126095cf8068' is invalid: The signature is invalid",
-      "changes": [
-        "/transition/file"
-      ],
-      "documentChanges": [
-        "/toOperator/signingKeyCertificates/0/value",
-        "/signatures"
-      ]
-    },
-    {
-      "expected": "refused",
-      "id": "trustTransition-invalid-target-certificate-of-vectors",
-      "kind": "trustTransition",
-      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "The same of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.",
-      "trust": {
-        "anchor": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/anchor"
-        },
-        "keyStatement": {
-          "file": "POITrustTransitions/vectors.json",
-          "pointer": "/operator/keyStatement"
-        },
-        "at": "2026-11-01T00:16:21.000Z",
-        "context": "current"
-      },
-      "operator": {
-        "file": "POITrustTransitions/vectors.json",
-        "pointer": "/operator"
-      },
-      "transition": {
-        "file": "POITrustTransitions/vectors.json",
+        "documents": "chargy",
+        "file": "POIPrices/trust-transition-shared.json",
         "pointer": "/invalidCertificate"
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
@@ -29252,7 +29113,8 @@
           "pointer": "/operator"
         },
         "transition": {
-          "file": "POITrustTransitions/vectors.json",
+          "documents": "chargy",
+          "file": "POIPrices/trust-transition-shared.json",
           "pointer": "/policy"
         },
         "acceptedAt": "2026-11-01T00:16:21.000Z",
@@ -29263,7 +29125,7 @@
         "/transition/pointer"
       ],
       "documentChanges": [
-        "/toOperator/signingKeyCertificates/0/value",
+        "/toOperator/signingKeyCertificates/1/value",
         "/signatures"
       ]
     },
@@ -29333,7 +29195,7 @@
       "id": "trustTransition-excessive",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "policy-transition.json of POITrustTransitions, its next operator given customData of nested arrays of zeros, both quorums signing it again: within 2 MiB canonically, beyond 2,097,152 bytes indented by two spaces (written compactly).",
+      "description": "The policy transition of trust-transition-shared.json, its next operator given customData of nested arrays of zeros, both quorums signing it again: within 2 MiB canonically, beyond 2,097,152 bytes indented by two spaces (written compactly).",
       "trust": {
         "anchor": {
           "file": "POITrustTransitions/vectors.json",
@@ -29396,7 +29258,7 @@
       "id": "trustTransition-out-of-order",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "policy-transition.json, its sequence 0, applied as the second transition.",
+      "description": "The policy transition of trust-transition-shared.json, its sequence 0, applied as the second transition.",
       "trust": {
         "anchor": {
           "file": "POITrustTransitions/vectors.json",
@@ -29414,8 +29276,9 @@
         "pointer": "/operator"
       },
       "transition": {
-        "file": "POITrustTransitions/policy-transition.json",
-        "pointer": ""
+        "documents": "chargy",
+        "file": "POIPrices/trust-transition-shared.json",
+        "pointer": "/policy"
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 1,
@@ -29437,8 +29300,9 @@
           "pointer": "/operator"
         },
         "transition": {
-          "file": "POITrustTransitions/policy-transition.json",
-          "pointer": ""
+          "documents": "chargy",
+          "file": "POIPrices/trust-transition-shared.json",
+          "pointer": "/policy"
         },
         "acceptedAt": "2026-11-01T00:16:21.000Z",
         "sequence": 0
@@ -29453,7 +29317,7 @@
       "id": "trustTransition-accepted-before-signed",
       "kind": "trustTransition",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
-      "description": "policy-transition.json, accepted a second before it was signed.",
+      "description": "The policy transition of trust-transition-shared.json, accepted a second before it was signed.",
       "trust": {
         "anchor": {
           "file": "POITrustTransitions/vectors.json",
@@ -29471,8 +29335,9 @@
         "pointer": "/operator"
       },
       "transition": {
-        "file": "POITrustTransitions/policy-transition.json",
-        "pointer": ""
+        "documents": "chargy",
+        "file": "POIPrices/trust-transition-shared.json",
+        "pointer": "/policy"
       },
       "acceptedAt": "2026-11-01T00:15:44.000Z",
       "sequence": 0,
@@ -29494,8 +29359,9 @@
           "pointer": "/operator"
         },
         "transition": {
-          "file": "POITrustTransitions/policy-transition.json",
-          "pointer": ""
+          "documents": "chargy",
+          "file": "POIPrices/trust-transition-shared.json",
+          "pointer": "/policy"
         },
         "acceptedAt": "2026-11-01T00:16:21.000Z",
         "sequence": 0
@@ -34761,7 +34627,6 @@
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
       "knownDeviations": [
-        "wwcp-poi3",
         "wwcp-poi.ts"
       ],
       "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
@@ -34834,7 +34699,6 @@
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
       "knownDeviations": [
-        "wwcp-poi3",
         "wwcp-poi.ts"
       ],
       "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
@@ -34908,7 +34772,6 @@
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
       "knownDeviations": [
-        "wwcp-poi3",
         "wwcp-poi.ts"
       ],
       "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
@@ -34981,7 +34844,6 @@
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
       "knownDeviations": [
-        "wwcp-poi3",
         "wwcp-poi.ts"
       ],
       "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
@@ -35019,6 +34881,296 @@
       ],
       "documentChanges": [
         "/toOperator/colour",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-certificates-out-of-order",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before gives its certificates not in the order of the @ids of the keys they certify.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/certificates-out-of-order"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeyCertificates"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-certificates-out-of-order",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator gives its certificates not in the order of the @ids of the keys they certify.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-certificates-out-of-order"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/signingKeyCertificates",
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-from-context",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose operator before names its JSON-LD context, which an embedded object does not.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/context"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/policy"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "is not written as the content holds it: embedded, an object names no JSON-LD context!",
+      "changes": [
+        "/operator/pointer"
+      ],
+      "documentChanges": [
+        "/@context"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-to-context",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition whose next operator names its JSON-LD context, which an embedded object does not.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/to-context"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "is not written as the content holds it: embedded, an object names no JSON-LD context!",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toOperator/@context",
         "/signatures"
       ]
     },
@@ -36372,6 +36524,210 @@
       ],
       "documentChanges": [
         "/signatures/3/value"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-signed-by-the-new-alone",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition signed by the holders of the next policy alone.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/signed-by-the-new-alone"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "Both old and new holder quorums must sign the trust transition",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-signed-by-the-old-alone",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition signed by the holders of the policy before alone.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/signed-by-the-old-alone"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "Both old and new holder quorums must sign the trust transition",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/signatures"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "trustTransition-refused-toanchor-changed-once-signed",
+      "kind": "trustTransition",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 13.3; libs/WWCP_POI.TS/README.md, CPO envelope authority and compact trust succession; WWCP_POI3/Verifier/TrustTransition.cs",
+      "description": "A trust transition the URL of the trust anchor it delegates to changed after both quorums signed.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/anchors/old"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "current"
+      },
+      "operator": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/operators/old"
+      },
+      "transition": {
+        "documents": "chargy",
+        "file": "POIPrices/trust-transitions.json",
+        "pointer": "/transitions/toanchor-changed-once-signed"
+      },
+      "acceptedAt": "2026-11-01T00:16:21.000Z",
+      "sequence": 0,
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/anchors/old"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/trust-transitions.json",
+            "pointer": "/operators/old/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "current"
+        },
+        "operator": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/operators/old"
+        },
+        "transition": {
+          "documents": "chargy",
+          "file": "POIPrices/trust-transitions.json",
+          "pointer": "/policy"
+        },
+        "acceptedAt": "2026-11-01T00:16:21.000Z",
+        "sequence": 0
+      },
+      "reason": "signature is invalid",
+      "changes": [
+        "/transition/pointer"
+      ],
+      "documentChanges": [
+        "/toAnchor"
       ]
     },
     {

@@ -26,7 +26,7 @@ import { buildCertificateChains } from './certificate-chains.mjs';
 import { REFUSED_METER_KEYS_FILE, refusedMeterKeyDocument, refusedMeterKeyVectors } from './meter-keys.mjs';
 import { CUSTOMER_CONSENT_FILE, customerConsentDocument, customerConsentVectors } from './customer-consents.mjs';
 import { PRICE_PUBLICATION_FILE, pricePublicationDocument, pricePublicationVectors } from './price-publications.mjs';
-import { TRUST_TRANSITION_FILE, trustTransitionDocument, trustTransitionVectors } from './trust-transitions.mjs';
+import { SHARED_TRANSITION_FILE, TRUST_TRANSITION_FILE, sharedTransitions, trustTransitionDocument, trustTransitionVectors } from './trust-transitions.mjs';
 import { SESSION_PRICE_FILE, furtherKeys, sessionPriceDocument, sessionPriceVectors } from './session-prices.mjs';
 import { HISTORICAL_EVIDENCE_FILE, historicalEvidenceDocuments, historicalEvidenceVectors } from './historical-evidence.mjs';
 import {
@@ -52,6 +52,9 @@ import {
 const CHARGY_SETS     = [ 'POISession', 'POIHistory', 'POIPrices', 'POIPublication', 'POITrustTransitions' ];
 const VERIFIER        = 'libs/WWCP_POI/WWCP_POI3/Verifier';
 
+/** The vector file of trust transitions both share, made here (SHARED_TRANSITION_FILE): WWCP_POI.TS has the one of the run until it refuses it (D112). */
+const SHARED_TRANSITIONS = { [CSHARP]: 'libs/WWCP_POI/WWCP_POI3_Tests/Vectors/TS/trust-transitions.json', [TYPESCRIPT]: 'libs/WWCP_POI.TS/tests/vectors/trust-transitions.json' };
+
 /** The vector files WWCP_POI.TS 0.2.0 (tests/vectors) and WWCP_POI3 (WWCP_POI3_Tests/Vectors/TS) share, by their fixture. */
 const SHARED_FIXTURES = {
     'history-session.json':        'POIHistory/archived-session.chargy',
@@ -60,7 +63,6 @@ const SHARED_FIXTURES = {
     'session-price-pqc.json':      'POIPrices/pqc-price.chargy',
     'session-price-decimal.json':  'POIPrices/decimal-price.chargy',
     'price-publication.json':      'POIPublication/vectors.json',
-    'trust-transitions.json':      'POITrustTransitions/vectors.json',
 };
 
 const chargyFiles = () => walk(CHARGY_DIR).map(path => relative(CHARGY_DIR, path).split(sep).join('/'));
@@ -817,6 +819,9 @@ function ownPriceSessions() {
     // Customer consent receipts (14.9), verified with the station proof and the price statement of the same evidence.
     documents[CUSTOMER_CONSENT_FILE] = customerConsentDocument({ evidence: documents[SESSION_PRICE_FILE].evidences.valid, start: iso(START) });
 
+    // The transitions WWCP_POI.TS and WWCP_POI3 share, the certificates of the next operator in their order (D112).
+    const shared = documents[SHARED_TRANSITION_FILE] = sharedTransitions(chargyAt('POITrustTransitions/vectors.json', ''));
+
     // Made here alone, of no fixture (P2): policy-transition.json of POITrustTransitions, its next operator given customData
     // of nested arrays of zeros, both quorums signing it again (Ed25519 of the seeds 41/43 and 51/53, as the run signed it,
     // anchored first: signing the transition again gives its signatures). Within 2 MiB canonically, it exceeds 2,097,152
@@ -833,7 +838,7 @@ function ownPriceSessions() {
             let nested = new Array(zeros).fill(0);
             for (let level = 1; level < DEPTH; level++)
                 nested = [ nested ];
-            return signed({ ...original, toOperator: { ...original.toOperator, customData: { padding: nested } } });
+            return signed({ ...original, toOperator: { ...shared.targetOperator, customData: { padding: nested } } });
         };
         const indented   = (value) => Buffer.byteLength(JSON.stringify(value, null, 2), 'utf8');
         const excessive  = padded(34_000), within = padded(30_000);
@@ -844,7 +849,7 @@ function ownPriceSessions() {
     }
 
     // Trust transitions (13.3): those of POITrustTransitions changed and signed again.
-    documents[TRUST_TRANSITION_FILE] = trustTransitionDocument(chargyAt('POITrustTransitions/vectors.json', ''));
+    documents[TRUST_TRANSITION_FILE] = trustTransitionDocument(shared);
 
     return documents;
 
@@ -1349,7 +1354,8 @@ const OWN_SAYS = {
     'adhoc-contract-profile.chargy': `A session paid ad hoc (adhoc) of the profile of contracts (${CONTRACT_PROFILE}), not the one of its charging mode: unsupported`,
     'subscription-mode.chargy': `A session of another charging mode (subscription) of the profile of contracts (${CONTRACT_PROFILE}): no profile is the one of it, unsupported`,
     'contract-mode-unpublished.chargy': 'The agreement of contract-mode.chargy, a session started through an e-mobility provider (contract) of the simple profile, its price statement not published in a checkpoint',
-    'trust-transition-excessive.json': 'policy-transition.json of POITrustTransitions, its next operator given customData of nested arrays of zeros, both quorums signing it again: within 2 MiB canonically, beyond 2,097,152 bytes indented by two spaces (written compactly)',
+    'trust-transition-excessive.json': 'The policy transition of trust-transition-shared.json, its next operator given customData of nested arrays of zeros, both quorums signing it again: within 2 MiB canonically, beyond 2,097,152 bytes indented by two spaces (written compactly)',
+    'trust-transition-shared.json':    '`POITrustTransitions/vectors.json`, the next operator of its policy transitions giving its certificates in the order of the keys they certify, signed again by both quorums: the vector file `trust-transitions.json` of WWCP_POI.TS and WWCP_POI3 (section 13.3)',
     'trust-transition-padded.json':    'The same of fewer zeros: within 2,097,152 bytes indented by two spaces (written compactly)',
     'price-sequence-advance.chargy': 'Two price statements of the EVSE, of sequence 1 and 1,000,001, the agreement of the later one: they advance by 1,000,000, as a server takes them',
     'price-sequence-gap.chargy':     'Two price statements of the EVSE, of sequence 1 and 2,000,000, the agreement of the later one: they advance by more than 1,000,000, which a server would not have taken',
@@ -1369,7 +1375,7 @@ const OWN_SAYS = {
     'witness-publications.json':     'Witness publication policies, price publication receipts and the evidence of `POIPublication` with receipts signed again: what a policy and a receipt are refused for, and which receipts count (section 14.6)',
     'session-price-evidences.json':  'The price evidence of `session-with-price.chargy`, its station giving further keys of the operator, one change each: what evidence is refused for as it is read, and what its price statements, its agreement, its price and its publication fail for (sections 14.4 and 14.5)',
     'customer-consents.json':        'Customer consent receipts, `receipts` by name, each changed one way and signed again by the customer and by who countersigns it, with the `offers`, e-mobility `providers` and `policies` a verifier holds: what a receipt is refused for as it is read, what one read fails for as it is verified for a session (`verify-*`), and what is taken beside it (section 14.9); `evidences`, the price evidence of a session giving null for its receipt',
-    'trust-transitions.json':        'The transitions of `POITrustTransitions/vectors.json` changed and signed again, `transitions` by name, with the `operators` and `anchors` they continue: what a transition is refused for as it is read and as it is verified, and what is taken beside it (section 13.3)',
+    'trust-transitions.json':        'The transitions of `trust-transition-shared.json` changed and signed again, `transitions` by name, with the `operators` and `anchors` they continue: what a transition is refused for as it is read and as it is verified, and what is taken beside it (section 13.3)',
     'refused-meter-keys.json':       'The station proof of the session, its meter given many keys at once, one named by a request: malformed, unsupported or wrongly identified ones, their certificate chains, and those a verifier takes beside them (section 14.1)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
 };
@@ -1380,6 +1386,12 @@ function ownChargyFiles() {
     const files = {};
     for (const [ file, document ] of Object.entries(OWN_DOCUMENTS))
         files[`${OWN_CHARGY}/${file}`] = COMPACT_DOCUMENTS.has(file) ? canonical(document) + '\n' : serializeRaw(document);
+
+    for (const [ implementation, copy ] of Object.entries(SHARED_TRANSITIONS)) {
+        const held = readFileSync(join(ROOT, copy), 'utf8'), ofRun = deviation('transition-operator-as-held').knownDeviations.includes(implementation);
+        if (held !== (ofRun ? readChargy('POITrustTransitions/vectors.json') : files[`${OWN_CHARGY}/${SHARED_TRANSITION_FILE}`]))
+            fail(`${copy}: not the trust transitions ${ofRun ? 'of the run' : 'made here'}, byte for byte`);
+    }
 
     const SET  = 'POIPrices';
     const run  = JSON.parse(readChargy(`${SET}/provenance.json`));
@@ -1950,10 +1962,9 @@ function verifierVectors() {
         accept({ id, kind: 'trustTransition', basis: basis('CPO envelope authority and compact trust succession', 'TrustTransition.cs'), description, trust: ttTrust,
                  operator: ref(TT, '/operator'), transition: ref(file, pointer), acceptedAt: NOW, sequence: 0,
                  result: { requiredConsensus: 2, signedByOld: 2, signedByNext: 2, policyId: policyIdOf(at(file, pointer + '/toAnchor')), epoch } });
-    transition('trustTransition-policy', 'POITrustTransitions/policy-transition.json', '', 'Old and new two-holder quorums sign a new anchor URL, identity keys, statement and certificates.', 1);
+    transition('trustTransition-policy-in-order', SHARED_TRANSITION_FILE, '/policy', 'Old and new two-holder quorums sign a new anchor URL, identity keys, statement and certificates.', 1);
     transition('trustTransition-epoch', 'POITrustTransitions/epoch-transition.json', '', 'A transition opening epoch 2: the final checkpoint of epoch 1, the deterministic genesis of epoch 2 and its first checkpoint.', 2);
-    transition('trustTransition-policy-of-vectors', TT, '/policy', 'The policy transition of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.', 1);
-    transition('trustTransition-epoch-of-vectors', TT, '/epoch', 'The epoch transition of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.', 2);
+    transition('trustTransition-epoch-of-vectors', SHARED_TRANSITION_FILE, '/epoch', 'The epoch transition of trust-transition-shared.json, which WWCP_POI.TS and WWCP_POI3 share.', 2);
     transition('trustTransition-policy-padded', 'POIPrices/trust-transition-padded.json', '', `${OWN_SAYS['trust-transition-padded.json']}: taken.`, 1);
 
     // ---- The keys a CPO signs its documents with (AuthorizedChargingDocumentKeys): of the proof of its station.
@@ -2337,24 +2348,23 @@ function verifierVectors() {
     //      out of order or accepted before it was signed.
     {
         const B        = basis('CPO envelope authority and compact trust succession', 'TrustTransition.cs');
-        const POLICY   = 'POITrustTransitions/policy-transition.json', EPOCH = 'POITrustTransitions/epoch-transition.json';
+        const EPOCH    = 'POITrustTransitions/epoch-transition.json';
         const ttCase   = (file, pointer = '', { acceptedAt = NOW, sequence = 0 } = {}) => ({ trust: ttTrust, operator: ref(TT, '/operator'), transition: ref(file, pointer), acceptedAt, sequence });
         const refuseTransition = (id, description, refused, control, reason, changes, documentChanges) =>
             refuse({ id, kind: 'trustTransition', basis: B, description, ...refused, control, reason, changes, documentChanges });
-        const QUORUMS  = 'Both old and new holder quorums must sign the trust transition';
         const INTERVAL = 'Transition is expired, out of order or not accepted within its signed interval';
-        const INVALID_CERTIFICATE = `The certificate of the signing key '${at('POITrustTransitions/invalid-target-certificate.json', '/toOperator/signingKeyCertificates/0/signingKey/@id')}' is invalid: The signature is invalid`;
+        const INVALID_CERTIFICATE = `The certificate of the signing key '${at(SHARED_TRANSITION_FILE, '/invalidCertificate/toOperator/signingKeyCertificates/1/signingKey/@id')}' is invalid: The signature is invalid`;
+        const SHARED   = ttCase(SHARED_TRANSITION_FILE, '/policy');
 
-        refuseTransition('trustTransition-missing-old-quorum', 'policy-transition.json signed by the new holders alone.',
-                         ttCase('POITrustTransitions/missing-old-quorum.json'), ttCase(POLICY), QUORUMS, [ '/transition/file' ], [ '/signatures' ]);
-        refuseTransition('trustTransition-missing-new-quorum', 'policy-transition.json signed by the old holders alone.',
-                         ttCase('POITrustTransitions/missing-new-quorum.json'), ttCase(POLICY), QUORUMS, [ '/transition/file' ], [ '/signatures' ]);
-        refuseTransition('trustTransition-tampered-target-url', 'policy-transition.json, the trust anchor it delegates to changed after both quorums signed.',
-                         ttCase('POITrustTransitions/tampered-target-url.json'), ttCase(POLICY), 'The signature is invalid!', [ '/transition/file' ], [ '/toAnchor' ]);
-        refuseTransition('trustTransition-invalid-target-certificate', 'policy-transition.json, both quorums signing genuinely an invalid certificate of the next operator.',
-                         ttCase('POITrustTransitions/invalid-target-certificate.json'), ttCase(POLICY), INVALID_CERTIFICATE, [ '/transition/file' ], [ '/toOperator/signingKeyCertificates/0/value', '/signatures' ]);
-        refuseTransition('trustTransition-invalid-target-certificate-of-vectors', 'The same of vectors.json, which WWCP_POI.TS and WWCP_POI3 share.',
-                         ttCase(TT, '/invalidCertificate'), ttCase(TT, '/policy'), INVALID_CERTIFICATE, [ '/transition/pointer' ], [ '/toOperator/signingKeyCertificates/0/value', '/signatures' ]);
+        // As the run gives them, the next operator of its policy transitions names its certificates out of their order (D112).
+        const OUT_OF_ORDER = (id, description, refused) =>
+            refuse({ id, kind: 'trustTransition', basis: B, description, ...refused, control: SHARED, reason: "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!",
+                     changes: [ '/transition/documents', '/transition/file', ...(refused.transition.pointer === SHARED.transition.pointer ? [] : [ '/transition/pointer' ]) ], documentChanges: [ '/toOperator/signingKeyCertificates', '/signatures' ], ...deviation('transition-operator-as-held') });
+        OUT_OF_ORDER('trustTransition-policy-out-of-order', 'policy-transition.json: its next operator gives its certificates not in the order of the @ids of the keys they certify.', ttCase('POITrustTransitions/policy-transition.json'));
+        OUT_OF_ORDER('trustTransition-policy-of-vectors-out-of-order', 'The policy transition of vectors.json of the run, the certificates of its next operator out of their order as well.', ttCase(TT, '/policy'));
+
+        refuseTransition('trustTransition-invalid-target-certificate-in-order', 'The policy transition of trust-transition-shared.json, both quorums signing genuinely an invalid certificate of the next operator.',
+                         ttCase(SHARED_TRANSITION_FILE, '/invalidCertificate'), SHARED, INVALID_CERTIFICATE, [ '/transition/pointer' ], [ '/toOperator/signingKeyCertificates/1/value', '/signatures' ]);
         refuseTransition('trustTransition-wrong-genesis', 'epoch-transition.json, signed again with another genesis of epoch 2.',
                          ttCase('POITrustTransitions/wrong-genesis.json'), ttCase(EPOCH), 'The next epoch must start from the exact deterministic genesis and final checkpoint', [ '/transition/file' ], [ '/epochChange/genesis', '/signatures' ]);
         // An indented UTF-8 representation exceeding 2 MiB (P2, D37), what a transition is measured by, not its canonical
@@ -2363,10 +2373,10 @@ function verifierVectors() {
         refuse({ id: 'trustTransition-excessive', kind: 'trustTransition', basis: B, description: `${OWN_SAYS['trust-transition-excessive.json']}.`,
                  ...ttCase('POIPrices/trust-transition-excessive.json'), control: ttCase('POIPrices/trust-transition-padded.json'), reason: 'Unsupported or excessive trust transition',
                  changes: [ '/transition/file' ], documentChanges: [ '/toOperator/customData/padding', '/signatures' ] });
-        refuseTransition('trustTransition-out-of-order', 'policy-transition.json, its sequence 0, applied as the second transition.',
-                         ttCase(POLICY, '', { sequence: 1 }), ttCase(POLICY), INTERVAL, [ '/sequence' ]);
-        refuseTransition('trustTransition-accepted-before-signed', 'policy-transition.json, accepted a second before it was signed.',
-                         ttCase(POLICY, '', { acceptedAt: new Date(Date.parse(at(POLICY, '/signedAt')) - 1000).toISOString() }), ttCase(POLICY), INTERVAL, [ '/acceptedAt' ]);
+        refuseTransition('trustTransition-out-of-order', 'The policy transition of trust-transition-shared.json, its sequence 0, applied as the second transition.',
+                         ttCase(SHARED_TRANSITION_FILE, '/policy', { sequence: 1 }), SHARED, INTERVAL, [ '/sequence' ]);
+        refuseTransition('trustTransition-accepted-before-signed', 'The policy transition of trust-transition-shared.json, accepted a second before it was signed.',
+                         ttCase(SHARED_TRANSITION_FILE, '/policy', { acceptedAt: new Date(Date.parse(at(SHARED_TRANSITION_FILE, '/policy/signedAt')) - 1000).toISOString() }), SHARED, INTERVAL, [ '/acceptedAt' ]);
 
         // What a transition is refused for as it is read and as it is verified, each of a transition signed again.
         trustTransitionVectors({ accept, refuse, ref, basis: B, deviation, acceptedAt: NOW });

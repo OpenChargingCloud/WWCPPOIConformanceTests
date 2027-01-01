@@ -96,7 +96,9 @@ Seven of them are the vector files WWCP_POI.TS 0.2.0 (`tests/vectors`) and WWCP_
 share, byte for byte: `history-session.json` is `POIHistory/archived-session.chargy`, `history-witnesses.json`
 `POIHistory/trusted-witnesses.json`, `session-price-ed.json`, `-pqc.json` and `-decimal.json` are
 `POIPrices/session-with-price.chargy`, `pqc-price.chargy` and `decimal-price.chargy`, `price-publication.json` is
-`POIPublication/vectors.json`, `trust-transitions.json` `POITrustTransitions/vectors.json`. Their `meter-session.json`
+`POIPublication/vectors.json`, `trust-transitions.json` was `POITrustTransitions/vectors.json`, whose policy transition is refused, its next operator
+giving its certificates out of their order (D112): WWCP_POI3 has `chargy/POIPrices/trust-transition-shared.json` for it
+since WWCP_POI `1083bac`, WWCP_POI.TS once it refuses it as well. Their `meter-session.json`
 is of an older run of ChargyWebApp (`97da24d`), not of this one.
 
 ## The documents the generator makes (`chargy/`)
