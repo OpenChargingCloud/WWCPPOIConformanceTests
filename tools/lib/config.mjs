@@ -67,7 +67,6 @@ export const DEVIATIONS = {
     'key-statement-empty-id':                { implementations: [ TYPESCRIPT ],         anchor: 'd106-key-statement-empty-id' },
     'proof-operator-key-twice':              { implementations: [ CSHARP ],             anchor: 'd107-proof-operator-keys' },
     'proof-operator-key-property':           { implementations: [ TYPESCRIPT ],         anchor: 'd107-proof-operator-keys' },
-    'provider-keys':                         { implementations: [ CSHARP ],             anchor: 'd104-provider-keys' },
 };
 
 export function fail(message) {

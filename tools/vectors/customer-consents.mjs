@@ -413,14 +413,14 @@ function verdictRows(parts) {
 function providerRows({ providers: { valid } }) {
     const [ key ] = valid.signingKeys, [ identityKey ] = valid.identityKeys;
     return [
-        [ 'signing-key-twice',         'gives a signing key twice',                                       { ...valid, signingKeys:  [ key, key ] },                                    '/signingKeys/1',          'must not be given twice!',                            'provider-keys'     ],
-        [ 'identity-key-twice',        'gives an identity key twice',                                     { ...valid, identityKeys: [ identityKey, identityKey ] },                    '/identityKeys/1',         'must not be given twice!',                            'provider-keys'     ],
+        [ 'signing-key-twice',         'gives a signing key twice',                                       { ...valid, signingKeys:  [ key, key ] },                                    '/signingKeys/1',          'must not be given twice!' ],
+        [ 'identity-key-twice',        'gives an identity key twice',                                     { ...valid, identityKeys: [ identityKey, identityKey ] },                    '/identityKeys/1',         'must not be given twice!' ],
         [ 'key-unknown-property',      'gives a signing key naming a colour',                             { ...valid, signingKeys:  [ { ...key, colour: 'blue' } ] },                  '/signingKeys/0/colour',   "must not name the property 'colour'!" ],
         [ 'identity-keys-null',        'gives null for its identity keys',                                { ...valid, identityKeys: null },                                            '/identityKeys',           'must be a JSON array!' ],
         [ 'signing-keys-object',       'gives its signing key without an array',                          { ...valid, signingKeys:  key },                                             '/signingKeys',            'must be a JSON array!'                                                           ],
-        [ 'key-of-both-kinds',         'gives its signing key as an identity key as well',                { ...valid, identityKeys: [ without(key, 'usages') ] },                      '/identityKeys/0',         'must not be both a signing and an identity key!',     'provider-keys'       ],
-        [ 'identity-key-of-usages',    'gives an identity key naming what it signs',                      { ...valid, identityKeys: [ { ...identityKey, usages: [ 'party' ] } ] },     '/identityKeys/0/usages',  'names no usages: they are of signing keys!',          'provider-keys'       ],
-        [ 'calibration-certificates',  'gives a signing key that may sign calibration certificates, which a calibration laboratory alone does', { ...valid, signingKeys: [ { ...key, usages: [ 'calibrationCertificates', ...key.usages ] } ] }, '/signingKeys/0/usages', "may not name the usage 'calibrationCertificates'!", 'provider-keys' ],
+        [ 'key-of-both-kinds',         'gives its signing key as an identity key as well',                { ...valid, identityKeys: [ without(key, 'usages') ] },                      '/identityKeys/0',         'must not be both a signing and an identity key!' ],
+        [ 'identity-key-of-usages',    'gives an identity key naming what it signs',                      { ...valid, identityKeys: [ { ...identityKey, usages: [ 'party' ] } ] },     '/identityKeys/0/usages',  'names no usages: they are of signing keys!' ],
+        [ 'calibration-certificates',  'gives a signing key that may sign calibration certificates, which a calibration laboratory alone does', { ...valid, signingKeys: [ { ...key, usages: [ 'calibrationCertificates', ...key.usages ] } ] }, '/signingKeys/0/usages', "may not name the usage 'calibrationCertificates'!" ],
     ];
 }
 

@@ -58797,10 +58797,6 @@
         "chargingMode": "contract",
         "providerId": "DE-GDF"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
         "trust": {
           "anchor": {
@@ -58897,10 +58893,6 @@
         "chargingMode": "contract",
         "providerId": "DE-GDF"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
         "trust": {
           "anchor": {
@@ -59285,10 +59277,6 @@
         "chargingMode": "contract",
         "providerId": "DE-GDF"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
         "trust": {
           "anchor": {
@@ -59385,10 +59373,6 @@
         "chargingMode": "contract",
         "providerId": "DE-GDF"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
         "trust": {
           "anchor": {
@@ -59485,10 +59469,6 @@
         "chargingMode": "contract",
         "providerId": "DE-GDF"
       },
-      "knownDeviations": [
-        "wwcp-poi3"
-      ],
-      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
         "trust": {
           "anchor": {
