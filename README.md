@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `a5da46b`, WWCP_POI.TS `70e9f70`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `a5da46b`, WWCP_POI.TS `6466929`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 104 deviations found, 3 are open, D102 and D103 in WWCP_POI.TS, D104 in both
+`82cc7c1`). Of the 104 deviations found, one is open, D104 in WWCP_POI3
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -160,9 +160,9 @@ Their vectors hold both implementations to it - see
 | D99 | ✅ A price inclusion proof of a price statement signed after the checkpoint naming it is taken, the price published: **fixed** in WWCP_POI `a5da46b` (WWCP_POI3) |
 | D100 | ✅ A host like `mirror.0x` or `[::ffff:192.0.2.01]` is taken in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI.TS `b0bfe25` (WWCP_POI.TS) |
 | D101 | ✅ A trust transition whose `checkpoints` are an object or null instead of an array is taken, as one without checkpoints: **fixed** in WWCP_POI `a5da46b` (WWCP_POI3) |
-| D102 | A trust transition opening an epoch whose first checkpoint names another roaming network is taken: fixed in WWCP_POI `a5da46b` (WWCP_POI.TS, WWCP_POI3 before) |
-| D103 | A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid` (WWCP_POI.TS) |
-| D104 | An e-mobility provider given as JSON is taken with keys that the content of a roaming network refuses, e.g. one both a signing and an identity key (both) |
+| D102 | ✅ A trust transition opening an epoch whose first checkpoint names another roaming network is taken: **fixed** in WWCP_POI `a5da46b` and WWCP_POI.TS `6466929` (both) |
+| D103 | ✅ A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid`: **fixed** in WWCP_POI.TS `6466929` (WWCP_POI.TS) |
+| D104 | An e-mobility provider given as JSON is taken with keys that the content of a roaming network refuses, e.g. one both a signing and an identity key: fixed in WWCP_POI.TS `6466929` (WWCP_POI3, WWCP_POI.TS before) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

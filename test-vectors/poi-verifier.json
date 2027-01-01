@@ -37996,10 +37996,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d102-first-checkpoint-of-another-network",
       "control": {
         "trust": {
           "anchor": {
@@ -53604,10 +53600,6 @@
         "chargingMode": "adhoc"
       },
       "diagnosis": "Customer consent receipt must be a JSON object",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d103-consent-receipt-null",
       "result": {
         "status": "invalid",
         "customerIdentity": "ephemeral-unlinked",
@@ -59005,10 +58997,6 @@
         "chargingMode": "contract",
         "providerId": "DE-GDF"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
         "trust": {
           "anchor": {
@@ -59105,10 +59093,6 @@
         "chargingMode": "contract",
         "providerId": "DE-GDF"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
         "trust": {
           "anchor": {
@@ -59302,8 +59286,7 @@
         "providerId": "DE-GDF"
       },
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
@@ -59403,8 +59386,7 @@
         "providerId": "DE-GDF"
       },
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
@@ -59504,8 +59486,7 @@
         "providerId": "DE-GDF"
       },
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d104-provider-keys",
       "control": {
@@ -59590,10 +59571,6 @@
         "startDocumentSHA256": "adf1ee0f84eae46cd6233a4580ed21b177e89e151564884b0590ea71daf8ae34"
       },
       "diagnosis": "Customer consent receipt must be a JSON object",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d103-consent-receipt-null",
       "result": {
         "signatures": "valid",
         "agreement": "valid",
