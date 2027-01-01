@@ -22,14 +22,14 @@ written down and pinned.
 
 Both harnesses run every vector against the pinned submodules (WWCP_POI `a5da46b`, WWCP_POI.TS `70e9f70`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 103 deviations found, 2 are open, D102 and D103, both in WWCP_POI.TS
+`82cc7c1`). Of the 104 deviations found, 3 are open, D102 and D103 in WWCP_POI.TS, D104 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
 | | Vectors | Passed | Skipped |
 |---|---|---|---|
-| C# harness (NUnit), WWCP_POI3 | 4015 | 4058 tests | none |
-| TypeScript harness (vitest), WWCP_POI.TS | 4015 | 4014 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
+| C# harness (NUnit), WWCP_POI3 | 4024 | 4067 tests | none |
+| TypeScript harness (vitest), WWCP_POI.TS | 4024 | 4023 tests | 11: 8 signing from the private seeds, which WWCP_POI.TS does not do; 3 not applicable, further signatures of the change set of a commit it holds (5.4), which a history WWCP_POI.TS keeps to verify does not take |
 
 WWCP_POI.TS runs the same golden vectors in its own suite as well (`tests/conformance.test.ts`), from its vendored copy,
 those of the verifier extensions since `242fb29`.
@@ -162,6 +162,7 @@ Their vectors hold both implementations to it - see
 | D101 | ✅ A trust transition whose `checkpoints` are an object or null instead of an array is taken, as one without checkpoints: **fixed** in WWCP_POI `a5da46b` (WWCP_POI3) |
 | D102 | A trust transition opening an epoch whose first checkpoint names another roaming network is taken: fixed in WWCP_POI `a5da46b` (WWCP_POI.TS, WWCP_POI3 before) |
 | D103 | A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid` (WWCP_POI.TS) |
+| D104 | An e-mobility provider given as JSON is taken with keys that the content of a roaming network refuses, e.g. one both a signing and an identity key (both) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

@@ -63,6 +63,9 @@ export const CONTEXTS = {
  * marker is removed here.
  */
 export const DEVIATIONS = {
+    'provider-keys-both':                    { implementations: [ CSHARP, TYPESCRIPT ], anchor: 'd104-provider-keys' },
+    'provider-keys-csharp':                  { implementations: [ CSHARP ],             anchor: 'd104-provider-keys' },
+    'provider-keys-typescript':              { implementations: [ TYPESCRIPT ],         anchor: 'd104-provider-keys' },
     'consent-receipt-null':                  { implementations: [ TYPESCRIPT ],         anchor: 'd103-consent-receipt-null' },
     'first-checkpoint-of-another-network':   { implementations: [ TYPESCRIPT ],         anchor: 'd102-first-checkpoint-of-another-network' },
 };

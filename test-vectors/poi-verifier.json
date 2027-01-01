@@ -55828,6 +55828,62 @@
     },
     {
       "expected": "accepted",
+      "id": "customerConsentVerification-holds-roaming-without-identity-keys",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of the e-mobility provider, which has no identity keys: bilateral-receipt-verified.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming-without-identity-keys"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/without-identity-keys"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "result": {
+        "status": "bilateral-receipt-verified",
+        "customerIdentity": "ephemeral-unlinked",
+        "driverOrigin": "unpinned",
+        "role": "eMobilityProvider",
+        "signer": "DE-GDF",
+        "ephemeralKeyThumbprint": "4f7d84b4d442259b4805614686452a85a03ee9002776965d3403c083f94428b1",
+        "receiptDigest": "998bb5a17eb0a7342e26f24b64633dfc3e4dfbe9dae52f8531090026949d34c5"
+      }
+    },
+    {
+      "expected": "accepted",
       "id": "customerConsentVerification-holds-roaming-of-a-key-of-every-usage",
       "kind": "customerConsentVerification",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
@@ -58701,6 +58757,805 @@
       ],
       "documentChanges": [
         "/expectedReceiptSHA256"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-signing-key-twice",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives a signing key twice.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/signing-key-twice"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "must not be given twice!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeys/1"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-identity-key-twice",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives an identity key twice.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/identity-key-twice"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "must not be given twice!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys/1"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-key-unknown-property",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives a signing key naming a colour.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/key-unknown-property"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "must not name the property 'colour'!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeys/0/colour"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-identity-keys-null",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives null for its identity keys.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/identity-keys-null"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "must be a JSON array!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-signing-keys-object",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives its signing key without an array.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/signing-keys-object"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "must be a JSON array!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeys"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-key-of-both-kinds",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives its signing key as an identity key as well.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/key-of-both-kinds"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "must not be both a signing and an identity key!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys/0"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-identity-key-of-usages",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives an identity key naming what it signs.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/identity-key-of-usages"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "names no usages: they are of signing keys!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/identityKeys/0/usages"
+      ]
+    },
+    {
+      "expected": "refused",
+      "id": "consentProvider-refused-calibration-certificates",
+      "kind": "customerConsentVerification",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, section 14.9; libs/WWCP_POI.TS/README.md, Customer consent receipts; WWCP_POI3/Verifier/CustomerConsentReceipt.cs",
+      "description": "A receipt of an e-mobility provider given as JSON that gives a signing key that may sign calibration certificates, which a calibration laboratory alone does.",
+      "trust": {
+        "anchor": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/trustAnchor"
+        },
+        "keyStatement": {
+          "documents": "chargy",
+          "file": "POIPrices/session-with-price.chargy",
+          "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+        },
+        "at": "2026-11-01T00:16:21.000Z",
+        "context": "historical"
+      },
+      "proof": {
+        "documents": "chargy",
+        "file": "POIPrices/session-price-evidences.json",
+        "pointer": "/evidences/valid/chargingStationProof"
+      },
+      "receipt": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/receipts/verify-roaming"
+      },
+      "offer": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/offers/valid"
+      },
+      "provider": {
+        "documents": "chargy",
+        "file": "POIPrices/customer-consents.json",
+        "pointer": "/providers/calibration-certificates"
+      },
+      "request": {
+        "evseId": "DE*POI*E1*1",
+        "chargingStarted": "2026-06-01T10:00:00.000Z",
+        "chargingMode": "contract",
+        "providerId": "DE-GDF"
+      },
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d104-provider-keys",
+      "control": {
+        "trust": {
+          "anchor": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/trustAnchor"
+          },
+          "keyStatement": {
+            "documents": "chargy",
+            "file": "POIPrices/session-with-price.chargy",
+            "pointer": "/poiEvidence/bootstrap/keyStatement/keyStatement"
+          },
+          "at": "2026-11-01T00:16:21.000Z",
+          "context": "historical"
+        },
+        "proof": {
+          "documents": "chargy",
+          "file": "POIPrices/session-price-evidences.json",
+          "pointer": "/evidences/valid/chargingStationProof"
+        },
+        "receipt": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/receipts/verify-roaming"
+        },
+        "offer": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/offers/valid"
+        },
+        "provider": {
+          "documents": "chargy",
+          "file": "POIPrices/customer-consents.json",
+          "pointer": "/providers/valid"
+        },
+        "request": {
+          "evseId": "DE*POI*E1*1",
+          "chargingStarted": "2026-06-01T10:00:00.000Z",
+          "chargingMode": "contract",
+          "providerId": "DE-GDF"
+        }
+      },
+      "reason": "may not name the usage 'calibrationCertificates'!",
+      "changes": [
+        "/provider/pointer"
+      ],
+      "documentChanges": [
+        "/signingKeys/0/usages"
       ]
     },
     {

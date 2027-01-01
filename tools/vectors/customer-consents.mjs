@@ -86,6 +86,7 @@ function scenario(evidence, start) {
     };
     providers['key-of-another-usage'] = { ...providers.valid, signingKeys: [ dated(EMSP_KEY, { usages: [ 'tariffs' ] }) ] };
     providers['key-of-every-usage']   = { ...providers.valid, signingKeys: [ dated(EMSP_KEY, {}) ] };
+    providers['without-identity-keys'] = without(providers.valid, 'identityKeys');
 
     const offer     = { '@id': 'gdf-roaming-flat', name: { en: 'GDF Roaming' }, chargingTariff: { currency: 'EUR', elements: [ { priceComponents: [ { type: 'ENERGY', price: 1, stepSize: 1 } ] } ] },
                         chargingStationOperatorIds: [ CPO ], created: '2026-01-01T00:00:00.000Z', lastChange: '2026-01-01T00:00:00.000Z' };
@@ -355,6 +356,7 @@ function verdictRows(parts) {
     row('roaming-of-the-key-of-the-cpo',    'A receipt of the e-mobility provider countersigned with the key of the CPO',                            roaming({ counter: CPO_KEY }), THERE, SIGNER);
     row('roaming-of-an-identity-key',       'A receipt of the e-mobility provider countersigned with its identity key',                              roaming({ counter: EMSP_IDENTITY }), THERE, SIGNER);
     row('roaming-of-a-key-of-another-usage', 'A receipt of the e-mobility provider whose key may sign charging tariffs alone',                       travelling, { ...THERE, provider: 'key-of-another-usage' }, SIGNER);
+    taken('roaming-without-identity-keys',  'A receipt of the e-mobility provider, which has no identity keys',                                      travelling, { ...THERE, provider: 'without-identity-keys' });
     taken('roaming-of-a-key-of-every-usage', 'A receipt of the e-mobility provider whose key names no usages',                                       travelling, { ...THERE, provider: 'key-of-every-usage' });
     row('roaming-of-a-compromised-key',     'A receipt of the e-mobility provider whose key was compromised before',                                 travelling, { ...THERE, revocations: [ { keyId: EMSP_KEY.json['@id'], invalidFrom: at(-20_000) } ] }, SIGNER);
 
@@ -402,6 +404,24 @@ function verdictRows(parts) {
 
     return rows;
 
+}
+
+/**
+ * What the keys of an e-mobility provider given as JSON are refused for, as those of one in the content of a roaming network
+ * (4.1; decided by Achim, O21): [ id, what, provider, where, reason, deviation ]. The reason is what both say of the content.
+ */
+function providerRows({ providers: { valid } }) {
+    const [ key ] = valid.signingKeys, [ identityKey ] = valid.identityKeys;
+    return [
+        [ 'signing-key-twice',         'gives a signing key twice',                                       { ...valid, signingKeys:  [ key, key ] },                                    '/signingKeys/1',          'must not be given twice!',                            'provider-keys-csharp'     ],
+        [ 'identity-key-twice',        'gives an identity key twice',                                     { ...valid, identityKeys: [ identityKey, identityKey ] },                    '/identityKeys/1',         'must not be given twice!',                            'provider-keys-csharp'     ],
+        [ 'key-unknown-property',      'gives a signing key naming a colour',                             { ...valid, signingKeys:  [ { ...key, colour: 'blue' } ] },                  '/signingKeys/0/colour',   "must not name the property 'colour'!",                'provider-keys-typescript' ],
+        [ 'identity-keys-null',        'gives null for its identity keys',                                { ...valid, identityKeys: null },                                            '/identityKeys',           'must be a JSON array!',                               'provider-keys-typescript' ],
+        [ 'signing-keys-object',       'gives its signing key without an array',                          { ...valid, signingKeys:  key },                                             '/signingKeys',            'must be a JSON array!'                                                           ],
+        [ 'key-of-both-kinds',         'gives its signing key as an identity key as well',                { ...valid, identityKeys: [ without(key, 'usages') ] },                      '/identityKeys/0',         'must not be both a signing and an identity key!',     'provider-keys-both'       ],
+        [ 'identity-key-of-usages',    'gives an identity key naming what it signs',                      { ...valid, identityKeys: [ { ...identityKey, usages: [ 'party' ] } ] },     '/identityKeys/0/usages',  'names no usages: they are of signing keys!',          'provider-keys-both'       ],
+        [ 'calibration-certificates',  'gives a signing key that may sign calibration certificates, which a calibration laboratory alone does', { ...valid, signingKeys: [ { ...key, usages: [ 'calibrationCertificates', ...key.usages ] } ] }, '/signingKeys/0/usages', "may not name the usage 'calibrationCertificates'!", 'provider-keys-both' ],
+    ];
 }
 
 /** What a policy is refused for: [ id, what, policy, where, reason ], against one pinning the key and the receipt. */
@@ -496,6 +516,21 @@ function readControl(json) {
 
 }
 
+/** The keys of a provider as those of a party of the content (4.1). */
+function providerControl(json) {
+    for (const name of [ 'signingKeys', 'identityKeys' ].filter(name => json[name] !== undefined)) {
+        if (!Array.isArray(json[name]))                           refuse(`The ${name} must be a JSON array!`);
+        for (const key of json[name])
+            only(key, `The public key '${key['@id']}'`, [ '@id', '@context', 'key', 'notBefore', 'notAfter', 'holder', 'usages' ]);
+        if (json[name].some(key => canonical(key.usages ?? []) !== canonical([ ...new Set(key.usages ?? []) ].sort()))) refuse('The usages of a public key are written in their ordinal order!');
+        if (new Set(json[name].map(key => key['@id'])).size !== json[name].length) refuse(`A key of the ${name} must not be given twice!`);
+    }
+    const signing = json.signingKeys ?? [], identities = json.identityKeys ?? [];
+    if (signing.some(key => identities.some(other => other['@id'] === key['@id']))) refuse('A key must not be both a signing and an identity key!');
+    if (identities.some(key => key.usages !== undefined))         refuse('An identity key names no usages: they are of signing keys!');
+    if (signing.some(key => key.usages?.includes('calibrationCertificates'))) refuse("A signing key may not name the usage 'calibrationCertificates'!");
+}
+
 /** A signature, in an algorithm of its key, written in canonical Base64. */
 const signs = (algorithm, key, text, value) => algorithm === (key.startsWith('owEB') ? 'Ed25519' : 'ES256') && Buffer.from(value, 'base64').toString('base64') === value && Buffer.from(value, 'base64').length === 64 && verifiesWith(algorithm, key, text, value) === true;
 
@@ -547,7 +582,7 @@ function customerConsentDocument({ evidence, start }) {
         offers:    { valid: parts.offer },
         statements: { 'without-sequence': without(parts.statement, 'sequence') },
         evidences: { 'receipt-null': { ...evidence, consentReceipt: null } },
-        providers: parts.providers,
+        providers: { ...parts.providers, ...Object.fromEntries(providerRows(parts).map(([ id, , provider ]) => [ id, provider ])) },
         policies:  { valid: policies.pins, ...Object.fromEntries(policies.rows.map(([ id, , policy ]) => [ id, policy ])), ...Object.fromEntries(verdicts.filter(row => row.use.policy !== undefined).map(row => [ verdictName(row), row.use.policy ])) },
     });
 }
@@ -617,6 +652,17 @@ function customerConsentVectors({ accept, refuse: refused, ref, basis, evidence,
     for (const [ id, what, , where, reason ] of policyRows(parts).rows)
         refused({ id: `consentPolicy-refused-${id}`, kind: 'customerConsentVerification', basis: B, description: `A policy of the app of a driver that ${what}.`, ...sessionOf('verify-valid', HERE, id), control: sessionOf('verify-valid', HERE, 'valid'),
                   ...reasons(reason), changes: [ '/policy/consentPolicy/pointer' ], documentChanges: [ where ] });
+
+    for (const provider of Object.values(parts.providers))
+        providerControl(provider);
+    for (const [ id, what, provider, where, reason, name ] of providerRows(parts)) {
+        let found;
+        try { providerControl(provider); } catch (error) { if (!(error instanceof RangeError)) throw error; found = error.message; }
+        if (!fits(found, reason))
+            wrong(id, found, reason);
+        refused({ id: `consentProvider-refused-${id}`, kind: 'customerConsentVerification', basis: B, description: `A receipt of an e-mobility provider given as JSON that ${what}.`, ...sessionOf('verify-roaming', { ...THERE, provider: id }),
+                  control: sessionOf('verify-roaming', THERE), reason, ...(name === undefined ? {} : deviation(name)), changes: [ '/provider/pointer' ], documentChanges: [ where ] });
+    }
 
     // The same of the price of a session, whose evidence gives null for its receipt.
     accept({ id: 'consent-session-receipt-null', kind: 'sessionPrice', basis: B, description: 'The price of a session whose evidence gives null for its consentReceipt, which is no receipt left out: invalid, the price itself bound.',

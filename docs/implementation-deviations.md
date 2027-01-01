@@ -126,6 +126,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D101](#d101-trust-transition-checkpoints) | ✅ A trust transition whose `checkpoints` are no array is taken, as one without checkpoints: **fixed** in WWCP_POI `a5da46b` | WWCP_POI3 | `trustTransition-refused-checkpoints-object`, `-checkpoints-null` | low | new |
 | [D102](#d102-first-checkpoint-of-another-network) | A trust transition opening an epoch whose first checkpoint names another roaming network is taken: fixed in WWCP_POI `a5da46b` | WWCP_POI.TS, WWCP_POI3 before | `trustTransition-refused-epoch-first-of-another-network` | low | new, decided: [O20](#o20-first-checkpoint-of-another-network) |
 | [D103](#d103-consent-receipt-null) | A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid` | WWCP_POI.TS | `customerConsentVerification-fails-null`, `consent-session-receipt-null` | low | new |
+| [D104](#d104-provider-keys) | An e-mobility provider given as JSON is taken with keys that the content of a roaming network refuses | both, each other ones | `consentProvider-refused-*` but `-signing-keys-object` (7) | low | new, decided: [O21](#o21-provider-keys) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -171,10 +172,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4015 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4024 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D102 and the 2 of D103 (see
+- and both agree on every one of them but the one of D102, the 2 of D103 and the 7 of D104 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2341,6 +2342,25 @@ receipt: `invalid`, "Customer consent receipt must be a JSON object!", and so am
 
 **Why it matters:** low: neither says a consent is proven, and the price is bound in both. But evidence that is malformed is reported as evidence that is complete without a receipt.
 
+<a id="d104-provider-keys"></a>
+## D104. The keys of an e-mobility provider given as JSON are not read as those of the content
+
+**Vectors:** `consentProvider-refused-*` of `poi-verifier.json`, a receipt of an e-mobility provider verified with the JSON of the provider, its keys changed one way each, against `customerConsentVerification-holds-roaming`.
+Achim decided on 2027-01-01 ([O21](#o21-provider-keys)) that such a provider is refused for what one in the content of a roaming network is refused for (4.1); SPECIFICATION.md 14.9, which names
+`providerSigningKeys` alone, does not say it yet.
+
+| | Taken by |
+|---|---|
+| `-signing-key-twice`, `-identity-key-twice` | WWCP_POI3 |
+| `-key-unknown-property`, `-identity-keys-null` | WWCP_POI.TS |
+| `-key-of-both-kinds`, `-identity-key-of-usages`, `-calibration-certificates` | both |
+
+**Where:** `CustomerConsentVerification.TryVerify` of WWCP_POI3 reads them with `POIPartyKeys.TryParse`, without the `POIPartyKeys.Check` a party of the content goes through; `verifyCustomerConsentReceipt` of WWCP_POI.TS with
+`POIPublicKey.parseAll(… ?? [])`, without `checkPartyKeys` of `network/partyKeys.ts`. The reasons of the vectors are the parts both words of the content share, so to call those checks settles each.
+A signing key without an array around it both refuse (`-signing-keys-object`), and a provider without `identityKeys` both take.
+
+**Why it matters:** low: the caller gives the provider, no one else. But what the same provider is refused for within a roaming network should not pass beside it.
+
 
 ## What both do alike
 
@@ -2572,8 +2592,8 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   of [D102](#d102-first-checkpoint-of-another-network)): their properties, place in a chain, times and interval; what they continue; the operator before and the next one;
   no lower quorum and no holder split; their signatures one by one, those of keys the trust anchor does not name counted for nothing; the checkpoints they carry; and
   the next epoch they open, its final checkpoint, genesis commit and first checkpoint, also together with another policy;
-- customer consent receipts (14.9, `customerConsentReceipt-*`, `customerConsentVerification-*` and `consentPolicy-refused-*` of `poi-verifier.json`, 234 vectors more but the 2 of
-  [D103](#d103-consent-receipt-null)): as they are read, every property of a consent and of a receipt, the pairs of what it binds, nonce, ephemeral key, window and times; and as they are verified for a session,
+- customer consent receipts (14.9, `customerConsentReceipt-*`, `customerConsentVerification-*` and `consentPolicy-refused-*`, `consentProvider-refused-*` of `poi-verifier.json`, 243 vectors more but the 2 of
+  [D103](#d103-consent-receipt-null) and the 7 of [D104](#d104-provider-keys)): as they are read, every property of a consent and of a receipt, the pairs of what it binds, nonce, ephemeral key, window and times; and as they are verified for a session,
   each with the detail both give: a key of the customer that is somebody else's, both signatures (also that of a customer in ES256 replaced by its twin, which the countersignature covers), network, EVSE and start,
   the key countersigning at both edges of its validity, its usages and compromise, the terms one by one, and what the app of the driver pinned;
 - all 112 vectors of the verifier extensions of WWCP_POI.TS 0.2.0 (`poi-verifier.json`, experimental), of the
@@ -2981,7 +3001,7 @@ names `providerId` and `providerSigningKeys` alone, so it does not say what such
 | a key both as a signing and an identity key, which 4.1 forbids | taken | taken |
 | a signing key that may sign `calibrationCertificates`, which 4.1 leaves to calibration laboratories | taken | taken |
 
-**Not decided**, and held by no vector. In the content of a roaming network both are strict (4.1); to read a provider given by itself as one of the content would settle all five as refused.
+**Decided** (Achim, 2027-01-01): all five are refused, as of a provider in the content of a roaming network, where both are strict (4.1): [D104](#d104-provider-keys), which adds an identity key given twice or naming usages.
 
 ## The findings of csharp-review and their vectors
 
