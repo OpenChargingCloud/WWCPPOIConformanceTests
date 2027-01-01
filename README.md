@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `293e5fc`, WWCP_POI.TS `d8de3a2`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `c4af040`, WWCP_POI.TS `d8de3a2`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 112 deviations found, 5 are open, D108 and D109 in WWCP_POI3, D110 in WWCP_POI.TS, D111 and D112 in both
+`82cc7c1`). Of the 112 deviations found, 3 are open, D110 and D111 in WWCP_POI.TS, D112 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -166,10 +166,10 @@ Their vectors hold both implementations to it - see
 | D105 | ✅ A key statement or a certificate of a signing key given otherwise than it was signed is taken, e.g. its keys in another order or a property nobody signed: **fixed** in WWCP_POI `293e5fc` (WWCP_POI3) |
 | D106 | ✅ A key statement of a roaming network or an operator of an empty identification is taken: **fixed** in WWCP_POI.TS `c85fc3b` (WWCP_POI.TS) |
 | D107 | ✅ The proof of a charging station is taken whose operator gives an identity key twice (WWCP_POI3), or one naming an unknown property (WWCP_POI.TS): **fixed** in WWCP_POI `293e5fc` and WWCP_POI.TS `c85fc3b` |
-| D108 | A key statement is taken with what the content of a roaming network is refused for, e.g. an identity key naming `usages` or spaces around an identification: fixed in WWCP_POI.TS `c85fc3b` (WWCP_POI3, WWCP_POI.TS before) |
-| D109 | The proof of a charging station is taken whose roaming network operator names `signingKeys`, which 4.1 forbids: fixed in WWCP_POI.TS `d8de3a2` (both before; WWCP_POI3 refuses malformed ones) |
+| D108 | ✅ A key statement is taken with what the content of a roaming network is refused for, e.g. an identity key naming `usages` or spaces around an identification: **fixed** in WWCP_POI.TS `c85fc3b` and WWCP_POI `c4af040` (both, each other ones) |
+| D109 | ✅ The proof of a charging station is taken whose roaming network operator names `signingKeys`, which 4.1 forbids: **fixed** in WWCP_POI.TS `d8de3a2` and WWCP_POI `c4af040` (both) |
 | D110 | A key statement is not followed whose roaming network or operator is that of the one before in another case, `RN1` after `rn1` (WWCP_POI.TS) |
-| D111 | The proof of a charging station is taken with a certificate naming a property POI does not know in its key (WWCP_POI.TS), or spaces around the operator (both) |
+| D111 | The proof of a charging station is taken with a certificate naming a property POI does not know in its key, or spaces around the operator: fixed in WWCP_POI `c4af040` (WWCP_POI.TS, the spaces WWCP_POI3 before) |
 | D112 | A trust transition is taken with an operator written otherwise than the content of a roaming network holds it, e.g. its identity keys out of their order (both) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation

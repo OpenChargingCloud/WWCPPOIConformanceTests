@@ -330,11 +330,10 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
 
     // What 8.6 did not say, decided on 2027-01-01: read as strictly as the content of a roaming network.
     refused('key-property-unknown',        'An identity key of a key statement naming a property POI does not know, signed with it.', ofBeta({ colour: 'blue' }));
-    refused('key-of-usages',               'An identity key of a key statement naming what it signs, which a signing key alone does.', ofBeta({ usages: [ 'party' ] }), { deviates: 'key-statement-strict' });
-    refused('signature-property-unknown',  'A signature of a key statement naming a property POI does not know, which no signature covers.', signatureOf(signature => ({ ...signature, colour: 'blue' })),
-            { deviates: 'key-statement-strict' });
-    refused('network-spaces',              'The roaming network of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkId: ' rn1 ' }, { deviates: 'key-statement-strict' });
-    refused('operator-spaces',             'The roaming network operator of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'key-statement-strict' });
+    refused('key-of-usages',               'An identity key of a key statement naming what it signs, which a signing key alone does.', ofBeta({ usages: [ 'party' ] }));
+    refused('signature-property-unknown',  'A signature of a key statement naming a property POI does not know, which no signature covers.', signatureOf(signature => ({ ...signature, colour: 'blue' })));
+    refused('network-spaces',              'The roaming network of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkId: ' rn1 ' });
+    refused('operator-spaces',             'The roaming network operator of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkOperatorId: ' DE*RNO ' });
 
     ways('quorum', 'The minConsensus of a key statement', [
         [ 'missing', 'missing',          undefined ],
@@ -489,14 +488,14 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
 
     // It names no signing keys of its own (4.1), whatever it gives: its certificates do. Decided for a proof on 2027-01-01, in the words both refuse a version with.
     const CERTIFIED   = 'The signing keys of a roaming network operator are those of its signingKeyCertificates!';
-    const signingKeys = (name, how, given, more, reason = CERTIFIED) =>
-        refused(`operator-signing-keys${name}`, `The operator of the proof names \`signingKeys\`: ${how}.`, { ...operator(), signingKeys: given }, reason, more);
+    const signingKeys = (name, how, given) =>
+        refused(`operator-signing-keys${name}`, `The operator of the proof names \`signingKeys\`: ${how}.`, { ...operator(), signingKeys: given }, CERTIFIED);
     const ofBetaItself = certificateOf().signingKey;
 
-    signingKeys('',                  'the signing key of Beta, which is certified as well', [ ofBetaItself ], { deviates: 'proof-operator-signing-keys' });
-    signingKeys('-empty',            'none in an array',                                    [],               { deviates: 'proof-operator-signing-keys' });
-    signingKeys('-null',             'null',                                                null,             {}, by('The signing key must be a JSON array!', CERTIFIED));
-    signingKeys('-property-unknown', 'one naming a property POI does not know',             [ { ...ofBetaItself, colour: 'blue' } ], {}, by('Invalid signing key', CERTIFIED));
+    signingKeys('',                  'the signing key of Beta, which is certified as well', [ ofBetaItself ]);
+    signingKeys('-empty',            'none in an array',                                    []);
+    signingKeys('-null',             'null',                                                null);
+    signingKeys('-property-unknown', 'one naming a property POI does not know',             [ { ...ofBetaItself, colour: 'blue' } ]);
 
     // The certificate of the signing key of Beta, as it is read and as it counts (8.6).
     const withCertificates = (change) => { const one = operator(); return { ...one, signingKeyCertificates: change(one.signingKeyCertificates) }; };
@@ -541,11 +540,11 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
     unread('property-unknown-not-signed', 'names a property POI does not know, signed without it: what is given is not what is signed', { ...control, colour: 'blue' });
 
     // Read as strictly as a key statement, decided on 2027-01-01: the whole proof is refused, also where enough others attest.
-    const STRICT = 'certificate-strict-typescript', COLOURED = { ...control.signingKey, colour: 'blue' };
+    const STRICT = 'certificate-strict', COLOURED = { ...control.signingKey, colour: 'blue' };
     unread('signing-key-property-unknown', 'certifies a key naming a property POI does not know, signed with it', certificateOf({ signingKey: COLOURED }), { deviates: STRICT });
     unread('signing-key-property-unknown-not-signed', 'certifies a key naming a property POI does not know, signed without it', { ...control, signingKey: COLOURED },
            { reason: by('A signing key certificate requires the signingKey it certifies!', 'Valid attestations of trusted keys of 1 holder') });
-    unread('operator-spaces',      'names the roaming network operator with a space at both ends, signed without them', { ...control, roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'certificate-strict-both' });
+    unread('operator-spaces',      'names the roaming network operator with a space at both ends, signed without them', { ...control, roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'certificate-strict' });
 
     const besides = (certificate) => withCertificates(all => [ ...all, certificate ]), third = certificateOf({ signingKey: another.json });
     vector('certificate-besides', 'accepted', 'The operator of the proof gives a third certificate, of another signing key of Beta, which attested nothing: the control of the one below.', basis, { proof: proofOf(besides(third)) });
