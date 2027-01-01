@@ -164,11 +164,17 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             var text        = (String Name) => Vector[Name]!.Value<String>()!;
             var statements  = new List<RoamingNetworkKeyStatement>();
+            String? readError = null;
 
+            // A key statement that can not be read ends the succession: nothing after it is looked at.
             foreach (var json in (JArray) ((JObject) POIJSON.Read(text("keyStatements")))["keyStatements"]!)
             {
-                Assert.That(RoamingNetworkKeyStatement.TryParse((JObject) json, out var statement, out var parseError), Is.True, parseError);
-                statements.Add(statement!);
+
+                if (!RoamingNetworkKeyStatement.TryParse((JObject) json, out var statement, out readError))
+                    break;
+
+                statements.Add(statement);
+
             }
 
             var others      = new List<POIPublicKey>();
@@ -181,11 +187,16 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
 
             var trusted     = ((JArray) Vector["trustedHolders"]!).Select(holder => (IEnumerable<String>) [ .. holder.Select(id => id.Value<String>()!) ]).ToArray();
 
-            var taken       = RoamingNetworkKeyStatement.TryVerifyChain(statements,
+            RoamingNetworkKeyStatement?           verified  = null;
+            IReadOnlyDictionary<String, String>?  holderOf  = null;
+            var                                   error     = readError;
+
+            var taken       = readError is null &&
+                              RoamingNetworkKeyStatement.TryVerifyChain(statements,
                                                                         trusted,
-                                                                        out var verified,
-                                                                        out var holderOf,
-                                                                        out var error,
+                                                                        out verified,
+                                                                        out holderOf,
+                                                                        out error,
                                                                         Vector["minConsensus"]?.Value<Byte>() ?? 1,
                                                                         HistoryTests.Time(text("at")),
                                                                         others);

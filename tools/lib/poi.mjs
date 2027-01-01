@@ -38,7 +38,7 @@ function chainControlOf(verifies) {
     const holdersOf = (statement) => {
         const holders = new Map();
         for (const identityKey of statement.identityKeys)
-            holders.set(identityKey.holder, [ ...(holders.get(identityKey.holder) ?? []), identityKey['@id'] ]);
+            holders.set(identityKey.holder ?? '', [ ...(holders.get(identityKey.holder ?? '') ?? []), identityKey['@id'] ]);
         return [ ...holders.values() ];
     };
 
@@ -61,7 +61,7 @@ function chainControlOf(verifies) {
             if (!trusted.has(identityKey['@id']))
                 continue;
             const holder = trusted.get(identityKey['@id']);
-            const name   = identityKey.holder;
+            const name   = identityKey.holder ?? '';
             if ((nameOf.has(holder) && nameOf.get(holder) !== name) || (holderOf.has(name) && holderOf.get(name) !== holder))
                 throw new Error(`The key statement names the holder of the trusted identity key '${identityKey['@id']}' otherwise than it is trusted!`);
             nameOf.set(holder, name);
@@ -78,10 +78,16 @@ function chainControlOf(verifies) {
         for (const signature of signatures) {
 
             // By a key neither the statement names nor the verifier was given: passed over, it counts for nothing.
-            if (!keys.some(identityKey => identityKey['@id'] === signature.keyId))
+            const identityKey = keys.find(key => key['@id'] === signature.keyId);
+
+            if (identityKey === undefined)
                 continue;
 
-            if (!verifies(keys.find(identityKey => identityKey['@id'] === signature.keyId), signature, canonical({ '@context': CONTEXT + 'keyStatement/v3', algorithm: signature.algorithm, keyId: signature.keyId, ...fields })))
+            if ((identityKey.notBefore !== undefined && Date.parse(identityKey.notBefore) > Date.parse(statement.signedAt)) ||
+                (identityKey.notAfter  !== undefined && Date.parse(identityKey.notAfter)  < Date.parse(statement.signedAt)))
+                throw new Error(`The identity key '${signature.keyId}' was not valid when the key statement was signed!`);
+
+            if (!verifies(identityKey, signature, canonical({ '@context': CONTEXT + 'keyStatement/v3', algorithm: signature.algorithm, keyId: signature.keyId, ...fields })))
                 throw new Error(INVALID_SIGNATURE);
 
             if (trusted.has(signature.keyId))
@@ -141,7 +147,7 @@ function chainControlOf(verifies) {
                                 ? 'No key statement is given!'
                                 : `None of the ${statements.length} key statements is signed by the trusted identity keys: ${firstError}`);
 
-        return Object.fromEntries(before.identityKeys.map(identityKey => [ identityKey['@id'], identityKey.holder ]));
+        return Object.fromEntries(before.identityKeys.map(identityKey => [ identityKey['@id'], identityKey.holder ?? '' ]));
 
     };
 

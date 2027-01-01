@@ -15,11 +15,12 @@
  * limitations under the License.
  */
 
-import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, anchor, fail } from '../lib/config.mjs';
+import { CONTEXT, CSHARP, SPEC, TYPESCRIPT, anchor, fail, without } from '../lib/config.mjs';
 import { coseKeyOf, ed25519, ed25519Verify, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, childArrays, effectiveTreeOf, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, vectorFile } from '../lib/io.mjs';
 import { INVALID_SIGNATURE, chainControlOf, keyOf, seedOf } from '../lib/poi.mjs';
+import { keyStatementRefusals, operatorRefusals } from './key-statements.mjs';
 import { offerRefusals } from './offer-refusals.mjs';
 import { trustAnchorVectors } from './trust-anchors.mjs';
 
@@ -81,8 +82,8 @@ function trustVectors() {
         return { algorithm, keyId: signer.id, value: signer.sign(input) };
     };
 
-    const keyStatement = ({ operatorId = 'DE*RNO', signers = [ alphaIdentity, betaIdentity ], identityKeys = [ alphaIdentity, betaIdentity ] } = {}) => {
-        const fields = { roamingNetworkId: 'rn1', roamingNetworkOperatorId: operatorId, identityKeys: inOrder(identityKeys), minConsensus: 2,
+    const keyStatement = ({ operatorId = 'DE*RNO', signers = [ alphaIdentity, betaIdentity ], identityKeys = [ alphaIdentity, betaIdentity ], networkId = 'rn1' } = {}) => {
+        const fields = { roamingNetworkId: networkId, roamingNetworkOperatorId: operatorId, identityKeys: inOrder(identityKeys), minConsensus: 2,
                          signedAt: '2026-10-17T00:00:00.000Z', validUntil: '2026-11-16T00:00:00.000Z' };
         return { ...fields, signatures: signers.map(signer => signedBy(signer, CONTEXT + 'keyStatement/v3', fields)) };
     };
@@ -277,7 +278,8 @@ function trustVectors() {
 
     // The Ed25519 keys of section 6 by their raw public keys, the others of the 24 algorithms of section 4 by their COSE keys.
     const chainControl = chainControlOf((identityKey, signature, input) => ofSection6(identityKey['@id'])
-                                                                              ? ed25519Verify(publicKeyOf(identityKey['@id']), input, signature.value)
+                                                                              ? signature.algorithm === 'Ed25519' && Buffer.from(signature.value, 'base64').toString('base64') === signature.value &&
+                                                                                ed25519Verify(publicKeyOf(identityKey['@id']), input, signature.value)
                                                                               : verifiesWith(signature.algorithm, identityKey.key, input, signature.value) === true);
 
     const chains = [];
@@ -999,6 +1001,24 @@ function trustVectors() {
         withProvider: { network: providerNetwork, control: providerControl },
         buildProof: buildAttestedOfferProof, offersPlan: baseGefPlan, offer: offerEntity, meta: TS_META, accept: acceptOffer, refuse: refuseOffer,
     });
+
+    /** The certificate of the signing key of Beta, its content changed, signed as it is then. */
+    const certificateOf = (change = {}, signer = betaIdentity) => {
+        const fields = { ...without(certificates[1], 'algorithm', 'keyId', 'value'), ...change };
+        for (const property of Object.keys(fields)) if (fields[property] === undefined) delete fields[property];
+        const { '@context': context, ...signed } = fields;
+        return { ...fields, ...signedBy(signer, CONTEXT + 'signingKeyCertificate/v2', signed) };
+    };
+
+    operatorRefusals({
+        vector, attested, certificateOf, alpha: alphaIdentity, beta: betaIdentity, alpha2: alphaIdentity2, basis: B('8.6, Key statements, certificates and Verification; 4.1'),
+        operator: ({ identity = betaIdentity, certificate: ofBeta = certificates[1], networkId } = {}) =>
+                      rnoOf({ statement: keyStatement({ identityKeys: [ alphaIdentity, identity ], networkId }), certificates: [ certificates[0], ofBeta ], identityKeys: [ alphaIdentity, identity ] }),
+        proofOf:  (operator) => { const network = networkOf(operator); return proofOf({ network: operator === undefined ? without(network, 'operator') : network }); },
+    });
+
+    keyStatementRefusals({ control: chainControl, push: (one) => chains.push(one), signedBy, alpha: alphaIdentity, beta: betaIdentity, alpha2: alphaIdentity2,
+                           basis: `${B('8.6, Key statements and Verification')}; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain` });
 
     return vectorFile(
         'WWCP POI 3 SPECIFICATION.md, sections 8.4 to 8.6 and 14.7 (libs/WWCP_POI/SPECIFICATION.md)',
