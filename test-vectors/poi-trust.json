@@ -2630,12 +2630,126 @@
       "description": "An identity key of a key statement naming a property POI does not know, signed without it.",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
       "expected": "refused",
-      "reason": "None of the 1 key statements is signed by the trusted identity keys: The signature is invalid!",
+      "reasons": {
+        "wwcp-poi3": "Invalid key in the identityKeys of a key statement!",
+        "wwcp-poi.ts": "None of the 1 key statements is signed by the trusted identity keys: The signature is invalid!"
+      },
       "knownDeviations": [
         "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d105-key-statement-written-otherwise",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"colour\":\"blue\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"Y9dF1JoyR/gTZTMLsok63o5VhIf1px3JjZdG+vj5q/gZp45Nx2GjVaF7BwUriPStY9//l4COj0cEmBKvuxsMDw==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"DHsooTi1oLadKCn0ZoPICrxtvI61e7RWLjyo9Dqk6zktHDOh/cmVoXgz04ArfJ/2NtrW/gzNTPpPo0LTcLxcDA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
+      "trustedHolders": [
+        [
+          "1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802"
+        ],
+        [
+          "a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f"
+        ]
+      ],
+      "at": "2026-10-21T00:00:00.000Z"
+    },
+    {
+      "id": "chain-statement-refused-key-property-unknown",
+      "description": "An identity key of a key statement naming a property POI does not know, signed with it.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
+      "expected": "refused",
+      "reasons": {
+        "wwcp-poi3": "None of the 1 key statements is signed by the trusted identity keys: The signature is invalid!",
+        "wwcp-poi.ts": "Invalid key in the identityKeys of a key statement!"
+      },
+      "knownDeviations": [
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
+      "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"colour\":\"blue\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"n/ArCp+G497x078KFo0P5cA99DD6hgyQtyYlKjIO5DFh2ufbMeSMeGcK0MvoYcd+Q0UEIyXdIs2qv/H8b9gLAA==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"4zk5e11pH2j1NTpGNOIotoBq+CWgVhWE7Z534MjJinPvWKf1agpNzByMhafCbqO/lkw5/23/lcb2INuKexljCA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
+      "trustedHolders": [
+        [
+          "1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802"
+        ],
+        [
+          "a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f"
+        ]
+      ],
+      "at": "2026-10-21T00:00:00.000Z"
+    },
+    {
+      "id": "chain-statement-refused-key-of-usages",
+      "description": "An identity key of a key statement naming what it signs, which a signing key alone does.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
+      "expected": "refused",
+      "reason": "Invalid key in the identityKeys of a key statement!",
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
+      "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\",\"usages\":[\"party\"]}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"+erVr74LccDMe55qMOcc7TBbT8n9YdspJs7YK1idHI1iZMrWKO9Q34OiAuqbRZbaP/1DNQptkfEX/i6A5ij7AA==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"+NmsCm5uRY4tCrxL23JdInPMuzZY4Iu77fSQgFGO0eB3LdnW0+UwaX+iZk8X2yj6FDJFnXnEPGv1kwnUJ0oPCw==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
+      "trustedHolders": [
+        [
+          "1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802"
+        ],
+        [
+          "a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f"
+        ]
+      ],
+      "at": "2026-10-21T00:00:00.000Z"
+    },
+    {
+      "id": "chain-statement-refused-signature-property-unknown",
+      "description": "A signature of a key statement naming a property POI does not know, which no signature covers.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
+      "expected": "refused",
+      "reason": "A signature of a key statement must not name the property 'colour'!",
+      "knownDeviations": [
+        "wwcp-poi3"
+      ],
+      "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
+      "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"Y9dF1JoyR/gTZTMLsok63o5VhIf1px3JjZdG+vj5q/gZp45Nx2GjVaF7BwUriPStY9//l4COj0cEmBKvuxsMDw==\"},{\"algorithm\":\"Ed25519\",\"colour\":\"blue\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"DHsooTi1oLadKCn0ZoPICrxtvI61e7RWLjyo9Dqk6zktHDOh/cmVoXgz04ArfJ/2NtrW/gzNTPpPo0LTcLxcDA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
+      "trustedHolders": [
+        [
+          "1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802"
+        ],
+        [
+          "a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f"
+        ]
+      ],
+      "at": "2026-10-21T00:00:00.000Z"
+    },
+    {
+      "id": "chain-statement-refused-network-spaces",
+      "description": "The roaming network of a key statement with a space at both ends, signed without them.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
+      "expected": "refused",
+      "reason": "Invalid 'roaming network identification'!",
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
+      "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\" rn1 \",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"Y9dF1JoyR/gTZTMLsok63o5VhIf1px3JjZdG+vj5q/gZp45Nx2GjVaF7BwUriPStY9//l4COj0cEmBKvuxsMDw==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"DHsooTi1oLadKCn0ZoPICrxtvI61e7RWLjyo9Dqk6zktHDOh/cmVoXgz04ArfJ/2NtrW/gzNTPpPo0LTcLxcDA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
+      "trustedHolders": [
+        [
+          "1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802"
+        ],
+        [
+          "a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f"
+        ]
+      ],
+      "at": "2026-10-21T00:00:00.000Z"
+    },
+    {
+      "id": "chain-statement-refused-operator-spaces",
+      "description": "The roaming network operator of a key statement with a space at both ends, signed without them.",
+      "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
+      "expected": "refused",
+      "reason": "Invalid 'roaming network operator identification'!",
+      "knownDeviations": [
+        "wwcp-poi3",
+        "wwcp-poi.ts"
+      ],
+      "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
+      "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\" DE*RNO \",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"Y9dF1JoyR/gTZTMLsok63o5VhIf1px3JjZdG+vj5q/gZp45Nx2GjVaF7BwUriPStY9//l4COj0cEmBKvuxsMDw==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"DHsooTi1oLadKCn0ZoPICrxtvI61e7RWLjyo9Dqk6zktHDOh/cmVoXgz04ArfJ/2NtrW/gzNTPpPo0LTcLxcDA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
       "trustedHolders": [
         [
           "1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802"

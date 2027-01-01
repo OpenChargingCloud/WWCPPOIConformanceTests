@@ -35,6 +35,8 @@ const given  = (value) => isText(value) && value.length > 0;
 
 const STATEMENT_CONTEXT = CONTEXTS.keyStatement, CERTIFICATE_CONTEXT = CONTEXTS.certificate, KEY_CONTEXT = CONTEXT + 'publicKey/v1';
 const STATEMENT         = [ '@context', 'roamingNetworkId', 'roamingNetworkOperatorId', 'identityKeys', 'minConsensus', 'signedAt', 'validUntil', 'signatures' ];
+const KEY               = [ '@context', '@id', 'key', 'notBefore', 'notAfter', 'holder', 'usages' ];
+const SIGNATURE         = [ 'algorithm', 'keyId', 'value' ];
 const CERTIFICATE       = [ '@context', 'roamingNetworkOperatorId', 'signingKey', 'signedAt', 'algorithm', 'keyId', 'value' ];
 const USAGES            = [ 'calibrationCertificates', 'legalEvents', 'party', 'priceStatements', 'statusStatements', 'tariffs' ];
 
@@ -104,13 +106,28 @@ function readKey(key) {
 
 }
 
+/** An identity key a key statement names: as one of a party in the content of a roaming network (4.1), only what POI knows of it, and no usages. */
+function readIdentityKey(key) {
+
+    readKey(key);
+
+    const unknown = Object.keys(key).find(property => !KEY.includes(property));
+
+    if (unknown !== undefined)
+        refuse(`The public key '${key['@id']}' must not name the property '${unknown}'!`);
+
+    if (key.usages !== undefined)
+        refuse('names no usages: they are of signing keys!');
+
+}
+
 /** A roaming network or its operator, as both read a mandatory identification. */
 function readId(json, property, csharp, typescript) {
     if (json[property] === undefined)
         refuse(`Missing JSON property '${property}'!`);
     if (!isText(json[property]))
         refuse(by(`Invalid '${csharp}'!`, `${typescript} must be a text!`));
-    if (json[property].trim().length === 0)
+    if (json[property].trim().length === 0 || json[property].trim() !== json[property])
         refuse(`Invalid '${csharp}'!`);
 }
 
@@ -127,7 +144,7 @@ function readStatement(statement) {
     if (!Array.isArray(keys))
         refuse('The identityKeys of a key statement must be a JSON array!');
 
-    if (keys.some(key => !isBare(key) || found(() => readKey(key)) !== undefined))
+    if (keys.some(key => !isBare(key) || found(() => readIdentityKey(key)) !== undefined))
         refuse('Invalid key in the identityKeys of a key statement!');
 
     if (keys.length === 0)
@@ -149,6 +166,11 @@ function readStatement(statement) {
 
     if (unknown !== undefined)
         refuse(`A key statement must not name the property '${unknown}'!`);
+
+    const besides = statement.signatures.flatMap(Object.keys).find(property => !SIGNATURE.includes(property));
+
+    if (besides !== undefined)
+        refuse(`A signature of a key statement must not name the property '${besides}'!`);
 
     const ids = keys.map(key => key['@id']);
 
@@ -200,6 +222,7 @@ function readCertificate(certificate) {
 export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alpha2, basis }) {
 
     const NONE    = 'None of the 1 key statements is signed by the trusted identity keys: ';
+    const NO_KEY  = 'Invalid key in the identityKeys of a key statement!';
     const WRITTEN = 'key-statement-written-otherwise';
     const AT      = '2026-10-21T00:00:00.000Z';
     const SIGNED  = '2026-10-17T00:00:00.000Z';
@@ -271,6 +294,9 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
         [ 'empty',   'none in an array',            [] ],
     ], identityKeys => statementOf({ identityKeys }));
 
+    /** The second signature, the one of Beta, changed. */
+    const signatureOf = (change, statement = statementOf()) => ({ ...statement, signatures: [ statement.signatures[0], change(statement.signatures[1]) ] });
+
     const withBeta = (change) => ({ identityKeys: inOrder([ alpha.json, beta.json ]).map(key => key['@id'] === beta.id ? change(key) : key) });
     const ofBeta   = (change) => statementOf(withBeta(key => ({ ...key, ...change })));
 
@@ -304,7 +330,16 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
             { reason: by(`${NONE}The signature is invalid!`, "A key statement must not name the property 'colour'!") });
     refused('property-unknown-not-signed', 'A key statement naming a property POI does not know, signed without it: what is given is not what is signed.', { ...statementOf(), colour: 'blue' }, { deviates: WRITTEN });
     refused('key-property-unknown-not-signed', 'An identity key of a key statement naming a property POI does not know, signed without it.', coloured(statementOf()),
-            { deviates: WRITTEN, reason: by(`${NONE}The signature is invalid!`, `${NONE}The signature is invalid!`) });
+            { deviates: WRITTEN, reason: by(NO_KEY, `${NONE}The signature is invalid!`) });
+
+    // What 8.6 did not say, decided on 2027-01-01: read as strictly as the content of a roaming network.
+    refused('key-property-unknown',        'An identity key of a key statement naming a property POI does not know, signed with it.', ofBeta({ colour: 'blue' }),
+            { deviates: 'key-statement-strict-typescript', reason: by(`${NONE}The signature is invalid!`, NO_KEY) });
+    refused('key-of-usages',               'An identity key of a key statement naming what it signs, which a signing key alone does.', ofBeta({ usages: [ 'party' ] }), { deviates: 'key-statement-strict-both' });
+    refused('signature-property-unknown',  'A signature of a key statement naming a property POI does not know, which no signature covers.', signatureOf(signature => ({ ...signature, colour: 'blue' })),
+            { deviates: 'key-statement-strict-csharp' });
+    refused('network-spaces',              'The roaming network of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkId: ' rn1 ' }, { deviates: 'key-statement-strict-both' });
+    refused('operator-spaces',             'The roaming network operator of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'key-statement-strict-both' });
 
     ways('quorum', 'The minConsensus of a key statement', [
         [ 'missing', 'missing',          undefined ],
@@ -341,9 +376,6 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
         [ 'object',  'one of them without an array',     signatures => signatures[0] ],
         [ 'empty',   'none in an array',                 () => [] ],
     ], change => { const statement = statementOf(), signatures = change(statement.signatures); return signatures === undefined ? without(statement, 'signatures') : { ...statement, signatures }; });
-
-    /** The second signature, the one of Beta, changed. */
-    const signatureOf = (change, statement = statementOf()) => ({ ...statement, signatures: [ statement.signatures[0], change(statement.signatures[1]) ] });
 
     ways('signature', 'A signature of a key statement', [
         [ 'null',               'null',                           () => null ],

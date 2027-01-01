@@ -130,6 +130,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D105](#d105-key-statement-written-otherwise) | A key statement or a certificate of a signing key given otherwise than it was signed is taken: its keys in another order, an identification as a number, a property nobody signed | WWCP_POI3 | `chain-statement-refused-network-number-signed-as-text`, `-operator-number-signed-as-text`, `-keys-out-of-order-signed-in-order`, `-property-unknown-not-signed`, `-key-property-unknown-not-signed`; `trust-certificate-property-unknown-not-signed`, `-signing-key-property-unknown-not-signed` | low | new |
 | [D106](#d106-key-statement-empty-id) | A key statement of a roaming network or an operator of an empty identification is taken | WWCP_POI.TS | `chain-statement-refused-network-empty`, `-operator-empty` | low | new |
 | [D107](#d107-proof-operator-keys) | The proof of a charging station is taken whose operator gives an identity key twice, or one naming an unknown property | WWCP_POI3 the first, WWCP_POI.TS the second | `trust-identity-key-twice`, `trust-identity-key-property-unknown` | low | new |
+| [D108](#d108-key-statement-strict) | A key statement is taken with a property in a signature or an identity key POI does not know, an identity key naming `usages`, or spaces around an identification | both, each other ones | `chain-statement-refused-signature-property-unknown`, `-key-property-unknown`, `-key-of-usages`, `-network-spaces`, `-operator-spaces` | low | new, decided: [O22](#o22-key-statement-not-said) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -175,10 +176,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4344 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4349 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 7 of D105, the 2 of D106 and the 2 of D107 (see
+- and both agree on every one of them but the 7 of D105, the 2 of D106, the 2 of D107 and the 5 of D108 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2416,12 +2417,31 @@ proof, which attests a root and is no version: held by no vector.
 
 **Why it matters:** low: the root of the proof is attested with it, and a version with such an operator is refused.
 
+<a id="d108-key-statement-strict"></a>
+## D108. A key statement is not read as strictly as the content of a roaming network
+
+**Vectors:** of `poi-trust.json`, against `chain-statement-taken-control`. Achim decided on 2027-01-01 ([O22](#o22-key-statement-not-said)) that a key statement is refused for what the content of a roaming network is refused for (section 2, 4.1);
+SPECIFICATION.md 8.6 does not say it yet.
+
+| `chain-statement-refused-…` | Taken by |
+|---|---|
+| `-signature-property-unknown`: a signature naming `"colour": "blue"` | WWCP_POI3 |
+| `-key-property-unknown`: an identity key naming it, signed with it | WWCP_POI.TS |
+| `-key-of-usages`: an identity key naming `usages` | both |
+| `-network-spaces`, `-operator-spaces`: ` rn1 `, ` DE*RNO `, signed as `rn1`, `DE*RNO` | both |
+
+**Where:** `RoamingNetworkKeyStatement.TryParse` of WWCP_POI3 and `KeyStatement.parse` of WWCP_POI.TS read the keys with `POIPublicKey.TryParse` and `POIPublicKey.parse`, which know neither what an identity key is nor, both, what else a key
+names, and both trim the identifications; WWCP_POI3 passes over what else a signature names, as in [D105](#d105-key-statement-written-otherwise). The reasons of the vectors are those a key statement is refused with already: "Invalid key in the
+identityKeys of a key statement!", "A signature of a key statement must not name the property 'colour'!", "Invalid 'roaming network identification'!"; where both take it, they are a proposal.
+
+**Why it matters:** low: no key is trusted that would not be otherwise. But a version embedding such a key statement is refused, and the same statement given by a server is followed.
+
 
 ## What both do alike
 
 Both implementations calculate, byte for byte, and take or refuse alike:
 
-- what a key statement is refused for (8.6, `chain-statement-*` of `poi-trust.json`, 106 vectors but the 5 of [D105](#d105-key-statement-written-otherwise) and the 2 of [D106](#d106-key-statement-empty-id)): each property missing,
+- what a key statement is refused for (8.6, `chain-statement-*` of `poi-trust.json`, 111 vectors but the 5 of [D105](#d105-key-statement-written-otherwise), the 2 of [D106](#d106-key-statement-empty-id) and the 5 of [D108](#d108-key-statement-strict)): each property missing,
   null or written otherwise, its identity keys and signatures one by one, its validity at both edges, the algorithm, the Base64 and the content of a signature, and the validity of the key it names; and what the proof of a charging station
   is refused for of its operator (`trust-operator-*`, `trust-statement-*`, `trust-identity-key-*`, `trust-certificate-*`, 69 vectors but the 2 of D105 and the 2 of [D107](#d107-proof-operator-keys)): no operator or key statement, identity
   keys in the words of each fault, and a certificate as it is read, where one fault refuses the proof, and as it counts, where it leaves one holder of two;
@@ -3069,7 +3089,7 @@ names `providerId` and `providerSigningKeys` alone, so it does not say what such
 <a id="o22-key-statement-not-said"></a>
 ### O22. What section 8.6 does not say of a key statement
 
-Probed beside the vectors of 8.6 (2027-01-01), each against both holders of a quorum of two; held by no vector:
+Probed beside the vectors of 8.6 (2027-01-01), each against both holders of a quorum of two:
 
 | A key statement | WWCP_POI3 | WWCP_POI.TS |
 |---|---|---|
@@ -3079,7 +3099,9 @@ Probed beside the vectors of 8.6 (2027-01-01), each against both holders of a qu
 | naming ` rn1 `, with spaces, signed as `rn1` | taken, trimmed | taken, trimmed |
 | of the `minConsensus` `2e0`, signed as `2`, which canonical JSON writes of both | refused: no whole number | taken |
 
-In the content of a roaming network the first four are refused (section 2, 4.1). **Not decided.**
+In the content of a roaming network the first four are refused (section 2, 4.1).
+
+**Decided** (Achim, 2027-01-01): the first four are refused, as there: [D108](#d108-key-statement-strict). The `minConsensus` `2e0` stays one of the agreed differences of numbers with an exponent, held by no vector.
 
 <a id="o23-key-statement-case"></a>
 ### O23. Is the key statement of `RN1` the next one of `rn1`?
@@ -3088,6 +3110,12 @@ Probed as well (2027-01-01): a second key statement naming the roaming network `
 follows it; WWCP_POI.TS compares the texts: "The key statement 2 of 2 is one of the roaming network operator 'DE*RNO' of 'RN1', not of 'DE*RNO' of 'rn1'!". SPECIFICATION.md 8.6 asks for "the same roaming network and operator". Section 2
 says that what is not said to be compared without case is compared ordinally, and the verification of a proof does so in both; but within a version both compare the two without case (`KeyStatementError`, `sameId`), as read in their code,
 so that a key statement a version may hold is one WWCP_POI.TS does not follow. **Not decided**, and held by no vector.
+
+<a id="o24-certificate-not-said"></a>
+### O24. What section 8.6 does not say of a certificate of a signing key
+
+Probed in a station proof (2027-01-01), beside [O22](#o22-key-statement-not-said), which is of key statements: a certificate whose `signingKey` names an unknown property, signed with it, counts in WWCP_POI.TS and for nothing in WWCP_POI3, which
+drops the property and finds the signature invalid; one of the operator ` DE*RNO `, signed as `DE*RNO`, counts in both. **Not decided**, and held by no vector.
 
 ## The findings of csharp-review and their vectors
 
