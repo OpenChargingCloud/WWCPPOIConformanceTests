@@ -24,6 +24,7 @@ import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, ef
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
 import { buildCertificateChains } from './certificate-chains.mjs';
 import { REFUSED_METER_KEYS_FILE, refusedMeterKeyDocument, refusedMeterKeyVectors } from './meter-keys.mjs';
+import { CUSTOMER_CONSENT_FILE, customerConsentDocument, customerConsentVectors } from './customer-consents.mjs';
 import { PRICE_PUBLICATION_FILE, pricePublicationDocument, pricePublicationVectors } from './price-publications.mjs';
 import { TRUST_TRANSITION_FILE, trustTransitionDocument, trustTransitionVectors } from './trust-transitions.mjs';
 import { SESSION_PRICE_FILE, furtherKeys, sessionPriceDocument, sessionPriceVectors } from './session-prices.mjs';
@@ -813,6 +814,9 @@ function ownPriceSessions() {
     // Session price evidence and agreements (14.4, 14.5): session-with-price.chargy, its station proof giving further keys of the CPO.
     documents[SESSION_PRICE_FILE] = sessionPriceDocument({ evidence: made({ further: furtherKeys(iso(START)) }).poiEvidence.priceEvidence, start: iso(START), evaluatedAt: provenance.evaluatedAt });
 
+    // Customer consent receipts (14.9), verified with the station proof and the price statement of the same evidence.
+    documents[CUSTOMER_CONSENT_FILE] = customerConsentDocument({ evidence: documents[SESSION_PRICE_FILE].evidences.valid, start: iso(START) });
+
     // Made here alone, of no fixture (P2): policy-transition.json of POITrustTransitions, its next operator given customData
     // of nested arrays of zeros, both quorums signing it again (Ed25519 of the seeds 41/43 and 51/53, as the run signed it,
     // anchored first: signing the transition again gives its signatures). Within 2 MiB canonically, it exceeds 2,097,152
@@ -847,7 +851,7 @@ function ownPriceSessions() {
 }
 
 /** The documents made here written compactly, as their canonical JSON and a final newline: indented, they would be large. */
-const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, PRICE_PUBLICATION_FILE, SESSION_PRICE_FILE, TRUST_TRANSITION_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
+const COMPACT_DOCUMENTS = new Set([ HISTORICAL_EVIDENCE_FILE, PRICE_PUBLICATION_FILE, SESSION_PRICE_FILE, CUSTOMER_CONSENT_FILE, TRUST_TRANSITION_FILE, REFUSED_METER_KEYS_FILE, 'POIPrices/trust-transition-excessive.json', 'POIPrices/trust-transition-padded.json' ]);
 
 function buildMeterKeyVectors(archivedOriginal) {
 
@@ -1364,6 +1368,7 @@ const OWN_SAYS = {
     'historical-meter-evidence.json': 'The evidence of `POIHistory` changed, checkpoints signed again: what a reader and a verifier refuse of historical meter evidence, and what they take beside it (section 14.2)',
     'witness-publications.json':     'Witness publication policies, price publication receipts and the evidence of `POIPublication` with receipts signed again: what a policy and a receipt are refused for, and which receipts count (section 14.6)',
     'session-price-evidences.json':  'The price evidence of `session-with-price.chargy`, its station giving further keys of the operator, one change each: what evidence is refused for as it is read, and what its price statements, its agreement, its price and its publication fail for (sections 14.4 and 14.5)',
+    'customer-consents.json':        'Customer consent receipts, `receipts` by name, each changed one way and signed again by the customer and by who countersigns it, with the `offers`, e-mobility `providers` and `policies` a verifier holds: what a receipt is refused for as it is read, what one read fails for as it is verified for a session (`verify-*`), and what is taken beside it (section 14.9); `evidences`, the price evidence of a session giving null for its receipt',
     'trust-transitions.json':        'The transitions of `POITrustTransitions/vectors.json` changed and signed again, `transitions` by name, with the `operators` and `anchors` they continue: what a transition is refused for as it is read and as it is verified, and what is taken beside it (section 13.3)',
     'refused-meter-keys.json':       'The station proof of the session, its meter given many keys at once, one named by a request: malformed, unsupported or wrongly identified ones, their certificate chains, and those a verifier takes beside them (section 14.1)',
     'meter-key-vectors.json':        'Generalized meter-key binding and historical meter evidence fixtures across P-384, Brainpool P-256r1, secp192r1, Ed25519, ML-DSA-65, X.509 certificate chains, station-level meters and EDL40/OCMF signature methods (sections 8.8, 14.1 and 14.2)',
@@ -2491,6 +2496,13 @@ function verifierVectors() {
                  receipt: ref(CV, '/countersignedOutsideWindow'), control: cpoControl,
                  reason: 'Customer consent receipt must be countersigned within the consent validity window',
                  changes: [ '/receipt/file', '/receipt/pointer' ], documentChanges: [ '/countersignedAt', '/value' ] });
+
+        // Receipts changed one way each, read alone and verified for a session.
+        const evidenceRef = (pointer) => ref(SESSION_PRICE_FILE, `/evidences/valid${pointer}`);
+        customerConsentVectors({ accept, refuse, ref, basis, evidence: at(SESSION_PRICE_FILE, '/evidences/valid'), evidenceRef, trust: priceCase('POIPrices', 'session-with-price.chargy').trust, start: provenance('POIPrices').chargingStarted,
+                                 sessionCase:   (evidence) => ({ ...priceCase('POIPrices', 'session-with-price.chargy'), evidence }),
+                                 sessionResult: (customerConsent) => ({ signatures: 'valid', agreement: 'valid', applicability: 'bound', publication: 'valid', publicationBeforeStart: 'not-proven', customerConsent, witnessedBy: [], selected: ED(), organizations: [],
+                                                                        requiredPublicationIncomplete: false }) });
 
         refuse({ id: 'sessionPrice-invalid-consent-policy', kind: 'sessionPrice', basis: B,
                  description: 'Session price verification called with a malformed local consentPolicy thumbprint: refused.',

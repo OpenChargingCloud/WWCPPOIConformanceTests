@@ -125,6 +125,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D100](#d100-host-0x-or-ipv4-in-ipv6) | ✅ A host whose last label is `0x` alone, or an IPv6 address ending in an IPv4 address with a leading zero, is taken, in a trust anchor and in the `urls` of a roaming network: **fixed** in WWCP_POI.TS `b0bfe25` | WWCP_POI.TS | `trust-anchor-url-host-last-label-0x`, `-last-label-0x-dot`, `-ipv6-ipv4-leading-zero`; `urls-host-last-label-0x`, `-host-ipv6-ipv4-leading-zero` | low | new |
 | [D101](#d101-trust-transition-checkpoints) | A trust transition whose `checkpoints` are no array is taken, as one without checkpoints | WWCP_POI3 | `trustTransition-refused-checkpoints-object`, `-checkpoints-null` | low | new |
 | [D102](#d102-first-checkpoint-of-another-network) | A trust transition opening an epoch whose first checkpoint names another roaming network is taken | both | `trustTransition-refused-epoch-first-of-another-network` | low | new, decided: [O20](#o20-first-checkpoint-of-another-network) |
+| [D103](#d103-consent-receipt-null) | A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid` | WWCP_POI.TS | `customerConsentVerification-fails-null`, `consent-session-receipt-null` | low | new |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -170,10 +171,10 @@ WWCP_POI `62ca911` does, and checks again: fixed in WWCP_POI.TS `487d9b9`. D40, 
 (`invalidUTF8Inputs` of `poi-canonical-json.json`, "Invalid UTF-8 in JSON document" since WWCP_POI `62ca911`), and the long-term evidence of checkpoints and
 the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWCP_POI `aa474ac`
 (`CheckpointEvidenceChain`, `TrustedArchiveSegment`): their vectors `require` the capabilities `evidenceChain` and
-`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 3781 vectors, WWCP_POI3 runs all,
+`trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4015 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the one of D99 and the 2 of D101, and on that of D102 both are wrong (see
+- and both agree on every one of them but the one of D99, the 2 of D101 and the 2 of D103, and on that of D102 both are wrong (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2323,6 +2324,17 @@ exact deterministic genesis and final checkpoint".
 **Why it matters:** low: its `commitId` is the genesis commit, which names the right network, and the quorum of the next operator signed it. But the checkpoint contradicts itself, and one of
 `checkpoints` naming another network is refused.
 
+<a id="d103-consent-receipt-null"></a>
+## D103. A `null` instead of a customer consent receipt is no receipt given
+
+**Vectors:** `customerConsentVerification-fails-null`, a receipt verified by itself, and `consent-session-receipt-null`, the price evidence of a session giving `"consentReceipt": null`, of `poi-verifier.json`.
+SPECIFICATION.md 14.9: "When no receipt is supplied, status is `"not-proven"`", otherwise "the receipt is `"invalid"` unless" it parses as a `CustomerConsentReceipt`. A `null` is given, and does not.
+
+**Where:** `verifyCustomerConsentReceipt` of `verifier/customerConsent.ts` of WWCP_POI.TS asks for `receiptValue === undefined || receiptValue === null`: both are `not-proven`. WWCP_POI3 takes the JSON `null` for a
+receipt: `invalid`, "Customer consent receipt must be a JSON object!", and so among the diagnostics of the price of a session.
+
+**Why it matters:** low: neither says a consent is proven, and the price is bound in both. But evidence that is malformed is reported as evidence that is complete without a receipt.
+
 
 ## What both do alike
 
@@ -2554,6 +2566,10 @@ Both implementations calculate, byte for byte, and take or refuse alike:
   [D101](#d101-trust-transition-checkpoints) and the one of [D102](#d102-first-checkpoint-of-another-network)): their properties, place in a chain, times and interval; what they continue; the operator before and the next one;
   no lower quorum and no holder split; their signatures one by one, those of keys the trust anchor does not name counted for nothing; the checkpoints they carry; and
   the next epoch they open, its final checkpoint, genesis commit and first checkpoint, also together with another policy;
+- customer consent receipts (14.9, `customerConsentReceipt-*`, `customerConsentVerification-*` and `consentPolicy-refused-*` of `poi-verifier.json`, 234 vectors more but the 2 of
+  [D103](#d103-consent-receipt-null)): as they are read, every property of a consent and of a receipt, the pairs of what it binds, nonce, ephemeral key, window and times; and as they are verified for a session,
+  each with the detail both give: a key of the customer that is somebody else's, both signatures (also that of a customer in ES256 replaced by its twin, which the countersignature covers), network, EVSE and start,
+  the key countersigning at both edges of its validity, its usages and compromise, the terms one by one, and what the app of the driver pinned;
 - all 112 vectors of the verifier extensions of WWCP_POI.TS 0.2.0 (`poi-verifier.json`, experimental), of the
   fixtures of ChargyWebApp `fc513cd`, each normalized to what both give: the key of the meter of an EVSE a station
   proof gives, historical meter evidence of archived and witnessed checkpoints, session prices verdict by verdict, also
@@ -2944,6 +2960,22 @@ commit, which names the right network, so nothing of another one can be brought 
 **Decided** (Achim, 2027-01-01): refused, `roamingNetworkId` being among what 13.3 asks of the first checkpoint ([D102](#d102-first-checkpoint-of-another-network)).
 
 Nor does 13.3 limit the `signatures` of a transition but by its 2 MiB: WWCP_POI.TS takes a configured number at most (`maxSignatures`), WWCP_POI3 as many as fit; held by no vector.
+
+<a id="o21-provider-keys"></a>
+### O21. The keys of an e-mobility provider given as JSON
+
+Probed beside the vectors of 14.9 (2027-01-01): both let a caller give the e-mobility provider of a session as its JSON (`Provider`, `provider`), of which they read `signingKeys` and `identityKeys`. SPECIFICATION.md 14.9
+names `providerId` and `providerSigningKeys` alone, so it does not say what such JSON is refused for, and they differ:
+
+| The provider gives | WWCP_POI3 | WWCP_POI.TS |
+|---|---|---|
+| a signing key twice | taken | refused: "A key of the EMSP signing keys must not be given twice!" |
+| a key naming an unknown property | refused: "The public key '…' must not name the property 'colour'!" | taken |
+| `null` for its `identityKeys` | refused: "The identity key must be a JSON array!" | taken, as none |
+| a key both as a signing and an identity key, which 4.1 forbids | taken | taken |
+| a signing key that may sign `calibrationCertificates`, which 4.1 leaves to calibration laboratories | taken | taken |
+
+**Not decided**, and held by no vector. In the content of a roaming network both are strict (4.1); to read a provider given by itself as one of the content would settle all five as refused.
 
 ## The findings of csharp-review and their vectors
 

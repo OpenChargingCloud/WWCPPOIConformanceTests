@@ -65,6 +65,8 @@ export interface VerifierRequest {
     readonly chargingMode?:             string;
     readonly providerId?:               string;
     readonly operatorId?:               string;
+    /** The thumbprints of further keys that can not be the key of a customer. */
+    readonly excludedKeyMaterial?:      readonly string[];
     readonly at?:                       string;
 }
 
@@ -327,9 +329,11 @@ export function results(kind: VerifierVector['kind'], check: VerifierCase): JSON
                 ...(offer                 === undefined ? {} : { offer }),
                 ...(request.providerId    === undefined ? {} : { providerId: request.providerId }),
                 ...(provider              === undefined ? {} : { provider }),
+                ...(request.excludedKeyMaterial === undefined ? {} : { excludedKeyMaterial: request.excludedKeyMaterial }),
                 ...(pol.revocations       === undefined ? {} : { revocations: pol.revocations }),
                 ...(pol.consentPolicy     === undefined ? {} : { policy: pol.consentPolicy }),
             });
+            assertDiagnosis(check, [ verified.detail ]);
             return {
                 status:                 verified.status,
                 customerIdentity:       verified.customerIdentity,

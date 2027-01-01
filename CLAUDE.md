@@ -146,6 +146,9 @@ Conformance suite for WWCP POI 3, holding two implementations to one set of gold
   `-agreement-*`, `-key-*`, `-rates-*` and `-publication-*` of `poi-verifier.json`): their documents are `chargy/POIPrices/session-price-evidences.json`,
   one evidence each. A price that does not hold is judged, not refused: such a vector is `accepted`, its verdict the `result`, and names what the
   diagnostics say as `diagnosis` / `diagnoses`, which both harnesses here compare (that of WWCP_POI.TS passes over them), but not of a known deviation.
+- **Customer consent receipts** (`tools/vectors/customer-consents.mjs`, 14.9, vectors `customerConsentReceipt-refused-*` and `-taken-*`, `customerConsentVerification-holds-*` and `-fails-*`,
+  `consentPolicy-refused-*` of `poi-verifier.json`): their documents are `chargy/POIPrices/customer-consents.json`, `receipts` by name (`verify-*` those verified for a session), verified with the station proof of
+  `session-price-evidences.json`. One that is read but does not hold is judged `invalid`, its detail the `diagnosis`; `readControl` and `verdictControl` calculate each. A `request` may give `excludedKeyMaterial`.
 - **Trust transitions** (`tools/vectors/trust-transitions.mjs`, 13.3, vectors `trustTransition-refused-*` and `-taken-*` of `poi-verifier.json`):
   their documents are `chargy/POIPrices/trust-transitions.json`, the `transitions` of `POITrustTransitions` changed and signed again by name, with the
   `operators` and `anchors` a verifier holds; `transitionControl` calculates each. What reads an operator, an anchor, a commit or a checkpoint is left to
@@ -205,10 +208,10 @@ node tools/generate-test-vectors.mjs --check
 The TS harness imports WWCP_POI.TS from source, so the implementation's own dependencies must be installed too
 (resolved from `libs/WWCP_POI.TS/node_modules`); without it, `ERR_MODULE_NOT_FOUND` before a single vector.
 
-Expected: C# 3824 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
+Expected: C# 4058 passed / 0 skipped (its 13 copy tests need the vendored `poi-*.json`, both runs and `chargy` of
 WWCP_POI.TS: a copy missing or drifted is red; the evidence chains and trusted archives of `poi-lifecycle.json`
 require `evidenceChain` and `trustedArchive`, which WWCP_POI3 provides since `aa474ac`),
-TS 3780 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
+TS 4014 passed / 11 skipped (8 signing: WWCP_POI.TS verifies only; 3 not applicable: further change set signatures of a
 commit it holds, 5.4).
 Skips are load-bearing, not noise. The C# harness needs the .NET 11 SDK:
 WWCP_POI builds for `net11.0` since `50f772a`, and since `9634070` with COSE.NET, DCC.NET and MetrologicalCBOR.NET

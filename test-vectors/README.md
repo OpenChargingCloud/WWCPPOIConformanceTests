@@ -140,7 +140,7 @@ words of the verdicts, counts:
 | `chargingDocumentKeys` | the keys a CPO signs its documents with, of a station proof (`request`: EVSE, operator, `at`) | the station, the keys (identification, algorithm) |
 | `publicationReceipt` | a receipt of a witness read alone (`receipt`) | its `digest`, which the generator calculates as well |
 | `customerConsentReceipt` | a customer consent receipt read alone (`receipt`, section 14.9) | its `digest`, `ephemeralKeyId`, `role` and `signer` |
-| `customerConsentVerification` | standalone verification of a customer consent receipt (`trust`, `proof`, `receipt`, optional `offer` and `provider`, `request`, optional `policy.consentPolicy`, section 14.9) | `status`, `customerIdentity`, `driverOrigin`, `role`, `signer`, `ephemeralKeyThumbprint`, `receiptDigest` |
+| `customerConsentVerification` | standalone verification of a customer consent receipt (`trust`, `proof`, `receipt`, optional `tariff`, `priceStatement`, `offer` and `provider`, `request`, which may give `excludedKeyMaterial`, the thumbprints of further keys a customer can not sign with, optional `policy.consentPolicy` and `policy.revocations`, section 14.9; `diagnosis`, where it names one, is what the detail says) | `status`, `customerIdentity`, `driverOrigin`, `role`, `signer`, `ephemeralKeyThumbprint`, `receiptDigest` |
 | `trustPolicyId`, `keyStatementDigest`, `offerHashes` | calculated alone: the policy identity of a trust anchor, the digest of a key statement, what a receipt binds of a statement and a tariff | the value, which the generator calculates as well |
 
 A `refused` vector has no `result`. Its `control` is the same check, of what the refusal is about given otherwise -

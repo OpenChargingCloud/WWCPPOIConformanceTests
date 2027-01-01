@@ -339,9 +339,11 @@ namespace cloud.charging.open.protocols.WWCP.POI.Conformance.tests
                                                                                    Offer:            offer,
                                                                                    ProviderId:       request["providerId"]?.Value<String>(),
                                                                                    Provider:         provider,
+                                                                                   ExcludedKeyMaterial: (request["excludedKeyMaterial"] as JArray)?.Select(item => item.Value<String>()!).ToArray(),
                                                                                    HistoricalPolicy: PolicyOf(Check["policy"]),
                                                                                    Policy:           ConsentPolicyOf(Check["policy"])),
                                              v, error);
+                    VectorFiles.AssertDiagnosis(Check, [ verified.Detail ]);
                     return new JObject(new JProperty("status",                  verified.Status),
                                        new JProperty("customerIdentity",        verified.CustomerIdentity),
                                        new JProperty("driverOrigin",            verified.DriverOrigin),

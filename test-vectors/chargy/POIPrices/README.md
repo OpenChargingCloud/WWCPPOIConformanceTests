@@ -35,6 +35,7 @@ The fixed evaluation clock is **2026-11-01T00:16:21Z**; charging starts at 2026-
 | `contract-mode-unpublished.chargy` | The agreement of contract-mode.chargy, a session started through an e-mobility provider (contract) of the simple profile, its price statement not published in a checkpoint |
 | `contract-mode.chargy` | Contract mode requires an additional profile |
 | `contract-profile.chargy` | A session started through an e-mobility provider (contract) of the profile of contracts (chargy-contract-gross-rates/v1): the price the CPO charges the provider, bound |
+| `customer-consents.json` | Customer consent receipts, `receipts` by name, each changed one way and signed again by the customer and by who countersigns it, with the `offers`, e-mobility `providers` and `policies` a verifier holds: what a receipt is refused for as it is read, what one read fails for as it is verified for a session (`verify-*`), and what is taken beside it (section 14.9); `evidences`, the price evidence of a session giving null for its receipt |
 | `decimal-price.chargy` | Signed `0.3500` retained exactly through parse/display/export |
 | `empty-prices.chargy` | Missing price evidence |
 | `expired-price.chargy` | Genuine price not active at start |
