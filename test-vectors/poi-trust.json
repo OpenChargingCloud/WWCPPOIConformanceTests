@@ -672,11 +672,7 @@
       "evseId": "DE*GEF*E1*1",
       "root": "effectiveTree:sha256:hex:9e6c4dadd9aeb7964a02d11bec9e24d0ecc0786ade33df20d198d496a22a98ee",
       "proof": "{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/proof/v1\",\"attestations\":[{\"algorithm\":\"Ed25519\",\"commitId\":\"a87b12861fc240698fbb2bfad4124e28ac4dab0a1c029502454c484c3e0db25a\",\"eTag\":[\"effectiveTree\",\"sha256\",\"hex\",\"9e6c4dadd9aeb7964a02d11bec9e24d0ecc0786ade33df20d198d496a22a98ee\"],\"keyId\":\"ea671729aa29c6140b5129b8d59e13fd9fbd4b96e37b3c5185fb11c3eeeac554\",\"revision\":0,\"roamingNetworkId\":\"rn1\",\"role\":\"roamingNetworkOperator\",\"signedAt\":\"2026-10-17T18:00:00.000Z\",\"signer\":\"DE*RNO\",\"validUntil\":\"2026-10-17T18:15:00.000Z\",\"value\":\"JhuVUnEH4pMdJXHWKMFFtkCHgjzIPYJZ6r4k1tpEvMSTbJrY+wKkuo9vuUn18OO18tx7n7FEBL2UgL6FzIsWAA==\"},{\"algorithm\":\"Ed25519\",\"commitId\":\"a87b12861fc240698fbb2bfad4124e28ac4dab0a1c029502454c484c3e0db25a\",\"eTag\":[\"effectiveTree\",\"sha256\",\"hex\",\"9e6c4dadd9aeb7964a02d11bec9e24d0ecc0786ade33df20d198d496a22a98ee\"],\"keyId\":\"e09c2d45bc06a188c125646025d93f10dc74ee726ce2bb5e4b5e68b5591a9dd1\",\"revision\":0,\"roamingNetworkId\":\"rn1\",\"role\":\"roamingNetworkOperator\",\"signedAt\":\"2026-10-17T18:00:00.000Z\",\"signer\":\"DE*RNO\",\"validUntil\":\"2026-10-17T18:15:00.000Z\",\"value\":\"PN304lRWlvzn78uyVwqYWC2CFt/dl7/7PFs9lXByHhgWkNXJn0fWh/CwA7bPerKnIYJK1SmaMabXvTIJuckYAA==\"}],\"commitId\":\"a87b12861fc240698fbb2bfad4124e28ac4dab0a1c029502454c484c3e0db25a\",\"hashAlgorithm\":\"sha256\",\"revision\":0,\"roamingNetwork\":{\"@context\":\"https://open.charging.cloud/contexts/wwcp/roamingNetwork/v1\",\"@id\":\"rn1\",\"chargingStationOperators\":{\"@leaves\":[{\"@auditPath\":[],\"@entity\":{\"@id\":\"DE*GEF\",\"chargingPools\":{\"@leaves\":[{\"@auditPath\":[],\"@entity\":{\"@id\":\"DE*GEF*P1\",\"chargingStations\":{\"@leaves\":[{\"@auditPath\":[],\"@entity\":{\"@id\":\"DE*GEF*S1\",\"EVSEs\":[{\"@id\":\"DE*GEF*E1*1\",\"created\":\"2026-01-01T00:00:00.000Z\",\"lastChange\":\"2026-01-01T00:00:00.000Z\",\"maxPower\":22000,\"maxVoltage\":230.5}],\"created\":\"2026-01-01T00:00:00.000Z\",\"lastChange\":\"2026-01-01T00:00:00.000Z\"},\"@index\":0}],\"@size\":1},\"created\":\"2026-01-01T00:00:00.000Z\",\"lastChange\":\"2026-01-01T00:00:00.000Z\"},\"@index\":0}],\"@size\":1},\"created\":\"2026-01-01T00:00:00.000Z\",\"lastChange\":\"2026-01-01T00:00:00.000Z\",\"name\":{\"en\":\"Charging Station Operator 'DE*GEF'\"}},\"@index\":0}],\"@size\":1},\"created\":\"2026-01-01T00:00:00.000Z\",\"lastChange\":\"2026-01-01T00:00:00.000Z\",\"name\":{\"en\":\"Example\"},\"operator\":{\"@id\":\"DE*RNO\",\"created\":\"2026-01-01T00:00:00.000Z\",\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"colour\":\"blue\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"keyStatement\":{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"FZyTQgtDgx3qvcVnBwQU0c4iyNT4CLIWXg1Lr/oF/YLMyRNwZXuWIhwusnDim5eW7++hApGcyrbeGruURLGQAg==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"IAYgeNI2NS/atdxYZW8ty/1IjBUTTqmkjE0tgW3fjs+3xDbaIhZrsHLWVV9y7MyMrD2K8zKpJ2w1P0DNzjo1Dw==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2026-11-16T00:00:00.000Z\"},\"lastChange\":\"2026-01-01T00:00:00.000Z\",\"minConsensus\":2,\"name\":{\"en\":\"Roaming Network Operator\"},\"signingKeyCertificates\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"signingKey\":{\"@id\":\"ea671729aa29c6140b5129b8d59e13fd9fbd4b96e37b3c5185fb11c3eeeac554\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCAprLrhQbzK8LIuGpTTTQvHNh5SbQv+EsiXlLyTIpZt1w==\",\"notAfter\":\"2027-10-17T00:00:00.000Z\",\"usages\":[\"party\"]},\"value\":\"QndT4IDJA/YPtnq47eZKRvELDUDEiXkEe9qHTzgIkjwNYPhkKuaTksr8iOb4aqahqS/+QSzcjJVx0M6bz5jICg==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"signingKey\":{\"@id\":\"e09c2d45bc06a188c125646025d93f10dc74ee726ce2bb5e4b5e68b5591a9dd1\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCA/dwjV9cwrxjO1nSs6LtkudHkiDG8IreIIvrzYWAq5Ow==\",\"notAfter\":\"2027-10-17T00:00:00.000Z\",\"usages\":[\"party\"]},\"value\":\"YCQowRLIGYhA7b/fh55wRRyisswQ/HT63QoFhztWya0XUghJMZythD7JdretqUJlrJHjrhVFlJbSJi7bG+/TDw==\"}]}}}",
-      "reason": "The public key 'a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f' must not name the property 'colour'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d107-proof-operator-keys"
+      "reason": "The public key 'a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f' must not name the property 'colour'!"
     },
     {
       "id": "trust-operator-signing-keys",
@@ -2111,10 +2107,6 @@
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
       "expected": "refused",
       "reason": "Invalid 'roaming network identification'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d106-key-statement-empty-id",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"ddjnoa4KEsifvkpZfBjU2qXYeCOJGxsuv8V6+f0+kQJ6A4DJAKqBLcjQxka/7tdIYXRhK3r5hIoPFMbPn3fEBg==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"PyYdeCEJjGYjKTcD6UCl1Gb4Pjr5WfkJ7tdNJ5Bu8ll+T+z2ZHxe0oTpbcEnu85prtHytz2ky34yuW6pauYzCw==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
       "trustedHolders": [
         [
@@ -2131,10 +2123,7 @@
       "description": "The roaming network of a key statement a space, signed so.",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
       "expected": "refused",
-      "reasons": {
-        "wwcp-poi3": "Invalid 'roaming network identification'!",
-        "wwcp-poi.ts": "None of the 1 key statements is signed by the trusted identity keys: The signature is invalid!"
-      },
+      "reason": "Invalid 'roaming network identification'!",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\" \",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"qFOGInb9Wyex1e9wf/dj7uFpFHQunLGJhAOgQ+XicGdqR97Ag4hVLC/6beDwOW1nacvZMwlGH1NmBNlrPvtkDw==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"sKYsVtBYBL3f2sAXA4nHc0Ey8ijRZ3bnrQEsdB3WyCSirlFJwuN/pWrMYXNwKHB/CZU/O4jvRzSNhsfzXhtBBg==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
       "trustedHolders": [
         [
@@ -2233,10 +2222,6 @@
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
       "expected": "refused",
       "reason": "Invalid 'roaming network operator identification'!",
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d106-key-statement-empty-id",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"mI3gQrajAyXBr7dTeChdf9WI5s3U4mcZcMO05NyzUtIdMa7oYXjLrvhOT8KG5Y36VidZxBU+fL8I9+xlKMUgCA==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"aXWUAa4pvO3BttA7m7x6GcBo46wjW+JPQtYtxTqtg9fV6iUTheTYCBQGEvcI2GHYiWk/A1U0jee/TDNExCvJCg==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
       "trustedHolders": [
         [
@@ -2253,10 +2238,7 @@
       "description": "The roaming network operator of a key statement a space, signed so.",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
       "expected": "refused",
-      "reasons": {
-        "wwcp-poi3": "Invalid 'roaming network operator identification'!",
-        "wwcp-poi.ts": "None of the 1 key statements is signed by the trusted identity keys: The signature is invalid!"
-      },
+      "reason": "Invalid 'roaming network operator identification'!",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\" \",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"AlEbhA0DWR3dG5Jb23/VrVDXg8JIb0Xjm3AJvlyVZMZ+51k6qWKcf1HK9Oqxt/tpwiM++QKkoWsXObpuNnHBDQ==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"kpwLn29vhyDv1z3vxsv0PuYP7H8d07IMcgfUQJnFj0zyxezi09M69oMVzqXfKP2aDpxIJgt0tShyHm9oVzh2Bw==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
       "trustedHolders": [
         [
@@ -2702,10 +2684,7 @@
       "description": "An identity key of a key statement naming a property POI does not know, signed without it.",
       "basis": "libs/WWCP_POI/SPECIFICATION.md, 8.6, Key statements and Verification; WWCP_POI3 RoamingNetworkKeyStatement.TryParse and TryVerifyChain",
       "expected": "refused",
-      "reasons": {
-        "wwcp-poi3": "Invalid key in the identityKeys of a key statement!",
-        "wwcp-poi.ts": "None of the 1 key statements is signed by the trusted identity keys: The signature is invalid!"
-      },
+      "reason": "Invalid key in the identityKeys of a key statement!",
       "knownDeviations": [
         "wwcp-poi3"
       ],
@@ -2730,10 +2709,6 @@
         "wwcp-poi3": "None of the 1 key statements is signed by the trusted identity keys: The signature is invalid!",
         "wwcp-poi.ts": "Invalid key in the identityKeys of a key statement!"
       },
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"colour\":\"blue\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"n/ArCp+G497x078KFo0P5cA99DD6hgyQtyYlKjIO5DFh2ufbMeSMeGcK0MvoYcd+Q0UEIyXdIs2qv/H8b9gLAA==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"4zk5e11pH2j1NTpGNOIotoBq+CWgVhWE7Z534MjJinPvWKf1agpNzByMhafCbqO/lkw5/23/lcb2INuKexljCA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
       "trustedHolders": [
         [
@@ -2752,8 +2727,7 @@
       "expected": "refused",
       "reason": "Invalid key in the identityKeys of a key statement!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\",\"usages\":[\"party\"]}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"+erVr74LccDMe55qMOcc7TBbT8n9YdspJs7YK1idHI1iZMrWKO9Q34OiAuqbRZbaP/1DNQptkfEX/i6A5ij7AA==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"+NmsCm5uRY4tCrxL23JdInPMuzZY4Iu77fSQgFGO0eB3LdnW0+UwaX+iZk8X2yj6FDJFnXnEPGv1kwnUJ0oPCw==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
@@ -2795,8 +2769,7 @@
       "expected": "refused",
       "reason": "Invalid 'roaming network identification'!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\" rn1 \",\"roamingNetworkOperatorId\":\"DE*RNO\",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"Y9dF1JoyR/gTZTMLsok63o5VhIf1px3JjZdG+vj5q/gZp45Nx2GjVaF7BwUriPStY9//l4COj0cEmBKvuxsMDw==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"DHsooTi1oLadKCn0ZoPICrxtvI61e7RWLjyo9Dqk6zktHDOh/cmVoXgz04ArfJ/2NtrW/gzNTPpPo0LTcLxcDA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",
@@ -2817,8 +2790,7 @@
       "expected": "refused",
       "reason": "Invalid 'roaming network operator identification'!",
       "knownDeviations": [
-        "wwcp-poi3",
-        "wwcp-poi.ts"
+        "wwcp-poi3"
       ],
       "deviation": "docs/implementation-deviations.md#d108-key-statement-strict",
       "keyStatements": "{\"keyStatements\":[{\"identityKeys\":[{\"@id\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"holder\":\"Alpha\",\"key\":\"owEBIAYhWCCLsE4cG4Pd3zEfW83ffFDt48CAL0fseW4qExz0EpjZ8w==\"},{\"@id\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"holder\":\"Beta\",\"key\":\"owEBIAYhWCAc5WpIyC/5kWKhS8VEYSZ05dYfuTF+ZdQFV4D9vLTcNQ==\"}],\"minConsensus\":2,\"roamingNetworkId\":\"rn1\",\"roamingNetworkOperatorId\":\" DE*RNO \",\"signatures\":[{\"algorithm\":\"Ed25519\",\"keyId\":\"1ef48003e1c482f88fa9f4ecb3d9cdeeb2037d3be4550ad6ee1854a2c5b0b802\",\"value\":\"Y9dF1JoyR/gTZTMLsok63o5VhIf1px3JjZdG+vj5q/gZp45Nx2GjVaF7BwUriPStY9//l4COj0cEmBKvuxsMDw==\"},{\"algorithm\":\"Ed25519\",\"keyId\":\"a287cebcd93b836a712b6393a914a86e63516d401285f3c642f734a28146f83f\",\"value\":\"DHsooTi1oLadKCn0ZoPICrxtvI61e7RWLjyo9Dqk6zktHDOh/cmVoXgz04ArfJ/2NtrW/gzNTPpPo0LTcLxcDA==\"}],\"signedAt\":\"2026-10-17T00:00:00.000Z\",\"validUntil\":\"2027-10-17T00:00:00.000Z\"}]}",

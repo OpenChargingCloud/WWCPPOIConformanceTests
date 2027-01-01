@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `63d8132`, WWCP_POI.TS `6466929`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `63d8132`, WWCP_POI.TS `c85fc3b`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 109 deviations found, 5 are open, D105 in WWCP_POI3, D106 in WWCP_POI.TS, D107 to D109 in both
+`82cc7c1`). Of the 109 deviations found, 4 are open, D105, D107 and D108 in WWCP_POI3, D109 in both
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -164,9 +164,9 @@ Their vectors hold both implementations to it - see
 | D103 | ✅ A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid`: **fixed** in WWCP_POI.TS `6466929` (WWCP_POI.TS) |
 | D104 | ✅ An e-mobility provider given as JSON is taken with keys that the content of a roaming network refuses, e.g. one both a signing and an identity key: **fixed** in WWCP_POI.TS `6466929` and WWCP_POI `63d8132` (both) |
 | D105 | A key statement or a certificate of a signing key given otherwise than it was signed is taken, e.g. its keys in another order or a property nobody signed (WWCP_POI3) |
-| D106 | A key statement of a roaming network or an operator of an empty identification is taken (WWCP_POI.TS) |
-| D107 | The proof of a charging station is taken whose operator gives an identity key twice (WWCP_POI3), or one naming an unknown property (WWCP_POI.TS) |
-| D108 | A key statement is taken with what the content of a roaming network is refused for, e.g. an identity key naming `usages` or spaces around an identification (both, each other ones) |
+| D106 | ✅ A key statement of a roaming network or an operator of an empty identification is taken: **fixed** in WWCP_POI.TS `c85fc3b` (WWCP_POI.TS) |
+| D107 | The proof of a charging station is taken whose operator gives an identity key twice (WWCP_POI3), or one naming an unknown property: fixed in WWCP_POI.TS `c85fc3b` (WWCP_POI.TS before) |
+| D108 | A key statement is taken with what the content of a roaming network is refused for, e.g. an identity key naming `usages` or spaces around an identification: fixed in WWCP_POI.TS `c85fc3b` (WWCP_POI3, WWCP_POI.TS before) |
 | D109 | The proof of a charging station is taken whose roaming network operator names `signingKeys`, which 4.1 forbids (both; WWCP_POI3 refuses malformed ones) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation

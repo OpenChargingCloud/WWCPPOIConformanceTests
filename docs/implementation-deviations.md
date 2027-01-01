@@ -128,9 +128,9 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D103](#d103-consent-receipt-null) | ✅ A `null` instead of a customer consent receipt counts as none given, `not-proven` instead of `invalid`: **fixed** in WWCP_POI.TS `6466929` | WWCP_POI.TS | `customerConsentVerification-fails-null`, `consent-session-receipt-null` | low | new |
 | [D104](#d104-provider-keys) | ✅ An e-mobility provider given as JSON is taken with keys that the content of a roaming network refuses: **fixed** in WWCP_POI.TS `6466929` and WWCP_POI `63d8132` | both, each other ones | `consentProvider-refused-*` but `-signing-keys-object` (7) | low | new, decided: [O21](#o21-provider-keys) |
 | [D105](#d105-key-statement-written-otherwise) | A key statement or a certificate of a signing key given otherwise than it was signed is taken: its keys in another order, an identification as a number, a property nobody signed | WWCP_POI3 | `chain-statement-refused-network-number-signed-as-text`, `-operator-number-signed-as-text`, `-keys-out-of-order-signed-in-order`, `-property-unknown-not-signed`, `-key-property-unknown-not-signed`; `trust-certificate-property-unknown-not-signed`, `-signing-key-property-unknown-not-signed` | low | new |
-| [D106](#d106-key-statement-empty-id) | A key statement of a roaming network or an operator of an empty identification is taken | WWCP_POI.TS | `chain-statement-refused-network-empty`, `-operator-empty` | low | new |
-| [D107](#d107-proof-operator-keys) | The proof of a charging station is taken whose operator gives an identity key twice, or one naming an unknown property | WWCP_POI3 the first, WWCP_POI.TS the second | `trust-identity-key-twice`, `trust-identity-key-property-unknown` | low | new |
-| [D108](#d108-key-statement-strict) | A key statement is taken with a property in a signature or an identity key POI does not know, an identity key naming `usages`, or spaces around an identification | both, each other ones | `chain-statement-refused-signature-property-unknown`, `-key-property-unknown`, `-key-of-usages`, `-network-spaces`, `-operator-spaces` | low | new, decided: [O22](#o22-key-statement-not-said) |
+| [D106](#d106-key-statement-empty-id) | ✅ A key statement of a roaming network or an operator of an empty identification is taken: **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI.TS | `chain-statement-refused-network-empty`, `-operator-empty` | low | new |
+| [D107](#d107-proof-operator-keys) | The proof of a charging station is taken whose operator gives an identity key twice, or one naming an unknown property: the second **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI3 the first, WWCP_POI.TS the second before | `trust-identity-key-twice`, `trust-identity-key-property-unknown` | low | new |
+| [D108](#d108-key-statement-strict) | A key statement is taken with a property in a signature or an identity key POI does not know, an identity key naming `usages`, or spaces around an identification: **fixed** in WWCP_POI.TS `c85fc3b` | WWCP_POI3, WWCP_POI.TS before, each other ones | `chain-statement-refused-signature-property-unknown`, `-key-property-unknown`, `-key-of-usages`, `-network-spaces`, `-operator-spaces` | low | new, decided: [O22](#o22-key-statement-not-said) |
 | [D109](#d109-proof-operator-signing-keys) | The proof of a charging station is taken whose roaming network operator names `signingKeys` | both; WWCP_POI3 refuses malformed ones | `trust-operator-signing-keys`, `-signing-keys-empty`, `-signing-keys-null`, `-signing-keys-property-unknown` | low | new, decided: [O25](#o25-proof-operator-signing-keys) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
@@ -180,7 +180,7 @@ the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWC
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4353 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 7 of D105, the 2 of D106, the 2 of D107, the 5 of D108 and the 4 of D109 (see
+- and both agree on every one of them but the 7 of D105, one of D107, 4 of D108 and the 4 of D109 (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2405,6 +2405,8 @@ proof, and the certificate counts for nothing (`trust-certificate-operator-empty
 
 **Why it matters:** low: a proof compares both with its own (8.6), and only who follows the key statements of a server by themselves takes it.
 
+**Fixed** in WWCP_POI.TS `c85fc3b`, which refuses one of white space alone as it is read as well, in the same words.
+
 <a id="d107-proof-operator-keys"></a>
 ## D107. The identity keys of the operator of a proof are not read as those of the content
 
@@ -2417,6 +2419,8 @@ entity is read, also outside of a version".
 proof, which attests a root and is no version: held by no vector.
 
 **Why it matters:** low: the root of the proof is attested with it, and a version with such an operator is refused.
+
+**Fixed** in WWCP_POI.TS `c85fc3b`, its part; open in WWCP_POI3: the identity key given twice.
 
 <a id="d108-key-statement-strict"></a>
 ## D108. A key statement is not read as strictly as the content of a roaming network
@@ -2437,6 +2441,8 @@ identityKeys of a key statement!", "A signature of a key statement must not name
 
 **Why it matters:** low: no key is trusted that would not be otherwise. But a version embedding such a key statement is refused, and the same statement given by a server is followed.
 
+**Fixed** in WWCP_POI.TS `c85fc3b`; open in WWCP_POI3: all but `-key-property-unknown`, which it refuses for its signature.
+
 <a id="d109-proof-operator-signing-keys"></a>
 ## D109. The roaming network operator of a proof may name `signingKeys`
 
@@ -2453,9 +2459,9 @@ WWCP_POI.TS does not look at them. Within a version both refuse them: "The signi
 
 Both implementations calculate, byte for byte, and take or refuse alike:
 
-- what a key statement is refused for (8.6, `chain-statement-*` of `poi-trust.json`, 111 vectors but the 5 of [D105](#d105-key-statement-written-otherwise), the 2 of [D106](#d106-key-statement-empty-id) and the 5 of [D108](#d108-key-statement-strict)): each property missing,
+- what a key statement is refused for (8.6, `chain-statement-*` of `poi-trust.json`, 111 vectors but the 5 of [D105](#d105-key-statement-written-otherwise) and 4 of [D108](#d108-key-statement-strict)): each property missing,
   null or written otherwise, its identity keys and signatures one by one, its validity at both edges, the algorithm, the Base64 and the content of a signature, and the validity of the key it names; and what the proof of a charging station
-  is refused for of its operator (`trust-operator-*`, `trust-statement-*`, `trust-identity-key-*`, `trust-certificate-*`, 73 vectors but the 2 of D105, the 2 of [D107](#d107-proof-operator-keys) and the 4 of [D109](#d109-proof-operator-signing-keys)): no operator or key statement, identity
+  is refused for of its operator (`trust-operator-*`, `trust-statement-*`, `trust-identity-key-*`, `trust-certificate-*`, 73 vectors but the 2 of D105, one of [D107](#d107-proof-operator-keys) and the 4 of [D109](#d109-proof-operator-signing-keys)): no operator or key statement, identity
   keys in the words of each fault, and a certificate as it is read, where one fault refuses the proof, and as it counts, where it leaves one holder of two;
 - what operational status statements are refused for (12.6, 14.11; `status-stmt-refuse-*`, `status-pit-refuse-*`, `status-avail-refuse-*` of `poi-status.json`, 145 vectors more with the `-taken-*`
   beside them, no deviation): the fields of a statement and its reservation missing, null or written otherwise (not each in each way), its key, algorithm and Base64, the chain of an entity, and of an availability audit

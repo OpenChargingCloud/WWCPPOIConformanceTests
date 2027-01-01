@@ -275,14 +275,14 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
         [ 'array',              'in an array',         [ STATEMENT_CONTEXT ] ],
     ], context => ({ '@context': context, ...statementOf() }));
 
-    for (const [ property, name, what, type ] of [ [ 'roamingNetworkId', 'network', 'The roaming network of a key statement', 'roaming network identification' ],
-                                                   [ 'roamingNetworkOperatorId', 'operator', 'The roaming network operator of a key statement', 'roaming network operator identification' ] ]) {
+    for (const [ property, name, what ] of [ [ 'roamingNetworkId', 'network', 'The roaming network of a key statement' ],
+                                             [ 'roamingNetworkOperatorId', 'operator', 'The roaming network operator of a key statement' ] ]) {
         ways(name, what, [
             [ 'missing',     'missing',          undefined ],
             [ 'null',        'null',             null ],
             [ 'number',      'a number, signed so', 1,     { reason: by(`${NONE}The signature is invalid!`, `${what} must be a text!`) } ],
-            [ 'empty',       'an empty text',    '',       { deviates: 'key-statement-empty-id' } ],
-            [ 'white-space', 'a space, signed so', ' ',    { reason: by(`Invalid '${type}'!`, `${NONE}The signature is invalid!`) } ],
+            [ 'empty',       'an empty text',    '' ],
+            [ 'white-space', 'a space, signed so', ' ' ],
         ], value => statementOf({ [property]: value }));
         refused(`${name}-number-signed-as-text`, `${what} the number 1, signed as the text "1".`, { ...statementOf({ [property]: '1' }), [property]: 1 }, { deviates: WRITTEN });
     }
@@ -330,16 +330,16 @@ export function keyStatementRefusals({ control, push, signedBy, alpha, beta, alp
             { reason: by(`${NONE}The signature is invalid!`, "A key statement must not name the property 'colour'!") });
     refused('property-unknown-not-signed', 'A key statement naming a property POI does not know, signed without it: what is given is not what is signed.', { ...statementOf(), colour: 'blue' }, { deviates: WRITTEN });
     refused('key-property-unknown-not-signed', 'An identity key of a key statement naming a property POI does not know, signed without it.', coloured(statementOf()),
-            { deviates: WRITTEN, reason: by(NO_KEY, `${NONE}The signature is invalid!`) });
+            { deviates: WRITTEN });
 
     // What 8.6 did not say, decided on 2027-01-01: read as strictly as the content of a roaming network.
     refused('key-property-unknown',        'An identity key of a key statement naming a property POI does not know, signed with it.', ofBeta({ colour: 'blue' }),
-            { deviates: 'key-statement-strict-typescript', reason: by(`${NONE}The signature is invalid!`, NO_KEY) });
-    refused('key-of-usages',               'An identity key of a key statement naming what it signs, which a signing key alone does.', ofBeta({ usages: [ 'party' ] }), { deviates: 'key-statement-strict-both' });
+            { reason: by(`${NONE}The signature is invalid!`, NO_KEY) });
+    refused('key-of-usages',               'An identity key of a key statement naming what it signs, which a signing key alone does.', ofBeta({ usages: [ 'party' ] }), { deviates: 'key-statement-strict' });
     refused('signature-property-unknown',  'A signature of a key statement naming a property POI does not know, which no signature covers.', signatureOf(signature => ({ ...signature, colour: 'blue' })),
-            { deviates: 'key-statement-strict-csharp' });
-    refused('network-spaces',              'The roaming network of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkId: ' rn1 ' }, { deviates: 'key-statement-strict-both' });
-    refused('operator-spaces',             'The roaming network operator of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'key-statement-strict-both' });
+            { deviates: 'key-statement-strict' });
+    refused('network-spaces',              'The roaming network of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkId: ' rn1 ' }, { deviates: 'key-statement-strict' });
+    refused('operator-spaces',             'The roaming network operator of a key statement with a space at both ends, signed without them.', { ...statementOf(), roamingNetworkOperatorId: ' DE*RNO ' }, { deviates: 'key-statement-strict' });
 
     ways('quorum', 'The minConsensus of a key statement', [
         [ 'missing', 'missing',          undefined ],
@@ -490,7 +490,7 @@ export function operatorRefusals({ vector, proofOf, operator, certificateOf, att
     refused('identity-key-twice',     'The operator of the proof gives the identity key of Beta twice.', withKeys(identityKeys => [ ...identityKeys, identityKeys.find(key => key['@id'] === beta.id) ]),
             'A key of the identity keys of the roaming network operator must not be given twice!', { deviates: 'proof-operator-key-twice' });
     refused('identity-key-property-unknown', 'An identity key of the operator of the proof names a property POI does not know.', withKeys(identityKeys => identityKeys.map(key => key['@id'] === beta.id ? { ...key, colour: 'blue' } : key)),
-            `The public key '${beta.id}' must not name the property 'colour'!`, { deviates: 'proof-operator-key-property' });
+            `The public key '${beta.id}' must not name the property 'colour'!`);
 
     // It names no signing keys of its own (4.1), whatever it gives: its certificates do. Decided for a proof on 2027-01-01, in the words both refuse a version with.
     const CERTIFIED   = 'The signing keys of a roaming network operator are those of its signingKeyCertificates!';
