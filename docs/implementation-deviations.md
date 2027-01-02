@@ -134,7 +134,7 @@ as *csharp-review N*), it says so. Findings there that read the code only are no
 | [D109](#d109-proof-operator-signing-keys) | ✅ The proof of a charging station is taken whose roaming network operator names `signingKeys`: **fixed** in WWCP_POI.TS `d8de3a2` and WWCP_POI `c4af040` | both; WWCP_POI3 refuses malformed ones | `trust-operator-signing-keys`, `-signing-keys-empty`, `-signing-keys-null`, `-signing-keys-property-unknown` | low | new, decided: [O25](#o25-proof-operator-signing-keys) |
 | [D110](#d110-key-statement-chain-case) | ✅ A key statement is not followed whose roaming network or operator is that of the one before in another case: **fixed** in WWCP_POI.TS `c2d89f3` | WWCP_POI.TS | `chain-network-case`, `chain-operator-case` | low | new, decided: [O23](#o23-key-statement-case) |
 | [D111](#d111-certificate-strict) | ✅ The proof of a charging station is taken with a certificate of a signing key naming a property POI does not know in its key, or spaces around the operator: **fixed** in WWCP_POI `c4af040` and WWCP_POI.TS `c2d89f3` | WWCP_POI.TS, the spaces both | `trust-certificate-signing-key-property-unknown`, `-operator-spaces`, `-besides-signing-key-property-unknown`, the 4 of `trustTransition-refused-from-certificate-*` and `-to-certificate-*` | low | new, decided: [O24](#o24-certificate-not-said) |
-| [D112](#d112-transition-operator-as-held) | A trust transition is taken with an operator written otherwise than the content of a roaming network holds it: its identity keys or certificates out of their order, a property POI does not know, its JSON-LD context: **fixed** in WWCP_POI `1083bac` | both, WWCP_POI.TS still | `trustTransition-refused-from-identity-keys-out-of-order`, `-from-certificates-out-of-order`, `-from-property-unknown`, `-from-context`, the same of `-to-`, `trustTransition-policy-out-of-order`, `-policy-of-vectors-out-of-order` | low | new, decided: [O26](#o26-operator-of-a-transition) |
+| [D112](#d112-transition-operator-as-held) | ✅ A trust transition is taken with an operator written otherwise than the content of a roaming network holds it: its identity keys or certificates out of their order, a property POI does not know, its JSON-LD context: **fixed** in WWCP_POI `1083bac` and WWCP_POI.TS `167ea03` | both | `trustTransition-refused-from-identity-keys-out-of-order`, `-from-certificates-out-of-order`, `-from-property-unknown`, `-from-context`, the same of `-to-`, `trustTransition-policy-out-of-order`, `-policy-of-vectors-out-of-order` | low | new, decided: [O26](#o26-operator-of-a-transition) |
 
 In D1 to D6 WWCP_POI.TS refused what the vector says is to be refused, and WWCP_POI3 took it; in D7 it was the other way
 round. D8, found by the histories the generator signs (`poi-histories.json`), was the other way round as well, and so
@@ -183,7 +183,7 @@ the trusted archive of WWCP_POI.TS (P9, P10), which WWCP_POI3 verifies since WWC
 `trustedArchive`, which both harnesses declare, and the XML calibration certificates of the PTB `ptbCalibrationCertificate`. Of the 4383 vectors, WWCP_POI3 runs all,
 WWCP_POI.TS all but 11 - WWCP_POI3 alone signs the 8 signatures of section 6 again from
 their private seeds, which WWCP_POI.TS verifies only, and alone takes further change set signatures of a commit it holds
-- and both agree on every one of them but the 10 of D112 (see
+- and both agree on every one of them (see
 [What both do alike](#what-both-do-alike)). A third difference read in the code was none:
 `status-avail-refuse-statement-signed-after-checkpoint` shows that both refuse a status statement signed after the
 checkpoint that includes it, WWCP_POI3 in `VerifiedStatusAvailability`, WWCP_POI.TS in `StatusStatementProof.verify`,
@@ -2503,9 +2503,11 @@ their `@id`s, `-certificates-out-of-order`, its `signingKeyCertificates` not in 
 `trustTransition-policy-out-of-order` and `-policy-of-vectors-out-of-order` are the policy transitions of the frozen run: ChargyWebApp wrote the certificates of their next operator as it made them, out of their order. Achim decided on 2027-01-01 ([O26](#o26-operator-of-a-transition)) that keys and certificates out of their order and an unknown property are refused - the `@context`, which he was not asked about, follows of the same comparison -, as in the content of a roaming network; SPECIFICATION.md 13.3 says it since WWCP_POI `1083bac`, which refuses each.
 
 **Where:** `TrustTransition` of WWCP_POI3 and `trustTransitions.ts` of WWCP_POI.TS read the whole operator (`RoamingNetworkOperatorTrust.TryCreate`, `OperatorTrust.fromOperatorJSON`), but what is given was compared with its written form of a whole
-version only (`RoamingNetwork.WrittenForm`, `notWrittenAsHeld`). The reasons of the vectors are the sentences of that comparison, without the path before the property: a proposal, as both take it.
+version only (`RoamingNetwork.WrittenForm`, `notWrittenAsHeld`). The reasons of the vectors are the sentences of that comparison, without the path before the property.
 
 **Why it matters:** low: who delegates signed what is given, and no key is trusted that would not be. But an operator a transition delegates to can not be the one of the version it leads to, written so.
+
+**Fixed** in WWCP_POI `1083bac` and in WWCP_POI.TS `167ea03`, both in the same words.
 
 
 ## What both do alike

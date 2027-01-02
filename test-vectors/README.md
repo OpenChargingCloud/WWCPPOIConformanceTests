@@ -97,8 +97,8 @@ share, byte for byte: `history-session.json` is `POIHistory/archived-session.cha
 `POIHistory/trusted-witnesses.json`, `session-price-ed.json`, `-pqc.json` and `-decimal.json` are
 `POIPrices/session-with-price.chargy`, `pqc-price.chargy` and `decimal-price.chargy`, `price-publication.json` is
 `POIPublication/vectors.json`, `trust-transitions.json` was `POITrustTransitions/vectors.json`, whose policy transition is refused, its next operator
-giving its certificates out of their order (D112): WWCP_POI3 has `chargy/POIPrices/trust-transition-shared.json` for it
-since WWCP_POI `1083bac`, WWCP_POI.TS once it refuses it as well. Their `meter-session.json`
+giving its certificates out of their order (D112): both have `chargy/POIPrices/trust-transition-shared.json` for it
+since WWCP_POI `1083bac` and WWCP_POI.TS `167ea03`. Their `meter-session.json`
 is of an older run of ChargyWebApp (`97da24d`), not of this one.
 
 ## The documents the generator makes (`chargy/`)

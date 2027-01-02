@@ -20,9 +20,9 @@ written down and pinned.
 
 ## Status
 
-Both harnesses run every vector against the pinned submodules (WWCP_POI `1083bac`, WWCP_POI.TS `c2d89f3`, Hermod
+Both harnesses run every vector against the pinned submodules (WWCP_POI `ccea6da`, WWCP_POI.TS `167ea03`, Hermod
 `a8222d4e`, TOTP.NET `e19a7f1`, Styx `60fc2215`, COSE.NET `a2f36c9`, DCC.NET `ea7deab`, MetrologicalCBOR.NET
-`82cc7c1`). Of the 112 deviations found, 1 is open, D112, in WWCP_POI.TS
+`82cc7c1`). Of the 112 deviations found, none is open
 (`docs/implementation-deviations.md`), and every refusal is refused for the reason it names, as each
 implementation words it:
 
@@ -170,7 +170,7 @@ Their vectors hold both implementations to it - see
 | D109 | ✅ The proof of a charging station is taken whose roaming network operator names `signingKeys`, which 4.1 forbids: **fixed** in WWCP_POI.TS `d8de3a2` and WWCP_POI `c4af040` (both) |
 | D110 | ✅ A key statement is not followed whose roaming network or operator is that of the one before in another case, `RN1` after `rn1`: **fixed** in WWCP_POI.TS `c2d89f3` (WWCP_POI.TS) |
 | D111 | ✅ The proof of a charging station is taken with a certificate naming a property POI does not know in its key, or spaces around the operator: **fixed** in WWCP_POI `c4af040` and WWCP_POI.TS `c2d89f3` (WWCP_POI.TS, the spaces both) |
-| D112 | A trust transition is taken with an operator written otherwise than the content of a roaming network holds it, e.g. its identity keys or certificates out of their order: **fixed** in WWCP_POI `1083bac` (WWCP_POI.TS still) |
+| D112 | ✅ A trust transition is taken with an operator written otherwise than the content of a roaming network holds it, e.g. its identity keys or certificates out of their order: **fixed** in WWCP_POI `1083bac` and WWCP_POI.TS `167ea03` (both) |
 
 D3 to D6 confirm, now with data, findings of the review WWCP_POI.TS made of the C# implementation
 ([`docs/csharp-review.md`](docs/csharp-review.md)), and so does D11, finding 23, which WWCP_POI.TS shares; D1, D2, D7,

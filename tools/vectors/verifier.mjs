@@ -18,7 +18,7 @@
 import { createHash, createPrivateKey, createPublicKey, sign, verify, X509Certificate } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { CHARGY, CHARGY_DIR, CONTEXT, CONTEXTS, CSHARP, OWN_CHARGY, OWN_CHARGY_DIR, ROOT, SPEC, TYPESCRIPT, anchor, deviation, fail, without } from '../lib/config.mjs';
+import { CHARGY, CHARGY_DIR, CONTEXT, CONTEXTS, OWN_CHARGY, OWN_CHARGY_DIR, ROOT, SPEC, anchor, deviation, fail, without } from '../lib/config.mjs';
 import { bigintOf, bytesOf, coseKeyOf, decodeCbor, ed25519, es256, fromBase45, inverse, ML_DSA_SPKI, modulo, sha256, utf8, verifiesWith } from '../lib/crypto.mjs';
 import { CHILD_PARENTS, RAW, canonical, cborOf, childArrays, copyOf, eTagsOf, effectiveTreeOf, etagText, hashOf, mth, numberOf, parseRaw } from '../lib/encoding.mjs';
 import { ids, quoted, serialize, source, vectorFile, walk } from '../lib/io.mjs';
@@ -52,8 +52,8 @@ import {
 const CHARGY_SETS     = [ 'POISession', 'POIHistory', 'POIPrices', 'POIPublication', 'POITrustTransitions' ];
 const VERIFIER        = 'libs/WWCP_POI/WWCP_POI3/Verifier';
 
-/** The vector file of trust transitions both share, made here (SHARED_TRANSITION_FILE): WWCP_POI.TS has the one of the run until it refuses it (D112). */
-const SHARED_TRANSITIONS = { [CSHARP]: 'libs/WWCP_POI/WWCP_POI3_Tests/Vectors/TS/trust-transitions.json', [TYPESCRIPT]: 'libs/WWCP_POI.TS/tests/vectors/trust-transitions.json' };
+/** The vector file of trust transitions both share, made here (SHARED_TRANSITION_FILE): the one of the run is refused (D112). */
+const SHARED_TRANSITIONS = [ 'libs/WWCP_POI/WWCP_POI3_Tests/Vectors/TS/trust-transitions.json', 'libs/WWCP_POI.TS/tests/vectors/trust-transitions.json' ];
 
 /** The vector files WWCP_POI.TS 0.2.0 (tests/vectors) and WWCP_POI3 (WWCP_POI3_Tests/Vectors/TS) share, by their fixture. */
 const SHARED_FIXTURES = {
@@ -1387,11 +1387,9 @@ function ownChargyFiles() {
     for (const [ file, document ] of Object.entries(OWN_DOCUMENTS))
         files[`${OWN_CHARGY}/${file}`] = COMPACT_DOCUMENTS.has(file) ? canonical(document) + '\n' : serializeRaw(document);
 
-    for (const [ implementation, copy ] of Object.entries(SHARED_TRANSITIONS)) {
-        const held = readFileSync(join(ROOT, copy), 'utf8'), ofRun = deviation('transition-operator-as-held').knownDeviations.includes(implementation);
-        if (held !== (ofRun ? readChargy('POITrustTransitions/vectors.json') : files[`${OWN_CHARGY}/${SHARED_TRANSITION_FILE}`]))
-            fail(`${copy}: not the trust transitions ${ofRun ? 'of the run' : 'made here'}, byte for byte`);
-    }
+    for (const copy of SHARED_TRANSITIONS)
+        if (readFileSync(join(ROOT, copy), 'utf8') !== files[`${OWN_CHARGY}/${SHARED_TRANSITION_FILE}`])
+            fail(`${copy}: not the trust transitions made here, byte for byte`);
 
     const SET  = 'POIPrices';
     const run  = JSON.parse(readChargy(`${SET}/provenance.json`));
@@ -2359,7 +2357,7 @@ function verifierVectors() {
         // As the run gives them, the next operator of its policy transitions names its certificates out of their order (D112).
         const OUT_OF_ORDER = (id, description, refused) =>
             refuse({ id, kind: 'trustTransition', basis: B, description, ...refused, control: SHARED, reason: "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!",
-                     changes: [ '/transition/documents', '/transition/file', ...(refused.transition.pointer === SHARED.transition.pointer ? [] : [ '/transition/pointer' ]) ], documentChanges: [ '/toOperator/signingKeyCertificates', '/signatures' ], ...deviation('transition-operator-as-held') });
+                     changes: [ '/transition/documents', '/transition/file', ...(refused.transition.pointer === SHARED.transition.pointer ? [] : [ '/transition/pointer' ]) ], documentChanges: [ '/toOperator/signingKeyCertificates', '/signatures' ] });
         OUT_OF_ORDER('trustTransition-policy-out-of-order', 'policy-transition.json: its next operator gives its certificates not in the order of the @ids of the keys they certify.', ttCase('POITrustTransitions/policy-transition.json'));
         OUT_OF_ORDER('trustTransition-policy-of-vectors-out-of-order', 'The policy transition of vectors.json of the run, the certificates of its next operator out of their order as well.', ttCase(TT, '/policy'));
 

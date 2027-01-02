@@ -28959,10 +28959,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -29027,10 +29023,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -34626,10 +34618,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -34698,10 +34686,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -34771,10 +34755,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -34843,10 +34823,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -34916,10 +34892,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -34988,10 +34960,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -35061,10 +35029,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {
@@ -35133,10 +35097,6 @@
       },
       "acceptedAt": "2026-11-01T00:16:21.000Z",
       "sequence": 0,
-      "knownDeviations": [
-        "wwcp-poi.ts"
-      ],
-      "deviation": "docs/implementation-deviations.md#d112-transition-operator-as-held",
       "control": {
         "trust": {
           "anchor": {

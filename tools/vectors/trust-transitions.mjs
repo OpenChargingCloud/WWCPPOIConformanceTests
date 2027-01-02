@@ -261,7 +261,7 @@ function scenario(vectors) {
     // The keys of either operator, read as those of one in the content of a roaming network (4.1, 8.6), and its certificates as strictly (decided on 2027-01-01).
     const GIVEN = "The given JSON representation of a roaming network operator is invalid: ", UNREAD = 'A signing key certificate requires the signingKey it certifies!';
     const OPERATOR_CONTEXT = quoted(OPERATOR_CS, 'https://open.charging.cloud/contexts/wwcp/roamingNetwork/operator/v1', 'the JSON-LD context of a roaming network operator');
-    for (const [ id, what, change, path, reason, name ] of [
+    for (const [ id, what, change, path, reason ] of [
         [ 'signing-keys',               'names `signingKeys`, one its certificates certify as well',        one => { one.signingKeys = [ one.signingKeyCertificates[0].signingKey ]; }, '/signingKeys', () => 'The signing keys of a roaming network operator are those of its signingKeyCertificates!' ],
         [ 'identity-key-twice',         'gives its first identity key twice',                               one => { one.identityKeys.push(one.identityKeys[0]); },             '/identityKeys/2',                         (_one, side) =>
             side === 'from' ? `${GIVEN}An identity key of the roaming network operator '${OPERATOR}' must not be given twice!` : by(`${GIVEN}An identity key of the roaming network operator '${OPERATOR}' must not be given twice!`, 'A key of the Target identity keys must not be given twice!') ],
@@ -270,15 +270,14 @@ function scenario(vectors) {
         [ 'certificate-signing-key-property-unknown', 'certifies a signing key naming a property POI does not know, signed without it', one => { one.signingKeyCertificates[0].signingKey.colour = 'blue'; }, '/signingKeyCertificates/0/signingKey/colour', () => UNREAD ],
         [ 'certificate-operator-spaces', 'is named with a space at both ends by its first certificate, signed without them', one => { one.signingKeyCertificates[0].roamingNetworkOperatorId = ` ${OPERATOR} `; }, '/signingKeyCertificates/0/roamingNetworkOperatorId', () => "Invalid 'roaming network operator identification'!" ],
         // Written otherwise than the content of a roaming network holds it (section 2), decided on 2027-01-01: in the words both refuse a version with, whatever path they name it by.
-        [ 'identity-keys-out-of-order', 'gives its identity keys not in the order of their @ids',           one => { one.identityKeys.reverse(); },                             '/identityKeys',                           () => "identityKeys' is not written as the content holds it: its elements are in the order the content holds them in!", 'transition-operator-as-held' ],
-        [ 'property-unknown',           'names a property POI does not know',                               one => { one.colour = 'blue'; },                                    '/colour',                                 () => "colour' is not written as the content holds it: the content leaves it out!", 'transition-operator-as-held' ],
-        [ 'certificates-out-of-order',  'gives its certificates not in the order of the @ids of the keys they certify', one => { one.signingKeyCertificates.reverse(); },         '/signingKeyCertificates',                 () => "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!", 'transition-operator-as-held' ],
-        [ 'context',                    'names its JSON-LD context, which an embedded object does not',     one => { one['@context'] = OPERATOR_CONTEXT; },                     '/@context',                               () => "is not written as the content holds it: embedded, an object names no JSON-LD context!", 'transition-operator-as-held' ],
+        [ 'identity-keys-out-of-order', 'gives its identity keys not in the order of their @ids',           one => { one.identityKeys.reverse(); },                             '/identityKeys',                           () => "identityKeys' is not written as the content holds it: its elements are in the order the content holds them in!" ],
+        [ 'property-unknown',           'names a property POI does not know',                               one => { one.colour = 'blue'; },                                    '/colour',                                 () => "colour' is not written as the content holds it: the content leaves it out!" ],
+        [ 'certificates-out-of-order',  'gives its certificates not in the order of the @ids of the keys they certify', one => { one.signingKeyCertificates.reverse(); },         '/signingKeyCertificates',                 () => "signingKeyCertificates' is not written as the content holds it: its elements are in the order the content holds them in!" ],
+        [ 'context',                    'names its JSON-LD context, which an embedded object does not',     one => { one['@context'] = OPERATOR_CONTEXT; },                     '/@context',                               () => "is not written as the content holds it: embedded, an object names no JSON-LD context!" ],
     ]) {
-        const more = name === undefined ? {} : { name };
         OPERATOR_CHANGES[id] = [ path ];
-        from(id, what, changed(old, change), reason(old, 'from'), { read: true, ...more });
-        to(id, what, changed(next, change), [ path ], reason(next, 'to'), more);
+        from(id, what, changed(old, change), reason(old, 'from'), { read: true });
+        to(id, what, changed(next, change), [ path ], reason(next, 'to'));
     }
 
 
